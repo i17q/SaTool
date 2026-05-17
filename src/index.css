@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 216 28% 7%;
+    --foreground: 0 0% 95%;
+    --card: 215 21% 11%;
+    --card-foreground: 0 0% 95%;
+    --primary: 131 58% 33%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 215 21% 15%;
+    --secondary-foreground: 0 0% 95%;
+    --muted: 215 21% 15%;
+    --muted-foreground: 215 20% 65%;
+    --border: 215 20% 18%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  body {
+    font-family: 'Noto Kufi Arabic', 'Inter', sans-serif;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+}

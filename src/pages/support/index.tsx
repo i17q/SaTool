@@ -1,0 +1,185 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { Link } from "wouter";
+import { MessageSquare, Plus, Clock, CheckCircle2, AlertCircle } from "lucide-react";
+
+interface Ticket {
+  id: number;
+  subject: string;
+  message: string;
+  status: "open" | "in_progress" | "closed";
+  userId: number;
+  username: string;
+  displayName: string;
+  createdAt: string;
+}
+
+export default function Support() {
+  const { user } = useAuth();
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const stored = localStorage.getItem("satool_tickets");
+    if (stored) {
+      const allTickets = JSON.parse(stored);
+      if (user) {
+        if (user.role === "admin") {
+          // الأدمن يشوف جميع التذاكر
+          setTickets(allTickets);
+        } else {
+          // المستخدم العادي يشوف فقط تذاكره
+          setTickets(allTickets.filter((t: Ticket) => t.userId === user.id));
+        }
+      }
+    }
+  }, [user]);
+
+  const createTicket = () => {
+    if (!user) return;
+    if (!subject.trim() || !message.trim()) return;
+
+    const newTicket: Ticket = {
+      id: Date.now(),
+      subject: subject.trim(),
+      message: message.trim(),
+      status: "open",
+      userId: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      createdAt: new Date().toISOString(),
+    };
+
+    const stored = localStorage.getItem("satool_tickets");
+    const allTickets = stored ? JSON.parse(stored) : [];
+    const updated = [...allTickets, newTicket];
+    setTickets(updated);
+    localStorage.setItem("satool_tickets", JSON.stringify(updated));
+    setShowForm(false);
+    setSubject("");
+    setMessage("");
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "open":
+        return <span className="flex items-center gap-1 text-sm bg-blue-500/10 text-blue-500 px-2 py-1 rounded"><AlertCircle className="w-3 h-3"/> مفتوح</span>;
+      case "in_progress":
+        return <span className="flex items-center gap-1 text-sm bg-amber-500/10 text-amber-500 px-2 py-1 rounded"><Clock className="w-3 h-3"/> قيد المعالجة</span>;
+      case "closed":
+        return <span className="flex items-center gap-1 text-sm bg-primary/10 text-primary px-2 py-1 rounded"><CheckCircle2 className="w-3 h-3"/> مغلق</span>;
+      default:
+        return null;
+    }
+  };
+
+  if (!user) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <h1 className="text-2xl font-bold text-white mb-4">الدعم الفني</h1>
+        <p className="text-muted-foreground mb-6">يجب تسجيل الدخول لعرض تذاكر الدعم</p>
+        <Link href="/login" className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90">
+          تسجيل الدخول
+        </Link>
+      </div>
+    );
+  }
+
+  const isAdmin = user.role === "admin";
+  const userTickets = tickets;
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="flex justify-between items-center mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-white mb-2">الدعم الفني</h1>
+          <p className="text-muted-foreground">
+            {isAdmin ? "جميع تذاكر الدعم" : "تذاكر الدعم الخاصة بك"}
+          </p>
+        </div>
+        
+        {!showForm ? (
+          <button
+            onClick={() => setShowForm(true)}
+            className="px-4 py-2 bg-primary text-white rounded-lg flex items-center gap-2 hover:bg-primary/90 transition-colors"
+          >
+            <Plus className="w-4 h-4" /> تذكرة جديدة
+          </button>
+        ) : (
+          <button
+            onClick={() => setShowForm(false)}
+            className="px-4 py-2 bg-secondary text-white rounded-lg hover:bg-secondary/80 transition-colors"
+          >
+            إلغاء
+          </button>
+        )}
+      </div>
+
+      {showForm && (
+        <div className="bg-card border border-border rounded-xl p-6 mb-8">
+          <h2 className="text-xl font-bold text-white mb-4">إنشاء تذكرة جديدة</h2>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">الموضوع</label>
+              <input
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="مشكلة في..."
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">الرسالة</label>
+              <textarea
+                rows={4}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="اشرح مشكلتك بالتفصيل..."
+              />
+            </div>
+            <button
+              onClick={createTicket}
+              disabled={!subject.trim() || !message.trim()}
+              className="px-6 py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              إرسال التذكرة
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        {userTickets.length === 0 ? (
+          <div className="p-8 text-center text-muted-foreground">
+            <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-20" />
+            <p>لا توجد تذاكر دعم حالياً</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {userTickets.map(ticket => (
+              <Link key={ticket.id} href={`/support/${ticket.id}`} className="block p-4 hover:bg-secondary/50 transition-colors">
+                <div className="flex justify-between items-start">
+                  <div className="flex-1">
+                    <h3 className="font-bold text-lg mb-1">{ticket.subject}</h3>
+                    <p className="text-sm text-muted-foreground line-clamp-1">{ticket.message}</p>
+                    <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
+                      <span>بواسطة: {ticket.displayName || ticket.username}</span>
+                      <span>تم الإنشاء: {new Date(ticket.createdAt).toLocaleDateString('ar-EG')}</span>
+                    </div>
+                  </div>
+                  <div>
+                    {getStatusBadge(ticket.status)}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
