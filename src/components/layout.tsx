@@ -28,6 +28,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/contests" className="text-muted-foreground hover:text-white transition-colors">🏆 مسابقات</Link>
             <Link href="/community-tools" className="text-muted-foreground hover:text-white transition-colors">🌍 أدوات المجتمع</Link>
             <Link href="/file-creator" className="text-muted-foreground hover:text-white transition-colors">📄 منشئ الملفات</Link>
+            <Link href="/code-editor" className="text-muted-foreground hover:text-white transition-colors">✏️ محرر الأكواد</Link>
             <Link href="/plans" className="text-muted-foreground hover:text-white transition-colors">📋 الخطط</Link>
             <Link href="/support" className="text-muted-foreground hover:text-white transition-colors">🆘 الدعم</Link>
             {user && (
