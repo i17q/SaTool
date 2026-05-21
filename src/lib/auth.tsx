@@ -17,6 +17,7 @@ interface AuthContextType {
   logout: () => void;
   addPoints: (amount: number) => void;
   removePoints: (amount: number) => boolean;
+  transferPoints: (toUserId: number, amount: number) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -31,13 +32,11 @@ const ADMIN_USER: User = {
 };
 const ADMIN_PASSWORD = "admin123";
 
-// تهيئة localStorage فقط بالأدمن
 const initializeUsers = () => {
   const existing = localStorage.getItem("satool_users");
   if (!existing) {
     localStorage.setItem("satool_users", JSON.stringify([ADMIN_USER]));
   } else {
-    // التأكد من أن جميع المستخدمين لديهم points كرقم
     const users = JSON.parse(existing);
     let updated = false;
     const fixedUsers = users.map((u: any) => {
@@ -62,7 +61,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const storedUser = localStorage.getItem("satool_user");
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
-      // التأكد من أن points رقم
       if (typeof parsedUser.points !== 'number' || isNaN(parsedUser.points)) {
         parsedUser.points = 100;
       }
@@ -82,7 +80,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const foundUser = users.find((u: any) => u.username === username && u.password === password);
     if (foundUser) {
       const { password: _, ...userWithoutPassword } = foundUser;
-      // التأكد من أن points رقم
       if (typeof userWithoutPassword.points !== 'number' || isNaN(userWithoutPassword.points)) {
         userWithoutPassword.points = 100;
       }
@@ -125,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const addPoints = (amount: number) => {
     if (!user) return;
+    
     const currentPoints = typeof user.points === 'number' && !isNaN(user.points) ? user.points : 0;
     const newPoints = currentPoints + amount;
     const updatedUser = { ...user, points: newPoints };
@@ -141,6 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const removePoints = (amount: number): boolean => {
     if (!user) return false;
+    
     const currentPoints = typeof user.points === 'number' && !isNaN(user.points) ? user.points : 0;
     if (currentPoints < amount) return false;
     const newPoints = currentPoints - amount;
@@ -157,8 +156,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const transferPoints = async (toUserId: number, amount: number): Promise<boolean> => {
+    if (!user) return false;
+    
+    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
+    const fromUser = users.find((u: any) => u.id === user.id);
+    const toUser = users.find((u: any) => u.id === toUserId);
+    
+    if (!toUser) return false;
+    if (fromUser.points < amount) return false;
+    
+    const updatedUsers = users.map((u: any) => {
+      if (u.id === user.id) {
+        return { ...u, points: (u.points || 0) - amount };
+      }
+      if (u.id === toUserId) {
+        return { ...u, points: (u.points || 0) + amount };
+      }
+      return u;
+    });
+    
+    localStorage.setItem("satool_users", JSON.stringify(updatedUsers));
+    
+    const updatedCurrentUser = updatedUsers.find((u: any) => u.id === user.id);
+    const { password: _, ...safeUser } = updatedCurrentUser;
+    setUser(safeUser);
+    localStorage.setItem("satool_user", JSON.stringify(safeUser));
+    
+    return true;
+  };
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, addPoints, removePoints }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, addPoints, removePoints, transferPoints }}>
       {children}
     </AuthContext.Provider>
   );
