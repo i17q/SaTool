@@ -7,10 +7,13 @@ import Register from "@/pages/register";
 import Tools from "@/pages/tools";
 import ToolRunner from "@/pages/tool-runner";
 import Tasks from "@/pages/tasks";
-import Chat from "@/pages/chat";
+import ChatChannels from "@/pages/chat/index";
+import ChatRoom from "@/pages/chat/[channelId]";
+import PrivateChat from "@/pages/chat/private/[userId]";
 import Support from "@/pages/support/index";
 import TicketView from "@/pages/support/[id]";
 import FileCreator from "@/pages/file-creator";
+import CodeEditor from "@/pages/code-editor";
 import Plans from "@/pages/plans";
 import Contests from "@/pages/contests";
 import RoulettePage from "@/pages/roulette";
@@ -40,10 +43,13 @@ function App() {
           <Route path="/tools" component={Tools} />
           <Route path="/tool/:slug" component={ToolRunner} />
           <Route path="/tasks" component={Tasks} />
-          <Route path="/chat" component={Chat} />
+          <Route path="/chat" component={ChatChannels} />
+          <Route path="/chat/:channelId" component={ChatRoom} />
+          <Route path="/chat/private/:userId" component={PrivateChat} />
           <Route path="/support" component={Support} />
           <Route path="/support/:id" component={TicketView} />
           <Route path="/file-creator" component={FileCreator} />
+          <Route path="/code-editor" component={CodeEditor} />
           <Route path="/plans" component={Plans} />
           <Route path="/contests" component={Contests} />
           <Route path="/roulette" component={RoulettePage} />
