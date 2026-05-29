@@ -1,9 +1,9 @@
 ```tsx
 import { useState } from "react";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { useLocation, Link } from "wouter";
 
-export default function Login() {
+function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -12,7 +12,7 @@ export default function Login() {
   const { login } = useAuth();
   const [, setLocation] = useLocation();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setError("");
@@ -29,7 +29,8 @@ export default function Login() {
       } else {
         setError("اسم المستخدم أو كلمة المرور غير صحيحة");
       }
-    } catch (err) {
+    } catch (error) {
+      console.error(error);
       setError("حدث خطأ أثناء تسجيل الدخول");
     } finally {
       setLoading(false);
@@ -37,15 +38,15 @@ export default function Login() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[80vh] py-12 px-4">
-      <div className="w-full max-w-md space-y-8 bg-card p-8 rounded-xl border border-border shadow-xl">
+    <div className="flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-xl">
 
-        <div>
-          <h2 className="text-center text-3xl font-extrabold text-white">
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl font-extrabold text-white">
             تسجيل الدخول
-          </h2>
+          </h1>
 
-          <p className="mt-2 text-center text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             أو{" "}
             <Link
               href="/register"
@@ -56,10 +57,10 @@ export default function Login() {
           </p>
         </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="space-y-6">
 
           {error && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-lg text-sm text-center">
+            <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-center text-sm text-red-400">
               {error}
             </div>
           )}
@@ -69,7 +70,7 @@ export default function Login() {
             <div>
               <label
                 htmlFor="username"
-                className="block text-sm font-medium mb-1"
+                className="mb-1 block text-sm font-medium"
               >
                 اسم المستخدم
               </label>
@@ -81,16 +82,16 @@ export default function Login() {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
-                dir="ltr"
                 placeholder="admin"
+                dir="ltr"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none transition focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div>
               <label
                 htmlFor="password"
-                className="block text-sm font-medium mb-1"
+                className="mb-1 block text-sm font-medium"
               >
                 كلمة المرور
               </label>
@@ -102,9 +103,9 @@ export default function Login() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
-                dir="ltr"
                 placeholder="••••••"
+                dir="ltr"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none transition focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -113,14 +114,17 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 bg-primary text-primary-foreground rounded-lg font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full rounded-lg bg-primary py-2 font-bold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "جاري الدخول..." : "دخول"}
           </button>
 
         </form>
+
       </div>
     </div>
   );
 }
+
+export default Login;
 ```
