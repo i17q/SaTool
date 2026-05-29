@@ -41,7 +41,7 @@ async function connectDB() {
         db = client.db('satool_db');
         console.log('✅ Connected to MongoDB Atlas');
         
-        // إنشاء index بشكل آمن (يتجنب الخطأ)
+        // إنشاء index بشكل آمن
         try {
             await db.collection('users').createIndex({ username: 1 }, { unique: true });
             console.log('📁 Created index on users.username');
