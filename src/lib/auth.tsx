@@ -17,7 +17,7 @@ interface AuthContextType {
   logout: () => void;
   addPoints: (amount: number) => Promise<boolean>;
   removePoints: (amount: number) => Promise<boolean>;
-  updateUser: (user: User) => void;
+  getToken: () => string | null;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -28,14 +28,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // تحميل المستخدم من localStorage (مؤقت حتى نكمل الربط)
+  // تحميل المستخدم من localStorage عند بدء التشغيل
   useEffect(() => {
+    const token = localStorage.getItem("satool_token");
     const storedUser = localStorage.getItem("satool_user");
-    if (storedUser) {
+    
+    if (token && storedUser) {
       setUser(JSON.parse(storedUser));
     }
     setIsLoading(false);
   }, []);
+
+  const getToken = () => {
+    return localStorage.getItem("satool_token");
+  };
 
   const register = async (username: string, password: string, displayName: string): Promise<boolean> => {
     try {
@@ -48,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data.success) {
         setUser(data.user);
         localStorage.setItem("satool_user", JSON.stringify(data.user));
+        localStorage.setItem("satool_token", data.token);
         return true;
       }
       return false;
@@ -68,17 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data.success) {
         setUser(data.user);
         localStorage.setItem("satool_user", JSON.stringify(data.user));
-        
-        // تحديث قائمة المستخدمين في localStorage (مؤقت)
-        const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-        const index = users.findIndex((u: any) => u.id === data.user.id);
-        if (index !== -1) {
-          users[index] = data.user;
-        } else {
-          users.push(data.user);
-        }
-        localStorage.setItem("satool_users", JSON.stringify(users));
-        
+        localStorage.setItem("satool_token", data.token);
         return true;
       }
       return false;
@@ -91,29 +88,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     setUser(null);
     localStorage.removeItem("satool_user");
+    localStorage.removeItem("satool_token");
   };
 
   const addPoints = async (amount: number): Promise<boolean> => {
-    if (!user) return false;
+    const token = getToken();
+    if (!user || !token) return false;
+    
     try {
       const response = await fetch(`${API_BASE_URL}/api/add-points`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, amount })
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ amount })
       });
       const data = await response.json();
       if (data.success) {
         const updatedUser = { ...user, points: data.points };
         setUser(updatedUser);
         localStorage.setItem("satool_user", JSON.stringify(updatedUser));
-        
-        // تحديث في قائمة المستخدمين
-        const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-        const index = users.findIndex((u: any) => u.id === user.id);
-        if (index !== -1) {
-          users[index].points = data.points;
-          localStorage.setItem("satool_users", JSON.stringify(users));
-        }
         return true;
       }
       return false;
@@ -124,26 +119,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removePoints = async (amount: number): Promise<boolean> => {
-    if (!user) return false;
+    const token = getToken();
+    if (!user || !token) return false;
     if (user.points < amount) return false;
+    
     try {
       const response = await fetch(`${API_BASE_URL}/api/remove-points`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, amount })
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ amount })
       });
       const data = await response.json();
       if (data.success) {
         const updatedUser = { ...user, points: data.points };
         setUser(updatedUser);
         localStorage.setItem("satool_user", JSON.stringify(updatedUser));
-        
-        const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-        const index = users.findIndex((u: any) => u.id === user.id);
-        if (index !== -1) {
-          users[index].points = data.points;
-          localStorage.setItem("satool_users", JSON.stringify(users));
-        }
         return true;
       }
       return false;
@@ -153,20 +146,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateUser = (updatedUser: User) => {
-    setUser(updatedUser);
-    localStorage.setItem("satool_user", JSON.stringify(updatedUser));
-    
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    const index = users.findIndex((u: any) => u.id === updatedUser.id);
-    if (index !== -1) {
-      users[index] = updatedUser;
-      localStorage.setItem("satool_users", JSON.stringify(users));
-    }
-  };
-
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, addPoints, removePoints, updateUser }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, addPoints, removePoints, getToken }}>
       {children}
     </AuthContext.Provider>
   );

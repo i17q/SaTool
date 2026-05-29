@@ -6,18 +6,23 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const [, setLocation] = useLocation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setLoading(true);
+    
     const success = await login(username, password);
+    
     if (success) {
       setLocation("/");
     } else {
       setError("اسم المستخدم أو كلمة المرور غير صحيحة");
     }
+    setLoading(false);
   };
 
   return (
@@ -48,6 +53,7 @@ export default function Login() {
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
                 dir="ltr"
+                placeholder="admin"
               />
             </div>
             <div>
@@ -59,17 +65,21 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
                 dir="ltr"
+                placeholder="••••••"
               />
             </div>
           </div>
           <button
             type="submit"
-            className="w-full py-2 bg-primary text-primary-foreground rounded-lg font-bold hover:bg-primary/90 transition-colors"
+            disabled={loading}
+            className="w-full py-2 bg-primary text-primary-foreground rounded-lg font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            دخول
+            {loading ? "جاري الدخول..." : "دخول"}
           </button>
         </form>
-        {/* تم حذف ذكر حساب الأدمن */}
+        <div className="text-center text-xs text-muted-foreground">
+          <p>حساب الأدمن: admin / admin123</p>
+        </div>
       </div>
     </div>
   );
