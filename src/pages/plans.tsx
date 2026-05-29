@@ -25,8 +25,8 @@ export default function Plans() {
     } else {
       const defaultPlans: Plan[] = [
         { id: 1, name: "مجاني", points: 0, period: "monthly", features: ["5 أدوات يومياً", "دعم أساسي", "شات عام"], isActive: true, isPopular: false },
-        { id: 2, name: "احترافي", points: 500, period: "monthly", features: ["أدوات غير محدودة", "دعم أولوية", "شات خاص", "إحصائيات متقدمة", "🌍 أدوات المجتمع"], isActive: true, isPopular: true },
-        { id: 3, name: "مدى الحياة", points: 2500, period: "lifetime", features: ["جميع الميزات مدى الحياة", "دعم VIP", "تحديثات مجانية", "🌍 أدوات المجتمع"], isActive: true, isPopular: false },
+        { id: 2, name: "احترافي", points: 5000, period: "monthly", features: ["أدوات غير محدودة", "دعم أولوية", "شات خاص", "إحصائيات متقدمة", "🌍 أدوات المجتمع"], isActive: true, isPopular: true },
+        { id: 3, name: "مدى الحياة", points: 30000, period: "lifetime", features: ["جميع الميزات مدى الحياة", "دعم VIP", "تحديثات مجانية", "🌍 أدوات المجتمع"], isActive: true, isPopular: false },
       ];
       setPlans(defaultPlans);
       localStorage.setItem("satool_plans", JSON.stringify(defaultPlans));

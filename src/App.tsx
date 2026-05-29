@@ -20,6 +20,7 @@ import RoulettePage from "@/pages/roulette";
 import MyTools from "@/pages/my-tools";
 import CommunityTools from "@/pages/community-tools";
 import Profile from "@/pages/profile";
+import RechargePage from "@/pages/recharge";
 import AdminDashboard from "@/pages/admin/index";
 import AdminTools from "@/pages/admin/tools";
 import AdminCategories from "@/pages/admin/categories";
@@ -30,6 +31,7 @@ import AdminPoints from "@/pages/admin/points";
 import AdminUploadTool from "@/pages/admin/upload-tool";
 import AdminRouletteControl from "@/pages/admin/roulette-control";
 import AdminUsers from "@/pages/admin/users";
+import AdminRechargeCodes from "@/pages/admin/recharge-codes";
 import NotFound from "@/pages/not-found";
 
 function App() {
@@ -56,6 +58,7 @@ function App() {
           <Route path="/my-tools" component={MyTools} />
           <Route path="/community-tools" component={CommunityTools} />
           <Route path="/profile" component={Profile} />
+          <Route path="/recharge" component={RechargePage} />
           <Route path="/admin" component={AdminDashboard} />
           <Route path="/admin/tools" component={AdminTools} />
           <Route path="/admin/categories" component={AdminCategories} />
@@ -66,6 +69,7 @@ function App() {
           <Route path="/admin/upload-tool" component={AdminUploadTool} />
           <Route path="/admin/roulette" component={AdminRouletteControl} />
           <Route path="/admin/users" component={AdminUsers} />
+          <Route path="/admin/recharge-codes" component={AdminRechargeCodes} />
           <Route component={NotFound} />
         </Switch>
       </Layout>

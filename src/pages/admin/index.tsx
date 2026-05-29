@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
-import { Users, Wrench, FolderOpen, Ticket, MessageSquare, CheckCircle, CreditCard, Coins, Upload, Gift, UserCog } from "lucide-react";
+import { Users, Wrench, FolderOpen, Ticket, MessageSquare, CheckCircle, CreditCard, Coins, Upload, Gift, UserCog, Tag } from "lucide-react";
 
 export default function AdminDashboard() {
   const { user, isLoading } = useAuth();
@@ -89,6 +89,9 @@ export default function AdminDashboard() {
         </Link>
         <Link href="/admin/users" className="bg-card border border-border rounded-xl p-4 hover:border-primary/50 hover:bg-secondary/50 transition-colors flex items-center gap-3">
           <UserCog className="text-primary w-6 h-6" /> إدارة الأشخاص
+        </Link>
+        <Link href="/admin/recharge-codes" className="bg-card border border-border rounded-xl p-4 hover:border-primary/50 hover:bg-secondary/50 transition-colors flex items-center gap-3">
+          <Tag className="text-primary w-6 h-6" /> 🎫 أكواد الشحن
         </Link>
       </div>
     </div>

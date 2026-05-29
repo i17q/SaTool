@@ -15,104 +15,77 @@ interface AuthContextType {
   login: (username: string, password: string) => Promise<boolean>;
   register: (username: string, password: string, displayName: string) => Promise<boolean>;
   logout: () => void;
-  addPoints: (amount: number) => void;
-  removePoints: (amount: number) => boolean;
-  transferPoints: (toUserId: number, amount: number) => Promise<boolean>;
+  addPoints: (amount: number) => Promise<boolean>;
+  removePoints: (amount: number) => Promise<boolean>;
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-const ADMIN_USER: User = {
-  id: 1,
-  username: "admin",
-  displayName: "المدير",
-  role: "admin",
-  points: 9999,
-  createdAt: new Date().toISOString(),
-};
-const ADMIN_PASSWORD = "admin123";
-
-const initializeUsers = () => {
-  const existing = localStorage.getItem("satool_users");
-  if (!existing) {
-    localStorage.setItem("satool_users", JSON.stringify([ADMIN_USER]));
-  } else {
-    const users = JSON.parse(existing);
-    let updated = false;
-    const fixedUsers = users.map((u: any) => {
-      if (typeof u.points !== 'number' || isNaN(u.points)) {
-        updated = true;
-        return { ...u, points: u.points || 100 };
-      }
-      return u;
-    });
-    if (updated) {
-      localStorage.setItem("satool_users", JSON.stringify(fixedUsers));
-    }
-  }
-};
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3002";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // تحميل المستخدم من localStorage (مؤقت حتى نكمل الربط)
   useEffect(() => {
-    initializeUsers();
     const storedUser = localStorage.getItem("satool_user");
     if (storedUser) {
-      const parsedUser = JSON.parse(storedUser);
-      if (typeof parsedUser.points !== 'number' || isNaN(parsedUser.points)) {
-        parsedUser.points = 100;
-      }
-      setUser(parsedUser);
+      setUser(JSON.parse(storedUser));
     }
     setIsLoading(false);
   }, []);
 
-  const login = async (username: string, password: string): Promise<boolean> => {
-    if (username === ADMIN_USER.username && password === ADMIN_PASSWORD) {
-      setUser(ADMIN_USER);
-      localStorage.setItem("satool_user", JSON.stringify(ADMIN_USER));
-      return true;
-    }
-
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    const foundUser = users.find((u: any) => u.username === username && u.password === password);
-    if (foundUser) {
-      const { password: _, ...userWithoutPassword } = foundUser;
-      if (typeof userWithoutPassword.points !== 'number' || isNaN(userWithoutPassword.points)) {
-        userWithoutPassword.points = 100;
-      }
-      setUser(userWithoutPassword);
-      localStorage.setItem("satool_user", JSON.stringify(userWithoutPassword));
-      return true;
-    }
-    return false;
-  };
-
   const register = async (username: string, password: string, displayName: string): Promise<boolean> => {
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    
-    if (users.some((u: any) => u.username === username)) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, displayName })
+      });
+      const data = await response.json();
+      if (data.success) {
+        setUser(data.user);
+        localStorage.setItem("satool_user", JSON.stringify(data.user));
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error("Register error:", error);
       return false;
     }
+  };
 
-    const newUser = {
-      id: Date.now(),
-      username,
-      password,
-      displayName: displayName || username,
-      role: "user" as const,
-      points: 100,
-      createdAt: new Date().toISOString(),
-    };
-    users.push(newUser);
-    localStorage.setItem("satool_users", JSON.stringify(users));
-    
-    const { password: _, ...userWithoutPassword } = newUser;
-    setUser(userWithoutPassword);
-    localStorage.setItem("satool_user", JSON.stringify(userWithoutPassword));
-    return true;
+  const login = async (username: string, password: string): Promise<boolean> => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await response.json();
+      if (data.success) {
+        setUser(data.user);
+        localStorage.setItem("satool_user", JSON.stringify(data.user));
+        
+        // تحديث قائمة المستخدمين في localStorage (مؤقت)
+        const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
+        const index = users.findIndex((u: any) => u.id === data.user.id);
+        if (index !== -1) {
+          users[index] = data.user;
+        } else {
+          users.push(data.user);
+        }
+        localStorage.setItem("satool_users", JSON.stringify(users));
+        
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error("Login error:", error);
+      return false;
+    }
   };
 
   const logout = () => {
@@ -120,74 +93,80 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("satool_user");
   };
 
-  const addPoints = (amount: number) => {
-    if (!user) return;
-    
-    const currentPoints = typeof user.points === 'number' && !isNaN(user.points) ? user.points : 0;
-    const newPoints = currentPoints + amount;
-    const updatedUser = { ...user, points: newPoints };
-    setUser(updatedUser);
-    localStorage.setItem("satool_user", JSON.stringify(updatedUser));
-
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    const index = users.findIndex((u: any) => u.id === user.id);
-    if (index !== -1) {
-      users[index].points = newPoints;
-      localStorage.setItem("satool_users", JSON.stringify(users));
+  const addPoints = async (amount: number): Promise<boolean> => {
+    if (!user) return false;
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/add-points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, amount })
+      });
+      const data = await response.json();
+      if (data.success) {
+        const updatedUser = { ...user, points: data.points };
+        setUser(updatedUser);
+        localStorage.setItem("satool_user", JSON.stringify(updatedUser));
+        
+        // تحديث في قائمة المستخدمين
+        const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
+        const index = users.findIndex((u: any) => u.id === user.id);
+        if (index !== -1) {
+          users[index].points = data.points;
+          localStorage.setItem("satool_users", JSON.stringify(users));
+        }
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error("Add points error:", error);
+      return false;
     }
   };
 
-  const removePoints = (amount: number): boolean => {
+  const removePoints = async (amount: number): Promise<boolean> => {
     if (!user) return false;
-    
-    const currentPoints = typeof user.points === 'number' && !isNaN(user.points) ? user.points : 0;
-    if (currentPoints < amount) return false;
-    const newPoints = currentPoints - amount;
-    const updatedUser = { ...user, points: newPoints };
-    setUser(updatedUser);
-    localStorage.setItem("satool_user", JSON.stringify(updatedUser));
-
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    const index = users.findIndex((u: any) => u.id === user.id);
-    if (index !== -1) {
-      users[index].points = newPoints;
-      localStorage.setItem("satool_users", JSON.stringify(users));
+    if (user.points < amount) return false;
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/remove-points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, amount })
+      });
+      const data = await response.json();
+      if (data.success) {
+        const updatedUser = { ...user, points: data.points };
+        setUser(updatedUser);
+        localStorage.setItem("satool_user", JSON.stringify(updatedUser));
+        
+        const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
+        const index = users.findIndex((u: any) => u.id === user.id);
+        if (index !== -1) {
+          users[index].points = data.points;
+          localStorage.setItem("satool_users", JSON.stringify(users));
+        }
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error("Remove points error:", error);
+      return false;
     }
-    return true;
   };
 
-  const transferPoints = async (toUserId: number, amount: number): Promise<boolean> => {
-    if (!user) return false;
+  const updateUser = (updatedUser: User) => {
+    setUser(updatedUser);
+    localStorage.setItem("satool_user", JSON.stringify(updatedUser));
     
     const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    const fromUser = users.find((u: any) => u.id === user.id);
-    const toUser = users.find((u: any) => u.id === toUserId);
-    
-    if (!toUser) return false;
-    if (fromUser.points < amount) return false;
-    
-    const updatedUsers = users.map((u: any) => {
-      if (u.id === user.id) {
-        return { ...u, points: (u.points || 0) - amount };
-      }
-      if (u.id === toUserId) {
-        return { ...u, points: (u.points || 0) + amount };
-      }
-      return u;
-    });
-    
-    localStorage.setItem("satool_users", JSON.stringify(updatedUsers));
-    
-    const updatedCurrentUser = updatedUsers.find((u: any) => u.id === user.id);
-    const { password: _, ...safeUser } = updatedCurrentUser;
-    setUser(safeUser);
-    localStorage.setItem("satool_user", JSON.stringify(safeUser));
-    
-    return true;
+    const index = users.findIndex((u: any) => u.id === updatedUser.id);
+    if (index !== -1) {
+      users[index] = updatedUser;
+      localStorage.setItem("satool_users", JSON.stringify(users));
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, addPoints, removePoints, transferPoints }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, addPoints, removePoints, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

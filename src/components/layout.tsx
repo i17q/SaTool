@@ -30,6 +30,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/file-creator" className="text-muted-foreground hover:text-white transition-colors">📄 منشئ الملفات</Link>
             <Link href="/code-editor" className="text-muted-foreground hover:text-white transition-colors">✏️ محرر الأكواد</Link>
             <Link href="/plans" className="text-muted-foreground hover:text-white transition-colors">📋 الخطط</Link>
+            <Link href="/recharge" className="text-muted-foreground hover:text-white transition-colors">💰 شحن نقاط</Link>
             <Link href="/support" className="text-muted-foreground hover:text-white transition-colors">🆘 الدعم</Link>
             {user && (
               <Link href="/profile" className="text-muted-foreground hover:text-white transition-colors flex items-center gap-1">
