@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 
 function Login() {
@@ -9,21 +9,26 @@ function Login() {
   const [loading, setLoading] = useState(false);
 
   const { login } = useAuth();
-  const [, setLocation] = useLocation();
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
+
+    console.log("محاولة تسجيل الدخول:", username);
+
     try {
       const success = await login(username.trim(), password.trim());
+      console.log("نتيجة تسجيل الدخول:", success);
+      
       if (success) {
-        setLocation("/");
+        console.log("تم تسجيل الدخول بنجاح، جاري التوجيه...");
+        window.location.href = "/";
       } else {
         setError("اسم المستخدم أو كلمة المرور غير صحيحة");
       }
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error("خطأ:", err);
       setError("حدث خطأ أثناء تسجيل الدخول");
     } finally {
       setLoading(false);
@@ -42,46 +47,40 @@ function Login() {
             </Link>
           </p>
         </div>
+
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
             <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-center text-sm text-red-400">
               {error}
             </div>
           )}
+
           <div className="space-y-4">
             <div>
-              <label htmlFor="username" className="mb-1 block text-sm font-medium">
-                اسم المستخدم
-              </label>
+              <label className="mb-1 block text-sm font-medium">اسم المستخدم</label>
               <input
-                id="username"
                 type="text"
                 required
-                autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin"
-                dir="ltr"
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none transition focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
+
             <div>
-              <label htmlFor="password" className="mb-1 block text-sm font-medium">
-                كلمة المرور
-              </label>
+              <label className="mb-1 block text-sm font-medium">كلمة المرور</label>
               <input
-                id="password"
                 type="password"
                 required
-                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••"
-                dir="ltr"
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none transition focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
+
           <button
             type="submit"
             disabled={loading}
@@ -90,11 +89,14 @@ function Login() {
             {loading ? "جاري الدخول..." : "دخول"}
           </button>
         </form>
+
+        <div className="mt-4 text-center text-xs text-muted-foreground">
+          <p>حساب تجريبي: <strong>admin</strong> / <strong>admin123</strong></p>
+          <p>أو: <strong>user</strong> / <strong>user123</strong></p>
+        </div>
       </div>
     </div>
   );
 }
 
 export default Login;
-// تصدير إضافي للتأكد
-export { Login };
