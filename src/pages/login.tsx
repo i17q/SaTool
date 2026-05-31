@@ -15,20 +15,16 @@ function Login() {
     setError("");
     setLoading(true);
 
-    console.log("محاولة تسجيل الدخول:", username);
-
     try {
       const success = await login(username.trim(), password.trim());
-      console.log("نتيجة تسجيل الدخول:", success);
       
       if (success) {
-        console.log("تم تسجيل الدخول بنجاح، جاري التوجيه...");
         window.location.href = "/";
       } else {
         setError("اسم المستخدم أو كلمة المرور غير صحيحة");
       }
     } catch (err) {
-      console.error("خطأ:", err);
+      console.error(err);
       setError("حدث خطأ أثناء تسجيل الدخول");
     } finally {
       setLoading(false);
@@ -63,7 +59,7 @@ function Login() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
+                placeholder="أدخل اسم المستخدم"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -75,7 +71,7 @@ function Login() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••"
+                placeholder="أدخل كلمة المرور"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -89,11 +85,6 @@ function Login() {
             {loading ? "جاري الدخول..." : "دخول"}
           </button>
         </form>
-
-        <div className="mt-4 text-center text-xs text-muted-foreground">
-          <p>حساب تجريبي: <strong>admin</strong> / <strong>admin123</strong></p>
-          <p>أو: <strong>user</strong> / <strong>user123</strong></p>
-        </div>
       </div>
     </div>
   );
