@@ -10,43 +10,89 @@ interface User {
 
 interface AuthContextType {
   login: (username: string, password: string) => Promise<boolean>;
+  register: (username: string, password: string, displayName?: string) => Promise<boolean>;
   logout: () => void;
   user: User | null;
   isAuthenticated: boolean;
 }
 
-// بيانات المستخدمين الثابتة
-const USERS = [
-  { id: 1, username: 'admin', password: 'admin123', role: 'admin', points: 999999, displayName: 'Administrator' },
-  { id: 2, username: 'user', password: 'user123', role: 'user', points: 100, displayName: 'Regular User' }
+// المستخدمون الافتراضيون - admin واحد فقط لا يمكن تسجيله
+const DEFAULT_USERS = [
+  { id: 1, username: 'admin', password: 'admin123', role: 'admin', points: 999999, displayName: 'Administrator' }
 ];
 
+// الأسماء المحجوزة (لا يمكن التسجيل بها)
+const RESERVED_USERNAMES = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
+
+// تهيئة localStorage
+const initUsers = () => {
+  if (!localStorage.getItem('app_users')) {
+    localStorage.setItem('app_users', JSON.stringify(DEFAULT_USERS));
+  }
+};
+
+// تسجيل الدخول
 const login = async (username: string, password: string): Promise<boolean> => {
-  console.log('Login function called with:', username, password);
-  
-  // البحث عن المستخدم
-  const user = USERS.find(u => u.username === username && u.password === password);
-  
-  console.log('Found user:', user);
+  initUsers();
+  const users = JSON.parse(localStorage.getItem('app_users') || '[]');
+  const user = users.find((u: any) => u.username === username && u.password === password);
   
   if (user) {
-    // حفظ بيانات المستخدم بدون كلمة المرور
     const { password, ...safeUser } = user;
-    localStorage.setItem('user', JSON.stringify(safeUser));
-    console.log('User saved to localStorage');
+    localStorage.setItem('app_user', JSON.stringify(safeUser));
     return true;
   }
-  
-  console.log('Invalid credentials');
   return false;
 };
 
-const logout = (): void => {
-  localStorage.removeItem('user');
+// إنشاء حساب جديد - يمنع إنشاء حساب admin أو أسماء محجوزة
+const register = async (username: string, password: string, displayName?: string): Promise<boolean> => {
+  initUsers();
+  
+  // التحقق من الأسماء المحجوزة
+  const lowerUsername = username.toLowerCase();
+  if (RESERVED_USERNAMES.includes(lowerUsername)) {
+    console.log('Cannot register with reserved username:', username);
+    return false;
+  }
+  
+  const users = JSON.parse(localStorage.getItem('app_users') || '[]');
+  
+  // التحقق إذا المستخدم موجود
+  if (users.find((u: any) => u.username.toLowerCase() === lowerUsername)) {
+    console.log('Username already exists:', username);
+    return false;
+  }
+  
+  // إنشاء مستخدم جديد - دائماً role = 'user'
+  const newUser = {
+    id: Date.now(),
+    username,
+    password,
+    role: 'user',  //强制执行 user role، لا يمكن أن يصبح admin
+    points: 100,
+    displayName: displayName || username
+  };
+  
+  users.push(newUser);
+  localStorage.setItem('app_users', JSON.stringify(users));
+  
+  // تسجيل الدخول تلقائياً
+  const { password: _, ...safeUser } = newUser;
+  localStorage.setItem('app_user', JSON.stringify(safeUser));
+  
+  console.log('New user registered:', username, 'as role: user');
+  return true;
 };
 
+// تسجيل الخروج
+const logout = (): void => {
+  localStorage.removeItem('app_user');
+};
+
+// الحصول على المستخدم الحالي
 const getUser = (): User | null => {
-  const userStr = localStorage.getItem('user');
+  const userStr = localStorage.getItem('app_user');
   if (userStr) {
     try {
       return JSON.parse(userStr);
@@ -57,6 +103,7 @@ const getUser = (): User | null => {
   return null;
 };
 
+// التحقق من المصادقة
 const isAuthenticated = (): boolean => {
   return getUser() !== null;
 };
@@ -67,7 +114,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(getUser());
 
   useEffect(() => {
-    // الاستماع للتغييرات في localStorage
     const handleStorageChange = () => {
       setUser(getUser());
     };
@@ -80,6 +126,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     <AuthContext.Provider
       value={{
         login,
+        register,
         logout,
         user,
         isAuthenticated: isAuthenticated()

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 
 function Register() {
@@ -10,7 +10,6 @@ function Register() {
   const [loading, setLoading] = useState(false);
 
   const { register } = useAuth();
-  const [, setLocation] = useLocation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,17 +20,36 @@ function Register() {
       return;
     }
 
+    if (password.length < 4) {
+      setError("كلمة المرور يجب أن تكون 4 أحرف على الأقل");
+      return;
+    }
+
+    if (username.length < 3) {
+      setError("اسم المستخدم يجب أن يكون 3 أحرف على الأقل");
+      return;
+    }
+
+    // منع الأسماء المحجوزة
+    const reserved = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
+    if (reserved.includes(username.toLowerCase())) {
+      setError("هذا الاسم غير متاح للتسجيل");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const success = await register(username.trim(), password.trim());
+      const success = await register(username.trim(), password.trim(), username);
+      
       if (success) {
-        setLocation("/");
+        window.location.href = "/";
       } else {
         setError("اسم المستخدم موجود بالفعل");
       }
     } catch (err) {
-      setError("حدث خطأ");
+      console.error(err);
+      setError("حدث خطأ أثناء التسجيل");
     } finally {
       setLoading(false);
     }
@@ -57,32 +75,44 @@ function Register() {
             </div>
           )}
 
-          <input
-            type="text"
-            required
-            placeholder="اسم المستخدم"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
-          />
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-sm font-medium">اسم المستخدم</label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="saeed"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">لا يمكن استخدام: admin, administrator, root</p>
+            </div>
 
-          <input
-            type="password"
-            required
-            placeholder="كلمة المرور"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
-          />
+            <div>
+              <label className="mb-1 block text-sm font-medium">كلمة المرور</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
 
-          <input
-            type="password"
-            required
-            placeholder="تأكيد كلمة المرور"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
-          />
+            <div>
+              <label className="mb-1 block text-sm font-medium">تأكيد كلمة المرور</label>
+              <input
+                type="password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </div>
 
           <button
             type="submit"
@@ -92,6 +122,10 @@ function Register() {
             {loading ? "جاري التسجيل..." : "تسجيل"}
           </button>
         </form>
+
+        <div className="mt-4 text-center text-xs text-muted-foreground">
+          <p>حساب المدير: <strong>admin</strong> / <strong>admin123</strong> (للمدير فقط)</p>
+        </div>
       </div>
     </div>
   );
