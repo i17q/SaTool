@@ -30,10 +30,10 @@ function Register() {
       return;
     }
 
-    // منع الأسماء المحجوزة
+    // منع الأسماء المحجوزة (بدون ظهورها للمستخدم)
     const reserved = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
     if (reserved.includes(username.toLowerCase())) {
-      setError("هذا الاسم غير متاح للتسجيل");
+      setError("اسم المستخدم غير متاح");
       return;
     }
 
@@ -83,10 +83,9 @@ function Register() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="saeed"
+                placeholder="أدخل اسم المستخدم"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
               />
-              <p className="mt-1 text-xs text-muted-foreground">لا يمكن استخدام: admin, administrator, root</p>
             </div>
 
             <div>
@@ -96,7 +95,7 @@ function Register() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="أدخل كلمة المرور"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -108,7 +107,7 @@ function Register() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="أعد إدخال كلمة المرور"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-white outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -122,10 +121,6 @@ function Register() {
             {loading ? "جاري التسجيل..." : "تسجيل"}
           </button>
         </form>
-
-        <div className="mt-4 text-center text-xs text-muted-foreground">
-          <p>حساب المدير: <strong>admin</strong> / <strong>admin123</strong> (للمدير فقط)</p>
-        </div>
       </div>
     </div>
   );
