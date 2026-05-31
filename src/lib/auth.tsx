@@ -16,12 +16,22 @@ interface AuthContextType {
   isAuthenticated: boolean;
 }
 
-// المستخدمون الافتراضيون - admin واحد فقط لا يمكن تسجيله
+// دالة تشفير بسيطة (Base64 + عكس النص)
+const encrypt = (text: string): string => {
+  return btoa(text.split('').reverse().join(''));
+};
+
+// دالة فك التشفير
+const decrypt = (encrypted: string): string => {
+  return atob(encrypted).split('').reverse().join('');
+};
+
+// المستخدمون الافتراضيون - مع تشفير كلمة المرور
 const DEFAULT_USERS = [
-  { id: 1, username: 'admin', password: 'admin123', role: 'admin', points: 999999, displayName: 'Administrator' }
+  { id: 1, username: 'admin', password: encrypt('Saeed@Alkaabi'), role: 'admin', points: 999999, displayName: 'Administrator' }
 ];
 
-// الأسماء المحجوزة (لا يمكن التسجيل بها)
+// الأسماء المحجوزة
 const RESERVED_USERNAMES = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
 
 // تهيئة localStorage
@@ -35,7 +45,11 @@ const initUsers = () => {
 const login = async (username: string, password: string): Promise<boolean> => {
   initUsers();
   const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-  const user = users.find((u: any) => u.username === username && u.password === password);
+  
+  const user = users.find((u: any) => {
+    const decryptedPassword = decrypt(u.password);
+    return u.username === username && decryptedPassword === password;
+  });
   
   if (user) {
     const { password, ...safeUser } = user;
@@ -45,31 +59,29 @@ const login = async (username: string, password: string): Promise<boolean> => {
   return false;
 };
 
-// إنشاء حساب جديد - يمنع إنشاء حساب admin أو أسماء محجوزة
+// إنشاء حساب جديد
 const register = async (username: string, password: string, displayName?: string): Promise<boolean> => {
   initUsers();
   
-  // التحقق من الأسماء المحجوزة
   const lowerUsername = username.toLowerCase();
   if (RESERVED_USERNAMES.includes(lowerUsername)) {
-    console.log('Cannot register with reserved username:', username);
     return false;
   }
   
   const users = JSON.parse(localStorage.getItem('app_users') || '[]');
   
-  // التحقق إذا المستخدم موجود
   if (users.find((u: any) => u.username.toLowerCase() === lowerUsername)) {
-    console.log('Username already exists:', username);
     return false;
   }
   
-  // إنشاء مستخدم جديد - دائماً role = 'user'
+  // تشفير كلمة المرور قبل التخزين
+  const encryptedPassword = encrypt(password);
+  
   const newUser = {
     id: Date.now(),
     username,
-    password,
-    role: 'user',  //强制执行 user role، لا يمكن أن يصبح admin
+    password: encryptedPassword,
+    role: 'user',
     points: 100,
     displayName: displayName || username
   };
@@ -77,20 +89,16 @@ const register = async (username: string, password: string, displayName?: string
   users.push(newUser);
   localStorage.setItem('app_users', JSON.stringify(users));
   
-  // تسجيل الدخول تلقائياً
   const { password: _, ...safeUser } = newUser;
   localStorage.setItem('app_user', JSON.stringify(safeUser));
   
-  console.log('New user registered:', username, 'as role: user');
   return true;
 };
 
-// تسجيل الخروج
 const logout = (): void => {
   localStorage.removeItem('app_user');
 };
 
-// الحصول على المستخدم الحالي
 const getUser = (): User | null => {
   const userStr = localStorage.getItem('app_user');
   if (userStr) {
@@ -103,7 +111,6 @@ const getUser = (): User | null => {
   return null;
 };
 
-// التحقق من المصادقة
 const isAuthenticated = (): boolean => {
   return getUser() !== null;
 };
