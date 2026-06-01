@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { useToast } from "@/lib/toast";
 import { useLocation, Link } from "wouter";
 import { Coins, Send, History, ArrowRight, Search, Users, RefreshCw } from "lucide-react";
 
@@ -25,6 +26,7 @@ interface User {
 
 export default function AdminPoints() {
   const { user, isLoading } = useAuth();
+  const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [users, setUsers] = useState<User[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -33,7 +35,6 @@ export default function AdminPoints() {
   const [note, setNote] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -60,52 +61,30 @@ export default function AdminPoints() {
     setTransactions(storedTransactions);
   };
 
-  const showMessage = (text: string, type: "success" | "error") => {
-    setMessage({ text, type });
-    setTimeout(() => setMessage(null), 3000);
-  };
-
   const handleSearch = () => {
-    if (!searchTerm.trim()) {
-      setSelectedUser(null);
-      return;
-    }
-    
-    const found = users.find(u => 
-      u.id.toString() === searchTerm || 
+    if (!searchTerm.trim()) { setSelectedUser(null); return; }
+    const found = users.find(u =>
+      u.id.toString() === searchTerm ||
       u.username.toLowerCase() === searchTerm.toLowerCase() ||
       u.displayName?.toLowerCase().includes(searchTerm.toLowerCase())
     );
-    
     if (found) {
       setSelectedUser(found);
       setToUserId(found.id.toString());
-      showMessage(`✅ تم العثور على المستخدم: ${found.displayName || found.username}`, "success");
+      toast.success(`تم العثور على: ${found.displayName || found.username}`);
     } else {
       setSelectedUser(null);
-      showMessage(`❌ لم يتم العثور على مستخدم بـ: ${searchTerm}`, "error");
+      toast.error(`لم يُعثر على مستخدم: ${searchTerm}`);
     }
   };
 
   const handleTransfer = () => {
-    if (!toUserId && !selectedUser) {
-      showMessage("❌ يرجى إدخال معرف المستخدم أو البحث عنه أولاً", "error");
-      return;
-    }
-    
+    if (!toUserId && !selectedUser) { toast.error("يرجى إدخال معرف المستخدم أو البحث عنه أولاً"); return; }
     const targetId = toUserId ? parseInt(toUserId) : selectedUser?.id;
     const targetUser = users.find(u => u.id === targetId);
-    
-    if (!targetUser) {
-      showMessage("❌ المستخدم غير موجود", "error");
-      return;
-    }
-    
+    if (!targetUser) { toast.error("المستخدم غير موجود"); return; }
     const amountNum = parseInt(amount);
-    if (isNaN(amountNum) || amountNum <= 0) {
-      showMessage("❌ المبلغ يجب أن يكون أكبر من 0", "error");
-      return;
-    }
+    if (isNaN(amountNum) || amountNum <= 0) { toast.error("المبلغ يجب أن يكون أكبر من 0"); return; }
     
     setLoading(true);
     
@@ -145,20 +124,13 @@ export default function AdminPoints() {
     setTransactions(updatedTransactions);
     localStorage.setItem("satool_transactions", JSON.stringify(updatedTransactions));
     
-    showMessage(`✅ تم تحويل ${amountNum} نقطة للمستخدم ${targetUser.displayName || targetUser.username}`, "success");
-    
-    // reset form
-    setToUserId("");
-    setAmount("");
-    setNote("");
-    setSearchTerm("");
-    setSelectedUser(null);
-    setLoading(false);
+    toast.success(`تم تحويل ${amountNum} نقطة لـ ${targetUser.displayName || targetUser.username}`);
+    setToUserId(""); setAmount(""); setNote(""); setSearchTerm(""); setSelectedUser(null); setLoading(false);
   };
 
   const refreshData = () => {
     loadData();
-    showMessage("✅ تم تحديث البيانات", "success");
+    toast.info("تم تحديث البيانات");
   };
 
   if (isLoading || !user || user.role !== "admin") return null;
@@ -176,14 +148,6 @@ export default function AdminPoints() {
           <RefreshCw className="w-4 h-4" /> تحديث
         </button>
       </div>
-
-      {message && (
-        <div className={`fixed top-24 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl shadow-lg ${
-          message.type === "success" ? "bg-green-500/90 text-white" : "bg-red-500/90 text-white"
-        }`}>
-          {message.text}
-        </div>
-      )}
 
       {/* البحث عن مستخدم */}
       <div className="bg-card border border-border rounded-2xl p-6 mb-6">
