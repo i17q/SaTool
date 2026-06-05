@@ -12,26 +12,18 @@ interface AuthContextType {
   login: (username: string, password: string) => Promise<boolean>;
   register: (username: string, password: string, displayName?: string) => Promise<boolean>;
   logout: () => void;
+  addPoints: (amount: number) => Promise<boolean>;
+  removePoints: (amount: number) => Promise<boolean>;
   user: User | null;
   isAuthenticated: boolean;
 }
 
-// دالة تشفير بسيطة (Base64 + عكس النص)
-const encrypt = (text: string): string => {
-  return btoa(text.split('').reverse().join(''));
-};
-
-// دالة فك التشفير
-const decrypt = (encrypted: string): string => {
-  return atob(encrypted).split('').reverse().join('');
-};
-
-// المستخدمون الافتراضيون - مع تشفير كلمة المرور
+// المستخدمون الافتراضيون - admin واحد فقط لا يمكن تسجيله
 const DEFAULT_USERS = [
-  { id: 1, username: 'admin', password: encrypt('Saeed@Alkaabi'), role: 'admin', points: 999999, displayName: 'Administrator' }
+  { id: 1, username: 'admin', password: 'admin123', role: 'admin', points: 999999, displayName: 'Administrator' }
 ];
 
-// الأسماء المحجوزة
+// الأسماء المحجوزة (لا يمكن التسجيل بها)
 const RESERVED_USERNAMES = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
 
 // تهيئة localStorage
@@ -45,13 +37,14 @@ const initUsers = () => {
 const login = async (username: string, password: string): Promise<boolean> => {
   initUsers();
   const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-  
-  const user = users.find((u: any) => {
-    const decryptedPassword = decrypt(u.password);
-    return u.username === username && decryptedPassword === password;
-  });
+  const user = users.find((u: any) => u.username === username && u.password === password);
   
   if (user) {
+    // تحميل النقاط من localStorage المنفصل
+    const savedPoints = localStorage.getItem(`user_points_${user.id}`);
+    if (savedPoints) {
+      user.points = parseInt(savedPoints);
+    }
     const { password, ...safeUser } = user;
     localStorage.setItem('app_user', JSON.stringify(safeUser));
     return true;
@@ -74,20 +67,19 @@ const register = async (username: string, password: string, displayName?: string
     return false;
   }
   
-  // تشفير كلمة المرور قبل التخزين
-  const encryptedPassword = encrypt(password);
-  
   const newUser = {
     id: Date.now(),
     username,
-    password: encryptedPassword,
+    password,
     role: 'user',
     points: 100,
-    displayName: displayName || username
+    displayName: displayName || username,
+    createdAt: new Date().toISOString()
   };
   
   users.push(newUser);
   localStorage.setItem('app_users', JSON.stringify(users));
+  localStorage.setItem(`user_points_${newUser.id}`, '100');
   
   const { password: _, ...safeUser } = newUser;
   localStorage.setItem('app_user', JSON.stringify(safeUser));
@@ -95,15 +87,22 @@ const register = async (username: string, password: string, displayName?: string
   return true;
 };
 
+// تسجيل الخروج
 const logout = (): void => {
   localStorage.removeItem('app_user');
 };
 
+// الحصول على المستخدم الحالي
 const getUser = (): User | null => {
   const userStr = localStorage.getItem('app_user');
   if (userStr) {
     try {
-      return JSON.parse(userStr);
+      const user = JSON.parse(userStr);
+      const savedPoints = localStorage.getItem(`user_points_${user.id}`);
+      if (savedPoints) {
+        user.points = parseInt(savedPoints);
+      }
+      return user;
     } catch {
       return null;
     }
@@ -111,6 +110,55 @@ const getUser = (): User | null => {
   return null;
 };
 
+// إضافة نقاط
+const addPoints = async (amount: number): Promise<boolean> => {
+  const currentUser = getUser();
+  if (!currentUser) return false;
+  
+  const currentPoints = parseInt(localStorage.getItem(`user_points_${currentUser.id}`) || "0");
+  const newPoints = currentPoints + amount;
+  
+  localStorage.setItem(`user_points_${currentUser.id}`, newPoints.toString());
+  
+  // تحديث في localStorage العام
+  const allUsers = JSON.parse(localStorage.getItem('app_users') || '[]');
+  const userIndex = allUsers.findIndex((u: any) => u.id === currentUser.id);
+  if (userIndex !== -1) {
+    allUsers[userIndex].points = newPoints;
+    localStorage.setItem('app_users', JSON.stringify(allUsers));
+  }
+  
+  // تحديث user الحالي
+  const updatedUser = { ...currentUser, points: newPoints };
+  localStorage.setItem('app_user', JSON.stringify(updatedUser));
+  
+  return true;
+};
+
+// حذف نقاط
+const removePoints = async (amount: number): Promise<boolean> => {
+  const currentUser = getUser();
+  if (!currentUser) return false;
+  
+  const currentPoints = parseInt(localStorage.getItem(`user_points_${currentUser.id}`) || "0");
+  const newPoints = Math.max(0, currentPoints - amount);
+  
+  localStorage.setItem(`user_points_${currentUser.id}`, newPoints.toString());
+  
+  const allUsers = JSON.parse(localStorage.getItem('app_users') || '[]');
+  const userIndex = allUsers.findIndex((u: any) => u.id === currentUser.id);
+  if (userIndex !== -1) {
+    allUsers[userIndex].points = newPoints;
+    localStorage.setItem('app_users', JSON.stringify(allUsers));
+  }
+  
+  const updatedUser = { ...currentUser, points: newPoints };
+  localStorage.setItem('app_user', JSON.stringify(updatedUser));
+  
+  return true;
+};
+
+// التحقق من المصادقة
 const isAuthenticated = (): boolean => {
   return getUser() !== null;
 };
@@ -129,12 +177,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
+  useEffect(() => {
+    // تحديث النقاط كل ثانية
+    const interval = setInterval(() => {
+      if (user) {
+        const updatedUser = getUser();
+        if (updatedUser && updatedUser.points !== user.points) {
+          setUser(updatedUser);
+        }
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [user]);
+
   return (
     <AuthContext.Provider
       value={{
         login,
         register,
         logout,
+        addPoints,
+        removePoints,
         user,
         isAuthenticated: isAuthenticated()
       }}

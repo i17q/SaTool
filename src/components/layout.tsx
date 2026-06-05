@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { Shield, LogOut, User as UserIcon, Coins } from "lucide-react";
+import Notifications from "@/components/Notifications";
+import { Shield, LogOut, User as UserIcon, Trophy } from "lucide-react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -22,16 +23,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <nav className="hidden md:flex gap-6 font-medium">
             <Link href="/tools" className="text-muted-foreground hover:text-white transition-colors">🔧 الأدوات</Link>
+            <Link href="/courses" className="text-muted-foreground hover:text-white transition-colors">📚 دورات</Link>
             <Link href="/chat" className="text-muted-foreground hover:text-white transition-colors">💬 الشات</Link>
             <Link href="/tasks" className="text-muted-foreground hover:text-white transition-colors">⭐ المهام</Link>
-            <Link href="/roulette" className="text-muted-foreground hover:text-white transition-colors">🎰 روليت</Link>
-            <Link href="/contests" className="text-muted-foreground hover:text-white transition-colors">🏆 مسابقات</Link>
+            <Link href="/games" className="text-muted-foreground hover:text-white transition-colors">🎲 ألعاب</Link>
             <Link href="/community-tools" className="text-muted-foreground hover:text-white transition-colors">🌍 أدوات المجتمع</Link>
             <Link href="/file-creator" className="text-muted-foreground hover:text-white transition-colors">📄 منشئ الملفات</Link>
             <Link href="/code-editor" className="text-muted-foreground hover:text-white transition-colors">✏️ محرر الأكواد</Link>
             <Link href="/plans" className="text-muted-foreground hover:text-white transition-colors">📋 الخطط</Link>
             <Link href="/recharge" className="text-muted-foreground hover:text-white transition-colors">💰 شحن نقاط</Link>
             <Link href="/support" className="text-muted-foreground hover:text-white transition-colors">🆘 الدعم</Link>
+            <Link href="/points" className="text-muted-foreground hover:text-white transition-colors flex items-center gap-1">
+              <Trophy className="w-4 h-4" /> نقاطي
+            </Link>
             {user && (
               <Link href="/profile" className="text-muted-foreground hover:text-white transition-colors flex items-center gap-1">
                 <UserIcon className="w-4 h-4" /> حسابي
@@ -47,14 +51,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex gap-3 items-center">
             {user ? (
               <>
-                <Link href="/tasks" className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 text-amber-400 px-3 py-1.5 rounded-lg text-sm hover:bg-amber-500/20 transition-colors">
-                  <Coins className="w-4 h-4" />
+                <Link href="/points" className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 text-amber-400 px-3 py-1.5 rounded-lg text-sm hover:bg-amber-500/20 transition-colors">
                   <span className="font-bold">{user.points}</span>
                 </Link>
+                
+                {/* أيقونة المستخدم (بدون اسم) */}
                 <div className="flex items-center gap-2 text-sm">
                   <UserIcon className="w-4 h-4 text-muted-foreground" />
-                  <span className="font-medium text-white">{user.displayName}</span>
                 </div>
+                
+                <Notifications />
                 <button
                   onClick={handleLogout}
                   className="px-3 py-1.5 bg-secondary text-secondary-foreground rounded text-sm hover:bg-secondary/80 flex items-center gap-1 transition-colors"

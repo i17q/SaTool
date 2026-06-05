@@ -1,70 +1,85 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const rateLimit = require('express-rate-limit');
-const { MongoClient } = require('mongodb');
-const http = require('http');
-const { Server } = require('socket.io');
-const path = require('path');
+const bcrypt = require('bcryptjs');
+const { MongoClient, ServerApiVersion } = require('mongodb');
 
 const app = express();
 const PORT = process.env.PORT || 3002;
 
-// ========== البيئة ==========
-const uri = process.env.MONGODB_URI;
-const JWT_SECRET = process.env.JWT_SECRET || 'satool_super_secret_key_2025';
-
-// ========== Middleware ==========
 app.use(cors({ origin: '*' }));
 app.use(express.json());
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }));
 
-// خدمة الملفات الثابتة من مجلد dist (بناء frontend)
-app.use(express.static(path.join(__dirname, 'dist')));
+// ✅ رابط MongoDB الخاص بك (ضع كلمة المرور الصحيحة)
+const uri = "mongodb+srv://satool_admin:<db_password>@satools.a0enlnp.mongodb.net/?appName=SaTools";
 
-const server = http.createServer(app);
-const io = new Server(server, {
-    cors: { origin: '*' }
-});
+// استبدل <db_password> بكلمة المرور الحقيقية
+// مثال: const uri = "mongodb+srv://satool_admin:123456@satools.a0enlnp.mongodb.net/?appName=SaTools";
+
+const JWT_SECRET = process.env.JWT_SECRET || 'satool_secret_key_2025';
 
 let db;
 let client;
 
-// ========== Database Connection ==========
 async function connectDB() {
     try {
-        if (!uri) {
-            console.log('⚠️ No MongoDB URI provided, using in-memory mode');
-            return;
-        }
+        client = new MongoClient(uri, {
+            serverApi: {
+                version: ServerApiVersion.v1,
+                strict: true,
+                deprecationErrors: true,
+            }
+        });
         
-        client = new MongoClient(uri);
         await client.connect();
         db = client.db('satool_db');
         console.log('✅ Connected to MongoDB Atlas');
         
-        // إنشاء index بشكل آمن
-        try {
-            await db.collection('users').createIndex({ username: 1 }, { unique: true });
-            console.log('📁 Created index on users.username');
-        } catch (err) {
-            console.log('ℹ️ Index already exists or duplicate data');
+        // التأكد من وجود المجموعات
+        const tools = db.collection('tools');
+        const toolsCount = await tools.countDocuments();
+        
+        if (toolsCount === 0) {
+            // إضافة أدوات افتراضية
+            await tools.insertMany([
+                { id: 1, name: "بحث IP", description: "اعرف معلومات أي عنوان IP", icon: "Globe", categoryName: "شبكات", code: `import requests\n\ndef get_ip_info(ip):\n    try:\n        response = requests.get(f'http://ip-api.com/json/{ip}')\n        return response.json()\n    except:\n        return {"error": "حدث خطأ"}`, pointsCost: 0, createdAt: new Date() },
+                { id: 2, name: "فحص DNS", description: "استعلم عن سجلات DNS", icon: "Activity", categoryName: "شبكات", code: `import dns.resolver\n\ndef dns_lookup(domain):\n    answers = dns.resolver.resolve(domain, 'A')\n    return [str(r) for r in answers]`, pointsCost: 0, createdAt: new Date() },
+                { id: 3, name: "اختبار Ping", description: "اختبر سرعة الاستجابة", icon: "Zap", categoryName: "شبكات", code: `import subprocess\n\ndef ping(host):\n    result = subprocess.run(['ping', '-c', '4', host], capture_output=True)\n    return result.stdout.decode()`, pointsCost: 0, createdAt: new Date() }
+            ]);
+            console.log('✅ Added default tools');
         }
+        
+        // التأكد من وجود مستخدم admin
+        const users = db.collection('users');
+        const adminExists = await users.findOne({ username: 'admin' });
+        if (!adminExists) {
+            const hashedPassword = await bcrypt.hash('admin123', 10);
+            await users.insertOne({
+                id: 1,
+                username: 'admin',
+                password: hashedPassword,
+                role: 'admin',
+                points: 999999,
+                displayName: 'Administrator',
+                createdAt: new Date()
+            });
+            console.log('✅ Added admin user');
+        }
+        
     } catch (err) {
         console.error('❌ MongoDB connection error:', err.message);
-        console.log('⚠️ Continuing with in-memory mode');
-        db = null;
+        process.exit(1);
     }
 }
 
-// ========== Middleware ==========
-function auth(req, res, next) {
+// Middleware للتحقق من المدير
+function authAdmin(req, res, next) {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ error: 'Unauthorized' });
     try {
-        const token = req.headers.authorization?.split(' ')[1];
-        if (!token) return res.status(401).json({ error: 'Unauthorized' });
         const decoded = jwt.verify(token, JWT_SECRET);
+        if (decoded.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
         req.user = decoded;
         next();
     } catch {
@@ -72,150 +87,61 @@ function auth(req, res, next) {
     }
 }
 
-function adminOnly(req, res, next) {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
-    next();
-}
+// ========== APIs ==========
 
-// ========== بيانات وهمية (في حال عدم وجود قاعدة بيانات) ==========
-let inMemoryUsers = [
-    {
-        id: 1,
-        username: 'admin',
-        password: '$2a$10$N9qo8uLOickgx2ZMRZoMy.Mqr4K9jQpYlZqWqZqWqZqWqZqWqZqW', // admin123
-        displayName: 'Administrator',
-        points: 999999,
-        role: 'admin',
-        createdAt: new Date().toISOString()
-    }
-];
-
-const inMemoryTools = [
-    { id: 1, name: 'Port Scanner', slug: 'port-scanner', description: 'Scan open ports', category: 'network' },
-    { id: 2, name: 'Hash Generator', slug: 'hash-generator', description: 'Generate MD5/SHA hashes', category: 'encryption' }
-];
-
-// ========== Socket.IO ==========
-io.on('connection', (socket) => {
-    console.log('✅ User connected via Socket.IO');
-    socket.on('disconnect', () => {
-        console.log('❌ User disconnected');
-    });
-});
-
-// ========== Test API ==========
-app.get('/api/test', (req, res) => {
-    res.json({ message: 'Server is working!', mongodb: !!db, timestamp: new Date().toISOString() });
-});
-
-// ========== Auth APIs ==========
-app.post('/api/register', async (req, res) => {
+// جلب جميع الأدوات (للكل)
+app.get('/api/tools', async (req, res) => {
     try {
-        console.log('📝 Register attempt:', req.body.username);
-        const { username, password, displayName } = req.body;
-        
-        if (!username || !password) {
-            return res.status(400).json({ error: 'Missing fields' });
-        }
-        
-        // التحقق من وجود المستخدم
-        let existingUser = null;
-        
-        if (db) {
-            const users = db.collection('users');
-            existingUser = await users.findOne({ username });
-        } else {
-            existingUser = inMemoryUsers.find(u => u.username === username);
-        }
-        
-        if (existingUser) {
-            return res.status(400).json({ error: 'Username exists' });
-        }
-        
-        const hashedPassword = await bcrypt.hash(password, 10);
-        
-        const newUser = {
-            id: Date.now(),
-            username,
-            password: hashedPassword,
-            displayName: displayName || username,
-            points: 100,
-            role: 'user',
-            createdAt: new Date().toISOString()
-        };
-        
-        if (db) {
-            await db.collection('users').insertOne(newUser);
-        } else {
-            inMemoryUsers.push(newUser);
-        }
-        
-        const token = jwt.sign(
-            { userId: newUser.id, username: newUser.username, role: newUser.role },
-            JWT_SECRET,
-            { expiresIn: '30d' }
-        );
-        
-        const { password: _, ...safeUser } = newUser;
-        res.json({ success: true, user: safeUser, token });
-        
+        const tools = db.collection('tools');
+        const allTools = await tools.find({}).toArray();
+        res.json(allTools);
     } catch (err) {
-        console.error('❌ Register error:', err);
         res.status(500).json({ error: err.message });
     }
 });
 
+// إضافة أداة جديدة (للمدير فقط)
+app.post('/api/tools', authAdmin, async (req, res) => {
+    try {
+        const tools = db.collection('tools');
+        const newTool = {
+            ...req.body,
+            id: Date.now(),
+            createdAt: new Date()
+        };
+        await tools.insertOne(newTool);
+        res.json({ success: true, tool: newTool });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// حذف أداة (للمدير فقط)
+app.delete('/api/tools/:id', authAdmin, async (req, res) => {
+    try {
+        const tools = db.collection('tools');
+        const id = parseInt(req.params.id);
+        await tools.deleteOne({ id });
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// تسجيل الدخول
 app.post('/api/login', async (req, res) => {
     try {
-        console.log('🔐 Login attempt:', req.body.username);
         const { username, password } = req.body;
+        const users = db.collection('users');
         
-        if (!username || !password) {
-            return res.status(400).json({ error: 'Username and password required' });
-        }
-        
-        // حساب admin ثابت دائماً (حتى لو فشلت قاعدة البيانات)
-        if (username === 'admin' && password === 'admin123') {
-            console.log('✅ Admin login successful (hardcoded)');
-            const token = jwt.sign(
-                { userId: 1, username: 'admin', role: 'admin' },
-                JWT_SECRET,
-                { expiresIn: '30d' }
-            );
-            
-            return res.json({
-                success: true,
-                token: token,
-                user: {
-                    id: 1,
-                    username: 'admin',
-                    displayName: 'Administrator',
-                    role: 'admin',
-                    points: 999999,
-                    email: 'admin@satool.com'
-                }
-            });
-        }
-        
-        // البحث في قاعدة البيانات أو الذاكرة
-        let user = null;
-        
-        if (db) {
-            const users = db.collection('users');
-            user = await users.findOne({ username });
-        } else {
-            user = inMemoryUsers.find(u => u.username === username);
-        }
-        
+        const user = await users.findOne({ username });
         if (!user) {
-            console.log('❌ User not found:', username);
-            return res.status(401).json({ error: 'Invalid credentials' });
+            return res.status(401).json({ success: false, error: 'Invalid credentials' });
         }
         
         const validPassword = await bcrypt.compare(password, user.password);
         if (!validPassword) {
-            console.log('❌ Invalid password for:', username);
-            return res.status(401).json({ error: 'Invalid credentials' });
+            return res.status(401).json({ success: false, error: 'Invalid credentials' });
         }
         
         const token = jwt.sign(
@@ -225,295 +151,118 @@ app.post('/api/login', async (req, res) => {
         );
         
         const { password: _, ...safeUser } = user;
-        console.log('✅ Login successful:', username);
-        res.json({ success: true, user: safeUser, token });
+        res.json({ success: true, token, user: safeUser });
         
     } catch (err) {
-        console.error('❌ Login error:', err);
         res.status(500).json({ error: err.message });
     }
 });
 
-app.get('/api/me', auth, async (req, res) => {
+// تسجيل مستخدم جديد
+app.post('/api/register', async (req, res) => {
     try {
-        let user = null;
+        const { username, password, displayName } = req.body;
+        const users = db.collection('users');
         
-        if (db) {
-            const users = db.collection('users');
-            user = await users.findOne({ id: req.user.userId });
-        } else {
-            user = inMemoryUsers.find(u => u.id === req.user.userId);
+        const existing = await users.findOne({ username });
+        if (existing) {
+            return res.status(400).json({ success: false, error: 'Username exists' });
         }
         
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const newUser = {
+            id: Date.now(),
+            username,
+            password: hashedPassword,
+            role: 'user',
+            points: 100,
+            displayName: displayName || username,
+            createdAt: new Date()
+        };
+        
+        await users.insertOne(newUser);
+        
+        const token = jwt.sign(
+            { userId: newUser.id, username: newUser.username, role: newUser.role },
+            JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+        
+        const { password: _, ...safeUser } = newUser;
+        res.json({ success: true, token, user: safeUser });
+        
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// الحصول على بيانات المستخدم
+app.get('/api/me', async (req, res) => {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ error: 'Unauthorized' });
+    
+    try {
+        const decoded = jwt.verify(token, JWT_SECRET);
+        const users = db.collection('users');
+        const user = await users.findOne({ id: decoded.userId });
         if (!user) return res.status(404).json({ error: 'User not found' });
         
         const { password, ...safeUser } = user;
         res.json(safeUser);
-        
-    } catch (err) {
-        console.error('❌ /api/me error:', err);
-        res.status(500).json({ error: err.message });
+    } catch {
+        res.status(401).json({ error: 'Invalid token' });
     }
 });
 
-// ========== Points APIs ==========
-app.post('/api/add-points', auth, async (req, res) => {
+// إضافة نقاط
+app.post('/api/add-points', async (req, res) => {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ error: 'Unauthorized' });
+    
     try {
+        const decoded = jwt.verify(token, JWT_SECRET);
         const { amount } = req.body;
+        const users = db.collection('users');
         
-        if (db) {
-            const users = db.collection('users');
-            const user = await users.findOne({ id: req.user.userId });
-            if (!user) return res.status(404).json({ error: 'User not found' });
-            const newPoints = (user.points || 0) + amount;
-            await users.updateOne({ id: req.user.userId }, { $set: { points: newPoints } });
-            res.json({ success: true, points: newPoints });
-        } else {
-            const user = inMemoryUsers.find(u => u.id === req.user.userId);
-            if (!user) return res.status(404).json({ error: 'User not found' });
-            user.points = (user.points || 0) + amount;
-            res.json({ success: true, points: user.points });
-        }
+        await users.updateOne(
+            { id: decoded.userId },
+            { $inc: { points: amount } }
+        );
         
-    } catch (err) {
-        console.error('❌ /api/add-points error:', err);
-        res.status(500).json({ error: err.message });
+        const updated = await users.findOne({ id: decoded.userId });
+        res.json({ success: true, points: updated?.points });
+    } catch {
+        res.status(401).json({ error: 'Invalid token' });
     }
 });
 
-app.post('/api/remove-points', auth, async (req, res) => {
+// حذف نقاط
+app.post('/api/remove-points', async (req, res) => {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ error: 'Unauthorized' });
+    
     try {
+        const decoded = jwt.verify(token, JWT_SECRET);
         const { amount } = req.body;
+        const users = db.collection('users');
         
-        if (db) {
-            const users = db.collection('users');
-            const user = await users.findOne({ id: req.user.userId });
-            if (!user) return res.status(404).json({ error: 'User not found' });
-            if ((user.points || 0) < amount) return res.status(400).json({ error: 'Insufficient points' });
-            const newPoints = (user.points || 0) - amount;
-            await users.updateOne({ id: req.user.userId }, { $set: { points: newPoints } });
-            res.json({ success: true, points: newPoints });
-        } else {
-            const user = inMemoryUsers.find(u => u.id === req.user.userId);
-            if (!user) return res.status(404).json({ error: 'User not found' });
-            if ((user.points || 0) < amount) return res.status(400).json({ error: 'Insufficient points' });
-            user.points = (user.points || 0) - amount;
-            res.json({ success: true, points: user.points });
-        }
+        await users.updateOne(
+            { id: decoded.userId },
+            { $inc: { points: -amount } }
+        );
         
-    } catch (err) {
-        console.error('❌ /api/remove-points error:', err);
-        res.status(500).json({ error: err.message });
+        const updated = await users.findOne({ id: decoded.userId });
+        res.json({ success: true, points: updated?.points });
+    } catch {
+        res.status(401).json({ error: 'Invalid token' });
     }
 });
 
-// ========== Users APIs (Admin only) ==========
-app.get('/api/users', auth, adminOnly, async (req, res) => {
-    try {
-        let users;
-        
-        if (db) {
-            users = await db.collection('users').find({}).toArray();
-        } else {
-            users = inMemoryUsers;
-        }
-        
-        const safeUsers = users.map(({ password, ...rest }) => rest);
-        res.json(safeUsers);
-        
-    } catch (err) {
-        console.error('❌ /api/users error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// ========== Tools APIs ==========
-app.get('/api/tools', async (req, res) => {
-    try {
-        let tools;
-        
-        if (db) {
-            tools = await db.collection('tools').find({}).toArray();
-        } else {
-            tools = inMemoryTools;
-        }
-        
-        res.json(tools);
-        
-    } catch (err) {
-        console.error('❌ /api/tools error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.post('/api/tools', auth, adminOnly, async (req, res) => {
-    try {
-        const newTool = { ...req.body, id: Date.now(), createdAt: new Date().toISOString() };
-        
-        if (db) {
-            await db.collection('tools').insertOne(newTool);
-        } else {
-            inMemoryTools.push(newTool);
-        }
-        
-        res.json({ success: true, tool: newTool });
-        
-    } catch (err) {
-        console.error('❌ POST /api/tools error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.delete('/api/tools/:id', auth, adminOnly, async (req, res) => {
-    try {
-        const id = parseInt(req.params.id);
-        
-        if (db) {
-            await db.collection('tools').deleteOne({ id });
-        } else {
-            const index = inMemoryTools.findIndex(t => t.id === id);
-            if (index !== -1) inMemoryTools.splice(index, 1);
-        }
-        
-        res.json({ success: true });
-        
-    } catch (err) {
-        console.error('❌ DELETE /api/tools error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// ========== Chat APIs ==========
-app.get('/api/chat-messages', async (req, res) => {
-    try {
-        let messages = [];
-        
-        if (db) {
-            messages = await db.collection('messages').find({}).sort({ createdAt: -1 }).limit(100).toArray();
-            messages = messages.reverse();
-        }
-        
-        res.json(messages);
-        
-    } catch (err) {
-        console.error('❌ /api/chat-messages error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.post('/api/chat-messages', auth, async (req, res) => {
-    try {
-        console.log('📩 Incoming message:', req.body);
-        
-        const newMessage = {
-            ...req.body,
-            id: Date.now(),
-            createdAt: new Date().toISOString()
-        };
-        
-        if (db) {
-            await db.collection('messages').insertOne(newMessage);
-        }
-        
-        io.emit('newMessage', newMessage);
-        res.json({ success: true, message: newMessage });
-        
-    } catch (err) {
-        console.error('❌ POST /api/chat-messages error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// ========== Recharge Codes APIs ==========
-app.get('/api/recharge-codes', auth, adminOnly, async (req, res) => {
-    try {
-        let codes = [];
-        
-        if (db) {
-            codes = await db.collection('recharge_codes').find({}).toArray();
-        }
-        
-        res.json(codes);
-        
-    } catch (err) {
-        console.error('❌ /api/recharge-codes error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.post('/api/recharge-codes', auth, adminOnly, async (req, res) => {
-    try {
-        const newCodes = req.body.codes.map(c => ({
-            ...c,
-            id: Date.now() + Math.random(),
-            used: false,
-            createdAt: new Date().toISOString()
-        }));
-        
-        if (db) {
-            await db.collection('recharge_codes').insertMany(newCodes);
-        }
-        
-        res.json({ success: true, codes: newCodes });
-        
-    } catch (err) {
-        console.error('❌ POST /api/recharge-codes error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.post('/api/redeem-code', auth, async (req, res) => {
-    try {
-        const { code } = req.body;
-        
-        if (!db) {
-            return res.status(400).json({ error: 'Database not available' });
-        }
-        
-        const codes = db.collection('recharge_codes');
-        const foundCode = await codes.findOne({ code, used: false });
-        
-        if (!foundCode) return res.status(400).json({ error: 'Invalid code' });
-        if (foundCode.expiresAt && new Date(foundCode.expiresAt) < new Date()) {
-            return res.status(400).json({ error: 'Code expired' });
-        }
-        
-        await codes.updateOne({ code }, { $set: { used: true, usedBy: req.user.userId, usedAt: new Date().toISOString() } });
-        
-        if (foundCode.type === 'points') {
-            const users = db.collection('users');
-            const user = await users.findOne({ id: req.user.userId });
-            await users.updateOne({ id: req.user.userId }, { $set: { points: (user.points || 0) + foundCode.value } });
-            res.json({ success: true, message: `Added ${foundCode.value} points` });
-        } else {
-            res.json({ success: true, message: `Plan ${foundCode.planName} activated` });
-        }
-        
-    } catch (err) {
-        console.error('❌ /api/redeem-code error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// ========== إرجاع ملف index.html لأي مسار آخر (SPA) ==========
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'dist', 'index.html'));
-});
-
-// ========== Error Handlers ==========
-process.on('uncaughtException', (err) => {
-    console.error('🔥 UNCAUGHT EXCEPTION:', err);
-});
-
-process.on('unhandledRejection', (err) {
-    console.error('💥 UNHANDLED REJECTION:', err);
-});
-
-// ========== Start Server ==========
+// ========== تشغيل الخادم ==========
 connectDB().then(() => {
-    server.listen(PORT, '0.0.0.0', () => {
-        console.log(`🚀 Server running on http://localhost:${PORT}`);
-        console.log(`✅ Socket.IO ready`);
-        console.log(`📝 Login with: admin / admin123`);
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`🚀 Server running on port ${PORT}`);
+        console.log(`✅ MongoDB connected`);
+        console.log(`📝 Login: admin / admin123`);
     });
 });
