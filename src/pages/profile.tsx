@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { User, Calendar, Award, ShoppingBag, Plus, Edit2, Star, TrendingUp, Shield, Crown, Coins } from "lucide-react";
+import { exportAllData, importAllData } from "@/lib/sync";
 
 // جلب جميع الأدوات من التخزين
 const getAllToolsFromStorage = () => {
@@ -44,7 +45,6 @@ export default function ProfilePage() {
       let tools = JSON.parse(communityTools);
       tools = tools.filter((t: any) => t.sellerId === user.id);
       
-      // تطبيق حالة الخصوصية
       tools = tools.filter((t: any) => {
         const isPrivate = localStorage.getItem(`tool_private_${t.id}`) === "true";
         if (isPrivate && user?.role !== "admin") {
@@ -134,6 +134,40 @@ export default function ProfilePage() {
     return "مجاني";
   };
 
+  const handleExport = () => {
+    const data = exportAllData(user.id);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `satool_backup_${user.username}_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setMessage('✅ تم تصدير بياناتك بنجاح!');
+    setTimeout(() => setMessage(''), 2000);
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const data = JSON.parse(event.target?.result as string);
+          importAllData(user.id, data);
+          setMessage('✅ تم استيراد البيانات بنجاح! سيتم تحديث الصفحة...');
+          setTimeout(() => {
+            window.location.reload();
+          }, 2000);
+        } catch (err) {
+          setMessage('❌ خطأ في الملف! تأكد من أنه ملف نسخ احتياطي صالح');
+          setTimeout(() => setMessage(''), 3000);
+        }
+      };
+      reader.readAsText(file);
+    }
+  };
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {message && (
@@ -164,15 +198,26 @@ export default function ProfilePage() {
               <div className="flex items-center gap-1 text-sm text-muted-foreground"><User className="w-4 h-4" /><span>🆔 المعرف: {user.id}</span></div>
             </div>
           </div>
-          <div className="flex gap-2">
-            {!editing ? (
-              <button onClick={() => setEditing(true)} className="px-4 py-2 bg-secondary rounded-lg text-sm hover:bg-secondary/80 flex items-center gap-2"><Edit2 className="w-4 h-4" /> تعديل الملف</button>
-            ) : (
-              <>
-                <button onClick={updateProfile} className="px-4 py-2 bg-primary rounded-lg text-sm">حفظ</button>
-                <button onClick={() => setEditing(false)} className="px-4 py-2 bg-secondary rounded-lg text-sm">إلغاء</button>
-              </>
-            )}
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              {!editing ? (
+                <button onClick={() => setEditing(true)} className="px-4 py-2 bg-secondary rounded-lg text-sm hover:bg-secondary/80 flex items-center gap-2"><Edit2 className="w-4 h-4" /> تعديل الملف</button>
+              ) : (
+                <>
+                  <button onClick={updateProfile} className="px-4 py-2 bg-primary rounded-lg text-sm">حفظ</button>
+                  <button onClick={() => setEditing(false)} className="px-4 py-2 bg-secondary rounded-lg text-sm">إلغاء</button>
+                </>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button onClick={handleExport} className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-lg text-sm hover:bg-blue-500/30">
+                📥 تصدير النسخة الاحتياطية
+              </button>
+              <label className="px-3 py-1 bg-green-500/20 text-green-400 rounded-lg text-sm hover:bg-green-500/30 cursor-pointer">
+                📤 استيراد نسخة احتياطية
+                <input type="file" accept=".json" className="hidden" onChange={handleImport} />
+              </label>
+            </div>
           </div>
         </div>
       </div>
