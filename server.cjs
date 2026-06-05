@@ -9,8 +9,16 @@ const PORT = process.env.PORT || 3002;
 app.use(cors({ origin: '*' }));
 app.use(express.json());
 
-// خدمة الملفات الثابتة من مجلد dist
-app.use(express.static(path.join(__dirname, 'dist')));
+// ✅ خدمة الملفات الثابتة مع الـ MIME types الصحيحة
+app.use(express.static(path.join(__dirname, 'dist'), {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.css')) {
+      res.setHeader('Content-Type', 'text/css');
+    } else if (filePath.endsWith('.js')) {
+      res.setHeader('Content-Type', 'application/javascript');
+    }
+  }
+}));
 
 // API تسجيل الدخول
 app.post('/api/login', (req, res) => {
@@ -64,16 +72,7 @@ app.post('/api/register', (req, res) => {
   });
 });
 
-// API التحقق
-app.get('/api/verify', (req, res) => {
-  const token = req.headers.authorization?.split(' ')[1];
-  if (token) {
-    return res.json({ valid: true, user: { username: 'admin', role: 'admin' } });
-  }
-  res.status(401).json({ valid: false });
-});
-
-// إرجاع index.html لأي مسار آخر
+// إرجاع index.html لأي مسار آخر (لـ SPA)
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
