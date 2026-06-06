@@ -11,7 +11,6 @@ interface Message {
   content: string;
   timestamp: string;
   replyTo?: number;
-  file?: { name: string; url: string; type: string };
   reactions: { [emoji: string]: number[] };
   edited: boolean;
 }
@@ -23,8 +22,6 @@ const channels = [
   { id: "bot", name: "🤖 أوامر", description: "أوامر البوت", role: "all", icon: "🤖" }
 ];
 
-const API_URL = "";
-
 export default function ChatPage() {
   const { user, addPoints, removePoints } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -34,47 +31,46 @@ export default function ChatPage() {
   const [editMessage, setEditMessage] = useState<Message | null>(null);
   const [notification, setNotification] = useState<string>("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [onlineUsers, setOnlineUsers] = useState<{ id: number; name: string; status: string }[]>([]);
-  const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isPro = localStorage.getItem("pro_subscription") === "true" || user?.role === "admin";
-  const isAdmin = user?.role === "admin";
 
   useEffect(() => {
     loadMessages();
-    loadOnlineUsers();
-    const interval = setInterval(() => {
-      loadMessages();
-      loadOnlineUsers();
-    }, 3000);
+    const interval = setInterval(loadMessages, 3000);
     return () => clearInterval(interval);
-  }, [currentChannel, user]);
+  }, [currentChannel]);
 
-  const loadMessages = async () => {
-    try {
-      const response = await fetch(`${API_URL}/api/chat/messages/${currentChannel}`);
-      if (response.ok) {
-        const data = await response.json();
-        setMessages(data);
-      }
-    } catch (error) {
-      console.error("Failed to load messages:", error);
+  const loadMessages = () => {
+    const saved = localStorage.getItem(`chat_messages_${currentChannel}`);
+    if (saved) {
+      setMessages(JSON.parse(saved));
+    } else {
+      const demo: Message[] = [
+        {
+          id: 1,
+          channelId: "general",
+          userId: 1,
+          userName: "Admin",
+          userRole: "admin",
+          content: "مرحباً بكم في شات SaTool! 🎉",
+          timestamp: new Date().toISOString(),
+          reactions: {},
+          edited: false
+        }
+      ];
+      setMessages(demo);
+      localStorage.setItem(`chat_messages_${currentChannel}`, JSON.stringify(demo));
     }
   };
 
-  const loadOnlineUsers = () => {
-    const users = JSON.parse(localStorage.getItem("app_users") || "[]");
-    const online = users.slice(0, 5).map((u: any) => ({
-      id: u.id,
-      name: u.displayName || u.username,
-      status: Math.random() > 0.3 ? "online" : "offline"
-    }));
-    setOnlineUsers(online);
+  const saveMessages = (newMessages: Message[]) => {
+    localStorage.setItem(`chat_messages_${currentChannel}`, JSON.stringify(newMessages));
+    setMessages(newMessages);
   };
 
-  const sendMessage = async () => {
+  const sendMessage = () => {
     if (!user) {
       addNotification("⚠️ يجب تسجيل الدخول أولاً");
       return;
@@ -93,15 +89,13 @@ export default function ChatPage() {
           ? { ...m, content: input.trim(), edited: true, timestamp: new Date().toISOString() }
           : m
       );
-      setMessages(updated);
+      saveMessages(updated);
       setEditMessage(null);
       setInput("");
       addNotification("✏️ تم تعديل الرسالة");
       return;
     }
 
-    setLoading(true);
-    
     const newMessage: Message = {
       id: Date.now(),
       channelId: currentChannel,
@@ -115,44 +109,22 @@ export default function ChatPage() {
       edited: false
     };
 
-    try {
-      const response = await fetch(`${API_URL}/api/chat/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newMessage)
-      });
-      
-      if (response.ok) {
-        await loadMessages();
-        setInput("");
-        setReplyTo(null);
-        if (addPoints) addPoints(5);
-        scrollToBottom();
-      } else {
-        addNotification("❌ فشل في إرسال الرسالة");
-      }
-    } catch (error) {
-      console.error("Failed to send message:", error);
-      addNotification("❌ خطأ في الاتصال بالخادم");
-    } finally {
-      setLoading(false);
-    }
+    const updated = [...messages, newMessage];
+    saveMessages(updated);
+    setInput("");
+    setReplyTo(null);
+    if (addPoints) addPoints(5);
+    scrollToBottom();
   };
 
-  const deleteMessage = async (message: Message) => {
+  const deleteMessage = (message: Message) => {
     if (message.userId !== user?.id && user?.role !== "admin") {
       addNotification("⚠️ لا يمكنك حذف رسائل الآخرين");
       return;
     }
-    try {
-      const response = await fetch(`${API_URL}/api/chat/messages/${message.id}`, { method: 'DELETE' });
-      if (response.ok) {
-        await loadMessages();
-        addNotification("🗑️ تم حذف الرسالة");
-      }
-    } catch (error) {
-      console.error("Failed to delete message:", error);
-    }
+    const updated = messages.filter(m => m.id !== message.id);
+    saveMessages(updated);
+    addNotification("🗑️ تم حذف الرسالة");
   };
 
   const addReaction = (messageId: number, emoji: string) => {
@@ -167,7 +139,7 @@ export default function ChatPage() {
       }
       return m;
     });
-    setMessages(updated);
+    saveMessages(updated);
     if (addPoints) addPoints(1);
   };
 
@@ -184,7 +156,7 @@ export default function ChatPage() {
       return;
     }
     const reader = new FileReader();
-    reader.onload = async (event) => {
+    reader.onload = (event) => {
       const newMessage: Message = {
         id: Date.now(),
         channelId: currentChannel,
@@ -197,21 +169,10 @@ export default function ChatPage() {
         reactions: {},
         edited: false
       };
-      
-      try {
-        const response = await fetch(`${API_URL}/api/chat/messages`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newMessage)
-        });
-        if (response.ok) {
-          await loadMessages();
-          addNotification("📎 تم رفع الملف بنجاح");
-          if (addPoints) addPoints(10);
-        }
-      } catch (error) {
-        console.error("Failed to upload file:", error);
-      }
+      const updated = [...messages, newMessage];
+      saveMessages(updated);
+      addNotification("📎 تم رفع الملف بنجاح");
+      if (addPoints) addPoints(10);
     };
     reader.readAsDataURL(file);
   };
@@ -230,7 +191,6 @@ export default function ChatPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="flex gap-6 flex-col md:flex-row">
-        {/* قائمة القنوات */}
         <div className="md:w-64 bg-card border border-border rounded-xl p-4">
           <h2 className="text-xl font-bold mb-4">💬 القنوات</h2>
           <div className="space-y-2">
@@ -253,17 +213,14 @@ export default function ChatPage() {
           <div className="mt-6">
             <h3 className="text-sm font-semibold text-muted-foreground mb-2">👥 مستخدمون نشطون</h3>
             <div className="space-y-2">
-              {onlineUsers.map(u => (
-                <div key={u.id} className="flex items-center gap-2 text-sm">
-                  <span className={`w-2 h-2 rounded-full ${u.status === "online" ? "bg-green-500" : "bg-gray-500"}`}></span>
-                  <span>{u.name}</span>
-                </div>
-              ))}
+              <div className="flex items-center gap-2 text-sm">
+                <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                <span>Administrator</span>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* منطقة الشات */}
         <div className="flex-1 bg-card border border-border rounded-xl overflow-hidden flex flex-col h-[70vh]">
           <div className="bg-secondary/20 px-4 py-3 border-b border-border">
             <h2 className="font-bold">{channels.find(c => c.id === currentChannel)?.name}</h2>
@@ -294,15 +251,7 @@ export default function ChatPage() {
                         </>
                       )}
                     </div>
-                    {msg.file ? (
-                      msg.file.type.startsWith("image/") ? (
-                        <img src={msg.file.url} alt={msg.file.name} className="max-w-full rounded-lg max-h-48" />
-                      ) : (
-                        <a href={msg.file.url} download={msg.file.name} className="text-primary underline">📎 {msg.file.name}</a>
-                      )
-                    ) : (
-                      <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
-                    )}
+                    <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                     {!isBot && (
                       <div className="flex gap-1 mt-2">
                         {Object.entries(msg.reactions).map(([emoji, users]) => (
@@ -362,14 +311,10 @@ export default function ChatPage() {
               onKeyPress={(e) => e.key === "Enter" && sendMessage()}
               placeholder="اكتب رسالتك... (/help للأوامر)"
               className="flex-1 px-4 py-2 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary"
-              disabled={(currentChannel === "vip" && !isPro && user?.role !== "admin") || loading}
+              disabled={(currentChannel === "vip" && !isPro && user?.role !== "admin")}
             />
-            <button 
-              onClick={sendMessage} 
-              disabled={loading}
-              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? "جاري..." : "إرسال"}
+            <button onClick={sendMessage} className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90">
+              إرسال
             </button>
           </div>
         </div>
