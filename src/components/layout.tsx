@@ -30,7 +30,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/challenges" className="text-muted-foreground hover:text-white transition-colors">🎯 تحديات</Link>
             <Link href="/community-tools" className="text-muted-foreground hover:text-white transition-colors">🌍 أدوات المجتمع</Link>
             <Link href="/file-creator" className="text-muted-foreground hover:text-white transition-colors">📄 منشئ الملفات</Link>
-            <Link href="/code-editor" className="text-muted-foreground hover:text-white transition-colors">✏️ محرر الأكواد</Link>
             <Link href="/plans" className="text-muted-foreground hover:text-white transition-colors">📋 الخطط</Link>
             <Link href="/recharge" className="text-muted-foreground hover:text-white transition-colors">💰 شحن نقاط</Link>
             <Link href="/support" className="text-muted-foreground hover:text-white transition-colors">🆘 الدعم</Link>
@@ -52,9 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex gap-3 items-center">
             {user ? (
               <>
-                <Link href="/points" className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 text-amber-400 px-3 py-1.5 rounded-lg text-sm hover:bg-amber-500/20 transition-colors">
-                  <span className="font-bold">{user.points}</span>
-                </Link>
+              {/* تم إخفاء النقاط من الشاشة */}
                 
                 {/* أيقونة المستخدم (بدون اسم) */}
                 <div className="flex items-center gap-2 text-sm">
