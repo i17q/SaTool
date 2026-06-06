@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { Link } from "wouter";
 
 interface CommunityTool {
   id: number;
@@ -11,8 +12,10 @@ interface CommunityTool {
   code: string;
   category: string;
   createdAt: string;
-  purchasedBy: number[];
+  purchasedBy: { userId: number; userName: string; date: string }[];
 }
+
+const API_URL = "";
 
 export default function CommunityTools() {
   const { user, addPoints, removePoints } = useAuth();
@@ -20,6 +23,7 @@ export default function CommunityTools() {
   const [selectedTool, setSelectedTool] = useState<CommunityTool | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
   const [newTool, setNewTool] = useState({
     name: "",
     description: "",
@@ -28,55 +32,26 @@ export default function CommunityTools() {
     code: ""
   });
 
-  // التحقق من الخطة الاحترافية
   const isProSubscribed = localStorage.getItem("pro_subscription") === "true" || user?.role === "admin";
 
   useEffect(() => {
     loadTools();
   }, []);
 
-  const loadTools = () => {
-    const saved = localStorage.getItem("community_tools");
-    if (saved) {
-      setTools(JSON.parse(saved));
-    } else {
-      const demo: CommunityTool[] = [
-        {
-          id: 1,
-          name: "ماسح IP متقدم",
-          description: "أداة متخصصة لفحص IP ومعرفة معلوماته",
-          price: 50,
-          sellerId: 1,
-          sellerName: "Admin",
-          code: "import requests\n\ndef scan_ip(ip):\n    response = requests.get(f'http://ip-api.com/json/{ip}')\n    return response.json()",
-          category: "شبكات",
-          createdAt: new Date().toISOString(),
-          purchasedBy: []
-        },
-        {
-          id: 2,
-          name: "تشفير النصوص",
-          description: "تشفير وفك تشفير النصوص بطرق متعددة",
-          price: 30,
-          sellerId: 1,
-          sellerName: "Admin",
-          code: "def encrypt(text, shift):\n    result = ''\n    for char in text:\n        result += chr(ord(char) + shift)\n    return result",
-          category: "أمان",
-          createdAt: new Date().toISOString(),
-          purchasedBy: []
-        }
-      ];
-      setTools(demo);
-      localStorage.setItem("community_tools", JSON.stringify(demo));
+  const loadTools = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/community-tools`);
+      const data = await response.json();
+      setTools(data);
+    } catch (error) {
+      console.error("Failed to load tools:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const saveTools = (newTools: CommunityTool[]) => {
-    localStorage.setItem("community_tools", JSON.stringify(newTools));
-    setTools(newTools);
-  };
-
-  const publishTool = () => {
+  const publishTool = async () => {
     if (!user) {
       setMessage("⚠️ يجب تسجيل الدخول أولاً");
       setTimeout(() => setMessage(""), 2000);
@@ -84,7 +59,7 @@ export default function CommunityTools() {
     }
 
     if (!isProSubscribed) {
-      setMessage("⚠️ النشر في أدوات المجتمع يتطلب الاشتراك في الخطة الاحترافية!");
+      setMessage("⚠️ النشر يتطلب الاشتراك في الخطة الاحترافية!");
       setTimeout(() => setMessage(""), 3000);
       return;
     }
@@ -107,15 +82,23 @@ export default function CommunityTools() {
       purchasedBy: []
     };
 
-    const updated = [...tools, tool];
-    saveTools(updated);
-    setShowForm(false);
-    setNewTool({ name: "", description: "", price: 10, category: "أداة", code: "" });
-    setMessage("✅ تم نشر الأداة بنجاح! ستظهر للجميع.");
-    setTimeout(() => setMessage(""), 2000);
+    try {
+      await fetch(`${API_URL}/api/community-tools`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(tool)
+      });
+      await loadTools();
+      setShowForm(false);
+      setNewTool({ name: "", description: "", price: 10, category: "أداة", code: "" });
+      setMessage("✅ تم نشر الأداة بنجاح!");
+      setTimeout(() => setMessage(""), 2000);
+    } catch (error) {
+      setMessage("❌ فشل في نشر الأداة");
+    }
   };
 
-  const purchaseTool = (tool: CommunityTool) => {
+  const purchaseTool = async (tool: CommunityTool) => {
     if (!user) {
       setMessage("⚠️ يجب تسجيل الدخول أولاً");
       return;
@@ -126,7 +109,7 @@ export default function CommunityTools() {
       return;
     }
 
-    if (tool.purchasedBy.includes(user.id)) {
+    if (tool.purchasedBy.some(b => b.userId === user.id)) {
       setMessage("⚠️ لقد اشتريت هذه الأداة بالفعل!");
       return;
     }
@@ -136,46 +119,39 @@ export default function CommunityTools() {
       return;
     }
 
-    // خصم النقاط من المشتري
     if (removePoints) removePoints(tool.price);
 
-    // إضافة النقاط للبائع
-    const seller = tools.find(t => t.id === tool.id);
-    if (seller) {
-      const sellerPoints = parseInt(localStorage.getItem(`user_points_${seller.sellerId}`) || "0");
-      localStorage.setItem(`user_points_${seller.sellerId}`, (sellerPoints + tool.price).toString());
+    try {
+      await fetch(`${API_URL}/api/community-tools/${tool.id}/buy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, userName: user.displayName || user.username })
+      });
+      await loadTools();
+      setMessage(`✅ تم شراء "${tool.name}" بنجاح!`);
+      setTimeout(() => setMessage(""), 3000);
+    } catch (error) {
+      setMessage("❌ فشل في شراء الأداة");
     }
-
-    // تحديث قائمة المشترين
-    const updatedTools = tools.map(t => {
-      if (t.id === tool.id) {
-        return { ...t, purchasedBy: [...t.purchasedBy, user.id] };
-      }
-      return t;
-    });
-    saveTools(updatedTools);
-
-    setMessage(`✅ تم شراء "${tool.name}" بنجاح! تم خصم ${tool.price} نقطة، وذهبت للبائع ${tool.sellerName}`);
-    setTimeout(() => setMessage(""), 3000);
   };
 
   const getMyEarnings = () => {
     if (!user) return 0;
-    const myTools = tools.filter(t => t.sellerId === user.id);
     let total = 0;
-    myTools.forEach(tool => {
-      total += tool.purchasedBy.length * tool.price;
+    tools.forEach(tool => {
+      if (tool.sellerId === user.id) {
+        total += tool.purchasedBy.length * tool.price;
+      }
     });
     return total;
   };
 
-  const filteredTools = tools.filter(tool => {
-    if (!user) return true;
-    return true;
-  });
+  if (loading) {
+    return <div className="text-center py-16 text-muted-foreground">⏳ جاري تحميل الأدوات...</div>;
+  }
 
   if (selectedTool) {
-    const hasPurchased = selectedTool.purchasedBy.includes(user?.id || 0);
+    const hasPurchased = selectedTool.purchasedBy.some(b => b.userId === user?.id);
     const isOwner = selectedTool.sellerId === user?.id;
 
     return (
@@ -237,7 +213,7 @@ export default function CommunityTools() {
 
       {!isProSubscribed && (
         <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 mb-6 text-center">
-          <p className="text-yellow-400">⭐ النشر في أدوات المجتمع يتطلب الاشتراك في الخطة الاحترافية!</p>
+          <p className="text-yellow-400">⭐ النشر يتطلب الاشتراك في الخطة الاحترافية!</p>
           <Link href="/plans" className="text-primary text-sm underline">اشترك الآن</Link>
         </div>
       )}
@@ -246,59 +222,20 @@ export default function CommunityTools() {
         <div className="bg-card border border-primary/30 rounded-2xl p-6 mb-8">
           <h2 className="text-xl font-bold mb-4">➕ نشر أداة جديدة</h2>
           <div className="space-y-4">
-            <input
-              type="text"
-              placeholder="اسم الأداة"
-              value={newTool.name}
-              onChange={(e) => setNewTool({...newTool, name: e.target.value})}
-              className="w-full p-3 bg-background border border-border rounded-lg text-white"
-            />
-            <input
-              type="text"
-              placeholder="وصف الأداة"
-              value={newTool.description}
-              onChange={(e) => setNewTool({...newTool, description: e.target.value})}
-              className="w-full p-3 bg-background border border-border rounded-lg text-white"
-            />
+            <input type="text" placeholder="اسم الأداة" value={newTool.name} onChange={(e) => setNewTool({...newTool, name: e.target.value})} className="w-full p-3 bg-background border border-border rounded-lg text-white" />
+            <input type="text" placeholder="وصف الأداة" value={newTool.description} onChange={(e) => setNewTool({...newTool, description: e.target.value})} className="w-full p-3 bg-background border border-border rounded-lg text-white" />
             <div className="flex gap-4">
-              <select
-                value={newTool.category}
-                onChange={(e) => setNewTool({...newTool, category: e.target.value})}
-                className="flex-1 p-3 bg-background border border-border rounded-lg text-white"
-              >
-                <option>شبكات</option>
-                <option>أمان</option>
-                <option>تشفير</option>
-                <option>تحليل</option>
-                <option>أداة</option>
+              <select value={newTool.category} onChange={(e) => setNewTool({...newTool, category: e.target.value})} className="flex-1 p-3 bg-background border border-border rounded-lg text-white">
+                <option>شبكات</option><option>أمان</option><option>تشفير</option><option>تحليل</option><option>أداة</option>
               </select>
-              <input
-                type="number"
-                placeholder="السعر (نقاط)"
-                value={newTool.price}
-                onChange={(e) => setNewTool({...newTool, price: parseInt(e.target.value) || 0})}
-                className="w-32 p-3 bg-background border border-border rounded-lg text-white"
-              />
+              <input type="number" placeholder="السعر" value={newTool.price} onChange={(e) => setNewTool({...newTool, price: parseInt(e.target.value) || 0})} className="w-32 p-3 bg-background border border-border rounded-lg text-white" />
             </div>
-            <textarea
-              placeholder="كود الأداة"
-              value={newTool.code}
-              onChange={(e) => setNewTool({...newTool, code: e.target.value})}
-              rows={8}
-              className="w-full p-3 bg-background border border-border rounded-lg text-green-400 font-mono text-sm"
-            />
-            <button
-              onClick={publishTool}
-              disabled={!isProSubscribed}
-              className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 disabled:opacity-50"
-            >
-              نشر الأداة
-            </button>
+            <textarea placeholder="كود الأداة" value={newTool.code} onChange={(e) => setNewTool({...newTool, code: e.target.value})} rows={8} className="w-full p-3 bg-background border border-border rounded-lg text-green-400 font-mono text-sm" />
+            <button onClick={publishTool} disabled={!isProSubscribed} className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 disabled:opacity-50">نشر الأداة</button>
           </div>
         </div>
       )}
 
-      {/* إحصائيات البائع */}
       {user && (
         <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4 mb-6 text-center">
           <p className="text-green-400">💰 أرباحك من بيع الأدوات: {getMyEarnings()} نقطة</p>
@@ -306,10 +243,9 @@ export default function CommunityTools() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredTools.map(tool => {
-          const hasPurchased = tool.purchasedBy.includes(user?.id || 0);
+        {tools.map(tool => {
+          const hasPurchased = tool.purchasedBy.some(b => b.userId === user?.id);
           const isOwner = tool.sellerId === user?.id;
-          
           return (
             <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all">
               <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
@@ -321,10 +257,7 @@ export default function CommunityTools() {
                 {hasPurchased && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ تم الشراء</span>}
                 {isOwner && <span className="text-xs bg-purple-500/20 text-purple-400 px-2 py-1 rounded">👑 أداتك</span>}
               </div>
-              <button
-                onClick={() => setSelectedTool(tool)}
-                className="w-full mt-2 py-2 bg-primary/20 text-primary rounded-lg text-sm font-medium hover:bg-primary/30 transition"
-              >
+              <button onClick={() => setSelectedTool(tool)} className="w-full mt-2 py-2 bg-primary/20 text-primary rounded-lg text-sm font-medium hover:bg-primary/30 transition">
                 {hasPurchased || isOwner ? "عرض الكود" : `شراء (${tool.price} نقطة)`}
               </button>
             </div>
@@ -332,10 +265,8 @@ export default function CommunityTools() {
         })}
       </div>
 
-      {filteredTools.length === 0 && (
-        <div className="text-center py-12 text-muted-foreground">
-          لا توجد أدوات منشورة حالياً. كن أول من ينشر أداة!
-        </div>
+      {tools.length === 0 && (
+        <div className="text-center py-12 text-muted-foreground">لا توجد أدوات منشورة حالياً. كن أول من ينشر أداة!</div>
       )}
 
       {message && (
