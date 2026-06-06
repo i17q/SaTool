@@ -15,9 +15,13 @@ export default function RechargePage() {
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
   const [codes, setCodes] = useState<RechargeCode[]>([]);
+  const [newCode, setNewCode] = useState({ code: "", points: 100, expiresIn: 7 });
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [whatsappNumber, setWhatsappNumber] = useState("584262704288");
 
   useEffect(() => {
     loadCodes();
+    loadWhatsappNumber();
   }, []);
 
   const loadCodes = () => {
@@ -25,7 +29,6 @@ export default function RechargePage() {
     if (saved) {
       setCodes(JSON.parse(saved));
     } else {
-      // أكواد تجريبية
       const defaultCodes = [
         { code: "SATOOL100", points: 100, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), used: false },
         { code: "SATOOL500", points: 500, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), used: false },
@@ -36,9 +39,23 @@ export default function RechargePage() {
     }
   };
 
+  const loadWhatsappNumber = () => {
+    const saved = localStorage.getItem("whatsapp_number");
+    if (saved) {
+      setWhatsappNumber(saved);
+    }
+  };
+
   const saveCodes = (newCodes: RechargeCode[]) => {
     localStorage.setItem("recharge_codes", JSON.stringify(newCodes));
     setCodes(newCodes);
+  };
+
+  const saveWhatsappNumber = (number: string) => {
+    localStorage.setItem("whatsapp_number", number);
+    setWhatsappNumber(number);
+    setMessage("✅ تم تحديث رقم واتساب");
+    setTimeout(() => setMessage(""), 2000);
   };
 
   const redeemCode = () => {
@@ -73,7 +90,6 @@ export default function RechargePage() {
       return;
     }
 
-    // تحديث الكود كمستخدم
     const updatedCodes = codes.map(c => 
       c.code === code.toUpperCase() 
         ? { ...c, used: true, usedBy: user.id, usedAt: new Date().toISOString() }
@@ -81,7 +97,6 @@ export default function RechargePage() {
     );
     saveCodes(updatedCodes);
 
-    // إضافة النقاط
     if (addPoints) addPoints(foundCode.points);
     
     setMessage(`✅ تم شحن ${foundCode.points} نقطة بنجاح!`);
@@ -89,9 +104,41 @@ export default function RechargePage() {
     setTimeout(() => setMessage(""), 3000);
   };
 
+  const addNewCode = () => {
+    if (!newCode.code.trim()) {
+      setMessage("⚠️ أدخل كود الشحن");
+      return;
+    }
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + newCode.expiresIn);
+
+    const newCodeObj: RechargeCode = {
+      code: newCode.code.toUpperCase(),
+      points: newCode.points,
+      expiresAt: expiresAt.toISOString(),
+      used: false
+    };
+
+    const updatedCodes = [...codes, newCodeObj];
+    saveCodes(updatedCodes);
+    setNewCode({ code: "", points: 100, expiresIn: 7 });
+    setMessage(`✅ تم إضافة كود ${newCode.code.toUpperCase()}`);
+    setTimeout(() => setMessage(""), 2000);
+  };
+
+  const deleteCode = (codeToDelete: string) => {
+    const updatedCodes = codes.filter(c => c.code !== codeToDelete);
+    saveCodes(updatedCodes);
+    setMessage(`🗑️ تم حذف الكود ${codeToDelete}`);
+    setTimeout(() => setMessage(""), 2000);
+  };
+
   const getAvailableCodes = () => {
     return codes.filter(c => !c.used && new Date(c.expiresAt) > new Date());
   };
+
+  const isAdmin = user?.role === "admin";
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
@@ -106,6 +153,71 @@ export default function RechargePage() {
         <p className="text-xs opacity-80">نقطة</p>
       </div>
 
+      {/* قسم إدارة الأكواد (للمدير فقط) */}
+      {isAdmin && (
+        <div className="bg-card border border-primary/30 rounded-2xl p-6 mb-8">
+          <button 
+            onClick={() => setShowAdminPanel(!showAdminPanel)}
+            className="w-full text-right flex justify-between items-center"
+          >
+            <h2 className="text-xl font-bold">👑 إدارة أكواد الشحن</h2>
+            <span>{showAdminPanel ? "▲" : "▼"}</span>
+          </button>
+          
+          {showAdminPanel && (
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  placeholder="الكود"
+                  value={newCode.code}
+                  onChange={(e) => setNewCode({...newCode, code: e.target.value.toUpperCase()})}
+                  className="p-2 bg-background border border-border rounded-lg text-white"
+                />
+                <input
+                  type="number"
+                  placeholder="النقاط"
+                  value={newCode.points}
+                  onChange={(e) => setNewCode({...newCode, points: parseInt(e.target.value) || 0})}
+                  className="p-2 bg-background border border-border rounded-lg text-white"
+                />
+                <select
+                  value={newCode.expiresIn}
+                  onChange={(e) => setNewCode({...newCode, expiresIn: parseInt(e.target.value)})}
+                  className="p-2 bg-background border border-border rounded-lg text-white"
+                >
+                  <option value={1}>يوم واحد</option>
+                  <option value={7}>7 أيام</option>
+                  <option value={30}>30 يوم</option>
+                  <option value={90}>90 يوم</option>
+                </select>
+                <button onClick={addNewCode} className="p-2 bg-primary rounded-lg hover:bg-primary/90">
+                  ➕ إضافة كود
+                </button>
+              </div>
+              
+              <div className="mt-4">
+                <h3 className="font-bold mb-2">📋 الأكواد الموجودة</h3>
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {codes.map(c => (
+                    <div key={c.code} className="flex justify-between items-center p-2 bg-secondary/20 rounded-lg">
+                      <div>
+                        <code className="text-primary font-mono">{c.code}</code>
+                        <span className="text-xs mx-2">🎁 {c.points} نقطة</span>
+                        {c.used && <span className="text-xs text-red-400">✓ مستخدم</span>}
+                        {!c.used && new Date(c.expiresAt) < new Date() && <span className="text-xs text-yellow-400">⏰ منتهي</span>}
+                      </div>
+                      <button onClick={() => deleteCode(c.code)} className="text-red-400 text-sm">🗑️</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* قسم إدخال الكود */}
       <div className="bg-card border border-border rounded-2xl p-6 mb-8">
         <h2 className="text-xl font-bold mb-4">🎫 أدخل كود الشحن</h2>
         <div className="flex gap-3">
@@ -127,7 +239,8 @@ export default function RechargePage() {
         )}
       </div>
 
-      <div className="bg-card border border-border rounded-2xl p-6">
+      {/* الأكواد المتاحة */}
+      <div className="bg-card border border-border rounded-2xl p-6 mb-8">
         <h2 className="text-xl font-bold mb-4">📋 الأكواد المتاحة</h2>
         <div className="space-y-3">
           {getAvailableCodes().map(c => (
@@ -148,15 +261,34 @@ export default function RechargePage() {
         )}
       </div>
 
-      <div className="mt-6 text-center">
+      {/* رقم واتساب (قابل للتعديل من المدير) */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <h2 className="text-xl font-bold mb-4">📱 تواصل معنا</h2>
+        {isAdmin ? (
+          <div className="flex gap-3">
+            <input
+              type="text"
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              placeholder="رقم واتساب (مثال: 971501234567)"
+              className="flex-1 p-3 bg-background border border-border rounded-lg text-white"
+            />
+            <button onClick={() => saveWhatsappNumber(whatsappNumber)} className="px-4 py-2 bg-primary rounded-lg">
+              حفظ
+            </button>
+          </div>
+        ) : null}
         <a 
-          href="https://wa.me/971500000000?text=أريد%20شراء%20نقاط%20SaTool" 
+          href={`https://wa.me/${whatsappNumber}?text=أريد%20شراء%20نقاط%20SaTool`} 
           target="_blank" 
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
+          className="inline-flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition w-full justify-center mt-3"
         >
           📱 طلب كود عبر واتساب
         </a>
+        <p className="text-xs text-muted-foreground text-center mt-3">
+          رقم واتساب: {whatsappNumber}
+        </p>
       </div>
     </div>
   );

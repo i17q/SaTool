@@ -35,6 +35,7 @@ export default function ChatPage() {
   const [notification, setNotification] = useState<string>("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<{ id: number; name: string; status: string }[]>([]);
+  const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -54,8 +55,10 @@ export default function ChatPage() {
   const loadMessages = async () => {
     try {
       const response = await fetch(`${API_URL}/api/chat/messages/${currentChannel}`);
-      const data = await response.json();
-      setMessages(data);
+      if (response.ok) {
+        const data = await response.json();
+        setMessages(data);
+      }
     } catch (error) {
       console.error("Failed to load messages:", error);
     }
@@ -97,6 +100,8 @@ export default function ChatPage() {
       return;
     }
 
+    setLoading(true);
+    
     const newMessage: Message = {
       id: Date.now(),
       channelId: currentChannel,
@@ -111,18 +116,26 @@ export default function ChatPage() {
     };
 
     try {
-      await fetch(`${API_URL}/api/chat/messages`, {
+      const response = await fetch(`${API_URL}/api/chat/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newMessage)
       });
-      await loadMessages();
-      setInput("");
-      setReplyTo(null);
-      if (addPoints) addPoints(5);
-      scrollToBottom();
+      
+      if (response.ok) {
+        await loadMessages();
+        setInput("");
+        setReplyTo(null);
+        if (addPoints) addPoints(5);
+        scrollToBottom();
+      } else {
+        addNotification("❌ فشل في إرسال الرسالة");
+      }
     } catch (error) {
       console.error("Failed to send message:", error);
+      addNotification("❌ خطأ في الاتصال بالخادم");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -132,9 +145,11 @@ export default function ChatPage() {
       return;
     }
     try {
-      await fetch(`${API_URL}/api/chat/messages/${message.id}`, { method: 'DELETE' });
-      await loadMessages();
-      addNotification("🗑️ تم حذف الرسالة");
+      const response = await fetch(`${API_URL}/api/chat/messages/${message.id}`, { method: 'DELETE' });
+      if (response.ok) {
+        await loadMessages();
+        addNotification("🗑️ تم حذف الرسالة");
+      }
     } catch (error) {
       console.error("Failed to delete message:", error);
     }
@@ -169,7 +184,7 @@ export default function ChatPage() {
       return;
     }
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const newMessage: Message = {
         id: Date.now(),
         channelId: currentChannel,
@@ -182,13 +197,21 @@ export default function ChatPage() {
         reactions: {},
         edited: false
       };
-      fetch(`${API_URL}/api/chat/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newMessage)
-      }).then(() => loadMessages());
-      addNotification("📎 تم رفع الملف بنجاح");
-      if (addPoints) addPoints(10);
+      
+      try {
+        const response = await fetch(`${API_URL}/api/chat/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newMessage)
+        });
+        if (response.ok) {
+          await loadMessages();
+          addNotification("📎 تم رفع الملف بنجاح");
+          if (addPoints) addPoints(10);
+        }
+      } catch (error) {
+        console.error("Failed to upload file:", error);
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -207,6 +230,7 @@ export default function ChatPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="flex gap-6 flex-col md:flex-row">
+        {/* قائمة القنوات */}
         <div className="md:w-64 bg-card border border-border rounded-xl p-4">
           <h2 className="text-xl font-bold mb-4">💬 القنوات</h2>
           <div className="space-y-2">
@@ -239,6 +263,7 @@ export default function ChatPage() {
           </div>
         </div>
 
+        {/* منطقة الشات */}
         <div className="flex-1 bg-card border border-border rounded-xl overflow-hidden flex flex-col h-[70vh]">
           <div className="bg-secondary/20 px-4 py-3 border-b border-border">
             <h2 className="font-bold">{channels.find(c => c.id === currentChannel)?.name}</h2>
@@ -337,9 +362,15 @@ export default function ChatPage() {
               onKeyPress={(e) => e.key === "Enter" && sendMessage()}
               placeholder="اكتب رسالتك... (/help للأوامر)"
               className="flex-1 px-4 py-2 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary"
-              disabled={(currentChannel === "vip" && !isPro && user?.role !== "admin")}
+              disabled={(currentChannel === "vip" && !isPro && user?.role !== "admin") || loading}
             />
-            <button onClick={sendMessage} className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90">إرسال</button>
+            <button 
+              onClick={sendMessage} 
+              disabled={loading}
+              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? "جاري..." : "إرسال"}
+            </button>
           </div>
         </div>
       </div>
