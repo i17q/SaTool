@@ -2,6 +2,7 @@ import { Switch, Route } from "wouter";
 import { AuthProvider } from "@/lib/auth";
 import { Layout } from "@/components/layout";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { ToastProvider } from "@/lib/toast";
 
 // استيرادات الصفحات الرئيسية
 import HomePage from "@/pages/home";
@@ -30,6 +31,7 @@ import CertificatePage from "@/pages/certificate";
 import BlogPage from "@/pages/blog";
 import ForgotPasswordPage from "@/pages/forgot-password";
 import UserDashboard from "@/pages/user-dashboard";
+import ChallengesPage from "@/pages/challenges";
 
 // استيرادات صفحات المشرف (Admin)
 import AdminDashboardPage from "@/pages/admin/index";
@@ -52,72 +54,75 @@ function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <Layout>
-          <Switch>
-            {/* الصفحات الرئيسية */}
-            <Route path="/" component={HomePage} />
-            <Route path="/login" component={LoginPage} />
-            <Route path="/register" component={RegisterPage} />
-            <Route path="/forgot-password" component={ForgotPasswordPage} />
-            
-            {/* أدوات وميزات */}
-            <Route path="/tools" component={ToolsPage} />
-            <Route path="/tool/:slug" component={ToolRunnerPage} />
-            <Route path="/tasks" component={TasksPage} />
-            
-            {/* الدردشة */}
-            <Route path="/chat" component={ChatChannelsPage} />
-            <Route path="/chat/:channelId" component={ChatRoomPage} />
-            <Route path="/chat/private/:userId" component={PrivateChatPage} />
-            
-            {/* الدعم */}
-            <Route path="/support" component={SupportPage} />
-            <Route path="/support/:id" component={TicketViewPage} />
-            
-            {/* إبداع ومحتوى */}
-            <Route path="/file-creator" component={FileCreatorPage} />
-            <Route path="/code-editor" component={CodeEditorPage} />
-            <Route path="/plans" component={PlansPage} />
-            <Route path="/blog" component={BlogPage} />
-            
-            {/* الألعاب */}
-            <Route path="/games" component={GamesPage} />
-            
-            {/* الأدوات الشخصية والمجتمع */}
-            <Route path="/my-tools" component={MyToolsPage} />
-            <Route path="/community-tools" component={CommunityToolsPage} />
-            
-            {/* الملف الشخصي والشحن */}
-            <Route path="/profile" component={ProfilePage} />
-            <Route path="/dashboard" component={UserDashboard} />
-            <Route path="/recharge" component={RechargePageMain} />
-            
-            {/* الدورات والنقاط والشهادات */}
-            <Route path="/courses" component={CoursesPage} />
-            <Route path="/points" component={PointsPage} />
-            <Route path="/certificate/:id" component={CertificatePage} />
-            
-            {/* ========== لوحة التحكم (Admin) ========== */}
-            <Route path="/admin" component={AdminDashboardPage} />
-            <Route path="/admin/tools" component={AdminToolsPage} />
-            <Route path="/admin/categories" component={AdminCategoriesPage} />
-            <Route path="/admin/tickets" component={AdminTicketsPage} />
-            <Route path="/admin/chat" component={AdminChatPage} />
-            <Route path="/admin/plans" component={AdminPlansPage} />
-            <Route path="/admin/points" component={AdminPointsPage} />
-            <Route path="/admin/upload-tool" component={AdminUploadToolPage} />
-            <Route path="/admin/roulette" component={AdminRouletteControlPage} />
-            <Route path="/admin/users" component={AdminUsersPage} />
-            <Route path="/admin/recharge-codes" component={AdminRechargeCodesPage} />
-            <Route path="/admin/bot" component={AdminBotSettings} />
-            <Route path="/admin/stats" component={AdminStatsPage} />
-            <Route path="/admin/2fa" component={Admin2FAPage} />
-            <Route path="/admin/reports" component={AdminReportsPage} />
-            
-            {/* 404 - صفحة غير موجودة */}
-            <Route component={NotFoundPage} />
-          </Switch>
-        </Layout>
+        <ToastProvider>
+          <Layout>
+            <Switch>
+              {/* الصفحات الرئيسية */}
+              <Route path="/" component={HomePage} />
+              <Route path="/login" component={LoginPage} />
+              <Route path="/register" component={RegisterPage} />
+              <Route path="/forgot-password" component={ForgotPasswordPage} />
+              
+              {/* أدوات وميزات */}
+              <Route path="/tools" component={ToolsPage} />
+              <Route path="/tool/:slug" component={ToolRunnerPage} />
+              <Route path="/tasks" component={TasksPage} />
+              
+              {/* الدردشة */}
+              <Route path="/chat" component={ChatChannelsPage} />
+              <Route path="/chat/:channelId" component={ChatRoomPage} />
+              <Route path="/chat/private/:userId" component={PrivateChatPage} />
+              
+              {/* الدعم */}
+              <Route path="/support" component={SupportPage} />
+              <Route path="/support/:id" component={TicketViewPage} />
+              
+              {/* إبداع ومحتوى */}
+              <Route path="/file-creator" component={FileCreatorPage} />
+              <Route path="/code-editor" component={CodeEditorPage} />
+              <Route path="/plans" component={PlansPage} />
+              <Route path="/blog" component={BlogPage} />
+              
+              {/* الألعاب والتحديات */}
+              <Route path="/games" component={GamesPage} />
+              <Route path="/challenges" component={ChallengesPage} />
+              
+              {/* الأدوات الشخصية والمجتمع */}
+              <Route path="/my-tools" component={MyToolsPage} />
+              <Route path="/community-tools" component={CommunityToolsPage} />
+              
+              {/* الملف الشخصي والشحن */}
+              <Route path="/profile" component={ProfilePage} />
+              <Route path="/dashboard" component={UserDashboard} />
+              <Route path="/recharge" component={RechargePageMain} />
+              
+              {/* الدورات والنقاط والشهادات */}
+              <Route path="/courses" component={CoursesPage} />
+              <Route path="/points" component={PointsPage} />
+              <Route path="/certificate/:id" component={CertificatePage} />
+              
+              {/* ========== لوحة التحكم (Admin) ========== */}
+              <Route path="/admin" component={AdminDashboardPage} />
+              <Route path="/admin/tools" component={AdminToolsPage} />
+              <Route path="/admin/categories" component={AdminCategoriesPage} />
+              <Route path="/admin/tickets" component={AdminTicketsPage} />
+              <Route path="/admin/chat" component={AdminChatPage} />
+              <Route path="/admin/plans" component={AdminPlansPage} />
+              <Route path="/admin/points" component={AdminPointsPage} />
+              <Route path="/admin/upload-tool" component={AdminUploadToolPage} />
+              <Route path="/admin/roulette" component={AdminRouletteControlPage} />
+              <Route path="/admin/users" component={AdminUsersPage} />
+              <Route path="/admin/recharge-codes" component={AdminRechargeCodesPage} />
+              <Route path="/admin/bot" component={AdminBotSettings} />
+              <Route path="/admin/stats" component={AdminStatsPage} />
+              <Route path="/admin/2fa" component={Admin2FAPage} />
+              <Route path="/admin/reports" component={AdminReportsPage} />
+              
+              {/* 404 - صفحة غير موجودة */}
+              <Route component={NotFoundPage} />
+            </Switch>
+          </Layout>
+        </ToastProvider>
       </AuthProvider>
     </ThemeProvider>
   );
