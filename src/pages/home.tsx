@@ -16,24 +16,13 @@ const fetchTools = async () => {
   try {
     const response = await fetch('/api/tools');
     if (response.ok) {
-      return await response.json();
+      const data = await response.json();
+      return data;
     }
+    return [];
   } catch (error) {
     console.error("Failed to fetch tools:", error);
-  }
-  return [];
-};
-
-// دالة لزيادة عدد المشتريات (يتم عبر الـ API)
-const incrementToolPurchases = async (toolId: number, userId: number, userName: string) => {
-  try {
-    await fetch(`/api/tools/${toolId}/buy`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, userName })
-    });
-  } catch (error) {
-    console.error("Failed to increment purchases:", error);
+    return [];
   }
 };
 
@@ -62,8 +51,10 @@ export default function Home() {
   const [purchasedTools, setPurchasedTools] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const loadTools = async () => {
+    setLoading(true);
     const tools = await fetchTools();
     setAllTools(tools);
     
@@ -72,6 +63,7 @@ export default function Home() {
     
     const sortedByPurchases = [...tools].sort((a, b) => (b.purchases || 0) - (a.purchases || 0));
     setTopTools(sortedByPurchases.slice(0, 5));
+    setLoading(false);
   };
 
   const loadPurchasedTools = () => {
@@ -93,8 +85,8 @@ export default function Home() {
     const now = Date.now();
     let activeCount = 0;
     const users = JSON.parse(localStorage.getItem("app_users") || "[]");
-    users.forEach((user: any) => {
-      const lastSeen = localStorage.getItem(`satool_last_seen_${user.id}`);
+    users.forEach((u: any) => {
+      const lastSeen = localStorage.getItem(`satool_last_seen_${u.id}`);
       if (lastSeen && (now - parseInt(lastSeen)) < 300000) activeCount++;
     });
     const currentUser = user;
@@ -230,6 +222,15 @@ export default function Home() {
     );
   }
 
+  if (loading) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <div className="text-6xl mb-4">⏳</div>
+        <h2 className="text-xl text-muted-foreground">جاري تحميل الأدوات...</h2>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-16 pb-16">
       {/* Hero Section */}
@@ -271,57 +272,69 @@ export default function Home() {
           <div><h2 className="text-2xl font-bold text-white mb-2">🆕 أحدث الأدوات</h2><p className="text-muted-foreground">آخر 5 أدوات تمت إضافتها</p></div>
           <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> عرض الكل</Link>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {latestTools.map(tool => {
-            const isPurchased = purchasedTools.includes(tool.id);
-            return (
-              <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all">
-                <div className="w-12 h-12 bg-background border border-border rounded-lg flex items-center justify-center text-primary mb-4">{getIcon(tool.icon)}</div>
-                <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
-                <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
-                  {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} نقاط</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">مجاني</span>}
+        {latestTools.length === 0 ? (
+          <div className="text-center py-12 bg-card border border-border rounded-xl">
+            <p className="text-muted-foreground">لا توجد أدوات متاحة حالياً</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            {latestTools.map(tool => {
+              const isPurchased = purchasedTools.includes(tool.id);
+              return (
+                <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all">
+                  <div className="w-12 h-12 bg-background border border-border rounded-lg flex items-center justify-center text-primary mb-4">{getIcon(tool.icon)}</div>
+                  <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
+                  <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
+                    {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} نقاط</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">مجاني</span>}
+                  </div>
+                  <button onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} className="w-full mt-4 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 flex items-center justify-center gap-2">
+                    <ShoppingCart className="w-4 h-4" />
+                    {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost} نقاط)` : "احصل عليها مجاناً")}
+                  </button>
                 </div>
-                <button onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} className="w-full mt-4 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 flex items-center justify-center gap-2">
-                  <ShoppingCart className="w-4 h-4" />
-                  {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost} نقاط)` : "احصل عليها مجاناً")}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* أفضل 5 أدوات مبيعاً */}
       <section className="container mx-auto px-4">
         <div className="mb-8"><h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">🏆 أفضل المنتجات</h2><p className="text-muted-foreground">أكثر 5 أدوات مبيعاً (حسب عدد المشتريات الحقيقية) - يتم التحديث فوراً عند الشراء</p></div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {topTools.map((tool, index) => {
-            const isPurchased = purchasedTools.includes(tool.id);
-            const purchases = tool.purchases || 0;
-            return (
-              <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all relative">
-                <div className="absolute top-2 right-2 w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm">#{index + 1}</div>
-                <div className="w-12 h-12 bg-background border border-border rounded-lg flex items-center justify-center text-primary mb-4">{getIcon(tool.icon)}</div>
-                <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
-                <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
-                  {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} نقاط</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">مجاني</span>}
+        {topTools.length === 0 ? (
+          <div className="text-center py-12 bg-card border border-border rounded-xl">
+            <p className="text-muted-foreground">لا توجد أدوات متاحة حالياً</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            {topTools.map((tool, index) => {
+              const isPurchased = purchasedTools.includes(tool.id);
+              const purchases = tool.purchases || 0;
+              return (
+                <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all relative">
+                  <div className="absolute top-2 right-2 w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm">#{index + 1}</div>
+                  <div className="w-12 h-12 bg-background border border-border rounded-lg flex items-center justify-center text-primary mb-4">{getIcon(tool.icon)}</div>
+                  <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
+                  <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
+                    {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} نقاط</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">مجاني</span>}
+                  </div>
+                  <div className="mt-2 text-center"><span className="text-xs text-muted-foreground flex items-center justify-center gap-1"><ShoppingCart className="w-3 h-3" /> {purchases} عملية شراء</span></div>
+                  <button onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} className="w-full mt-3 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 flex items-center justify-center gap-2">
+                    <ShoppingCart className="w-4 h-4" />
+                    {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost} نقاط)` : "احصل عليها مجاناً")}
+                  </button>
                 </div>
-                <div className="mt-2 text-center"><span className="text-xs text-muted-foreground flex items-center justify-center gap-1"><ShoppingCart className="w-3 h-3" /> {purchases} عملية شراء</span></div>
-                <button onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} className="w-full mt-3 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 flex items-center justify-center gap-2">
-                  <ShoppingCart className="w-4 h-4" />
-                  {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost} نقاط)` : "احصل عليها مجاناً")}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {/* أفضل 5 أدوات للمستخدمين - توصيات مخصصة */}
+      {/* أفضل 5 أدوات للمستخدمين */}
       <section className="container mx-auto px-4">
         <div className="flex justify-between items-end mb-8">
           <div>
@@ -332,57 +345,63 @@ export default function Home() {
             عرض الكل <ChevronLeft className="w-4 h-4" />
           </Link>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {topTools.slice(0, 5).map((tool, index) => {
-            const isPurchased = purchasedTools.includes(tool.id);
-            const purchases = tool.purchases || 0;
-            const rating = Math.min(5, Math.floor(purchases / 10) + 3);
-            return (
-              <div key={tool.id} className="bg-gradient-to-br from-primary/10 to-secondary/20 rounded-xl p-5 hover:scale-105 transition-all duration-300 relative border border-primary/30 shadow-lg">
-                <div className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-gradient-to-r from-yellow-500 to-orange-500 flex items-center justify-center text-white font-bold text-sm shadow-lg">
-                  #{index + 1}
+        {topTools.length === 0 ? (
+          <div className="text-center py-12 bg-card border border-border rounded-xl">
+            <p className="text-muted-foreground">لا توجد أدوات متاحة حالياً</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            {topTools.slice(0, 5).map((tool, index) => {
+              const isPurchased = purchasedTools.includes(tool.id);
+              const purchases = tool.purchases || 0;
+              const rating = Math.min(5, Math.floor(purchases / 10) + 3);
+              return (
+                <div key={tool.id} className="bg-gradient-to-br from-primary/10 to-secondary/20 rounded-xl p-5 hover:scale-105 transition-all duration-300 relative border border-primary/30 shadow-lg">
+                  <div className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-gradient-to-r from-yellow-500 to-orange-500 flex items-center justify-center text-white font-bold text-sm shadow-lg">
+                    #{index + 1}
+                  </div>
+                  <div className="w-12 h-12 bg-background border border-border rounded-lg flex items-center justify-center text-primary mb-4">
+                    {getIcon(tool.icon)}
+                  </div>
+                  <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
+                  <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
+                  
+                  <div className="flex items-center gap-0.5 mt-2">
+                    {[...Array(5)].map((_, i) => (
+                      <svg key={i} className={`w-4 h-4 ${i < rating ? "text-yellow-400 fill-yellow-400" : "text-gray-500"}`} fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    ))}
+                    <span className="text-xs text-muted-foreground ml-1">({purchases} تقييم)</span>
+                  </div>
+                  
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
+                    {tool.pointsCost > 0 ? 
+                      <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost}</span> : 
+                      <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">🎁 مجاني</span>
+                    }
+                  </div>
+                  
+                  <div className="mt-2 text-center">
+                    <span className="text-xs text-muted-foreground flex items-center justify-center gap-1">
+                      <Users className="w-3 h-3" /> {purchases} مستخدم
+                    </span>
+                  </div>
+                  
+                  <button 
+                    onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
+                    disabled={purchasing}
+                    className="w-full mt-3 py-2 bg-gradient-to-r from-primary to-purple-600 text-white rounded-lg text-sm font-bold hover:opacity-90 transition flex items-center justify-center gap-2"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost})` : "احصل مجاناً")}
+                  </button>
                 </div>
-                <div className="w-12 h-12 bg-background border border-border rounded-lg flex items-center justify-center text-primary mb-4">
-                  {getIcon(tool.icon)}
-                </div>
-                <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
-                <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
-                
-                <div className="flex items-center gap-0.5 mt-2">
-                  {[...Array(5)].map((_, i) => (
-                    <svg key={i} className={`w-4 h-4 ${i < rating ? "text-yellow-400 fill-yellow-400" : "text-gray-500"}`} fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                  <span className="text-xs text-muted-foreground ml-1">({purchases} تقييم)</span>
-                </div>
-                
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
-                  {tool.pointsCost > 0 ? 
-                    <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost}</span> : 
-                    <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">🎁 مجاني</span>
-                  }
-                </div>
-                
-                <div className="mt-2 text-center">
-                  <span className="text-xs text-muted-foreground flex items-center justify-center gap-1">
-                    <Users className="w-3 h-3" /> {purchases} مستخدم
-                  </span>
-                </div>
-                
-                <button 
-                  onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
-                  disabled={purchasing}
-                  className="w-full mt-3 py-2 bg-gradient-to-r from-primary to-purple-600 text-white rounded-lg text-sm font-bold hover:opacity-90 transition flex items-center justify-center gap-2"
-                >
-                  <ShoppingCart className="w-4 h-4" />
-                  {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost})` : "احصل مجاناً")}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* CTA Section */}
