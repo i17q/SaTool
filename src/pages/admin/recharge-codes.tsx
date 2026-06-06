@@ -1,57 +1,49 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { useLocation, Link } from "wouter";
-import { Plus, Trash2, Copy, CheckCircle, Coins, Calendar, Crown } from "lucide-react";
+import { Link } from "wouter";
 
 interface RechargeCode {
-  id: number;
   code: string;
-  type: "points" | "plan";
-  value: number; // عدد النقاط أو ID الخطة
+  points: number;
   planName?: string;
+  expiresAt: string;
   used: boolean;
-  usedBy?: number;
-  usedByUsername?: string;
+  usedBy?: string;
+  usedAt?: string;
   createdAt: string;
-  expiresAt?: string;
 }
 
-const plansList = [
-  { id: 1, name: "مجاني", points: 0 },
-  { id: 2, name: "احترافي", points: 500 },
-  { id: 3, name: "مدى الحياة", points: 2500 },
-];
-
-export default function AdminRechargeCodes() {
-  const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
+export default function AdminRechargeCodesPage() {
+  const { user } = useAuth();
   const [codes, setCodes] = useState<RechargeCode[]>([]);
-  const [showForm, setShowForm] = useState(false);
-  const [rewardType, setRewardType] = useState<"points" | "plan">("points");
-  const [pointsValue, setPointsValue] = useState(100);
-  const [selectedPlanId, setSelectedPlanId] = useState(2);
-  const [newQuantity, setNewQuantity] = useState(1);
-  const [newExpiryHours, setNewExpiryHours] = useState(24);
-  const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) {
-      setLocation("/");
-    }
-  }, [user, isLoading, setLocation]);
+  const [newCode, setNewCode] = useState({ code: "", points: 100, expiresIn: 24, type: "points" });
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     loadCodes();
   }, []);
 
   const loadCodes = () => {
-    const stored = JSON.parse(localStorage.getItem("satool_recharge_codes") || "[]");
-    setCodes(stored);
+    const saved = localStorage.getItem("recharge_codes");
+    if (saved) {
+      setCodes(JSON.parse(saved));
+    } else {
+      const defaultCodes: RechargeCode[] = [
+        { code: "SATOOL100", points: 100, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), used: false, createdAt: new Date().toISOString() },
+        { code: "SATOOL500", points: 500, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), used: false, createdAt: new Date().toISOString() }
+      ];
+      setCodes(defaultCodes);
+      localStorage.setItem("recharge_codes", JSON.stringify(defaultCodes));
+    }
   };
 
-  const generateCode = () => {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
+  const saveCodes = (newCodes: RechargeCode[]) => {
+    localStorage.setItem("recharge_codes", JSON.stringify(newCodes));
+    setCodes(newCodes);
+  };
+
+  const generateRandomCode = () => {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     let result = "";
     for (let i = 0; i < 8; i++) {
       result += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -59,298 +51,174 @@ export default function AdminRechargeCodes() {
     return result;
   };
 
-  const generateCodes = () => {
-    const newCodes: RechargeCode[] = [];
-    const now = new Date();
-    
-    for (let i = 0; i < newQuantity; i++) {
-      const expiresAt = new Date(now);
-      expiresAt.setHours(now.getHours() + newExpiryHours);
-      
-      if (rewardType === "points") {
-        newCodes.push({
-          id: Date.now() + i,
-          code: generateCode(),
-          type: "points",
-          value: pointsValue,
-          used: false,
-          createdAt: new Date().toISOString(),
-          expiresAt: expiresAt.toISOString(),
-        });
-      } else {
-        const selectedPlan = plansList.find(p => p.id === selectedPlanId);
-        newCodes.push({
-          id: Date.now() + i,
-          code: generateCode(),
-          type: "plan",
-          value: selectedPlanId,
-          planName: selectedPlan?.name,
-          used: false,
-          createdAt: new Date().toISOString(),
-          expiresAt: expiresAt.toISOString(),
-        });
-      }
+  const addCode = () => {
+    let codeValue = newCode.code;
+    if (!codeValue) {
+      codeValue = generateRandomCode();
     }
-    const updated = [...codes, ...newCodes];
-    setCodes(updated);
-    localStorage.setItem("satool_recharge_codes", JSON.stringify(updated));
-    
-    const rewardText = rewardType === "points" ? `${pointsValue} نقطة` : `خطة ${plansList.find(p => p.id === selectedPlanId)?.name}`;
-    setMessage({ text: `تم إنشاء ${newQuantity} كود بقيمة: ${rewardText} (صالحة ${newExpiryHours} ساعة)`, type: "success" });
-    setTimeout(() => setMessage(null), 3000);
-    setShowForm(false);
-    resetForm();
+
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + newCode.expiresIn);
+
+    const newCodeObj: RechargeCode = {
+      code: codeValue.toUpperCase(),
+      points: newCode.type === "points" ? newCode.points : 0,
+      planName: newCode.type === "plan" ? "احترافي" : undefined,
+      expiresAt: expiresAt.toISOString(),
+      used: false,
+      createdAt: new Date().toISOString()
+    };
+
+    const updatedCodes = [...codes, newCodeObj];
+    saveCodes(updatedCodes);
+    setNewCode({ code: "", points: 100, expiresIn: 24, type: "points" });
+    setMessage(`✅ تم إضافة كود ${codeValue.toUpperCase()}`);
+    setTimeout(() => setMessage(""), 2000);
   };
 
-  const resetForm = () => {
-    setRewardType("points");
-    setPointsValue(100);
-    setSelectedPlanId(2);
-    setNewQuantity(1);
-    setNewExpiryHours(24);
-  };
-
-  const deleteCode = (id: number) => {
-    if (confirm("هل أنت متأكد من حذف هذا الكود؟")) {
-      const updated = codes.filter(c => c.id !== id);
-      setCodes(updated);
-      localStorage.setItem("satool_recharge_codes", JSON.stringify(updated));
-      loadCodes();
+  const deleteCode = (codeToDelete: string) => {
+    if (confirm(`هل أنت متأكد من حذف الكود ${codeToDelete}؟`)) {
+      const updatedCodes = codes.filter(c => c.code !== codeToDelete);
+      saveCodes(updatedCodes);
+      setMessage(`🗑️ تم حذف الكود ${codeToDelete}`);
+      setTimeout(() => setMessage(""), 2000);
     }
   };
 
-  const copyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopied(code);
-    setTimeout(() => setCopied(null), 2000);
+  const getStatusBadge = (code: RechargeCode) => {
+    if (code.used) {
+      return <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded">مستخدم</span>;
+    }
+    if (new Date(code.expiresAt) < new Date()) {
+      return <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded">منتهي</span>;
+    }
+    return <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">صالحة</span>;
   };
 
-  if (isLoading || !user || user.role !== "admin") return null;
-
-  const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-  const getUserName = (userId: number) => {
-    const u = users.find((u: any) => u.id === userId);
-    return u ? u.displayName || u.username : "غير معروف";
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
   };
+
+  const getHoursLeft = (expiresAt: string) => {
+    const diff = new Date(expiresAt).getTime() - new Date().getTime();
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    if (hours < 0) return "منتهية";
+    if (hours < 24) return `${hours} ساعة`;
+    return `${Math.floor(hours / 24)} يوم`;
+  };
+
+  if (user?.role !== "admin") {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <h1 className="text-2xl font-bold text-red-500">⛔ غير مصرح</h1>
+        <p className="text-muted-foreground mt-2">هذه الصفحة للمدير فقط</p>
+        <Link href="/" className="mt-4 inline-block text-primary">← العودة للرئيسية</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <Link href="/admin" className="text-muted-foreground hover:text-white">
-            ← العودة
-          </Link>
-          <h1 className="text-2xl font-bold text-white">إدارة أكواد الشحن</h1>
-        </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="px-4 py-2 bg-primary text-white rounded-lg flex items-center gap-2 hover:bg-primary/90"
-        >
-          <Plus className="w-4 h-4" /> إنشاء أكواد جديدة
-        </button>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">🎫 إدارة أكواد الشحن</h1>
+        <Link href="/admin" className="text-primary">← العودة للوحة</Link>
       </div>
 
       {message && (
-        <div className={`mb-4 p-3 rounded-lg ${message.type === "success" ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}`}>
-          {message.text}
+        <div className="fixed top-24 left-1/2 transform -translate-x-1/2 bg-green-500/90 text-white rounded-lg px-6 py-3 z-50 animate-bounce">
+          {message}
         </div>
       )}
 
-      {showForm && (
-        <div className="bg-card border border-border rounded-2xl p-6 mb-8">
-          <h2 className="text-xl font-bold text-white mb-4">إنشاء أكواد شحن</h2>
-          
-          {/* اختيار نوع الجائزة */}
-          <div className="mb-4">
-            <label className="block text-sm font-medium mb-2">نوع الجائزة</label>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  value="points"
-                  checked={rewardType === "points"}
-                  onChange={() => setRewardType("points")}
-                  className="w-4 h-4"
-                />
-                <span className="text-white">💰 نقاط</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  value="plan"
-                  checked={rewardType === "plan"}
-                  onChange={() => setRewardType("plan")}
-                  className="w-4 h-4"
-                />
-                <span className="text-white">👑 خطة اشتراك</span>
-              </label>
-            </div>
-          </div>
-
-          {/* حقول حسب النوع */}
-          {rewardType === "points" ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">عدد النقاط</label>
-                <input
-                  type="number"
-                  value={pointsValue}
-                  onChange={(e) => setPointsValue(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                  min="10"
-                  step="10"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">عدد الأكواد</label>
-                <input
-                  type="number"
-                  value={newQuantity}
-                  onChange={(e) => setNewQuantity(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                  min="1"
-                  max="50"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">صلاحية الكود (ساعات)</label>
-                <input
-                  type="number"
-                  value={newExpiryHours}
-                  onChange={(e) => setNewExpiryHours(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                  min="1"
-                  max="720"
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">الخطة</label>
-                <select
-                  value={selectedPlanId}
-                  onChange={(e) => setSelectedPlanId(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                >
-                  {plansList.map(plan => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name} ({plan.points} نقطة)
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">عدد الأكواد</label>
-                <input
-                  type="number"
-                  value={newQuantity}
-                  onChange={(e) => setNewQuantity(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                  min="1"
-                  max="50"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">صلاحية الكود (ساعات)</label>
-                <input
-                  type="number"
-                  value={newExpiryHours}
-                  onChange={(e) => setNewExpiryHours(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                  min="1"
-                  max="720"
-                />
-              </div>
-            </div>
+      {/* إنشاء أكواد جديدة */}
+      <div className="bg-card border border-primary/30 rounded-2xl p-6 mb-8">
+        <h2 className="text-xl font-bold mb-4">➕ إنشاء أكواد جديدة</h2>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <input
+            type="text"
+            placeholder="كود (اتركه عشوائي)"
+            value={newCode.code}
+            onChange={(e) => setNewCode({...newCode, code: e.target.value.toUpperCase()})}
+            className="p-2 bg-background border border-border rounded-lg text-white"
+          />
+          <select
+            value={newCode.type}
+            onChange={(e) => setNewCode({...newCode, type: e.target.value})}
+            className="p-2 bg-background border border-border rounded-lg text-white"
+          >
+            <option value="points">نقاط</option>
+            <option value="plan">خطة احترافي</option>
+          </select>
+          {newCode.type === "points" && (
+            <input
+              type="number"
+              placeholder="النقاط"
+              value={newCode.points}
+              onChange={(e) => setNewCode({...newCode, points: parseInt(e.target.value) || 0})}
+              className="p-2 bg-background border border-border rounded-lg text-white"
+            />
           )}
-          
-          <button onClick={generateCodes} className="px-6 py-2 bg-primary text-white rounded-lg font-bold">
-            إنشاء {newQuantity} كود
+          <select
+            value={newCode.expiresIn}
+            onChange={(e) => setNewCode({...newCode, expiresIn: parseInt(e.target.value)})}
+            className="p-2 bg-background border border-border rounded-lg text-white"
+          >
+            <option value={1}>1 ساعة</option>
+            <option value={6}>6 ساعات</option>
+            <option value={12}>12 ساعة</option>
+            <option value={24}>24 ساعة</option>
+            <option value={72}>3 أيام</option>
+            <option value={168}>7 أيام</option>
+          </select>
+          <button onClick={addCode} className="p-2 bg-primary rounded-lg hover:bg-primary/90">
+            ➕ إنشاء كود
           </button>
         </div>
-      )}
+      </div>
 
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-border">
-          <h2 className="text-lg font-bold text-white">قائمة أكواد الشحن</h2>
-          <p className="text-sm text-muted-foreground">الأكواد المنشأة (صلاحية محددة، تستخدم مرة واحدة)</p>
-        </div>
+      {/* قائمة أكواد الشحن */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <h2 className="text-xl font-bold mb-4">📋 قائمة أكواد الشحن</h2>
+        <p className="text-sm text-muted-foreground mb-4">الأكواد المنشأة (صلاحية محددة، تستخدم مرة واحدة)</p>
+        
         <div className="overflow-x-auto">
-          <table className="w-full text-right">
+          <table className="w-full text-sm">
             <thead className="bg-secondary/50">
               <tr>
-                <th className="p-4">الكود</th>
-                <th className="p-4">الجائزة</th>
-                <th className="p-4">الحالة</th>
-                <th className="p-4">المستخدم</th>
-                <th className="p-4">تاريخ الإنشاء</th>
-                <th className="p-4">تنتهي بعد</th>
-                <th className="p-4 text-left">إجراءات</th>
+                <th className="p-3 text-right">الكود</th>
+                <th className="p-3 text-right">الجائزة</th>
+                <th className="p-3 text-right">الحالة</th>
+                <th className="p-3 text-right">المستخدم</th>
+                <th className="p-3 text-right">تاريخ الإنشاء</th>
+                <th className="p-3 text-right">تنتهي بعد</th>
+                <th className="p-3 text-right">إجراءات</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
-              {codes.map((c) => {
-                const isExpired = c.expiresAt && new Date(c.expiresAt) < new Date();
-                return (
-                  <tr key={c.id} className="hover:bg-secondary/20">
-                    <td className="p-4 font-mono font-bold text-primary">{c.code}</td>
-                    <td className="p-4">
-                      {c.type === "points" ? (
-                        <span className="flex items-center gap-1 text-amber-400">
-                          <Coins className="w-4 h-4" /> {c.value} نقطة
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-primary">
-                          <Crown className="w-4 h-4" /> خطة {c.planName}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-4">
-                      {c.used ? (
-                        <span className="text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded">مستخدم</span>
-                      ) : isExpired ? (
-                        <span className="text-xs bg-gray-500/20 text-gray-400 px-2 py-1 rounded">منتهي</span>
-                      ) : (
-                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">صالحة</span>
-                      )}
-                    </td>
-                    <td className="p-4">
-                      {c.usedBy ? getUserName(c.usedBy) : "-"}
-                    </td>
-                    <td className="p-4 text-sm text-muted-foreground">
-                      {new Date(c.createdAt).toLocaleDateString("ar-EG")}
-                    </td>
-                    <td className="p-4 text-sm text-muted-foreground">
-                      {c.expiresAt ? (
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {Math.max(0, Math.ceil((new Date(c.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)))} ساعة
-                        </span>
-                      ) : "غير محدد"}
-                    </td>
-                    <td className="p-4 text-left">
-                      <div className="flex gap-2">
-                        <button onClick={() => copyCode(c.code)} className="p-1.5 text-blue-400 hover:text-blue-300" title="نسخ الكود">
-                          {copied === c.code ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        </button>
-                        {!c.used && !isExpired && (
-                          <button onClick={() => deleteCode(c.id)} className="p-1.5 text-red-400 hover:text-red-300" title="حذف">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+            <tbody>
+              {codes.map(code => (
+                <tr key={code.code} className="border-t border-border">
+                  <td className="p-3 font-mono text-primary">{code.code}</td>
+                  <td className="p-3">
+                    {code.planName ? `🎁 ${code.planName}` : `💰 ${code.points} نقطة`}
+                  </td>
+                  <td className="p-3">{getStatusBadge(code)}</td>
+                  <td className="p-3">{code.usedBy || "-"}</td>
+                  <td className="p-3">{formatDate(code.createdAt)}</td>
+                  <td className="p-3">{getHoursLeft(code.expiresAt)}</td>
+                  <td className="p-3">
+                    <button onClick={() => deleteCode(code.code)} className="text-red-400 hover:text-red-300">
+                      🗑️ حذف
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
+        
         {codes.length === 0 && (
-          <div className="p-8 text-center text-muted-foreground">
-            لا توجد أكواد شحن. اضغط "إنشاء أكواد جديدة" لبدء إضافة أكواد.
-          </div>
+          <p className="text-center text-muted-foreground py-8">لا توجد أكواد شحن</p>
         )}
       </div>
     </div>
