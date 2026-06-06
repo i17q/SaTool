@@ -17,7 +17,7 @@ interface CommunityTool {
 
 const API_URL = "";
 
-export default function CommunityTools() {  // <-- تأكد من وجود export default هنا
+function CommunityTools() {
   const { user, addPoints, removePoints } = useAuth();
   const [tools, setTools] = useState<CommunityTool[]>([]);
   const [selectedTool, setSelectedTool] = useState<CommunityTool | null>(null);
@@ -284,7 +284,7 @@ export default function CommunityTools() {  // <-- تأكد من وجود export
       )}
     </div>
   );
-}  // <-- تأكد من وجود هذا القوس والإغلاق
+}
 
-// ❗最重要: تأكد من وجود هذا السطر في نهاية الملف
+// ✅ التصدير الافتراضي (مرة واحدة فقط)
 export default CommunityTools;
