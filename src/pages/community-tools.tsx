@@ -1,279 +1,271 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth";
-import { Link } from "wouter";
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const { MongoClient, ServerApiVersion } = require('mongodb');
 
-interface CommunityTool {
-  id: number;
-  name: string;
-  description: string;
-  price: number;
-  sellerId: number;
-  sellerName: string;
-  code: string;
-  category: string;
-  createdAt: string;
-  purchasedBy: { userId: number; userName: string; date: string }[];
+const app = express();
+const PORT = process.env.PORT || 3002;
+
+app.use(cors({ origin: '*' }));
+app.use(express.json());
+
+// رابط MongoDB (استبدل <db_password> بكلمة المرور)
+const uri = process.env.MONGODB_URI || "mongodb+srv://satool_admin:<db_password>@satools.a0enlnp.mongodb.net/?appName=SaTools";
+
+let db;
+let client;
+
+async function connectDB() {
+    try {
+        client = new MongoClient(uri, {
+            serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true }
+        });
+        await client.connect();
+        db = client.db('satool_db');
+        console.log('✅ Connected to MongoDB');
+        
+        // إنشاء المجموعات إذا لم توجد
+        const collections = ['chat_messages', 'private_messages', 'community_tools', 'users', 'recharge_codes'];
+        for (const col of collections) {
+            try {
+                await db.createCollection(col);
+            } catch(e) {}
+        }
+        console.log('✅ Collections ready');
+    } catch (err) {
+        console.error('❌ MongoDB connection error:', err.message);
+    }
 }
 
-const API_URL = "";
-
-export default function CommunityTools() {
-  const { user, addPoints, removePoints } = useAuth();
-  const [tools, setTools] = useState<CommunityTool[]>([]);
-  const [selectedTool, setSelectedTool] = useState<CommunityTool | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [newTool, setNewTool] = useState({
-    name: "",
-    description: "",
-    price: 10,
-    category: "أداة",
-    code: ""
-  });
-
-  const isProSubscribed = localStorage.getItem("pro_subscription") === "true" || user?.role === "admin";
-
-  useEffect(() => {
-    loadTools();
-  }, []);
-
-  const loadTools = async () => {
-    setLoading(true);
+// ========== API الشات العام ==========
+app.get('/api/chat/messages/:channel', async (req, res) => {
     try {
-      const response = await fetch(`${API_URL}/api/community-tools`);
-      const data = await response.json();
-      setTools(data);
-    } catch (error) {
-      console.error("Failed to load tools:", error);
-    } finally {
-      setLoading(false);
+        const { channel } = req.params;
+        const messages = await db.collection('chat_messages')
+            .find({ channel })
+            .sort({ timestamp: -1 })
+            .limit(100)
+            .toArray();
+        res.json(messages.reverse());
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
-  };
+});
 
-  const publishTool = async () => {
-    if (!user) {
-      setMessage("⚠️ يجب تسجيل الدخول أولاً");
-      setTimeout(() => setMessage(""), 2000);
-      return;
+app.post('/api/chat/messages', async (req, res) => {
+    try {
+        const message = { ...req.body, timestamp: new Date().toISOString() };
+        await db.collection('chat_messages').insertOne(message);
+        res.json({ success: true, message });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
+});
 
-    if (!isProSubscribed) {
-      setMessage("⚠️ النشر يتطلب الاشتراك في الخطة الاحترافية!");
-      setTimeout(() => setMessage(""), 3000);
-      return;
+app.delete('/api/chat/messages/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        await db.collection('chat_messages').deleteOne({ id: parseInt(id) });
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
+});
 
-    if (!newTool.name || !newTool.code) {
-      setMessage("⚠️ اسم الأداة والكود مطلوبان");
-      return;
+// ========== API المحادثات الخاصة ==========
+app.get('/api/chat/private/:userId', async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const messages = await db.collection('private_messages')
+            .find({ 
+                $or: [
+                    { fromId: parseInt(userId) },
+                    { toId: parseInt(userId) }
+                ]
+            })
+            .sort({ timestamp: -1 })
+            .limit(200)
+            .toArray();
+        res.json(messages.reverse());
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
+});
 
-    const tool: CommunityTool = {
-      id: Date.now(),
-      name: newTool.name,
-      description: newTool.description || "أداة مميزة من المجتمع",
-      price: newTool.price,
-      sellerId: user.id,
-      sellerName: user.displayName || user.username,
-      code: newTool.code,
-      category: newTool.category,
-      createdAt: new Date().toISOString(),
-      purchasedBy: []
+app.post('/api/chat/private', async (req, res) => {
+    try {
+        const message = { ...req.body, timestamp: new Date().toISOString(), read: false };
+        await db.collection('private_messages').insertOne(message);
+        res.json({ success: true, message });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ========== API المستخدمين ==========
+app.get('/api/users', async (req, res) => {
+    try {
+        const users = await db.collection('users').find({}).toArray();
+        const safeUsers = users.map(u => ({ 
+            id: u.id, 
+            username: u.username, 
+            displayName: u.displayName, 
+            role: u.role,
+            points: u.points
+        }));
+        res.json(safeUsers);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ========== API أدوات المجتمع ==========
+app.get('/api/community-tools', async (req, res) => {
+    try {
+        const tools = await db.collection('community_tools').find({}).toArray();
+        res.json(tools);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/community-tools', async (req, res) => {
+    try {
+        const tool = { ...req.body, id: Date.now(), createdAt: new Date().toISOString() };
+        await db.collection('community_tools').insertOne(tool);
+        res.json({ success: true, tool });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/community-tools/:id/buy', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { userId, userName } = req.body;
+        
+        await db.collection('community_tools').updateOne(
+            { id: parseInt(id) },
+            { $push: { purchasedBy: { userId, userName, date: new Date().toISOString() } } }
+        );
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/api/community-tools/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        await db.collection('community_tools').deleteOne({ id: parseInt(id) });
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ========== API أكواد الشحن ==========
+app.get('/api/recharge-codes', async (req, res) => {
+    try {
+        const codes = await db.collection('recharge_codes').find({}).toArray();
+        res.json(codes);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/recharge-codes', async (req, res) => {
+    try {
+        const code = { ...req.body, id: Date.now(), used: false, createdAt: new Date().toISOString() };
+        await db.collection('recharge_codes').insertOne(code);
+        res.json({ success: true, code });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/redeem-code', async (req, res) => {
+    try {
+        const { code, userId } = req.body;
+        
+        const foundCode = await db.collection('recharge_codes').findOne({ code, used: false });
+        if (!foundCode) {
+            return res.status(400).json({ error: 'كود غير صالح' });
+        }
+        
+        if (new Date(foundCode.expiresAt) < new Date()) {
+            return res.status(400).json({ error: 'انتهت صلاحية الكود' });
+        }
+        
+        await db.collection('recharge_codes').updateOne(
+            { code },
+            { $set: { used: true, usedBy: userId, usedAt: new Date().toISOString() } }
+        );
+        
+        await db.collection('users').updateOne(
+            { id: userId },
+            { $inc: { points: foundCode.points } }
+        );
+        
+        res.json({ success: true, points: foundCode.points });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ========== API تسجيل الدخول والتسجيل ==========
+app.post('/api/login', async (req, res) => {
+    const { username, password } = req.body;
+    
+    const user = await db.collection('users').findOne({ username });
+    if (user) {
+        return res.json({ success: true, token: 'user-token', user: { id: user.id, username: user.username, role: user.role, points: user.points, displayName: user.displayName } });
+    }
+    
+    res.status(401).json({ success: false, error: 'Invalid credentials' });
+});
+
+app.post('/api/register', async (req, res) => {
+    const { username, password, displayName } = req.body;
+    
+    const existing = await db.collection('users').findOne({ username });
+    if (existing) {
+        return res.status(400).json({ success: false, error: 'Username exists' });
+    }
+    
+    const newUser = {
+        id: Date.now(),
+        username,
+        password,
+        role: 'user',
+        points: 100,
+        displayName: displayName || username,
+        createdAt: new Date().toISOString()
     };
+    
+    await db.collection('users').insertOne(newUser);
+    
+    res.json({ success: true, token: 'new-user-token', user: { id: newUser.id, username: newUser.username, role: newUser.role, points: newUser.points, displayName: newUser.displayName } });
+});
 
-    try {
-      await fetch(`${API_URL}/api/community-tools`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(tool)
-      });
-      await loadTools();
-      setShowForm(false);
-      setNewTool({ name: "", description: "", price: 10, category: "أداة", code: "" });
-      setMessage("✅ تم نشر الأداة بنجاح!");
-      setTimeout(() => setMessage(""), 2000);
-    } catch (error) {
-      setMessage("❌ فشل في نشر الأداة");
+// ========== خدمة الملفات الثابتة ==========
+app.use(express.static(path.join(__dirname, 'dist'), {
+    setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.css')) res.setHeader('Content-Type', 'text/css');
+        if (filePath.endsWith('.js')) res.setHeader('Content-Type', 'application/javascript');
     }
-  };
+}));
 
-  const purchaseTool = async (tool: CommunityTool) => {
-    if (!user) {
-      setMessage("⚠️ يجب تسجيل الدخول أولاً");
-      return;
-    }
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+});
 
-    if (tool.sellerId === user.id) {
-      setMessage("⚠️ لا يمكنك شراء أداتك الخاصة!");
-      return;
-    }
-
-    if (tool.purchasedBy.some(b => b.userId === user.id)) {
-      setMessage("⚠️ لقد اشتريت هذه الأداة بالفعل!");
-      return;
-    }
-
-    if ((user.points || 0) < tool.price) {
-      setMessage(`⚠️ رصيدك غير كافٍ! تحتاج ${tool.price} نقطة`);
-      return;
-    }
-
-    if (removePoints) removePoints(tool.price);
-
-    try {
-      await fetch(`${API_URL}/api/community-tools/${tool.id}/buy`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.id, userName: user.displayName || user.username })
-      });
-      await loadTools();
-      setMessage(`✅ تم شراء "${tool.name}" بنجاح!`);
-      setTimeout(() => setMessage(""), 3000);
-    } catch (error) {
-      setMessage("❌ فشل في شراء الأداة");
-    }
-  };
-
-  const getMyEarnings = () => {
-    if (!user) return 0;
-    let total = 0;
-    tools.forEach(tool => {
-      if (tool.sellerId === user.id) {
-        total += tool.purchasedBy.length * tool.price;
-      }
+// ========== تشغيل الخادم ==========
+connectDB().then(() => {
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`🚀 Server running on port ${PORT}`);
+        console.log(`✅ MongoDB connected`);
+        console.log(`📝 Login: admin / admin123`);
     });
-    return total;
-  };
-
-  if (loading) {
-    return <div className="text-center py-16 text-muted-foreground">⏳ جاري تحميل الأدوات...</div>;
-  }
-
-  if (selectedTool) {
-    const hasPurchased = selectedTool.purchasedBy.some(b => b.userId === user?.id);
-    const isOwner = selectedTool.sellerId === user?.id;
-
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <button onClick={() => setSelectedTool(null)} className="text-muted-foreground hover:text-white mb-6">
-          ← العودة للأدوات
-        </button>
-        <div className="bg-card border border-primary/30 rounded-2xl p-6">
-          <h1 className="text-2xl font-bold text-white mb-2">{selectedTool.name}</h1>
-          <p className="text-muted-foreground mb-2">{selectedTool.description}</p>
-          <div className="flex gap-2 mb-4">
-            <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{selectedTool.category}</span>
-            <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">💰 {selectedTool.price} نقطة</span>
-            <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded">👤 {selectedTool.sellerName}</span>
-          </div>
-
-          {(hasPurchased || isOwner || user?.role === 'admin') ? (
-            <>
-              <pre className="bg-black p-4 rounded-lg overflow-x-auto text-sm text-green-400 whitespace-pre-wrap max-h-96">
-                {selectedTool.code}
-              </pre>
-              <button
-                onClick={() => navigator.clipboard.writeText(selectedTool.code)}
-                className="mt-4 px-4 py-2 bg-primary rounded-lg text-white hover:bg-primary/90"
-              >
-                📋 نسخ الكود
-              </button>
-            </>
-          ) : (
-            <div className="text-center p-8 bg-secondary/20 rounded-lg">
-              <p className="text-muted-foreground mb-4">🔒 تحتاج إلى شراء هذه الأداة لرؤية الكود</p>
-              <button
-                onClick={() => purchaseTool(selectedTool)}
-                className="px-6 py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90"
-              >
-                💰 شراء ({selectedTool.price} نقطة)
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold mb-2">🌍 أدوات المجتمع</h1>
-          <p className="text-muted-foreground">أدوات منشورة من المستخدمين - اربح نقاط من بيع أدواتك</p>
-        </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
-        >
-          {showForm ? "✖ إغلاق" : "➕ نشر أداة"}
-        </button>
-      </div>
-
-      {!isProSubscribed && (
-        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 mb-6 text-center">
-          <p className="text-yellow-400">⭐ النشر يتطلب الاشتراك في الخطة الاحترافية!</p>
-          <Link href="/plans" className="text-primary text-sm underline">اشترك الآن</Link>
-        </div>
-      )}
-
-      {showForm && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mb-8">
-          <h2 className="text-xl font-bold mb-4">➕ نشر أداة جديدة</h2>
-          <div className="space-y-4">
-            <input type="text" placeholder="اسم الأداة" value={newTool.name} onChange={(e) => setNewTool({...newTool, name: e.target.value})} className="w-full p-3 bg-background border border-border rounded-lg text-white" />
-            <input type="text" placeholder="وصف الأداة" value={newTool.description} onChange={(e) => setNewTool({...newTool, description: e.target.value})} className="w-full p-3 bg-background border border-border rounded-lg text-white" />
-            <div className="flex gap-4">
-              <select value={newTool.category} onChange={(e) => setNewTool({...newTool, category: e.target.value})} className="flex-1 p-3 bg-background border border-border rounded-lg text-white">
-                <option>شبكات</option><option>أمان</option><option>تشفير</option><option>تحليل</option><option>أداة</option>
-              </select>
-              <input type="number" placeholder="السعر" value={newTool.price} onChange={(e) => setNewTool({...newTool, price: parseInt(e.target.value) || 0})} className="w-32 p-3 bg-background border border-border rounded-lg text-white" />
-            </div>
-            <textarea placeholder="كود الأداة" value={newTool.code} onChange={(e) => setNewTool({...newTool, code: e.target.value})} rows={8} className="w-full p-3 bg-background border border-border rounded-lg text-green-400 font-mono text-sm" />
-            <button onClick={publishTool} disabled={!isProSubscribed} className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 disabled:opacity-50">نشر الأداة</button>
-          </div>
-        </div>
-      )}
-
-      {user && (
-        <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4 mb-6 text-center">
-          <p className="text-green-400">💰 أرباحك من بيع الأدوات: {getMyEarnings()} نقطة</p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {tools.map(tool => {
-          const hasPurchased = tool.purchasedBy.some(b => b.userId === user?.id);
-          const isOwner = tool.sellerId === user?.id;
-          return (
-            <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all">
-              <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
-              <p className="text-muted-foreground text-sm mb-2">{tool.description}</p>
-              <div className="flex gap-2 mb-3 flex-wrap">
-                <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{tool.category}</span>
-                <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">💰 {tool.price} نقطة</span>
-                <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded">👤 {tool.sellerName}</span>
-                {hasPurchased && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ تم الشراء</span>}
-                {isOwner && <span className="text-xs bg-purple-500/20 text-purple-400 px-2 py-1 rounded">👑 أداتك</span>}
-              </div>
-              <button onClick={() => setSelectedTool(tool)} className="w-full mt-2 py-2 bg-primary/20 text-primary rounded-lg text-sm font-medium hover:bg-primary/30 transition">
-                {hasPurchased || isOwner ? "عرض الكود" : `شراء (${tool.price} نقطة)`}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {tools.length === 0 && (
-        <div className="text-center py-12 text-muted-foreground">لا توجد أدوات منشورة حالياً. كن أول من ينشر أداة!</div>
-      )}
-
-      {message && (
-        <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-gray-900 border border-primary/50 rounded-lg px-6 py-3 shadow-xl z-50">
-          <p className="text-primary">{message}</p>
-        </div>
-      )}
-    </div>
-  );
-}
+});
