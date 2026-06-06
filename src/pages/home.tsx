@@ -11,88 +11,29 @@ const getIcon = (name: string) => {
   return <Icon className="w-5 h-5" />;
 };
 
-// جلب جميع الأدوات (العادية + مجتمع الأدوات)
-const getAllTools = () => {
-  // الأدوات الافتراضية
-  const defaultTools = [
-    { id: 1, name: "بحث IP", description: "اعرف معلومات أي عنوان IP", icon: "Globe", categoryName: "شبكات", isPremium: false, slug: "ip-lookup", pointsCost: 0, code: `import requests\n\ndef get_ip_info(ip):\n    try:\n        response = requests.get(f'http://ip-api.com/json/{ip}')\n        data = response.json()\n        return {\n            "IP": ip,\n            "الدولة": data.get('country'),\n            "المدينة": data.get('city'),\n            "مزود الخدمة": data.get('isp')\n        }\n    except:\n        return {"error": "حدث خطأ"}\n\nif __name__ == "__main__":\n    ip = input("أدخل IP: ")\n    print(get_ip_info(ip))` },
-    { id: 2, name: "فحص DNS", description: "استعلم عن سجلات DNS", icon: "Activity", categoryName: "شبكات", isPremium: false, slug: "dns-lookup", pointsCost: 0, code: `import dns.resolver\n\ndef dns_lookup(domain, record_type='A'):\n    try:\n        answers = dns.resolver.resolve(domain, record_type)\n        return [str(rdata) for rdata in answers]\n    except:\n        return ["لم يتم العثور على سجلات"]\n\nif __name__ == "__main__":\n    domain = input("أدخل اسم النطاق: ")\n    record_type = input("نوع السجل (A, MX, TXT): ") or 'A'\n    print(dns_lookup(domain, record_type))` },
-    { id: 3, name: "اختبار Ping", description: "اختبر سرعة الاستجابة", icon: "Zap", categoryName: "شبكات", isPremium: false, slug: "ping", pointsCost: 0, code: `import subprocess\nimport platform\n\ndef ping_host(host):\n    param = '-n' if platform.system().lower() == 'windows' else '-c'\n    command = ['ping', param, '4', host]\n    result = subprocess.run(command, capture_output=True, text=True)\n    return result.stdout\n\nif __name__ == "__main__":\n    host = input("أدخل العنوان: ")\n    print(ping_host(host))` },
-    { id: 4, name: "HTTP Headers", description: "اعرض ترويسات HTTP", icon: "Globe", categoryName: "تطوير", isPremium: false, slug: "http-headers", pointsCost: 0, code: `import requests\n\ndef get_headers(url):\n    try:\n        response = requests.get(url, timeout=10)\n        return dict(response.headers)\n    except:\n        return {"error": "حدث خطأ"}\n\nif __name__ == "__main__":\n    url = input("أدخل الرابط: ")\n    print(get_headers(url))` },
-    { id: 5, name: "مولد كلمة مرور", description: "أنشئ كلمات مرور قوية", icon: "Lock", categoryName: "أمان", isPremium: false, slug: "password-gen", pointsCost: 0, code: `import random\nimport string\n\ndef generate_password(length=16):\n    chars = string.ascii_letters + string.digits + "!@#$%^&*"\n    return ''.join(random.choice(chars) for _ in range(length))\n\nif __name__ == "__main__":\n    try:\n        length = int(input("أدخل طول كلمة المرور: ") or 16)\n        print(f"كلمة المرور: {generate_password(length)}")\n    except:\n        print(f"كلمة المرور: {generate_password()}")` },
-    { id: 6, name: "محرر JSON", description: "تحقق من صحة JSON ونسّقه", icon: "Terminal", categoryName: "تطوير", isPremium: false, slug: "json-editor", pointsCost: 0, code: `import json\n\ndef format_json(json_string):\n    try:\n        parsed = json.loads(json_string)\n        return json.dumps(parsed, indent=2, ensure_ascii=False)\n    except json.JSONDecodeError as e:\n        return f"خطأ: {e}"\n\nif __name__ == "__main__":\n    print("أدخل JSON:")\n    lines = []\n    while True:\n        line = input()\n        if line:\n            lines.append(line)\n        else:\n            break\n    json_text = '\\n'.join(lines)\n    print(format_json(json_text))` },
-  ];
-  
-  // الأدوات المرفوعة من المجتمع
-  const communityTools = (() => {
-    const stored = localStorage.getItem("community_tools");
-    if (stored) {
-      const tools = JSON.parse(stored);
-      return tools.map((t: any) => ({
-        id: t.id,
-        name: t.name,
-        description: t.description,
-        icon: "Terminal",
-        categoryName: t.category,
-        isPremium: t.price > 0,
-        slug: `community_${t.id}`,
-        pointsCost: t.price,
-        code: t.code,
-        sellerName: t.sellerName,
-        purchasesCount: t.purchasedBy?.length || 0
-      }));
+// جلب جميع الأدوات من MongoDB
+const fetchTools = async () => {
+  try {
+    const response = await fetch('/api/tools');
+    if (response.ok) {
+      return await response.json();
     }
-    return [];
-  })();
-  
-  const adminTools = (() => {
-    const stored = localStorage.getItem("satool_uploaded_tools");
-    if (stored) {
-      const uploaded = JSON.parse(stored);
-      return uploaded.filter((t: any) => t.isActive === true).map((t: any) => ({
-        id: t.id,
-        name: t.name,
-        description: t.description || "أداة مرفوعة",
-        icon: "Terminal",
-        categoryName: t.categoryName || "أدوات مرفوعة",
-        isPremium: t.isPremium === true,
-        slug: `admin_${t.id}`,
-        pointsCost: t.pointsCost || 5,
-        code: t.code || "# كود الأداة المرفوعة",
-      }));
-    }
-    return [];
-  })();
-  
-  return [...defaultTools, ...communityTools, ...adminTools];
+  } catch (error) {
+    console.error("Failed to fetch tools:", error);
+  }
+  return [];
 };
 
-// دالة لزيادة عدد المشتريات
-const incrementToolPurchases = (toolId: number) => {
-  const current = localStorage.getItem(`tool_purchases_${toolId}`);
-  const newCount = (current ? parseInt(current) : 0) + 1;
-  localStorage.setItem(`tool_purchases_${toolId}`, newCount.toString());
-  
-  // تحديث مجتمع الأدوات
-  const communityTools = localStorage.getItem("community_tools");
-  if (communityTools) {
-    const tools = JSON.parse(communityTools);
-    const index = tools.findIndex((t: any) => t.id === toolId);
-    if (index !== -1) {
-      tools[index].purchasedBy = tools[index].purchasedBy || [];
-      tools[index].purchasedBy.push(Date.now());
-      localStorage.setItem("community_tools", JSON.stringify(tools));
-    }
-  }
-  
-  const adminTools = localStorage.getItem("satool_uploaded_tools");
-  if (adminTools) {
-    const tools = JSON.parse(adminTools);
-    const index = tools.findIndex((t: any) => t.id === toolId);
-    if (index !== -1) {
-      tools[index].purchases = (tools[index].purchases || 0) + 1;
-      localStorage.setItem("satool_uploaded_tools", JSON.stringify(tools));
-    }
+// دالة لزيادة عدد المشتريات (يتم عبر الـ API)
+const incrementToolPurchases = async (toolId: number, userId: number, userName: string) => {
+  try {
+    await fetch(`/api/tools/${toolId}/buy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, userName })
+    });
+  } catch (error) {
+    console.error("Failed to increment purchases:", error);
   }
 };
 
@@ -100,8 +41,6 @@ const incrementToolPurchases = (toolId: number) => {
 const getRealStats = () => {
   const users = JSON.parse(localStorage.getItem("app_users") || "[]");
   const totalMembers = users.length;
-  const allTools = getAllTools();
-  const totalTools = allTools.length;
   
   let totalVisitors = localStorage.getItem("satool_total_visitors");
   if (!totalVisitors) totalVisitors = "0";
@@ -109,7 +48,7 @@ const getRealStats = () => {
   let activeUsers = localStorage.getItem("satool_active_users");
   if (!activeUsers) activeUsers = "0";
   
-  return { totalVisitors: parseInt(totalVisitors), activeUsers: parseInt(activeUsers), totalMembers, totalTools };
+  return { totalVisitors: parseInt(totalVisitors), activeUsers: parseInt(activeUsers), totalMembers };
 };
 
 export default function Home() {
@@ -118,25 +57,20 @@ export default function Home() {
   const [allTools, setAllTools] = useState<any[]>([]);
   const [latestTools, setLatestTools] = useState<any[]>([]);
   const [topTools, setTopTools] = useState<any[]>([]);
-  const [stats, setStats] = useState({ totalVisitors: 0, activeUsers: 0, totalMembers: 0, totalTools: 0 });
+  const [stats, setStats] = useState({ totalVisitors: 0, activeUsers: 0, totalMembers: 0 });
   const [selectedTool, setSelectedTool] = useState<any>(null);
   const [purchasedTools, setPurchasedTools] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
 
-  const loadTools = () => {
-    const tools = getAllTools();
+  const loadTools = async () => {
+    const tools = await fetchTools();
     setAllTools(tools);
     
     const sortedByDate = [...tools].sort((a, b) => b.id - a.id);
     setLatestTools(sortedByDate.slice(0, 5));
     
-    // ترتيب حسب عدد المشتريات (الأعلى أولاً)
-    const sortedByPurchases = [...tools].sort((a, b) => {
-      const purchasesA = parseInt(localStorage.getItem(`tool_purchases_${a.id}`) || "0");
-      const purchasesB = parseInt(localStorage.getItem(`tool_purchases_${b.id}`) || "0");
-      return purchasesB - purchasesA;
-    });
+    const sortedByPurchases = [...tools].sort((a, b) => (b.purchases || 0) - (a.purchases || 0));
     setTopTools(sortedByPurchases.slice(0, 5));
   };
 
@@ -190,7 +124,7 @@ export default function Home() {
     };
   }, [user]);
 
-  const purchaseTool = (tool: any) => {
+  const purchaseTool = async (tool: any) => {
     if (!user) {
       alert("يجب تسجيل الدخول أولاً");
       return;
@@ -209,21 +143,34 @@ export default function Home() {
     
     setPurchasing(true);
     
-    if (tool.pointsCost > 0 && removePoints) {
-      removePoints(tool.pointsCost);
+    try {
+      const response = await fetch(`/api/tools/${tool.id}/buy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, userName: user.displayName || user.username })
+      });
+      
+      if (response.ok) {
+        if (removePoints) removePoints(tool.pointsCost);
+        
+        const newPurchased = [...purchasedTools, tool.id];
+        setPurchasedTools(newPurchased);
+        localStorage.setItem(`satool_purchased_tools_${user.id}`, JSON.stringify(newPurchased));
+        
+        await loadTools();
+        window.dispatchEvent(new Event("toolsUpdated"));
+        
+        alert(`✅ تم شراء "${tool.name}" بنجاح!`);
+        setSelectedTool(tool);
+      } else {
+        alert("❌ فشل في شراء الأداة");
+      }
+    } catch (error) {
+      console.error("Purchase failed:", error);
+      alert("❌ خطأ في الاتصال بالخادم");
+    } finally {
+      setPurchasing(false);
     }
-    
-    const newPurchased = [...purchasedTools, tool.id];
-    setPurchasedTools(newPurchased);
-    localStorage.setItem(`satool_purchased_tools_${user.id}`, JSON.stringify(newPurchased));
-    
-    incrementToolPurchases(tool.id);
-    window.dispatchEvent(new Event("toolsUpdated"));
-    
-    setPurchasing(false);
-    alert(`✅ تم شراء "${tool.name}" بنجاح!`);
-    setSelectedTool(tool);
-    loadTools();
   };
 
   const copyCode = () => {
@@ -246,11 +193,6 @@ export default function Home() {
     }
   };
 
-  const filteredTools = allTools.filter(tool => 
-    tool.name.toLowerCase().includes(search.toLowerCase()) ||
-    tool.description.toLowerCase().includes(search.toLowerCase())
-  );
-
   if (selectedTool) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -266,9 +208,6 @@ export default function Home() {
               <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded flex items-center gap-1"><Coins className="w-3 h-3" /> {selectedTool.pointsCost}</span>
             ) : (
               <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">🎁 مجاني</span>
-            )}
-            {selectedTool.sellerName && (
-              <span className="text-xs bg-purple-500/20 text-purple-400 px-2 py-0.5 rounded">👤 {selectedTool.sellerName}</span>
             )}
           </div>
           <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-3 my-4">
@@ -319,18 +258,17 @@ export default function Home() {
 
       {/* Stats Section */}
       <section className="container mx-auto px-4 -mt-8">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-blue-400/10 text-blue-400"><Eye className="w-5 h-5" /></div><div className="text-2xl font-black text-blue-400">{stats.totalVisitors.toLocaleString("ar-EG")}</div><p className="text-sm text-muted-foreground">الزوار الفريدون</p></div>
           <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-green-400/10 text-green-400"><Activity className="w-5 h-5" /></div><div className="text-2xl font-black text-green-400 flex items-center gap-1">{stats.activeUsers}<span className="inline-flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-green-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-400"></span></span></div><p className="text-sm text-muted-foreground">النشطون الآن</p></div>
           <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-primary/10 text-primary"><Users className="w-5 h-5" /></div><div className="text-2xl font-black text-primary">{stats.totalMembers}</div><p className="text-sm text-muted-foreground">المشتركون</p></div>
-          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-amber-400/10 text-amber-400"><Zap className="w-5 h-5" /></div><div className="text-2xl font-black text-amber-400">{stats.totalTools}</div><p className="text-sm text-muted-foreground">الأدوات المتاحة</p></div>
         </div>
       </section>
 
       {/* أحدث 5 أدوات */}
       <section className="container mx-auto px-4">
         <div className="flex justify-between items-end mb-8">
-          <div><h2 className="text-2xl font-bold text-white mb-2">🆕 أحدث الأدوات</h2><p className="text-muted-foreground">آخر 5 أدوات تمت إضافتها (من الأدوات العادية ومجتمع الأدوات)</p></div>
+          <div><h2 className="text-2xl font-bold text-white mb-2">🆕 أحدث الأدوات</h2><p className="text-muted-foreground">آخر 5 أدوات تمت إضافتها</p></div>
           <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> عرض الكل</Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
@@ -355,13 +293,13 @@ export default function Home() {
         </div>
       </section>
 
-      {/* أفضل 5 أدوات مبيعاً (من جميع الأدوات) */}
+      {/* أفضل 5 أدوات مبيعاً */}
       <section className="container mx-auto px-4">
-        <div className="mb-8"><h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">🏆 أفضل المنتجات مبيعاً</h2><p className="text-muted-foreground">أكثر 5 أدوات تحقيقاً للمبيعات (من الأدوات العادية ومجتمع الأدوات) - يتم التحديث فوراً عند الشراء</p></div>
+        <div className="mb-8"><h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">🏆 أفضل المنتجات</h2><p className="text-muted-foreground">أكثر 5 أدوات مبيعاً (حسب عدد المشتريات الحقيقية) - يتم التحديث فوراً عند الشراء</p></div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {topTools.map((tool, index) => {
             const isPurchased = purchasedTools.includes(tool.id);
-            const purchases = parseInt(localStorage.getItem(`tool_purchases_${tool.id}`) || "0");
+            const purchases = tool.purchases || 0;
             return (
               <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all relative">
                 <div className="absolute top-2 right-2 w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm">#{index + 1}</div>
@@ -373,7 +311,6 @@ export default function Home() {
                   {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} نقاط</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">مجاني</span>}
                 </div>
                 <div className="mt-2 text-center"><span className="text-xs text-muted-foreground flex items-center justify-center gap-1"><ShoppingCart className="w-3 h-3" /> {purchases} عملية شراء</span></div>
-                {tool.sellerName && <div className="mt-1 text-center"><span className="text-xs text-purple-400">👤 بواسطة {tool.sellerName}</span></div>}
                 <button onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} className="w-full mt-3 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 flex items-center justify-center gap-2">
                   <ShoppingCart className="w-4 h-4" />
                   {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost} نقاط)` : "احصل عليها مجاناً")}
@@ -389,7 +326,7 @@ export default function Home() {
         <div className="flex justify-between items-end mb-8">
           <div>
             <h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">⭐ أفضل 5 أدوات للمستخدمين</h2>
-            <p className="text-muted-foreground">الأدوات الأكثر تفضيلاً وتقييماً من قبل المستخدمين (من جميع المصادر)</p>
+            <p className="text-muted-foreground">الأدوات الأكثر تفضيلاً وتقييماً من قبل المستخدمين</p>
           </div>
           <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm">
             عرض الكل <ChevronLeft className="w-4 h-4" />
@@ -398,7 +335,7 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {topTools.slice(0, 5).map((tool, index) => {
             const isPurchased = purchasedTools.includes(tool.id);
-            const purchases = parseInt(localStorage.getItem(`tool_purchases_${tool.id}`) || "0");
+            const purchases = tool.purchases || 0;
             const rating = Math.min(5, Math.floor(purchases / 10) + 3);
             return (
               <div key={tool.id} className="bg-gradient-to-br from-primary/10 to-secondary/20 rounded-xl p-5 hover:scale-105 transition-all duration-300 relative border border-primary/30 shadow-lg">
@@ -411,7 +348,6 @@ export default function Home() {
                 <h3 className="text-lg font-bold text-white mb-2">{tool.name}</h3>
                 <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
                 
-                {/* التقييم بالنجوم */}
                 <div className="flex items-center gap-0.5 mt-2">
                   {[...Array(5)].map((_, i) => (
                     <svg key={i} className={`w-4 h-4 ${i < rating ? "text-yellow-400 fill-yellow-400" : "text-gray-500"}`} fill="currentColor" viewBox="0 0 20 20">
