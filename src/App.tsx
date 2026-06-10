@@ -32,6 +32,7 @@ import BlogPage from "@/pages/blog";
 import ForgotPasswordPage from "@/pages/forgot-password";
 import UserDashboard from "@/pages/user-dashboard";
 import ChallengesPage from "@/pages/challenges";
+import CertPathsPage from "@/pages/cert-paths";
 
 // استيرادات صفحات المشرف (Admin)
 import AdminDashboardPage from "@/pages/admin/index";
@@ -100,6 +101,7 @@ function App() {
               <Route path="/courses" component={CoursesPage} />
               <Route path="/points" component={PointsPage} />
               <Route path="/certificate/:id" component={CertificatePage} />
+              <Route path="/cert-paths" component={CertPathsPage} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
               <Route path="/admin" component={AdminDashboardPage} />

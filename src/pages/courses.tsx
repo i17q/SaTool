@@ -6,17 +6,31 @@ import PythonTrainer from "@/components/PythonTrainer";
 import PythonShell from "@/components/PythonShell";
 import WebEditor from "@/components/WebEditor";
 import QuranReader from "@/components/QuranReader";
+import CertPathsPage from "@/pages/cert-paths";
 
-// حفظ تقدم الدورة
+// تحويل مدة الفيديو من نص (مثل "12:20" أو "2:34:11") إلى ثواني
+const durationToSeconds = (duration: string): number => {
+  const parts = duration.split(':');
+  if (parts.length === 2) {
+    return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+  } else if (parts.length === 3) {
+    return parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2]);
+  }
+  return 3600;
+};
+
+// حفظ تقدم الدورة للمستخدم
 const saveCourseProgress = (userId: number, courseId: number, progress: number) => {
   localStorage.setItem(`course_progress_${userId}_${courseId}`, progress.toString());
 };
 
+// جلب تقدم الدورة للمستخدم
 const getCourseProgress = (userId: number, courseId: number): number => {
   const saved = localStorage.getItem(`course_progress_${userId}_${courseId}`);
   return saved ? parseInt(saved) : 0;
 };
 
+// جلب قائمة الدورات المكتملة
 const getCompletedCourses = (userId: number): number[] => {
   const saved = localStorage.getItem(`completed_courses_${userId}`);
   return saved ? JSON.parse(saved) : [];
@@ -26,39 +40,39 @@ const getCompletedCourses = (userId: number): number[] => {
 const courses = [
   { id: 1, title: "🌐 أساسيات الشبكات", duration: "12:20", level: "مبتدئ", description: "افهم كيف تعمل الشبكات: IP، DNS، Ping، والمنافذ", videoUrl: "https://www.youtube.com/embed/3QhU9jd03a0" },
   { id: 2, title: "🐧 لينكس Linux (للاختراق)", duration: "2:34:11", level: "مبتدئ", description: "تعلم أساسيات نظام لينكس المستخدم في الاختراق", videoUrl: "https://www.youtube.com/embed/v_1zB2WNN14" },
-  { id: 3, title: "🔒 أساسيات الأمن السيبراني", duration: "6 ساعات", level: "مبتدئ", description: "دورة كاملة للأمن السيبراني والهكر الأخلاقي", videoUrl: "https://www.youtube.com/embed/qaNZKH5NohQ" },
+  { id: 3, title: "🔒 أساسيات الأمن السيبراني", duration: "6:00:00", level: "مبتدئ", description: "دورة كاملة للأمن السيبراني والهكر الأخلاقي", videoUrl: "https://www.youtube.com/embed/qaNZKH5NohQ" },
   { id: 4, title: "🔐 أساسيات التشفير", duration: "11:55", level: "متوسط", description: "تعلم أساسيات التشفير والحماية", videoUrl: "https://www.youtube.com/embed/NuyzuNBFWxQ" },
   { id: 5, title: "🐍 بايثون Python (للأمن)", duration: "6:14:07", level: "مبتدئ", description: "تعلم لغة بايثون لصنع أدوات اختراق", videoUrl: "https://www.youtube.com/embed/_uQrJ0TkZlc" },
-  { id: 6, title: "💻 C++ (للأدوات)", duration: "8 ساعات", level: "متوسط", description: "تعلم لغة C++ لصنع أدوات متقدمة", videoUrl: "https://www.youtube.com/embed/ZzaPdXTrSb8" },
-  { id: 7, title: "☕ جافا Java (للأدوات)", duration: "10 ساعات", level: "متوسط", description: "تعلم لغة جافا لصنع أدوات اختراق", videoUrl: "https://www.youtube.com/embed/eIrMbAQSU34" },
+  { id: 6, title: "💻 C++ (للأدوات)", duration: "8:00:00", level: "متوسط", description: "تعلم لغة C++ لصنع أدوات متقدمة", videoUrl: "https://www.youtube.com/embed/ZzaPdXTrSb8" },
+  { id: 7, title: "☕ جافا Java (للأدوات)", duration: "10:00:00", level: "متوسط", description: "تعلم لغة جافا لصنع أدوات اختراق", videoUrl: "https://www.youtube.com/embed/eIrMbAQSU34" },
   { id: 8, title: "🛠️ كيف تصنع أداة اختراق", duration: "3:00:29", level: "متوسط", description: "تعلم بناء سكريبت اختراق بسيط", videoUrl: "https://www.youtube.com/embed/8ext9G7xspg" },
-  { id: 9, title: "🔍 Nmap (مسح المنافذ)", duration: "2 ساعات", level: "مبتدئ", description: "تعلم استخدام Nmap لمسح الشبكات والمنافذ", videoUrl: "https://www.youtube.com/embed/4t4kBkMsDbQ" },
-  { id: 10, title: "💣 Metasploit (استغلال الثغرات)", duration: "3 ساعات", level: "متوسط", description: "تعلم استخدام Metasploit لاستغلال الثغرات", videoUrl: "https://www.youtube.com/embed/NUq5n7L8gwI" },
-  { id: 11, title: "📡 Wireshark (تحليل الحزم)", duration: "2 ساعات", level: "مبتدئ", description: "تعلم تحليل حزم الشبكات باستخدام Wireshark", videoUrl: "https://www.youtube.com/embed/lb1Dw0elw0Q" },
-  { id: 12, title: "🎯 Hydra (اختراق كلمات المرور)", duration: "1.5 ساعة", level: "متوسط", description: "تعلم استخدام Hydra لاختراق كلمات المرور", videoUrl: "https://www.youtube.com/embed/MQCQv7sSJ7A" },
-  { id: 13, title: "📱 Aircrack-ng (اختراق الواي فاي)", duration: "2 ساعات", level: "متوسط", description: "تعلم اختراق شبكات الواي فاي بـ Aircrack", videoUrl: "https://www.youtube.com/embed/X0uWmKqLOU4" },
-  { id: 14, title: "🎭 John the Ripper (فك التشفير)", duration: "1.5 ساعة", level: "متوسط", description: "تعلم فك تشفير كلمات المرور بـ John", videoUrl: "https://www.youtube.com/embed/jA7Rz6iC-WI" },
-  { id: 15, title: "🎣 BeEF (صيد المتصفحات)", duration: "2 ساعات", level: "متوسط", description: "تعلم اختراق المتصفحات بـ BeEF", videoUrl: "https://www.youtube.com/embed/3Kq1MIfTWCE" },
-  { id: 16, title: "🗺️ Maltego (جمع المعلومات)", duration: "2 ساعات", level: "مبتدئ", description: "تعلم جمع المعلومات باستخدام Maltego", videoUrl: "https://www.youtube.com/embed/5hrK3k_wG9Y" },
-  { id: 17, title: "📧 Social Engineering Toolkit", duration: "2 ساعات", level: "متوسط", description: "تعلم الهندسة الاجتماعية والتصيد", videoUrl: "https://www.youtube.com/embed/21A_sM_jO7k" },
-  { id: 18, title: "🕸️ Burp Suite (اختراق الويب)", duration: "3 ساعات", level: "متوسط", description: "تعلم اختراق تطبيقات الويب بـ Burp Suite", videoUrl: "https://www.youtube.com/embed/T8E94leZ5N4" },
-  { id: 19, title: "📝 SQLmap (حقن SQL)", duration: "1.5 ساعة", level: "متوسط", description: "تعلم استغلال حقن SQL بـ SQLmap", videoUrl: "https://www.youtube.com/embed/7lzP2hTbD2Q" },
-  { id: 20, title: "🎭 Bettercap (MITM)", duration: "2 ساعات", level: "متقدم", description: "تعلم هجمات رجل في المنتصف بـ Bettercap", videoUrl: "https://www.youtube.com/embed/kYz3lLp9j5A" },
-  { id: 21, title: "💻 Bash Scripting (للأتمتة)", duration: "3 ساعات", level: "مبتدئ", description: "تعلم كتابة سكربتات Bash للأتمتة", videoUrl: "https://www.youtube.com/embed/SPwyp2NG-bE" },
-  { id: 22, title: "🟨 JavaScript (لاختراق الويب)", duration: "8 ساعات", level: "متوسط", description: "تعلم JavaScript لاختراق تطبيقات الويب", videoUrl: "https://www.youtube.com/embed/PkZNo7MFNFg" },
+  { id: 9, title: "🔍 Nmap (مسح المنافذ)", duration: "2:00:00", level: "مبتدئ", description: "تعلم استخدام Nmap لمسح الشبكات والمنافذ", videoUrl: "https://www.youtube.com/embed/4t4kBkMsDbQ" },
+  { id: 10, title: "💣 Metasploit (استغلال الثغرات)", duration: "3:00:00", level: "متوسط", description: "تعلم استخدام Metasploit لاستغلال الثغرات", videoUrl: "https://www.youtube.com/embed/NUq5n7L8gwI" },
+  { id: 11, title: "📡 Wireshark (تحليل الحزم)", duration: "2:00:00", level: "مبتدئ", description: "تعلم تحليل حزم الشبكات باستخدام Wireshark", videoUrl: "https://www.youtube.com/embed/lb1Dw0elw0Q" },
+  { id: 12, title: "🎯 Hydra (اختراق كلمات المرور)", duration: "1:30:00", level: "متوسط", description: "تعلم استخدام Hydra لاختراق كلمات المرور", videoUrl: "https://www.youtube.com/embed/MQCQv7sSJ7A" },
+  { id: 13, title: "📱 Aircrack-ng (اختراق الواي فاي)", duration: "2:00:00", level: "متوسط", description: "تعلم اختراق شبكات الواي فاي بـ Aircrack", videoUrl: "https://www.youtube.com/embed/X0uWmKqLOU4" },
+  { id: 14, title: "🎭 John the Ripper (فك التشفير)", duration: "1:30:00", level: "متوسط", description: "تعلم فك تشفير كلمات المرور بـ John", videoUrl: "https://www.youtube.com/embed/jA7Rz6iC-WI" },
+  { id: 15, title: "🎣 BeEF (صيد المتصفحات)", duration: "2:00:00", level: "متوسط", description: "تعلم اختراق المتصفحات بـ BeEF", videoUrl: "https://www.youtube.com/embed/3Kq1MIfTWCE" },
+  { id: 16, title: "🗺️ Maltego (جمع المعلومات)", duration: "2:00:00", level: "مبتدئ", description: "تعلم جمع المعلومات باستخدام Maltego", videoUrl: "https://www.youtube.com/embed/5hrK3k_wG9Y" },
+  { id: 17, title: "📧 Social Engineering Toolkit", duration: "2:00:00", level: "متوسط", description: "تعلم الهندسة الاجتماعية والتصيد", videoUrl: "https://www.youtube.com/embed/21A_sM_jO7k" },
+  { id: 18, title: "🕸️ Burp Suite (اختراق الويب)", duration: "3:00:00", level: "متوسط", description: "تعلم اختراق تطبيقات الويب بـ Burp Suite", videoUrl: "https://www.youtube.com/embed/T8E94leZ5N4" },
+  { id: 19, title: "📝 SQLmap (حقن SQL)", duration: "1:30:00", level: "متوسط", description: "تعلم استغلال حقن SQL بـ SQLmap", videoUrl: "https://www.youtube.com/embed/7lzP2hTbD2Q" },
+  { id: 20, title: "🎭 Bettercap (MITM)", duration: "2:00:00", level: "متقدم", description: "تعلم هجمات رجل في المنتصف بـ Bettercap", videoUrl: "https://www.youtube.com/embed/kYz3lLp9j5A" },
+  { id: 21, title: "💻 Bash Scripting (للأتمتة)", duration: "3:00:00", level: "مبتدئ", description: "تعلم كتابة سكربتات Bash للأتمتة", videoUrl: "https://www.youtube.com/embed/SPwyp2NG-bE" },
+  { id: 22, title: "🟨 JavaScript (لاختراق الويب)", duration: "8:00:00", level: "متوسط", description: "تعلم JavaScript لاختراق تطبيقات الويب", videoUrl: "https://www.youtube.com/embed/PkZNo7MFNFg" },
   { id: 23, title: "🗄️ SQL (لاختراق قواعد البيانات)", duration: "1:56:59", level: "مبتدئ", description: "تعلم SQL لاستغلال قواعد البيانات", videoUrl: "https://www.youtube.com/embed/uUdKAYl-F7g" },
-  { id: 24, title: "⚙️ Assembly (للهندسة العكسية)", duration: "10 ساعات", level: "متقدم", description: "تعلم لغة Assembly لفهم الثغرات", videoUrl: "https://www.youtube.com/embed/qg7KboOgpOQ" },
-  { id: 25, title: "🔧 PowerShell (لاختراق ويندوز)", duration: "4 ساعات", level: "متوسط", description: "تعلم PowerShell للاختراق على ويندوز", videoUrl: "https://www.youtube.com/embed/6_gfrx-5O1w" },
-  { id: 26, title: "📜 Ruby (لـ Metasploit)", duration: "5 ساعات", level: "متوسط", description: "تعلم Ruby لتطوير وحدات Metasploit", videoUrl: "https://www.youtube.com/embed/8wZ2ZD0JVK0" },
-  { id: 27, title: "⚡ Go (للأدوات السريعة)", duration: "4 ساعات", level: "متوسط", description: "تعلم Go لصنع أدوات سريعة وقوية", videoUrl: "https://www.youtube.com/embed/yyUHQIec83I" },
-  { id: 28, title: "🛡️ Firewalls (جدران الحماية)", duration: "3 ساعات", level: "متوسط", description: "تعلم إعداد جدران الحماية", videoUrl: "https://www.youtube.com/embed/k2vWpPmj-1o" },
-  { id: 29, title: "🕵️ IDS/IPS (كشف الاختراق)", duration: "2 ساعات", level: "متوسط", description: "تعلم أنظمة كشف ومنع الاختراق", videoUrl: "https://www.youtube.com/embed/6nFkC6CmTJE" },
-  { id: 30, title: "🔎 Forensics (التحقق الجنائي)", duration: "4 ساعات", level: "متقدم", description: "تعلم التحقيق الجنائي الرقمي", videoUrl: "https://www.youtube.com/embed/EJTLVj6pbo4" },
-  { id: 31, title: "🌍 OSINT (جمع المعلومات)", duration: "3 ساعات", level: "مبتدئ", description: "تعلم جمع المعلومات من المصادر المفتوحة", videoUrl: "https://www.youtube.com/embed/q0Sq4S7_tZg" },
-  { id: 32, title: "📱 اختراق الأندرويد", duration: "4 ساعات", level: "متقدم", description: "تعلم اختراق تطبيقات وأجهزة الأندرويد", videoUrl: "https://www.youtube.com/embed/9kOgQKujF7Q" }
+  { id: 24, title: "⚙️ Assembly (للهندسة العكسية)", duration: "10:00:00", level: "متقدم", description: "تعلم لغة Assembly لفهم الثغرات", videoUrl: "https://www.youtube.com/embed/qg7KboOgpOQ" },
+  { id: 25, title: "🔧 PowerShell (لاختراق ويندوز)", duration: "4:00:00", level: "متوسط", description: "تعلم PowerShell للاختراق على ويندوز", videoUrl: "https://www.youtube.com/embed/6_gfrx-5O1w" },
+  { id: 26, title: "📜 Ruby (لـ Metasploit)", duration: "5:00:00", level: "متوسط", description: "تعلم Ruby لتطوير وحدات Metasploit", videoUrl: "https://www.youtube.com/embed/8wZ2ZD0JVK0" },
+  { id: 27, title: "⚡ Go (للأدوات السريعة)", duration: "4:00:00", level: "متوسط", description: "تعلم Go لصنع أدوات سريعة وقوية", videoUrl: "https://www.youtube.com/embed/yyUHQIec83I" },
+  { id: 28, title: "🛡️ Firewalls (جدران الحماية)", duration: "3:00:00", level: "متوسط", description: "تعلم إعداد جدران الحماية", videoUrl: "https://www.youtube.com/embed/k2vWpPmj-1o" },
+  { id: 29, title: "🕵️ IDS/IPS (كشف الاختراق)", duration: "2:00:00", level: "متوسط", description: "تعلم أنظمة كشف ومنع الاختراق", videoUrl: "https://www.youtube.com/embed/6nFkC6CmTJE" },
+  { id: 30, title: "🔎 Forensics (التحقق الجنائي)", duration: "4:00:00", level: "متقدم", description: "تعلم التحقيق الجنائي الرقمي", videoUrl: "https://www.youtube.com/embed/EJTLVj6pbo4" },
+  { id: 31, title: "🌍 OSINT (جمع المعلومات)", duration: "3:00:00", level: "مبتدئ", description: "تعلم جمع المعلومات من المصادر المفتوحة", videoUrl: "https://www.youtube.com/embed/q0Sq4S7_tZg" },
+  { id: 32, title: "📱 اختراق الأندرويد", duration: "4:00:00", level: "متقدم", description: "تعلم اختراق تطبيقات وأجهزة الأندرويد", videoUrl: "https://www.youtube.com/embed/9kOgQKujF7Q" }
 ];
 
-// التدريبات العملية
+// بيانات التدريب العملي
 const trainings = [
   {
     id: 1,
@@ -127,46 +141,19 @@ const trainings = [
     type: "python_shell",
     fullDescription: "مترجم بايثون تفاعلي يعمل مثل الذي تستخدمه على جهازك.\n\nالأوامر: print(), len(), range(), for, if, variables\n\nالأوامر الخاصة: help, points, clear()"
   },
- {
-  id: 6,
-  title: "📖 المصحف الشريف",
-  description: "اقرأ آيات من القرآن الكريم مع تتبع التقدم ونظام نقاط",
-  duration: "مستمر",
-  level: "جميع المستويات",
-  requirements: ["لا تحتاج إلى كتابة", "اتصال بالإنترنت", "تركيز وخشوع"],
-  tools: ["مصحف كامل (114 سورة)", "أكثر من 6000 آية", "تتبع التقدم", "نظام نقاط", "ختمة كاملة"],
-  color: "from-emerald-500 to-teal-500",
-  interactive: true,
-  type: "quran",
-  fullDescription: `اقرأ آيات من القرآن الكريم وحسن تلاوتك مع نظام تحفيزي.
-
-📖 **المصحف الشريف**
-
-**الميزات:**
-- ✅ مصحف كامل (جميع سور القرآن الكريم)
-- ✅ أكثر من 6000 آية
-- ✅ تتبع عدد الآيات المقروءة
-- ✅ نظام نقاط وتحفيز
-- ✅ سجل يومي للتقدم
-- ✅ إمكانية ختم القرآن كاملاً
-
-**نظام المكافآت:**
-- قراءة آية: +10 نقاط
-- قراءة سورة كاملة: +100 نقطة
-- قراءة 10 سور: +500 نقطة
-- ختم القرآن كاملاً: +5000 نقطة
-
-**كيفية الاستخدام:**
-1. اختر السورة التي تريد قراءتها من القائمة
-2. اضغط على "قرأتها" بعد قراءة كل آية
-3. احصل على نقاط فورية
-4. تتبع تقدمك من خلال الإحصائيات
-
-**نصائح:**
-- حاول قراءة ورد يومي ثابت
-- خصص وقتاً للقراءة كل يوم
-- استخدم خاصية التتبع لمراقبة إنجازك`
-},
+  {
+    id: 6,
+    title: "📖 المصحف الشريف",
+    description: "اقرأ آيات من القرآن الكريم مع تتبع التقدم ونظام نقاط",
+    duration: "مستمر",
+    level: "جميع المستويات",
+    requirements: ["لا تحتاج إلى كتابة", "اتصال بالإنترنت", "تركيز وخشوع"],
+    tools: ["مصحف كامل", "أكثر من 100 آية", "تتبع التقدم", "نظام نقاط", "ختمة كاملة"],
+    color: "from-emerald-500 to-teal-500",
+    interactive: true,
+    type: "quran",
+    fullDescription: "اقرأ آيات من القرآن الكريم وحسن تلاوتك مع نظام تحفيزي.\n\n**الميزات:**\n- ✅ مصحف كامل (أكثر من 100 آية)\n- ✅ تتبع عدد الآيات المقروءة\n- ✅ نظام نقاط وتحفيز\n- ✅ سجل يومي للتقدم\n- ✅ إمكانية ختم القرآن كاملاً\n\n**نظام المكافآت:**\n- قراءة آية: +10 نقاط\n- قراءة سورة كاملة: +100 نقطة\n- قراءة 10 سور: +500 نقطة\n- ختم القرآن كاملاً: +5000 نقطة"
+  },
   {
     id: 7,
     title: "✏️ محرر الأكواد (HTML/CSS/JS)",
@@ -178,7 +165,20 @@ const trainings = [
     color: "from-blue-500 to-indigo-500",
     interactive: true,
     type: "web_editor",
-    fullDescription: "محرر ويب متكامل لتجربة أكواد HTML و CSS و JavaScript مباشرة.\n\n**الميزات:**\n- ✅ محرر أكواد مع تمييز الألوان\n- ✅ معاينة فورية للنتيجة\n- ✅ أمثلة جاهزة للتعلم\n- ✅ دعم HTML و CSS و JavaScript\n- ✅ حفظ المشاريع محلياً\n- ✅ ملء الشاشة\n- ✅ نسخ الكل\n- ✅ تحميل الملف\n\n**نظام المكافآت:**\n- كل تجربة كود: +5 نقاط\n- إنشاء صفحة كاملة: +50 نقطة\n- حفظ المشروع: +10 نقاط"
+    fullDescription: "محرر ويب متكامل لتجربة أكواد HTML و CSS و JavaScript مباشرة.\n\n**الميزات:**\n- ✅ محرر أكواد مع تمييز الألوان\n- ✅ معاينة فورية للنتيجة\n- ✅ أمثلة جاهزة للتعلم\n- ✅ حفظ المشاريع محلياً\n- ✅ ملء الشاشة\n- ✅ نسخ الكل\n- ✅ تحميل الملف\n\n**نظام المكافآت:**\n- كل تجربة كود: +5 نقاط\n- إنشاء صفحة كاملة: +50 نقطة\n- حفظ المشروع: +10 نقاط"
+  },
+  {
+    id: 8,
+    title: "💻 محرر أساسيات البرمجة",
+    description: "محرر تفاعلي لتعلم أساسيات البرمجة ومفاهيمها",
+    duration: "مستمر",
+    level: "مبتدئ",
+    requirements: ["لا تحتاج خبرة مسبقة", "حماس للتعلم"],
+    tools: ["محرر كود", "أمثلة تفاعلية", "تمارين تطبيقية", "نظام نقاط"],
+    color: "from-purple-500 to-pink-500",
+    interactive: true,
+    type: "coding_basics",
+    fullDescription: "تعلم أساسيات البرمجة من خلال محرر تفاعلي.\n\nالمفاهيم: المتغيرات، الشروط، الحلقات، الدوال، المصفوفات\n\nالمكافآت: إكمال درس +20 نقطة، حل تمرين +15 نقطة"
   }
 ];
 
@@ -186,7 +186,7 @@ function Courses() {
   const { user, addPoints } = useAuth();
   const [selectedCourse, setSelectedCourse] = useState<any>(null);
   const [selectedTraining, setSelectedTraining] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<"courses" | "trainings">("courses");
+  const [activeTab, setActiveTab] = useState<"courses" | "trainings" | "certifications">("courses");
   const [searchTerm, setSearchTerm] = useState("");
   const [completedCourses, setCompletedCourses] = useState<number[]>([]);
   const [courseProgress, setCourseProgress] = useState<Record<number, number>>({});
@@ -202,24 +202,179 @@ function Courses() {
     }
   }, [user]);
 
+  // مكون تفاصيل الدورة
   if (selectedCourse) {
-    return <CourseDetails 
-      course={selectedCourse} 
-      user={user} 
-      addPoints={addPoints}
-      onBack={() => setSelectedCourse(null)}
-      completedCourses={completedCourses}
-      setCompletedCourses={setCompletedCourses}
-      courseProgress={courseProgress}
-      setCourseProgress={setCourseProgress}
-    />;
+    const [progress, setProgress] = useState(courseProgress[selectedCourse.id] || 0);
+    const [isCompleted, setIsCompleted] = useState(completedCourses.includes(selectedCourse.id));
+    const intervalRef = useRef<NodeJS.Timeout | null>(null);
+    
+    const totalSeconds = durationToSeconds(selectedCourse.duration);
+    const intervalPerPercent = Math.max(1, Math.floor(totalSeconds / 100));
+    
+    useEffect(() => {
+      if (!isCompleted && user && totalSeconds > 0) {
+        intervalRef.current = setInterval(() => {
+          setProgress(prev => {
+            const newTime = Math.min(prev + 1, 100);
+            
+            if (newTime !== prev) {
+              saveCourseProgress(user.id, selectedCourse.id, newTime);
+              
+              if (newTime >= 100 && !isCompleted) {
+                const completedList = getCompletedCourses(user.id);
+                if (!completedList.includes(selectedCourse.id)) {
+                  completedList.push(selectedCourse.id);
+                  localStorage.setItem(`completed_courses_${user.id}`, JSON.stringify(completedList));
+                  
+                  const currentPoints = parseInt(localStorage.getItem(`user_points_${user.id}`) || "0");
+                  localStorage.setItem(`user_points_${user.id}`, (currentPoints + 50).toString());
+                  if (addPoints) addPoints(50);
+                  setIsCompleted(true);
+                  alert(`🎉 تهانينا! أكملت دورة "${selectedCourse.title}" وحصلت على 50 نقطة!`);
+                  
+                  if (intervalRef.current) clearInterval(intervalRef.current);
+                }
+              }
+            }
+            return newTime;
+          });
+        }, intervalPerPercent * 1000);
+      }
+      
+      return () => {
+        if (intervalRef.current) clearInterval(intervalRef.current);
+      };
+    }, [selectedCourse, isCompleted, user, totalSeconds, intervalPerPercent]);
+
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
+        <button onClick={() => setSelectedCourse(null)} className="text-muted-foreground hover:text-white mb-6 inline-block">
+          ← العودة للدورات
+        </button>
+        <div className="bg-card border border-primary/30 rounded-2xl p-6">
+          <h1 className="text-2xl font-bold text-white mb-2">{selectedCourse.title}</h1>
+          <div className="flex gap-3 mb-6">
+            <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{selectedCourse.duration}</span>
+            <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">{selectedCourse.level}</span>
+            {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ مكتمل</span>}
+          </div>
+
+          <div className="aspect-video mb-6">
+            <iframe 
+              className="w-full h-full rounded-xl" 
+              src={selectedCourse.videoUrl} 
+              title={selectedCourse.title} 
+              allowFullScreen
+            ></iframe>
+          </div>
+
+          <p className="text-muted-foreground mb-6">{selectedCourse.description}</p>
+
+          {user && !isCompleted && (
+            <div className="mt-6 bg-card border border-border rounded-xl p-4">
+              <div className="flex justify-between text-sm mb-2">
+                <span>📊 تقدمك في الدورة (يتقدم حسب مدة الفيديو)</span>
+                <span className="text-primary">{progress}%</span>
+              </div>
+              <div className="w-full bg-secondary rounded-full h-2 overflow-hidden">
+                <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
+              </div>
+              <p className="text-xs text-muted-foreground text-center mt-2">
+                💡 مدة الفيديو: {selectedCourse.duration} | يكتمل التقدم تلقائياً خلال هذه المدة
+              </p>
+            </div>
+          )}
+
+          {isCompleted && (
+            <div className="mt-6 bg-green-500/20 border border-green-500/50 rounded-lg p-4 text-center">
+              <p className="text-green-400">✅ تم إكمال هذه الدورة بنجاح! +50 نقطة</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
+  // عرض تفاصيل التدريب العملي
   if (selectedTraining) {
-    return <TrainingDetails 
-      training={selectedTraining} 
-      onBack={() => setSelectedTraining(null)}
-    />;
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
+        <button onClick={() => setSelectedTraining(null)} className="text-muted-foreground hover:text-white mb-6 inline-block">
+          ← العودة للتدريبات
+        </button>
+        <div className={`bg-gradient-to-r ${selectedTraining.color} rounded-2xl p-8 mb-8`}>
+          <h1 className="text-3xl font-bold text-white mb-3">{selectedTraining.title}</h1>
+          <p className="text-white/90 text-lg mb-4">{selectedTraining.description}</p>
+          <div className="flex gap-3">
+            <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{selectedTraining.duration}</span>
+            <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{selectedTraining.level}</span>
+          </div>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-6 mb-6">
+          <h2 className="text-xl font-bold mb-4">📋 المتطلبات الأساسية</h2>
+          <div className="flex flex-wrap gap-2">
+            {selectedTraining.requirements.map((req: string, idx: number) => (
+              <span key={idx} className="bg-secondary px-3 py-1 rounded-full text-sm">{req}</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-6 mb-6">
+          <h2 className="text-xl font-bold mb-4">🛠️ الأدوات المستخدمة</h2>
+          <div className="flex flex-wrap gap-2">
+            {selectedTraining.tools.map((tool: string, idx: number) => (
+              <span key={idx} className="bg-primary/20 text-primary px-3 py-1 rounded-full text-sm">{tool}</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-6 mb-6 prose prose-invert max-w-none">
+          <h2 className="text-xl font-bold mb-4">✍️ شرح التدريب</h2>
+          <p className="text-muted-foreground whitespace-pre-line">{selectedTraining.fullDescription}</p>
+        </div>
+
+        {selectedTraining.interactive && selectedTraining.type === "typing" && (
+          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+            <TypingTrainer />
+          </div>
+        )}
+
+        {selectedTraining.interactive && selectedTraining.type === "terminal" && (
+          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+            <TerminalTrainer tool={selectedTraining.terminalTool || "nmap"} />
+          </div>
+        )}
+
+        {selectedTraining.interactive && selectedTraining.type === "python" && (
+          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+            <PythonTrainer />
+          </div>
+        )}
+
+        {selectedTraining.interactive && selectedTraining.type === "python_shell" && (
+          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+            <PythonShell />
+          </div>
+        )}
+
+        {selectedTraining.interactive && selectedTraining.type === "web_editor" && (
+          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+            <WebEditor />
+          </div>
+        )}
+
+        {selectedTraining.interactive && selectedTraining.type === "quran" && (
+          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+            <QuranReader />
+          </div>
+        )}
+
+        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center mt-6">
+          <p className="text-yellow-400">⚠️ هذا تدريب عملي للأغراض التعليمية فقط.</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -236,6 +391,9 @@ function Courses() {
         </button>
         <button onClick={() => setActiveTab("trainings")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "trainings" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
           🔧 تدريب عملي ({trainings.length})
+        </button>
+        <button onClick={() => setActiveTab("certifications")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "certifications" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
+          🗺️ مسارات الشهادات
         </button>
       </div>
 
@@ -286,191 +444,12 @@ function Courses() {
           ))}
         </div>
       )}
-    </div>
-  );
-}
 
-// مكون تفاصيل الدورة
-function CourseDetails({ course, user, addPoints, onBack, completedCourses, setCompletedCourses, courseProgress, setCourseProgress }: any) {
-  const [progress, setProgress] = useState(courseProgress[course.id] || 0);
-  const [isCompleted, setIsCompleted] = useState(completedCourses.includes(course.id));
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    if (!isCompleted && user) {
-      intervalRef.current = setInterval(() => {
-        setProgress(prev => {
-          const newTime = Math.min(prev + 1, 100);
-          if (newTime !== prev) {
-            saveCourseProgress(user.id, course.id, newTime);
-            setCourseProgress((prev: any) => ({ ...prev, [course.id]: newTime }));
-            
-            if (newTime >= 100 && !isCompleted) {
-              const completed = getCompletedCourses(user.id);
-              if (!completed.includes(course.id)) {
-                completed.push(course.id);
-                localStorage.setItem(`completed_courses_${user.id}`, JSON.stringify(completed));
-                setCompletedCourses(completed);
-                const points = parseInt(localStorage.getItem(`user_points_${user.id}`) || "0");
-                localStorage.setItem(`user_points_${user.id}`, (points + 50).toString());
-                if (addPoints) addPoints(50);
-                setIsCompleted(true);
-                alert(`🎉 تهانينا! أكملت دورة "${course.title}" وحصلت على 50 نقطة!`);
-              }
-              if (intervalRef.current) clearInterval(intervalRef.current);
-            }
-          }
-          return newTime;
-        });
-      }, 10000);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [course.id, isCompleted, user]);
-
-  return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">
-        ← العودة للدورات
-      </button>
-      <div className="bg-card border border-primary/30 rounded-2xl p-6">
-        <h1 className="text-2xl font-bold text-white mb-2">{course.title}</h1>
-        <div className="flex gap-3 mb-6">
-          <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{course.duration}</span>
-          <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">{course.level}</span>
-          {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ مكتمل</span>}
-        </div>
-
-        <div className="aspect-video mb-6">
-          <iframe className="w-full h-full rounded-xl" src={course.videoUrl} title={course.title} allowFullScreen></iframe>
-        </div>
-
-        <p className="text-muted-foreground mb-6">{course.description}</p>
-
-        {user && !isCompleted && (
-          <div className="mt-6 bg-card border border-border rounded-xl p-4">
-            <div className="flex justify-between text-sm mb-2">
-              <span>📊 تقدمك في الدورة (يتقدم تلقائياً أثناء المشاهدة)</span>
-              <span className="text-primary">{progress}%</span>
-            </div>
-            <div className="w-full bg-secondary rounded-full h-2 overflow-hidden">
-              <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
-            </div>
-            <p className="text-xs text-muted-foreground text-center mt-2">
-              💡 استمر في مشاهدة الدورة، يتقدم التقدم تلقائياً كل 10 ثواني
-            </p>
-          </div>
-        )}
-
-        {isCompleted && (
-          <div className="mt-6 bg-green-500/20 border border-green-500/50 rounded-lg p-4 text-center">
-            <p className="text-green-400">✅ تم إكمال هذه الدورة بنجاح! +50 نقطة</p>
-          </div>
-        )}
-
-        {user && !isCompleted && (
-          <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4 text-center mt-4">
-            <p className="text-green-400">✨ أكمل مشاهدة الدورة بالكامل لتحصل على 50 نقطة وشهادة إتمام!</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// مكون تفاصيل التدريب
-function TrainingDetails({ training, onBack }: any) {
-  return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">
-        ← العودة للتدريبات
-      </button>
-      <div className={`bg-gradient-to-r ${training.color} rounded-2xl p-8 mb-8`}>
-        <h1 className="text-3xl font-bold text-white mb-3">{training.title}</h1>
-        <p className="text-white/90 text-lg mb-4">{training.description}</p>
-        <div className="flex gap-3">
-          <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{training.duration}</span>
-          <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{training.level}</span>
-        </div>
-      </div>
-
-      <div className="bg-card border border-border rounded-xl p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">📋 المتطلبات الأساسية</h2>
-        <div className="flex flex-wrap gap-2">
-          {training.requirements.map((req: string, idx: number) => (
-            <span key={idx} className="bg-secondary px-3 py-1 rounded-full text-sm">{req}</span>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-card border border-border rounded-xl p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">🛠️ الأدوات المستخدمة</h2>
-        <div className="flex flex-wrap gap-2">
-          {training.tools.map((tool: string, idx: number) => (
-            <span key={idx} className="bg-primary/20 text-primary px-3 py-1 rounded-full text-sm">{tool}</span>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-card border border-border rounded-xl p-6 mb-6 prose prose-invert max-w-none">
-        <h2 className="text-xl font-bold mb-4">✍️ شرح التدريب</h2>
-        <p className="text-muted-foreground whitespace-pre-line">{training.fullDescription}</p>
-      </div>
-
-      {training.interactive && training.type === "typing" && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-          <h2 className="text-2xl font-bold mb-4">⌨️ محرر التدريب التفاعلي</h2>
-          <TypingTrainer />
+      {activeTab === "certifications" && (
+        <div className="mt-4">
+          <CertPathsPage />
         </div>
       )}
-
-      {training.interactive && training.type === "terminal" && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-          <h2 className="text-2xl font-bold mb-4">🖥️ محاكي Terminal</h2>
-          <TerminalTrainer tool={training.terminalTool || "nmap"} />
-        </div>
-      )}
-
-      {training.interactive && training.type === "python" && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-          <h2 className="text-2xl font-bold mb-4">🐍 مترجم بايثون التفاعلي</h2>
-          <PythonTrainer />
-        </div>
-      )}
-
-      {training.interactive && training.type === "python_shell" && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-          <h2 className="text-2xl font-bold mb-4">🐍 Python Interactive Shell</h2>
-          <PythonShell />
-        </div>
-      )}
-
-      {training.interactive && training.type === "web_editor" && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-          <h2 className="text-2xl font-bold mb-4">✏️ محرر الأكواد التفاعلي</h2>
-          <WebEditor />
-        </div>
-      )}
-
-      {training.interactive && training.type === "quran" && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-          <h2 className="text-2xl font-bold mb-4">📖 المصحف الشريف</h2>
-          <QuranReader />
-        </div>
-      )}
-
-      {(training.type !== "typing" && training.type !== "terminal" && training.type !== "python" && training.type !== "python_shell" && training.type !== "web_editor" && training.type !== "quran") && (
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-6 mt-8 text-center">
-          <div className="text-5xl mb-4">🚀</div>
-          <h2 className="text-xl font-bold text-blue-400 mb-2">قريباً في التحديث القادم</h2>
-          <p className="text-muted-foreground">هذه الأداة قيد التطوير حالياً. سيتم إطلاقها قريباً!</p>
-        </div>
-      )}
-
-      <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center mt-6">
-        <p className="text-yellow-400">⚠️ هذا تدريب عملي للأغراض التعليمية فقط.</p>
-      </div>
     </div>
   );
 }
