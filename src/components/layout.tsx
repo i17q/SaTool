@@ -24,8 +24,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <nav className="hidden md:flex gap-6 font-medium">
             <Link href="/tools" className="text-muted-foreground hover:text-white transition-colors">🔧 الأدوات</Link>
             <Link href="/courses" className="text-muted-foreground hover:text-white transition-colors">📚 دورات</Link>
-            {/* تم حذف رابط الشهادات */}
-            <Link href="/chat" className="text-muted-foreground hover:text-white transition-colors">💬 الشات</Link>
+            <Link href="/ai-bot" className="text-muted-foreground hover:text-white transition-colors">🤖 AI مساعد</Link>
             <Link href="/tasks" className="text-muted-foreground hover:text-white transition-colors">⭐ المهام</Link>
             <Link href="/games" className="text-muted-foreground hover:text-white transition-colors">🎲 ألعاب</Link>
             <Link href="/challenges" className="text-muted-foreground hover:text-white transition-colors">🎯 تحديات</Link>

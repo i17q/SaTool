@@ -11,9 +11,6 @@ import RegisterPage from "@/pages/register";
 import ToolsPage from "@/pages/tools";
 import ToolRunnerPage from "@/pages/tool-runner";
 import TasksPage from "@/pages/tasks";
-import ChatChannelsPage from "@/pages/chat/index";
-import ChatRoomPage from "@/pages/chat/[channelId]";
-import PrivateChatPage from "@/pages/chat/private/[userId]";
 import SupportPage from "@/pages/support/index";
 import TicketViewPage from "@/pages/support/[id]";
 import FileCreatorPage from "@/pages/file-creator";
@@ -33,6 +30,7 @@ import ForgotPasswordPage from "@/pages/forgot-password";
 import UserDashboard from "@/pages/user-dashboard";
 import ChallengesPage from "@/pages/challenges";
 import CertPathsPage from "@/pages/cert-paths";
+import AiBotPage from "@/pages/ai-bot";
 
 // استيرادات صفحات المشرف (Admin)
 import AdminDashboardPage from "@/pages/admin/index";
@@ -69,10 +67,8 @@ function App() {
               <Route path="/tool/:slug" component={ToolRunnerPage} />
               <Route path="/tasks" component={TasksPage} />
               
-              {/* الدردشة */}
-              <Route path="/chat" component={ChatChannelsPage} />
-              <Route path="/chat/:channelId" component={ChatRoomPage} />
-              <Route path="/chat/private/:userId" component={PrivateChatPage} />
+              {/* AI مساعد (بدلاً من الشات) */}
+              <Route path="/ai-bot" component={AiBotPage} />
               
               {/* الدعم */}
               <Route path="/support" component={SupportPage} />

@@ -1,20 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 
-// منع النسخ أثناء الاختبار
-document.addEventListener('copy', (e) => {
-  e.preventDefault();
-  alert("❌ غير مسموح بنسخ الأسئلة أثناء الاختبار!");
-});
-
-document.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-});
-
-document.addEventListener('selectstart', (e) => {
-  e.preventDefault();
-});
-
 interface Certification {
   id: string;
   name: string;
@@ -169,7 +155,28 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
   const isCompleted = completedCerts.includes(cert.id);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const videoTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // ✅ منع النسخ فقط أثناء الاختبار (وليس في كل الموقع)
+  useEffect(() => {
+    const disableCopy = (e: ClipboardEvent) => {
+      e.preventDefault();
+      alert("❌ غير مسموح بنسخ الأسئلة أثناء الاختبار!");
+    };
+    const disableContextMenu = (e: MouseEvent) => e.preventDefault();
+    const disableSelect = (e: Event) => e.preventDefault();
+
+    if (examStarted && !examCompleted) {
+      document.addEventListener('copy', disableCopy);
+      document.addEventListener('contextmenu', disableContextMenu);
+      document.addEventListener('selectstart', disableSelect);
+    }
+
+    return () => {
+      document.removeEventListener('copy', disableCopy);
+      document.removeEventListener('contextmenu', disableContextMenu);
+      document.removeEventListener('selectstart', disableSelect);
+    };
+  }, [examStarted, examCompleted]);
 
   // منع مغادرة الصفحة أثناء الاختبار
   useEffect(() => {
@@ -184,7 +191,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     }
   }, [examStarted, examCompleted, canLeave]);
 
-  // المؤقت الرئيسي للاختبار
+  // المؤقت
   useEffect(() => {
     if (examStarted && !examCompleted && timeLeft > 0) {
       timerRef.current = setInterval(() => {
@@ -198,7 +205,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     };
   }, [examStarted, examCompleted, timeLeft]);
 
-  // مؤقت لمشاهدة الفيديو (يبدأ عند تحميل الصفحة)
+  // مؤقت مشاهدة الفيديو
   useEffect(() => {
     if (!videoStarted && !isCompleted) {
       videoTimerRef.current = setTimeout(() => {
@@ -281,26 +288,30 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     );
   }
 
-  // صفحة الفيديو مع تعليمات الاختبار والزر
-  if (!examStarted && !isCompleted) {
+  if (!videoStarted && !isCompleted) {
     return (
       <div className="max-w-4xl mx-auto">
         <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
         <div className="bg-card border border-primary/30 rounded-2xl p-6">
           <h1 className="text-2xl font-bold mb-4">{cert.name}</h1>
-          
-          {/* الفيديو */}
           <div className="aspect-video mb-6">
-            <iframe 
-              ref={iframeRef}
-              className="w-full h-full rounded-xl" 
-              src={cert.videoUrl} 
-              title={cert.name} 
-              allowFullScreen
-            ></iframe>
+            <iframe className="w-full h-full rounded-xl" src={cert.videoUrl} title={cert.name} allowFullScreen></iframe>
           </div>
-          
-          {/* تعليمات الاختبار */}
+          <div className="bg-primary/20 rounded-lg p-4 text-center">
+            <p className="text-primary">⏳ يرجى مشاهدة الفيديو التعليمي أولاً (30 ثانية)</p>
+            <p className="text-xs text-muted-foreground mt-2">بعد مشاهدة الفيديو، سيظهر زر بدء الاختبار</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!examStarted && !isCompleted && videoStarted) {
+    return (
+      <div className="max-w-4xl mx-auto">
+        <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
+        <div className="bg-card border border-primary/30 rounded-2xl p-6">
+          <h1 className="text-2xl font-bold mb-4">{cert.name}</h1>
           <div className="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-6 mb-6">
             <p className="text-yellow-400 text-lg mb-2">⚠️ تعليمات الاختبار</p>
             <p className="text-muted-foreground">• مدة الاختبار: <strong>90 دقيقة</strong></p>
@@ -309,16 +320,10 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
             <p className="text-muted-foreground">• لا يمكنك مغادرة الصفحة أثناء الاختبار</p>
             <p className="text-muted-foreground">• غير مسموح بنسخ الأسئلة</p>
           </div>
-          
-          {/* زر بدء الاختبار */}
           <div className="text-center">
-            {!videoStarted ? (
-              <p className="text-primary mb-4">⏳ يرجى مشاهدة الفيديو أولاً (30 ثانية)...</p>
-            ) : (
-              <button onClick={startExam} className="px-8 py-3 bg-primary rounded-lg font-bold text-lg hover:bg-primary/90">
-                🚀 بدأ الاختبار
-              </button>
-            )}
+            <button onClick={startExam} className="px-8 py-3 bg-primary rounded-lg font-bold text-lg hover:bg-primary/90">
+              🚀 بدأ الاختبار
+            </button>
           </div>
         </div>
       </div>
@@ -382,7 +387,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
             </div>
           </div>
           
-          <p className="text-lg mb-4 select-none">{question.text}</p>
+          <p className="text-lg mb-4">{question.text}</p>
           
           <div className="space-y-2">
             {question.options.map((opt, idx) => (
@@ -394,7 +399,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
                   onChange={(e) => handleAnswerChange(question.id, e.target.value)} 
                   className="w-4 h-4" 
                 />
-                <span className="select-none">{opt}</span>
+                <span>{opt}</span>
               </label>
             ))}
           </div>
@@ -428,7 +433,6 @@ export default function CertPathsPage() {
   const filteredCerts = certifications.filter(c => filter === "all" ? true : c.category === filter);
   const availableCerts = certifications.filter(c => c.available);
   const completedCount = completedCerts.length;
-  const totalCount = certifications.length;
 
   if (selectedCert) {
     return (
@@ -446,7 +450,7 @@ export default function CertPathsPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 select-none">
+    <div className="container mx-auto px-4 py-8">
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-3">🗺️ مسارات الشهادات</h1>
         <p className="text-muted-foreground">اختر شهادة، شاهد الفيديو، أجب على 20 سؤالاً، واحصل على نقاط</p>
@@ -462,7 +466,7 @@ export default function CertPathsPage() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-4 text-center">
-          <p className="text-2xl font-bold">{totalCount}</p>
+          <p className="text-2xl font-bold">{certifications.length}</p>
           <p className="text-xs opacity-90">شهادة</p>
         </div>
         <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-2xl p-4 text-center">
