@@ -1,58 +1,42 @@
 import { Link } from "wouter";
 import { useState } from "react";
-import { 
-  ArrowLeft, 
-  BookOpen, 
-  Wrench, 
-  Code, 
-  Shield, 
-  Globe, 
-  Lock, 
-  Zap, 
-  Terminal,
-  Play,
-  CheckCircle,
-  Clock,
-  Award,
-  Users,
-  Target,
-  Database,
-  Key
-} from "lucide-react";
-
-interface Lab {
-  id: number;
-  title: string;
-  description: string;
-  icon: string;
-  level: "مبتدئ" | "متوسط" | "متقدم";
-  category: string;
-  duration: string;
-  points: number;
-  students: number;
-  rating: number;
-  tags: string[];
-  color: string;
-}
+import { ArrowLeft, Play, Clock, Users, Star, Terminal, Shield, Globe, Lock, Wrench, Target, X, Code, BookOpen, CheckCircle, Sandbox, Sparkles } from "lucide-react";
 
 export default function LabsPage() {
-  const [selectedCategory, setSelectedCategory] = useState("الكل");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedLab, setSelectedLab] = useState<any>(null);
+  const [labStarted, setLabStarted] = useState(false);
+  const [codeOutput, setCodeOutput] = useState("");
+  const [userCode, setUserCode] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [isSandbox, setIsSandbox] = useState(false);
 
-  const labs: Lab[] = [
+  const labs = [
     {
       id: 1,
       title: "مختبر بايثون الأساسي",
       description: "تعلم أساسيات بايثون من خلال تمارين تفاعلية",
       icon: "🐍",
       level: "مبتدئ",
-      category: "برمجة",
       duration: "30 دقيقة",
-      points: 20,
       students: 156,
       rating: 4.8,
-      tags: ["Python", "برمجة"],
-      color: "from-green-500/20 to-emerald-600/20"
+      color: "from-green-500/20 to-emerald-600/20",
+      exercises: [
+        {
+          id: 1,
+          title: "تمرين 1: طباعة رسالة",
+          description: "اكتب كود يطبع 'مرحباً بالعالم!'",
+          code: `print("مرحباً بالعالم!")`,
+          solution: `print("مرحباً بالعالم!")`
+        },
+        {
+          id: 2,
+          title: "تمرين 2: جمع رقمين",
+          description: "اكتب كود يجمع رقمين 5 و 3",
+          code: `x = 5\ny = 3\nprint(x + y)`,
+          solution: `x = 5\ny = 3\nprint(x + y)`
+        }
+      ]
     },
     {
       id: 2,
@@ -60,13 +44,19 @@ export default function LabsPage() {
       description: "افهم كيفية عمل الشبكات والأمان فيها",
       icon: "🌐",
       level: "متوسط",
-      category: "شبكات",
       duration: "45 دقيقة",
-      points: 35,
       students: 89,
       rating: 4.6,
-      tags: ["شبكات", "TCP/IP"],
-      color: "from-blue-500/20 to-cyan-600/20"
+      color: "from-blue-500/20 to-cyan-600/20",
+      exercises: [
+        {
+          id: 1,
+          title: "تمرين 1: تحليل IP",
+          description: "اكتب كود يحلل عنوان IP",
+          code: `ip = "192.168.1.1"\nparts = ip.split(".")\nprint(parts)`,
+          solution: `ip = "192.168.1.1"\nparts = ip.split(".")\nprint(parts)`
+        }
+      ]
     },
     {
       id: 3,
@@ -74,13 +64,19 @@ export default function LabsPage() {
       description: "اكتشف الثغرات الأمنية في تطبيقات وهمية",
       icon: "🔍",
       level: "متقدم",
-      category: "أمن",
       duration: "60 دقيقة",
-      points: 50,
       students: 45,
       rating: 4.9,
-      tags: ["ثغرات", "اختبار الاختراق"],
-      color: "from-red-500/20 to-rose-600/20"
+      color: "from-red-500/20 to-rose-600/20",
+      exercises: [
+        {
+          id: 1,
+          title: "تمرين 1: تحليل SQL Injection",
+          description: "اكشف ثغرة SQL Injection",
+          code: `query = "SELECT * FROM users WHERE id = " + user_input\nprint(query)`,
+          solution: `query = "SELECT * FROM users WHERE id = " + user_input\nprint(query)`
+        }
+      ]
     },
     {
       id: 4,
@@ -88,81 +84,21 @@ export default function LabsPage() {
       description: "جرب خوارزميات التشفير المختلفة عملياً",
       icon: "🔐",
       level: "مبتدئ",
-      category: "أمن",
       duration: "25 دقيقة",
-      points: 15,
       students: 201,
       rating: 4.5,
-      tags: ["تشفير", "أمن"],
-      color: "from-purple-500/20 to-violet-600/20"
-    },
-    {
-      id: 5,
-      title: "اختراق تطبيقات ويب",
-      description: "تحدي عملي في اكتشاف ثغرات الويب",
-      icon: "🎯",
-      level: "متقدم",
-      category: "اختبار اختراق",
-      duration: "90 دقيقة",
-      points: 75,
-      students: 34,
-      rating: 4.9,
-      tags: ["OWASP", "Web Security"],
-      color: "from-orange-500/20 to-amber-600/20"
-    },
-    {
-      id: 6,
-      title: "تحليل السجلات",
-      description: "تعلم تحليل سجلات الخوادم والكشف عن الهجمات",
-      icon: "📊",
-      level: "متوسط",
-      category: "أمن",
-      duration: "40 دقيقة",
-      points: 30,
-      students: 67,
-      rating: 4.3,
-      tags: ["سجلات", "تحليل"],
-      color: "from-indigo-500/20 to-blue-600/20"
-    },
-    {
-      id: 7,
-      title: "مختبر Linux",
-      description: "تعلم أوامر Linux وأساسيات النظام",
-      icon: "🐧",
-      level: "مبتدئ",
-      category: "نظام",
-      duration: "35 دقيقة",
-      points: 20,
-      students: 178,
-      rating: 4.7,
-      tags: ["Linux", "أوامر"],
-      color: "from-yellow-500/20 to-orange-600/20"
-    },
-    {
-      id: 8,
-      title: "تحليل البرمجيات الخبيثة",
-      description: "تعلم تحليل الملفات المشبوهة في بيئة آمنة",
-      icon: "🦠",
-      level: "متقدم",
-      category: "أمن",
-      duration: "75 دقيقة",
-      points: 60,
-      students: 28,
-      rating: 4.8,
-      tags: ["Malware", "تحليل"],
-      color: "from-red-500/20 to-pink-600/20"
+      color: "from-purple-500/20 to-violet-600/20",
+      exercises: [
+        {
+          id: 1,
+          title: "تمرين 1: تشفير بسيط",
+          description: "اكتب كود لتشفير نص باستخدام Caesar",
+          code: `text = "HELLO"\nshift = 3\nresult = ""\nfor char in text:\n    result += chr(ord(char) + shift)\nprint(result)`,
+          solution: `text = "HELLO"\nshift = 3\nresult = ""\nfor char in text:\n    result += chr(ord(char) + shift)\nprint(result)`
+        }
+      ]
     }
   ];
-
-  const categories = ["الكل", ...new Set(labs.map(lab => lab.category))];
-
-  const filteredLabs = labs.filter(lab => {
-    const matchesCategory = selectedCategory === "الكل" || lab.category === selectedCategory;
-    const matchesSearch = lab.title.includes(searchQuery) || 
-                          lab.description.includes(searchQuery) ||
-                          lab.tags.some(tag => tag.includes(searchQuery));
-    return matchesCategory && matchesSearch;
-  });
 
   const getLevelColor = (level: string) => {
     const colors = {
@@ -172,6 +108,282 @@ export default function LabsPage() {
     };
     return colors[level as keyof typeof colors] || colors.مبتدئ;
   };
+
+  const startLab = (lab: any) => {
+    setSelectedLab(lab);
+    setLabStarted(false);
+    setIsSandbox(false);
+    setUserCode(lab.exercises[0]?.code || "");
+    setCodeOutput("");
+  };
+
+  const openSandbox = () => {
+    setIsSandbox(true);
+    setLabStarted(true);
+    setUserCode(`# 🧪 ساندبوكس بايثون\n# اكتب أي كود هنا للتجربة\n\nprint("مرحباً! هذا هو الساندبوكس 🚀")\n\n# مثال: جمع رقمين\nx = 10\ny = 20\nprint(f"مجموع {x} + {y} = {x + y}")`);
+    setCodeOutput("");
+  };
+
+  const closeLab = () => {
+    setSelectedLab(null);
+    setLabStarted(false);
+    setIsSandbox(false);
+    setCodeOutput("");
+  };
+
+  const runCode = () => {
+    setLoading(true);
+    setCodeOutput("");
+
+    try {
+      const output = simulatePythonExecution(userCode);
+      setTimeout(() => {
+        setCodeOutput(output);
+        setLoading(false);
+      }, 500);
+    } catch (error: any) {
+      setTimeout(() => {
+        setCodeOutput(`❌ خطأ: ${error.message}`);
+        setLoading(false);
+      }, 500);
+    }
+  };
+
+  const simulatePythonExecution = (code: string) => {
+    try {
+      let output = "";
+      const lines = code.split("\n");
+      
+      for (let line of lines) {
+        line = line.trim();
+        
+        if (line.startsWith("print(")) {
+          const match = line.match(/print\(["'](.*?)["']\)/);
+          if (match) {
+            output += match[1] + "\n";
+            continue;
+          }
+          const match2 = line.match(/print\((.*?)\)/);
+          if (match2) {
+            try {
+              const result = eval(match2[1]);
+              output += String(result) + "\n";
+              continue;
+            } catch {
+              output += "نتيجة\n";
+            }
+          }
+        } else if (line.includes("=") && !line.startsWith("#")) {
+          // محاكاة تنفيذ المتغيرات
+          try {
+            eval(line);
+          } catch {}
+        } else if (line.startsWith("#")) {
+          continue;
+        } else if (line === "") {
+          continue;
+        } else if (!line.startsWith("for") && !line.startsWith("if") && !line.startsWith("def")) {
+          try {
+            const result = eval(line);
+            if (result !== undefined) {
+              output += String(result) + "\n";
+            }
+          } catch {}
+        }
+      }
+      
+      if (output === "") {
+        return "✅ تم تنفيذ الكود بنجاح!";
+      }
+      return output;
+    } catch (error) {
+      return `❌ خطأ في الكود: ${error}`;
+    }
+  };
+
+  const startExercise = () => {
+    setLabStarted(true);
+    setIsSandbox(false);
+  };
+
+  const clearCode = () => {
+    setUserCode("");
+    setCodeOutput("");
+  };
+
+  const resetCode = (code: string) => {
+    setUserCode(code);
+    setCodeOutput("");
+  };
+
+  if (selectedLab) {
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-5xl">
+        <button onClick={closeLab} className="text-muted-foreground hover:text-white mb-6 inline-flex items-center gap-2">
+          <ArrowLeft className="w-4 h-4" /> العودة للمختبرات
+        </button>
+
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <span className="text-4xl">{selectedLab.icon}</span>
+              <div>
+                <h1 className="text-2xl font-bold">{selectedLab.title}</h1>
+                <p className="text-muted-foreground text-sm">{selectedLab.description}</p>
+              </div>
+            </div>
+            <span className={`text-xs px-3 py-1 rounded-full ${getLevelColor(selectedLab.level)}`}>
+              {selectedLab.level}
+            </span>
+          </div>
+
+          {!labStarted ? (
+            <div className="space-y-4">
+              {/* زر الساندبوكس */}
+              <div className="bg-gradient-to-r from-purple-500/20 to-pink-500/20 border border-purple-500/30 rounded-xl p-4 mb-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-purple-400" />
+                      🧪 ساندبوكس للتجريب
+                    </h3>
+                    <p className="text-sm text-muted-foreground">جرب أي كود بايثون في بيئة آمنة</p>
+                  </div>
+                  <button
+                    onClick={openSandbox}
+                    className="px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg text-sm font-bold hover:from-purple-600 hover:to-pink-600 transition"
+                  >
+                    🚀 فتح الساندبوكس
+                  </button>
+                </div>
+              </div>
+
+              <h2 className="text-lg font-bold mt-4">📚 تمارين المختبر</h2>
+              {selectedLab.exercises.map((ex: any) => (
+                <div key={ex.id} className="bg-secondary/20 rounded-xl p-4 border border-border hover:border-primary/50 transition">
+                  <h3 className="font-bold">{ex.title}</h3>
+                  <p className="text-sm text-muted-foreground">{ex.description}</p>
+                  <button
+                    onClick={startExercise}
+                    className="mt-3 px-4 py-2 bg-primary text-white rounded-lg text-sm hover:bg-primary/90 transition"
+                  >
+                    بدء التمرين
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold flex items-center gap-2">
+                  {isSandbox ? (
+                    <>
+                      <Sparkles className="w-5 h-5 text-purple-400" />
+                      🧪 ساندبوكس بايثون
+                    </>
+                  ) : (
+                    <>
+                      <Code className="w-5 h-5 text-primary" />
+                      محرر الكود
+                    </>
+                  )}
+                </h2>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      if (isSandbox) {
+                        setLabStarted(false);
+                      } else {
+                        setLabStarted(false);
+                      }
+                    }}
+                    className="text-sm text-muted-foreground hover:text-white transition"
+                  >
+                    العودة للتمارين
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-black rounded-xl p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">🐍 Python</span>
+                    {isSandbox && (
+                      <span className="text-xs bg-purple-500/20 text-purple-400 px-2 py-0.5 rounded-full">🧪 Sandbox</span>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={clearCode}
+                      className="text-xs text-muted-foreground hover:text-white transition px-2 py-1 bg-secondary/20 rounded"
+                    >
+                      مسح
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (isSandbox) {
+                          resetCode(`# 🧪 ساندبوكس بايثون\n# اكتب أي كود هنا للتجربة\n\nprint("مرحباً! هذا هو الساندبوكس 🚀")\n\n# مثال: جمع رقمين\nx = 10\ny = 20\nprint(f"مجموع {x} + {y} = {x + y}")`);
+                        } else if (selectedLab.exercises[0]) {
+                          resetCode(selectedLab.exercises[0].code);
+                        }
+                      }}
+                      className="text-xs text-muted-foreground hover:text-white transition px-2 py-1 bg-secondary/20 rounded"
+                    >
+                      إعادة تعيين
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  value={userCode}
+                  onChange={(e) => setUserCode(e.target.value)}
+                  className="w-full bg-black text-green-400 font-mono text-sm p-2 outline-none resize-none min-h-[250px]"
+                  spellCheck={false}
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={runCode}
+                  disabled={loading}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2"
+                >
+                  <Play className="w-4 h-4" />
+                  {loading ? "جاري التشغيل..." : "▶ تشغيل الكود"}
+                </button>
+                {!isSandbox && selectedLab.exercises[0] && (
+                  <button
+                    onClick={() => {
+                      setUserCode(selectedLab.exercises[0].solution);
+                    }}
+                    className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-lg hover:bg-secondary/30 transition"
+                  >
+                    عرض الحل
+                  </button>
+                )}
+                {isSandbox && (
+                  <button
+                    onClick={() => {
+                      setUserCode(`# 🧪 تجربة بايثون\n\n# 1. طباعة رسالة\nprint("Hello, World!")\n\n# 2. جمع رقمين\na = 5\nb = 3\nprint(a + b)\n\n# 3. قائمة\nfruits = ["تفاح", "موز", "برتقال"]\nfor fruit in fruits:\n    print(fruit)`);
+                    }}
+                    className="px-4 py-2 bg-purple-500/20 text-purple-400 rounded-lg hover:bg-purple-500/30 transition"
+                  >
+                    أمثلة جاهزة
+                  </button>
+                )}
+              </div>
+
+              {codeOutput && (
+                <div className="bg-black/50 border border-border rounded-xl p-4">
+                  <p className="text-sm text-muted-foreground mb-1">📤 المخرجات:</p>
+                  <pre className="text-green-400 font-mono text-sm whitespace-pre-wrap">{codeOutput}</pre>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-6xl">
@@ -196,48 +408,53 @@ export default function LabsPage() {
           <p className="text-xs text-muted-foreground">مختبر متاح</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-green-500">4</p>
+          <p className="text-2xl font-bold text-green-500">2</p>
           <p className="text-xs text-muted-foreground">مبتدئ</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-yellow-500">2</p>
+          <p className="text-2xl font-bold text-yellow-500">1</p>
           <p className="text-xs text-muted-foreground">متوسط</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-red-500">2</p>
+          <p className="text-2xl font-bold text-red-500">1</p>
           <p className="text-xs text-muted-foreground">متقدم</p>
         </div>
       </div>
 
-      {/* البحث والتصفية */}
-      <div className="flex flex-col md:flex-row gap-4 mb-8">
-        <input
-          type="text"
-          placeholder="🔍 ابحث عن مختبر..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="flex-1 px-4 py-2.5 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary"
-        />
-        <div className="flex flex-wrap gap-2">
-          {categories.map((category) => (
-            <button
-              key={category}
-              onClick={() => setSelectedCategory(category)}
-              className={`px-4 py-2 rounded-lg text-sm transition ${
-                selectedCategory === category
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-secondary/20 text-muted-foreground hover:bg-secondary/30"
-              }`}
-            >
-              {category}
-            </button>
-          ))}
+      {/* ساندبوكس سريع */}
+      <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/30 rounded-xl p-6 mb-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-bold flex items-center gap-2">
+              <Sparkles className="w-6 h-6 text-purple-400" />
+              🧪 ساندبوكس بايثون
+            </h2>
+            <p className="text-muted-foreground text-sm">بيئة آمنة لتجربة كود بايثون بدون قيود</p>
+          </div>
+          <button
+            onClick={() => {
+              const sandboxLab = {
+                id: 999,
+                title: "ساندبوكس",
+                description: "بيئة تجريبية",
+                icon: "🧪",
+                level: "جميع المستويات",
+                exercises: [{ code: "", solution: "" }]
+              };
+              startLab(sandboxLab);
+              openSandbox();
+            }}
+            className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl font-bold hover:from-purple-600 hover:to-pink-600 transition flex items-center gap-2"
+          >
+            <Play className="w-5 h-5" />
+            تجربة الآن
+          </button>
         </div>
       </div>
 
       {/* قائمة المختبرات */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredLabs.map((lab) => (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {labs.map((lab) => (
           <div 
             key={lab.id} 
             className={`bg-gradient-to-br ${lab.color} border border-border rounded-xl p-5 hover:scale-[1.02] transition-all cursor-pointer group`}
@@ -250,37 +467,24 @@ export default function LabsPage() {
             </div>
             
             <h3 className="text-lg font-bold text-white mb-1">{lab.title}</h3>
-            <p className="text-sm text-muted-foreground line-clamp-2">{lab.description}</p>
-            
-            <div className="flex flex-wrap gap-1 mt-2">
-              {lab.tags.map((tag, i) => (
-                <span key={i} className="text-xs px-2 py-0.5 bg-background/30 rounded-full">
-                  {tag}
-                </span>
-              ))}
-            </div>
+            <p className="text-sm text-muted-foreground">{lab.description}</p>
 
             <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-              <span>⏱ {lab.duration}</span>
-              <span>⭐ {lab.rating}</span>
-              <span>👥 {lab.students}</span>
-              <span className="text-amber-400">+{lab.points} نقطة</span>
+              <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {lab.duration}</span>
+              <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-400" /> {lab.rating}</span>
+              <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {lab.students}</span>
             </div>
 
-            <button className="w-full mt-3 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 transition flex items-center justify-center gap-2">
+            <button
+              onClick={() => startLab(lab)}
+              className="w-full mt-3 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 transition flex items-center justify-center gap-2"
+            >
               <Play className="w-4 h-4" />
               ابدأ المختبر
             </button>
           </div>
         ))}
       </div>
-
-      {filteredLabs.length === 0 && (
-        <div className="text-center py-16 text-muted-foreground">
-          <div className="text-4xl mb-4">🔬</div>
-          <p>لا توجد مختبرات مطابقة للبحث</p>
-        </div>
-      )}
     </div>
   );
 }

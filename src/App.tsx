@@ -14,7 +14,6 @@ import TasksPage from "@/pages/tasks";
 import SupportPage from "@/pages/support/index";
 import TicketViewPage from "@/pages/support/[id]";
 import FileCreatorPage from "@/pages/file-creator";
-import CodeEditorPage from "@/pages/code-editor";
 import PlansPage from "@/pages/plans";
 import MyToolsPage from "@/pages/my-tools";
 import CommunityToolsPage from "@/pages/community-tools";
@@ -27,10 +26,15 @@ import GamesPage from "@/pages/games";
 import CertificatePage from "@/pages/certificate";
 import BlogPage from "@/pages/blog";
 import ForgotPasswordPage from "@/pages/forgot-password";
-import UserDashboard from "@/pages/user-dashboard";
 import ChallengesPage from "@/pages/challenges";
 import CertPathsPage from "@/pages/cert-paths";
-import AiBotPage from "@/pages/ai-bot";
+import ChatPage from "@/pages/chat";
+
+// ✅ الصفحات الجديدة
+import Dashboard from "@/pages/dashboard";
+import SearchPage from "@/pages/search";
+import RoadmapPage from "@/pages/roadmap";
+import LabsPage from "@/pages/labs";
 
 // استيرادات صفحات المشرف (Admin)
 import AdminDashboardPage from "@/pages/admin/index";
@@ -48,6 +52,8 @@ import AdminBotSettings from "@/pages/admin/bot";
 import AdminStatsPage from "@/pages/admin/stats";
 import Admin2FAPage from "@/pages/admin/2fa";
 import AdminReportsPage from "@/pages/admin/reports";
+import AdminDatabasePage from "@/pages/admin/database";
+import AdminSettingsPage from "@/pages/admin/settings";
 
 function App() {
   return (
@@ -67,8 +73,8 @@ function App() {
               <Route path="/tool/:slug" component={ToolRunnerPage} />
               <Route path="/tasks" component={TasksPage} />
               
-              {/* AI مساعد (بدلاً من الشات) */}
-              <Route path="/ai-bot" component={AiBotPage} />
+              {/* Chat */}
+              <Route path="/chat" component={ChatPage} />
               
               {/* الدعم */}
               <Route path="/support" component={SupportPage} />
@@ -76,7 +82,6 @@ function App() {
               
               {/* إبداع ومحتوى */}
               <Route path="/file-creator" component={FileCreatorPage} />
-              <Route path="/code-editor" component={CodeEditorPage} />
               <Route path="/plans" component={PlansPage} />
               <Route path="/blog" component={BlogPage} />
               
@@ -90,7 +95,6 @@ function App() {
               
               {/* الملف الشخصي والشحن */}
               <Route path="/profile" component={ProfilePage} />
-              <Route path="/dashboard" component={UserDashboard} />
               <Route path="/recharge" component={RechargePageMain} />
               
               {/* الدورات والنقاط والشهادات */}
@@ -98,6 +102,12 @@ function App() {
               <Route path="/points" component={PointsPage} />
               <Route path="/certificate/:id" component={CertificatePage} />
               <Route path="/cert-paths" component={CertPathsPage} />
+              
+              {/* ✅ الصفحات الجديدة */}
+              <Route path="/dashboard" component={Dashboard} />
+              <Route path="/search" component={SearchPage} />
+              <Route path="/roadmap" component={RoadmapPage} />
+              <Route path="/labs" component={LabsPage} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
               <Route path="/admin" component={AdminDashboardPage} />
@@ -115,6 +125,8 @@ function App() {
               <Route path="/admin/stats" component={AdminStatsPage} />
               <Route path="/admin/2fa" component={Admin2FAPage} />
               <Route path="/admin/reports" component={AdminReportsPage} />
+              <Route path="/admin/database" component={AdminDatabasePage} />
+              <Route path="/admin/settings" component={AdminSettingsPage} />
               
               {/* 404 - صفحة غير موجودة */}
               <Route component={NotFoundPage} />
