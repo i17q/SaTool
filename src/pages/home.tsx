@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle } from "lucide-react";
+import { useLanguage } from "@/components/Layout";
+import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle, Calendar, Clock, AlertTriangle, Trophy, Star, Flame, Target, Rocket, Gamepad2, MessageSquare, ChevronRight, Sparkles, Gift, Award, BarChart3, Upload, FileCode, Send, Crown } from "lucide-react";
 
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
@@ -77,8 +78,34 @@ const getRealStats = () => {
   return { totalVisitors: parseInt(totalVisitors), activeUsers: parseInt(activeUsers), totalMembers, totalTools };
 };
 
+// ====== حدث الأسبوع ======
+interface WeeklyEvent {
+  id: string;
+  title: string;
+  description: string;
+  challenge: string;
+  startDate: Date;
+  endDate: Date;
+  reward: {
+    points: number;
+    badge: string;
+  };
+  participants: number;
+  submissions: {
+    userId: number;
+    username: string;
+    code: string;
+    file?: string;
+    submittedAt: Date;
+    status: "pending" | "approved" | "rejected";
+    score?: number;
+  }[];
+  status: "upcoming" | "active" | "ended";
+}
+
 export default function Home() {
   const { user, removePoints, addPoints } = useAuth();
+  const { language, t } = useLanguage();
   const [search, setSearch] = useState("");
   const [allTools, setAllTools] = useState<any[]>([]);
   const [latestTools, setLatestTools] = useState<any[]>([]);
@@ -88,6 +115,15 @@ export default function Home() {
   const [purchasedTools, setPurchasedTools] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
+  
+  // ====== حدث الأسبوع ======
+  const [weeklyEvent, setWeeklyEvent] = useState<WeeklyEvent | null>(null);
+  const [timeRemaining, setTimeRemaining] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+  const [isEventNear, setIsEventNear] = useState(false);
+  const [showSubmission, setShowSubmission] = useState(false);
+  const [submissionCode, setSubmissionCode] = useState("");
+  const [submissionFile, setSubmissionFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const loadTools = () => {
     const tools = getAllTools();
@@ -108,6 +144,118 @@ export default function Home() {
     if (!user) return;
     const purchased = localStorage.getItem(`satool_purchased_tools_${user.id}`);
     setPurchasedTools(purchased ? JSON.parse(purchased) : []);
+  };
+
+  // ====== إعداد حدث الأسبوع ======
+  useEffect(() => {
+    const now = new Date();
+    // الجمعة 12 الظهر
+    const startDate = new Date(now);
+    startDate.setDate(startDate.getDate() + (5 - startDate.getDay()));
+    startDate.setHours(12, 0, 0, 0);
+    
+    // الأحد 12 الليل
+    const endDate = new Date(startDate);
+    endDate.setDate(endDate.getDate() + 2);
+    endDate.setHours(23, 59, 59, 999);
+
+    const event: WeeklyEvent = {
+      id: "week-1",
+      title: language === 'ar' ? "🚀 تحدّي الأسبوع: بناء سكربت أمني" : "🚀 Weekly Challenge: Build a Security Script",
+      description: language === 'ar' 
+        ? "اكتب سكربت بايثون يقوم بمسح المنافذ المفتوحة على شبكة محلية وأرسله للمراجعة" 
+        : "Write a Python script that scans open ports on a local network and submit it for review",
+      challenge: language === 'ar' 
+        ? "بناء سكربت مسح منافذ باستخدام Python" 
+        : "Build a port scanner using Python",
+      startDate: startDate,
+      endDate: endDate,
+      reward: {
+        points: 500,
+        badge: "🛡️ ماسح المنافذ"
+      },
+      participants: 47,
+      submissions: [],
+      status: "active"
+    };
+
+    setWeeklyEvent(event);
+    calculateTimeRemaining(event.endDate);
+  }, [language]);
+
+  // ====== حساب الوقت المتبقي ======
+  const calculateTimeRemaining = (endDate: Date) => {
+    const interval = setInterval(() => {
+      const now = new Date();
+      const diff = endDate.getTime() - now.getTime();
+
+      if (diff <= 0) {
+        setTimeRemaining({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        setIsEventNear(false);
+        clearInterval(interval);
+        return;
+      }
+
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      setTimeRemaining({ days, hours, minutes, seconds });
+      
+      if (days <= 3 && days >= 0) {
+        setIsEventNear(true);
+      } else {
+        setIsEventNear(false);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  };
+
+  // ====== تقديم المشاركة ======
+  const handleSubmit = () => {
+    if (!user) {
+      alert(language === 'ar' ? 'يرجى تسجيل الدخول أولاً' : 'Please login first');
+      return;
+    }
+
+    if (!submissionCode.trim() && !submissionFile) {
+      alert(language === 'ar' ? 'يرجى إدخال الكود أو رفع ملف' : 'Please enter code or upload a file');
+      return;
+    }
+
+    setSubmitting(true);
+
+    // إضافة المشاركة
+    const newSubmission = {
+      userId: user.id,
+      username: user.displayName || user.username,
+      code: submissionCode,
+      file: submissionFile ? submissionFile.name : undefined,
+      submittedAt: new Date(),
+      status: "pending" as const
+    };
+
+    // حفظ المشاركة
+    const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
+    submissions.push(newSubmission);
+    localStorage.setItem('event_submissions', JSON.stringify(submissions));
+
+    // إضافة نقاط المشاركة (250)
+    if (addPoints) {
+      addPoints(250);
+    }
+
+    setSubmitting(false);
+    setShowSubmission(false);
+    setSubmissionCode("");
+    setSubmissionFile(null);
+    
+    alert(language === 'ar' 
+      ? '✅ تم تقديم مشاركتك بنجاح! حصلت على 250 نقطة' 
+      : '✅ Submission successful! You earned 250 points'
+    );
   };
 
   useEffect(() => {
@@ -215,11 +363,74 @@ export default function Home() {
     tool.description.toLowerCase().includes(search.toLowerCase())
   );
 
+  // ====== ترجمات ======
+  const tHome = {
+    heroTitle: language === 'ar' ? 'أدوات احترافية' : 'Professional Tools',
+    heroDesc: language === 'ar' 
+      ? 'مجموعة متكاملة من الأدوات التقنية للمطورين، مديري الأنظمة، ومحترفي الأمن السيبراني في مكان واحد.'
+      : 'A comprehensive suite of technical tools for developers, system administrators, and cybersecurity professionals in one place.',
+    searchPlaceholder: language === 'ar' ? 'ابحث عن أداة...' : 'Search for a tool...',
+    visitors: language === 'ar' ? 'الزوار الفريدون' : 'Unique Visitors',
+    activeNow: language === 'ar' ? 'النشطون الآن' : 'Active Now',
+    members: language === 'ar' ? 'المشتركون' : 'Members',
+    toolsAvailable: language === 'ar' ? 'الأدوات المتاحة' : 'Tools Available',
+    latestTools: language === 'ar' ? '🆕 أحدث الأدوات' : '🆕 Latest Tools',
+    latestToolsDesc: language === 'ar' ? 'آخر 5 أدوات تمت إضافتها' : 'Last 5 tools added',
+    viewAll: language === 'ar' ? 'عرض الكل' : 'View All',
+    bestSellers: language === 'ar' ? '🏆 أفضل المنتجات' : '🏆 Best Sellers',
+    bestSellersDesc: language === 'ar' ? 'أكثر 5 أدوات مبيعاً (حسب عدد المشتريات الحقيقية) - يتم التحديث فوراً عند الشراء' : 'Top 5 best-selling tools (based on actual purchases) - updates instantly',
+    userFavorites: language === 'ar' ? '⭐ أفضل 5 أدوات للمستخدمين' : '⭐ Top 5 User Favorites',
+    userFavoritesDesc: language === 'ar' ? 'الأدوات الأكثر تفضيلاً وتقييماً من قبل المستخدمين' : 'Most preferred and highly rated tools by users',
+    startFree: language === 'ar' ? 'ابدأ مجاناً اليوم' : 'Start Free Today',
+    startFreeDesc: language === 'ar' ? 'سجّل حسابك، أكمل المهام اليومية، واكسب نقاط لاستخدام الأدوات المميزة' : 'Sign up, complete daily tasks, and earn points to use premium tools',
+    startTasks: language === 'ar' ? '📋 ابدأ المهام' : '📋 Start Tasks',
+    createAccount: language === 'ar' ? '✨ إنشاء حساب مجاني' : '✨ Create Free Account',
+    browseTasks: language === 'ar' ? '📋 تصفح المهام' : '📋 Browse Tasks',
+    freeToolsNote: language === 'ar' ? 'الأدوات العادية مجانية تماماً. الأدوات المميزة 🔒 تحتاج نقاط لكل استخدام.' : 'Regular tools are completely free. Premium tools 🔒 require points per use.',
+    
+    // حدث الأسبوع
+    eventTitle: language === 'ar' ? '🎯 حدث الأسبوع' : '🎯 Weekly Event',
+    eventJoin: language === 'ar' ? 'انضم للحدث' : 'Join Event',
+    eventParticipate: language === 'ar' ? 'شارك الآن' : 'Participate Now',
+    eventReward: language === 'ar' ? 'المكافأة' : 'Reward',
+    eventPoints: language === 'ar' ? 'نقطة' : 'Points',
+    eventBadge: language === 'ar' ? 'شارة' : 'Badge',
+    eventParticipants: language === 'ar' ? 'مشارك' : 'Participants',
+    eventTimeLeft: language === 'ar' ? 'الوقت المتبقي' : 'Time Left',
+    eventDays: language === 'ar' ? 'يوم' : 'Days',
+    eventHours: language === 'ar' ? 'ساعة' : 'Hours',
+    eventMinutes: language === 'ar' ? 'دقيقة' : 'Minutes',
+    eventSeconds: language === 'ar' ? 'ثانية' : 'Seconds',
+    eventNear: language === 'ar' ? '⏰ الحدث يقترب! استعد للتحدي النهائي' : '⏰ Event is near! Get ready for the final challenge',
+    eventProgress: language === 'ar' ? 'تقدمك' : 'Your Progress',
+    eventComplete: language === 'ar' ? 'مكتمل' : 'Completed',
+    eventRemaining: language === 'ar' ? 'متبقي' : 'Remaining',
+    submitCode: language === 'ar' ? '📤 تقديم مشاركة' : '📤 Submit Entry',
+    submissionTitle: language === 'ar' ? 'تقديم مشاركتك' : 'Submit Your Entry',
+    submissionDesc: language === 'ar' ? 'أدخل الكود الخاص بك أو ارفع ملف' : 'Enter your code or upload a file',
+    codePlaceholder: language === 'ar' ? '# اكتب الكود هنا...' : '# Write your code here...',
+    uploadFile: language === 'ar' ? '📎 رفع ملف' : '📎 Upload File',
+    submit: language === 'ar' ? 'إرسال المشاركة' : 'Submit Entry',
+    cancel: language === 'ar' ? 'إلغاء' : 'Cancel',
+    submissionSuccess: language === 'ar' ? '✅ تم تقديم مشاركتك بنجاح! حصلت على 250 نقطة' : '✅ Submission successful! You earned 250 points',
+    loginRequired: language === 'ar' ? 'يرجى تسجيل الدخول أولاً' : 'Please login first',
+    enterCodeOrFile: language === 'ar' ? 'يرجى إدخال الكود أو رفع ملف' : 'Please enter code or upload a file',
+    pointsEarned: language === 'ar' ? 'نقطة مكتسبة' : 'Points Earned',
+    pendingReview: language === 'ar' ? 'قيد المراجعة' : 'Pending Review',
+    approved: language === 'ar' ? '✅ مقبول' : '✅ Approved',
+    rejected: language === 'ar' ? '❌ مرفوض' : '❌ Rejected',
+    winner: language === 'ar' ? '🏆 الفائز' : '🏆 Winner',
+    submitForReview: language === 'ar' ? 'أرسل للمراجعة' : 'Submit for Review',
+    codeQuality: language === 'ar' ? 'جودة الكود' : 'Code Quality',
+    speed: language === 'ar' ? 'السرعة' : 'Speed',
+    efficiency: language === 'ar' ? 'الكفاءة' : 'Efficiency',
+  };
+
   if (selectedTool) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <button onClick={() => setSelectedTool(null)} className="text-muted-foreground hover:text-white mb-6 inline-block">
-          ← العودة للرئيسية
+          ← {language === 'ar' ? 'العودة للرئيسية' : 'Back to Home'}
         </button>
         <div className="bg-card border border-primary/30 rounded-2xl p-6">
           <h1 className="text-2xl font-bold text-white">{selectedTool.name}</h1>
@@ -229,19 +440,19 @@ export default function Home() {
             {selectedTool.pointsCost > 0 ? (
               <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded flex items-center gap-1"><Coins className="w-3 h-3" /> {selectedTool.pointsCost}</span>
             ) : (
-              <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">🎁 مجاني</span>
+              <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">🎁 {language === 'ar' ? 'مجاني' : 'Free'}</span>
             )}
           </div>
           <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-3 my-4">
-            <p className="text-sm text-green-400">✅ تم الشراء! يمكنك نسخ الكود أو تحميله.</p>
+            <p className="text-sm text-green-400">✅ {language === 'ar' ? 'تم الشراء! يمكنك نسخ الكود أو تحميله.' : 'Purchased! You can copy or download the code.'}</p>
           </div>
           <div className="flex gap-3 mb-4">
             <button onClick={copyCode} className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2">
               {copied ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? "تم النسخ" : "نسخ الكود"}
+              {copied ? (language === 'ar' ? 'تم النسخ' : 'Copied') : (language === 'ar' ? 'نسخ الكود' : 'Copy Code')}
             </button>
             <button onClick={downloadCode} className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2">
-              <Download className="w-4 h-4" /> تحميل الملف
+              <Download className="w-4 h-4" /> {language === 'ar' ? 'تحميل الملف' : 'Download File'}
             </button>
           </div>
           <pre className="bg-black p-4 rounded-lg overflow-x-auto text-sm text-green-400 whitespace-pre-wrap max-h-96">
@@ -267,32 +478,220 @@ export default function Home() {
         <div className="container mx-auto px-4 relative z-10 flex flex-col items-center text-center gap-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-sm font-medium mb-4">
             <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-primary opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span>
-            منصة الأدوات العربية الأولى 🇦🇪 | صنع في الإمارات
+            {language === 'ar' ? 'منصة الأدوات العربية الأولى 🇦🇪 | صنع في الإمارات' : 'The first Arabic tools platform 🇦🇪 | Made in UAE'}
           </div>
-          <h1 className="text-5xl md:text-7xl font-black text-white tracking-tight">أدوات <span className="text-primary">احترافية</span></h1>
-          <p className="text-xl text-muted-foreground max-w-2xl">مجموعة متكاملة من الأدوات التقنية للمطورين، مديري الأنظمة، ومحترفي الأمن السيبراني في مكان واحد.</p>
+          <h1 className="text-5xl md:text-7xl font-black text-white tracking-tight">{tHome.heroTitle}</h1>
+          <p className="text-xl text-muted-foreground max-w-2xl">{tHome.heroDesc}</p>
           <div className="w-full max-w-xl mt-8 relative">
             <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
-            <input type="text" className="w-full pl-4 pr-12 py-6 text-lg bg-background border border-border rounded-xl shadow-2xl focus:outline-none focus:ring-2 focus:ring-primary text-white" placeholder="ابحث عن أداة..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input type="text" className="w-full pl-4 pr-12 py-6 text-lg bg-background border border-border rounded-xl shadow-2xl focus:outline-none focus:ring-2 focus:ring-primary text-white" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
           </div>
         </div>
       </section>
 
+      {/* ====== حدث الأسبوع ====== */}
+      {weeklyEvent && (
+        <section className="container mx-auto px-4 -mt-8">
+          <div className={`rounded-2xl p-6 border transition-all duration-500 ${
+            isEventNear 
+              ? 'bg-red-500/10 border-red-500/50 animate-pulse' 
+              : 'bg-gradient-to-r from-primary/10 to-purple-500/10 border-primary/20'
+          }`}>
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-3 flex-1">
+                <div className={`p-2 rounded-xl ${isEventNear ? 'bg-red-500/20 text-red-400' : 'bg-primary/20 text-primary'}`}>
+                  {isEventNear ? <AlertTriangle className="w-6 h-6" /> : <Zap className="w-6 h-6" />}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-bold text-lg">{weeklyEvent.title}</h3>
+                    {isEventNear && (
+                      <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded-full animate-pulse">
+                        ⚡ {language === 'ar' ? 'ينتهي قريباً!' : 'Ending Soon!'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-muted-foreground">{weeklyEvent.description}</p>
+                </div>
+              </div>
+
+              {/* المؤقت */}
+              <div className="flex items-center gap-4 flex-shrink-0">
+                {isEventNear ? (
+                  <div className="flex items-center gap-2 bg-red-500/20 rounded-xl px-4 py-2">
+                    <Clock className="w-5 h-5 text-red-400 animate-pulse" />
+                    <div className="flex items-center gap-1 text-sm font-mono text-red-400">
+                      <span className="font-bold">{String(timeRemaining.days).padStart(2, '0')}</span>
+                      <span className="text-red-500/50">:</span>
+                      <span className="font-bold">{String(timeRemaining.hours).padStart(2, '0')}</span>
+                      <span className="text-red-500/50">:</span>
+                      <span className="font-bold">{String(timeRemaining.minutes).padStart(2, '0')}</span>
+                      <span className="text-red-500/50">:</span>
+                      <span className="font-bold">{String(timeRemaining.seconds).padStart(2, '0')}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 bg-secondary/20 rounded-xl px-4 py-2">
+                    <Clock className="w-5 h-5 text-muted-foreground" />
+                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                      <span>{timeRemaining.days} {tHome.eventDays}</span>
+                      <span className="mx-1">•</span>
+                      <span>{timeRemaining.hours} {tHome.eventHours}</span>
+                      <span className="mx-1">•</span>
+                      <span>{timeRemaining.minutes} {tHome.eventMinutes}</span>
+                    </div>
+                  </div>
+                )}
+                
+                <button 
+                  onClick={() => setShowSubmission(true)}
+                  className="px-4 py-2 bg-primary text-white rounded-xl text-sm hover:bg-primary/90 transition whitespace-nowrap flex items-center gap-2"
+                >
+                  <Upload className="w-4 h-4" />
+                  {isEventNear ? tHome.eventJoin : tHome.eventParticipate}
+                </button>
+              </div>
+            </div>
+
+            {/* إعلان الاقتراب */}
+            {isEventNear && (
+              <div className="mt-3 flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-4 py-2">
+                <AlertTriangle className="w-4 h-4 text-red-400 animate-pulse" />
+                <span className="text-sm text-red-400 font-medium">
+                  {tHome.eventNear}
+                </span>
+              </div>
+            )}
+
+            {/* معلومات المكافأة */}
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+              <span className="flex items-center gap-1 text-amber-400">
+                <Trophy className="w-4 h-4" />
+                {tHome.eventReward}: {weeklyEvent.reward.points} {tHome.eventPoints} + {weeklyEvent.reward.badge}
+              </span>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <Users className="w-4 h-4" />
+                {weeklyEvent.participants} {tHome.eventParticipants}
+              </span>
+              {user && (
+                <span className="flex items-center gap-1 text-green-400">
+                  <CheckCircle className="w-4 h-4" />
+                  {language === 'ar' ? 'يمكنك المشاركة' : 'You can participate'}
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ====== مودال تقديم المشاركة ====== */}
+      {showSubmission && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-border rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start mb-4">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Upload className="w-6 h-6 text-primary" />
+                {tHome.submissionTitle}
+              </h2>
+              <button
+                onClick={() => {
+                  setShowSubmission(false);
+                  setSubmissionCode("");
+                  setSubmissionFile(null);
+                }}
+                className="text-muted-foreground hover:text-white transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-sm text-muted-foreground mb-4">
+              {tHome.submissionDesc}
+            </p>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm text-muted-foreground block mb-1">
+                  {language === 'ar' ? 'الكود' : 'Code'}
+                </label>
+                <textarea
+                  value={submissionCode}
+                  onChange={(e) => setSubmissionCode(e.target.value)}
+                  className="w-full px-4 py-3 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary resize-none font-mono text-sm"
+                  rows={8}
+                  placeholder={tHome.codePlaceholder}
+                />
+              </div>
+
+              <div>
+                <label className="text-sm text-muted-foreground block mb-1">
+                  {tHome.uploadFile}
+                </label>
+                <input
+                  type="file"
+                  onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)}
+                  className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary"
+                  accept=".py,.js,.java,.cpp,.c,.txt,.pdf,.zip"
+                />
+                {submissionFile && (
+                  <p className="text-xs text-green-400 mt-1">
+                    📎 {submissionFile.name} ({(submissionFile.size / 1024).toFixed(1)} KB)
+                  </p>
+                )}
+              </div>
+
+              <div className="bg-secondary/10 rounded-xl p-3">
+                <p className="text-xs text-muted-foreground">
+                  💡 {language === 'ar' 
+                    ? 'ستحصل على 250 نقطة للمشاركة، وإذا فزت ستحصل على 500 نقطة إضافية!' 
+                    : 'You will get 250 points for participation, and if you win you get 500 bonus points!'}
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setShowSubmission(false);
+                    setSubmissionCode("");
+                    setSubmissionFile(null);
+                  }}
+                  className="flex-1 py-2.5 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
+                >
+                  {tHome.cancel}
+                </button>
+                <button
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                  className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {submitting ? (language === 'ar' ? 'جاري...' : 'Submitting...') : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      {tHome.submit}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Stats Section */}
-      <section className="container mx-auto px-4 -mt-8">
+      <section className="container mx-auto px-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-blue-400/10 text-blue-400"><Eye className="w-5 h-5" /></div><div className="text-2xl font-black text-blue-400">{stats.totalVisitors.toLocaleString("ar-EG")}</div><p className="text-sm text-muted-foreground">الزوار الفريدون</p></div>
-          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-green-400/10 text-green-400"><Activity className="w-5 h-5" /></div><div className="text-2xl font-black text-green-400 flex items-center gap-1">{stats.activeUsers}<span className="inline-flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-green-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-400"></span></span></div><p className="text-sm text-muted-foreground">النشطون الآن</p></div>
-          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-primary/10 text-primary"><Users className="w-5 h-5" /></div><div className="text-2xl font-black text-primary">{stats.totalMembers}</div><p className="text-sm text-muted-foreground">المشتركون</p></div>
-          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-amber-400/10 text-amber-400"><Zap className="w-5 h-5" /></div><div className="text-2xl font-black text-amber-400">{stats.totalTools}</div><p className="text-sm text-muted-foreground">الأدوات المتاحة</p></div>
+          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-blue-400/10 text-blue-400"><Eye className="w-5 h-5" /></div><div className="text-2xl font-black text-blue-400">{stats.totalVisitors.toLocaleString("ar-EG")}</div><p className="text-sm text-muted-foreground">{tHome.visitors}</p></div>
+          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-green-400/10 text-green-400"><Activity className="w-5 h-5" /></div><div className="text-2xl font-black text-green-400 flex items-center gap-1">{stats.activeUsers}<span className="inline-flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-green-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-400"></span></span></div><p className="text-sm text-muted-foreground">{tHome.activeNow}</p></div>
+          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-primary/10 text-primary"><Users className="w-5 h-5" /></div><div className="text-2xl font-black text-primary">{stats.totalMembers}</div><p className="text-sm text-muted-foreground">{tHome.members}</p></div>
+          <div className="bg-card border border-border rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-amber-400/10 text-amber-400"><Zap className="w-5 h-5" /></div><div className="text-2xl font-black text-amber-400">{stats.totalTools}</div><p className="text-sm text-muted-foreground">{tHome.toolsAvailable}</p></div>
         </div>
       </section>
 
       {/* أحدث 5 أدوات */}
       <section className="container mx-auto px-4">
         <div className="flex justify-between items-end mb-8">
-          <div><h2 className="text-2xl font-bold text-white mb-2">🆕 أحدث الأدوات</h2><p className="text-muted-foreground">آخر 5 أدوات تمت إضافتها</p></div>
-          <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> عرض الكل</Link>
+          <div><h2 className="text-2xl font-bold text-white mb-2">{tHome.latestTools}</h2><p className="text-muted-foreground">{tHome.latestToolsDesc}</p></div>
+          <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> {tHome.viewAll}</Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {latestTools.map(tool => {
@@ -304,11 +703,11 @@ export default function Home() {
                 <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
                 <div className="mt-3 flex items-center justify-between">
                   <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
-                  {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} نقاط</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">مجاني</span>}
+                  {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} {tHome.points}</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">{language === 'ar' ? 'مجاني' : 'Free'}</span>}
                 </div>
                 <button onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} className="w-full mt-4 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 flex items-center justify-center gap-2">
                   <ShoppingCart className="w-4 h-4" />
-                  {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost} نقاط)` : "احصل عليها مجاناً")}
+                  {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost} ${tHome.points})` : (language === 'ar' ? 'احصل عليها مجاناً' : 'Get for free'))}
                 </button>
               </div>
             );
@@ -318,7 +717,7 @@ export default function Home() {
 
       {/* أفضل 5 أدوات مبيعاً */}
       <section className="container mx-auto px-4">
-        <div className="mb-8"><h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">🏆 أفضل المنتجات</h2><p className="text-muted-foreground">أكثر 5 أدوات مبيعاً (حسب عدد المشتريات الحقيقية) - يتم التحديث فوراً عند الشراء</p></div>
+        <div className="mb-8"><h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">{tHome.bestSellers}</h2><p className="text-muted-foreground">{tHome.bestSellersDesc}</p></div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {topTools.map((tool, index) => {
             const isPurchased = purchasedTools.includes(tool.id);
@@ -331,12 +730,12 @@ export default function Home() {
                 <p className="text-muted-foreground text-sm line-clamp-2">{tool.description}</p>
                 <div className="mt-3 flex items-center justify-between">
                   <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
-                  {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} نقاط</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">مجاني</span>}
+                  {tool.pointsCost > 0 ? <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost} {tHome.points}</span> : <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">{language === 'ar' ? 'مجاني' : 'Free'}</span>}
                 </div>
-                <div className="mt-2 text-center"><span className="text-xs text-muted-foreground flex items-center justify-center gap-1"><ShoppingCart className="w-3 h-3" /> {purchases} عملية شراء</span></div>
+                <div className="mt-2 text-center"><span className="text-xs text-muted-foreground flex items-center justify-center gap-1"><ShoppingCart className="w-3 h-3" /> {purchases} {language === 'ar' ? 'عملية شراء' : 'purchases'}</span></div>
                 <button onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} className="w-full mt-3 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 flex items-center justify-center gap-2">
                   <ShoppingCart className="w-4 h-4" />
-                  {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost} نقاط)` : "احصل عليها مجاناً")}
+                  {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost} ${tHome.points})` : (language === 'ar' ? 'احصل عليها مجاناً' : 'Get for free'))}
                 </button>
               </div>
             );
@@ -348,11 +747,11 @@ export default function Home() {
       <section className="container mx-auto px-4">
         <div className="flex justify-between items-end mb-8">
           <div>
-            <h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">⭐ أفضل 5 أدوات للمستخدمين</h2>
-            <p className="text-muted-foreground">الأدوات الأكثر تفضيلاً وتقييماً من قبل المستخدمين</p>
+            <h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">{tHome.userFavorites}</h2>
+            <p className="text-muted-foreground">{tHome.userFavoritesDesc}</p>
           </div>
           <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm">
-            عرض الكل <ChevronLeft className="w-4 h-4" />
+            {tHome.viewAll} <ChevronLeft className="w-4 h-4" />
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
@@ -377,20 +776,20 @@ export default function Home() {
                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                     </svg>
                   ))}
-                  <span className="text-xs text-muted-foreground ml-1">({purchases} تقييم)</span>
+                  <span className="text-xs text-muted-foreground ml-1">({purchases} {language === 'ar' ? 'تقييم' : 'reviews'})</span>
                 </div>
                 
                 <div className="mt-3 flex items-center justify-between">
                   <span className="text-xs bg-secondary px-2 py-1 rounded">{tool.categoryName}</span>
                   {tool.pointsCost > 0 ? 
                     <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-1 rounded flex items-center gap-1"><Lock className="w-3 h-3" /> {tool.pointsCost}</span> : 
-                    <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">🎁 مجاني</span>
+                    <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">🎁 {language === 'ar' ? 'مجاني' : 'Free'}</span>
                   }
                 </div>
                 
                 <div className="mt-2 text-center">
                   <span className="text-xs text-muted-foreground flex items-center justify-center gap-1">
-                    <Users className="w-3 h-3" /> {purchases} مستخدم
+                    <Users className="w-3 h-3" /> {purchases} {language === 'ar' ? 'مستخدم' : 'users'}
                   </span>
                 </div>
                 
@@ -400,7 +799,7 @@ export default function Home() {
                   className="w-full mt-3 py-2 bg-gradient-to-r from-primary to-purple-600 text-white rounded-lg text-sm font-bold hover:opacity-90 transition flex items-center justify-center gap-2"
                 >
                   <ShoppingCart className="w-4 h-4" />
-                  {isPurchased ? "عرض الكود" : (tool.pointsCost > 0 ? `شراء (${tool.pointsCost})` : "احصل مجاناً")}
+                  {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'احصل مجاناً' : 'Get free'))}
                 </button>
               </div>
             );
@@ -411,14 +810,14 @@ export default function Home() {
       {/* CTA Section */}
       <section className="container mx-auto px-4">
         <div className="bg-card border border-primary/20 rounded-2xl p-10 text-center">
-          <h2 className="text-3xl font-black text-white mb-3">ابدأ مجاناً اليوم</h2>
-          <p className="text-muted-foreground mb-6">سجّل حسابك، أكمل المهام اليومية، واكسب نقاط لاستخدام الأدوات المميزة</p>
-          <div className="flex gap-4 justify-center">
+          <h2 className="text-3xl font-black text-white mb-3">{tHome.startFree}</h2>
+          <p className="text-muted-foreground mb-6">{tHome.startFreeDesc}</p>
+          <div className="flex gap-4 justify-center flex-wrap">
             <Link href={user ? "/tasks" : "/register"} className="px-6 py-3 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition">
-              {user ? "📋 ابدأ المهام" : "✨ إنشاء حساب مجاني"}
+              {user ? tHome.startTasks : tHome.createAccount}
             </Link>
             <Link href="/tasks" className="px-6 py-3 bg-secondary text-white rounded-xl font-bold border border-border hover:bg-secondary/80 transition">
-              📋 تصفح المهام
+              {tHome.browseTasks}
             </Link>
           </div>
         </div>
@@ -427,9 +826,19 @@ export default function Home() {
       <section className="container mx-auto px-4">
         <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4 flex items-center gap-3">
           <Coins className="w-5 h-5 text-amber-400 shrink-0" />
-          <p className="text-sm text-amber-300">الأدوات العادية مجانية تماماً. الأدوات المميزة <span className="text-amber-400 font-bold">🔒</span> تحتاج نقاط لكل استخدام.</p>
+          <p className="text-sm text-amber-300">{tHome.freeToolsNote}</p>
         </div>
       </section>
     </div>
+  );
+}
+
+// مكون X (إغلاق)
+function X(props: any) {
+  return (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
   );
 }
