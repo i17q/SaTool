@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { useLanguage } from "@/components/Layout";
+import { useLanguage } from "@/components/layout";
 import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle, Calendar, Clock, AlertTriangle, Trophy, Star, Flame, Target, Rocket, Gamepad2, MessageSquare, ChevronRight, Sparkles, Gift, Award, BarChart3, Upload, FileCode, Send, Crown } from "lucide-react";
 
 const getIcon = (name: string) => {
