@@ -1,18 +1,29 @@
-import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { Link, useLocation } from "wouter";
+import { useLanguage } from "@/components/layout";
+import { Link } from "wouter";
 import { 
   Award, 
   BookOpen, 
   Wrench, 
+  Bot, 
   TrendingUp,
   Star,
   Calendar,
   BadgeCheck,
   Flame,
   Target,
+  Rocket,
   CheckCircle,
+  Clock,
+  Lock,
+  Users,
+  Zap,
+  Medal,
+  Gift,
+  Sparkles,
+  BarChart3,
   LayoutDashboard,
+  ArrowLeft,
   User,
   Edit2,
   Save,
@@ -21,25 +32,28 @@ import {
   MapPin,
   Mail,
   Calendar as CalendarIcon,
+  UserCheck,
+  UserPlus,
+  Settings,
   LogOut,
-  UserCircle,
   Globe,
-  Rocket,
-  Clock,
-  Lock,
-  Users,
-  Medal,
-  ArrowLeft,
-  Zap,
-  Gift,
-  Sparkles,
-  BarChart3
+  Sun,
+  Moon,
+  Laptop,
+  ChevronDown
 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
+  const { language, t, setLanguage } = useLanguage();
   const [, setLocation] = useLocation();
   const [isEditing, setIsEditing] = useState(false);
+  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
+    return (localStorage.getItem('dashboard_theme') as "light" | "dark" | "system") || "dark";
+  });
   const [profileData, setProfileData] = useState({
     displayName: "",
     username: "",
@@ -63,91 +77,87 @@ export default function Dashboard() {
     challengesCompleted: 0,
     rank: "مبتدئ"
   });
-  const [loading, setLoading] = useState(true);
-  const [recentAchievements, setRecentAchievements] = useState([
-    { id: 1, title: "أول تسجيل دخول", description: "سجلت دخولك لأول مرة", icon: <User className="w-5 h-5 text-green-500" />, date: "2026-07-03" },
-  ]);
 
-  const [allBadges, setAllBadges] = useState([
-    { id: 1, name: "المتعلم الجديد", icon: "🌟", description: "أكملت أول دورة", earned: false },
-    { id: 2, name: "صائد الأدوات", icon: "🔧", description: "استخدمت 5 أدوات", earned: false },
-    { id: 3, name: "محارب التحديات", icon: "⚔️", description: "أكملت 3 تحديات", earned: false },
-    { id: 4, name: "خبير بايثون", icon: "🐍", description: "أكملت 10 تمارين بايثون", earned: false },
-    { id: 5, name: "أستاذ الأمن", icon: "🛡️", description: "أكملت شهادة Security+", earned: false },
-    { id: 6, name: "المبرمج الذهبي", icon: "💻", description: "1000 نقطة مكتسبة", earned: true },
-    { id: 7, name: "المتعلم المستمر", icon: "📚", description: "30 يوم متتالي", earned: false },
-    { id: 8, name: "قائد المجتمع", icon: "👑", description: "شاركت 5 أدوات", earned: false },
-  ]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [weeklyRecommendations] = useState([
-    { id: 1, title: "دورة: أساسيات الأمن السيبراني", description: "تعلم مفاهيم الأمن السيبراني من الصفر", type: "course", priority: "عالية", icon: <BookOpen className="w-4 h-4" /> },
-    { id: 2, title: "أداة: Nmap - مسح الشبكات", description: "تعلم استخدام أداة Nmap لمسح الشبكات", type: "tool", priority: "متوسطة", icon: <Wrench className="w-4 h-4" /> },
-    { id: 3, title: "شهادة: Security+ (الجزء الثاني)", description: "استكمل تحضيرك لشهادة Security+", type: "cert", priority: "عالية", icon: <Award className="w-4 h-4" /> },
-    { id: 4, title: "تحدي: اختراق تطبيق ويب", description: "تحدي عملي في اختبار الاختراق", type: "challenge", priority: "متوسطة", icon: <Target className="w-4 h-4" /> },
-    { id: 5, title: "مختبر: بايثون للأمن", description: "جرب كتابة سكريبتات بايثون أمنية", type: "lab", priority: "منخفضة", icon: <Zap className="w-4 h-4" /> },
-  ]);
+  // ====== تطبيق الثيم ======
+  useEffect(() => {
+    const applyTheme = () => {
+      const root = document.documentElement;
+      root.classList.remove('dark', 'light');
+      
+      if (theme === 'system') {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.classList.add(prefersDark ? 'dark' : 'light');
+        root.style.colorScheme = prefersDark ? 'dark' : 'light';
+        root.style.backgroundColor = prefersDark ? '#0a0a0a' : '#f5f5f5';
+        root.style.color = prefersDark ? '#ffffff' : '#1a1a1a';
+      } else if (theme === 'dark') {
+        root.classList.add('dark');
+        root.style.colorScheme = 'dark';
+        root.style.backgroundColor = '#0a0a0a';
+        root.style.color = '#ffffff';
+      } else if (theme === 'light') {
+        root.classList.add('light');
+        root.style.colorScheme = 'light';
+        root.style.backgroundColor = '#f5f5f5';
+        root.style.color = '#1a1a1a';
+      }
+      localStorage.setItem('dashboard_theme', theme);
+    };
+    applyTheme();
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemChange = () => {
+      if (theme === 'system') applyTheme();
+    };
+    mediaQuery.addEventListener('change', handleSystemChange);
+    return () => mediaQuery.removeEventListener('change', handleSystemChange);
+  }, [theme]);
 
-  const [roadmapData] = useState([
-    { level: "مبتدئ", status: "completed", tasks: ["أساسيات البرمجة", "مقدمة في الشبكات", "مبادئ الأمن السيبراني"], progress: 100 },
-    { level: "متوسط", status: "in-progress", tasks: ["أدوات الاختراق", "تحليل الثغرات", "أساسيات اختبار الاختراق"], progress: 65 },
-    { level: "متقدم", status: "locked", tasks: ["اختبار الاختراق المتقدم", "تحليل البرمجيات الخبيثة", "الهندسة العكسية"], progress: 0 },
-  ]);
-
-  const labs = [
-    { id: 1, title: "مختبر بايثون", description: "جرب كود Python مباشرة في المتصفح", icon: "🐍", level: "مبتدئ", color: "from-green-500/20 to-green-600/20" },
-    { id: 2, title: "محاكي الشبكات", description: "تعلم أساسيات الشبكات والأمان", icon: "🌐", level: "متوسط", color: "from-blue-500/20 to-blue-600/20" },
-    { id: 3, title: "تحليل الثغرات", description: "اكتشف الثغرات الأمنية في تطبيقات وهمية", icon: "🔍", level: "متقدم", color: "from-red-500/20 to-red-600/20" },
-    { id: 4, title: "تشفير وفك تشفير", description: "جرب خوارزميات التشفير المختلفة", icon: "🔐", level: "مبتدئ", color: "from-purple-500/20 to-purple-600/20" },
-  ];
-
+  // ====== تحميل بيانات المستخدم ======
   useEffect(() => {
     if (user) {
-      loadProfile();
+      const savedProfile = localStorage.getItem(`user_profile_${user.id}`);
+      if (savedProfile) {
+        try {
+          const parsed = JSON.parse(savedProfile);
+          setProfileData(parsed);
+          setTempData(parsed);
+        } catch (e) {
+          console.error("Error parsing profile:", e);
+          setDefaultProfile();
+        }
+      } else {
+        setDefaultProfile();
+      }
       loadStats();
-      loadAchievements();
-      loadBadges();
-      setLoading(false);
-    } else {
-      setLoading(false);
     }
   }, [user]);
 
-  const loadProfile = () => {
+  const setDefaultProfile = () => {
     if (!user) return;
-    
-    try {
-      const savedProfile = localStorage.getItem(`user_profile_${user.id}`);
-      if (savedProfile) {
-        const parsed = JSON.parse(savedProfile);
-        setProfileData(parsed);
-        setTempData(parsed);
-      } else {
-        const defaultProfile = {
-          displayName: user.displayName || user.username,
-          username: user.username,
-          bio: "مرحباً! أنا جديد في SaTool 🚀",
-          location: "",
-          avatar: "",
-          email: user.email || "",
-          joinedDate: new Date().toISOString().split('T')[0],
-          website: "",
-          github: "",
-          twitter: ""
-        };
-        setProfileData(defaultProfile);
-        setTempData(defaultProfile);
-        localStorage.setItem(`user_profile_${user.id}`, JSON.stringify(defaultProfile));
-      }
-    } catch (error) {
-      console.error("Error loading profile:", error);
-    }
+    const defaultProfile = {
+      displayName: user.displayName || user.username,
+      username: user.username,
+      bio: language === 'ar' ? "مرحباً! أنا جديد في SaTool 🚀" : "Hello! I'm new to SaTool 🚀",
+      location: "",
+      avatar: "",
+      email: user.email || "",
+      joinedDate: new Date().toISOString().split('T')[0],
+      website: "",
+      github: "",
+      twitter: ""
+    };
+    setProfileData(defaultProfile);
+    setTempData(defaultProfile);
+    localStorage.setItem(`user_profile_${user.id}`, JSON.stringify(defaultProfile));
   };
 
   const loadStats = () => {
     if (!user) return;
+    const userId = user.id;
     
     try {
-      const userId = user.id;
       const points = parseInt(localStorage.getItem(`user_points_${userId}`) || "0");
       const completedChallenges = JSON.parse(localStorage.getItem(`completed_challenges_${userId}`) || "[]");
       const completedCourses = JSON.parse(localStorage.getItem(`completed_courses_${userId}`) || "[]");
@@ -155,11 +165,11 @@ export default function Dashboard() {
       const streak = parseInt(localStorage.getItem(`streak_${userId}`) || "0");
 
       const level = Math.floor(points / 100) + 1;
-      let rank = "مبتدئ";
-      if (points >= 10000) rank = "أسطوري";
-      else if (points >= 5000) rank = "خبير";
-      else if (points >= 2000) rank = "متقدم";
-      else if (points >= 500) rank = "متوسط";
+      let rank = language === 'ar' ? "مبتدئ" : "Beginner";
+      if (points >= 10000) rank = language === 'ar' ? "أسطوري" : "Legendary";
+      else if (points >= 5000) rank = language === 'ar' ? "خبير" : "Expert";
+      else if (points >= 2000) rank = language === 'ar' ? "متقدم" : "Advanced";
+      else if (points >= 500) rank = language === 'ar' ? "متوسط" : "Intermediate";
 
       let badges = 0;
       if (completedCourses.length > 0) badges++;
@@ -184,29 +194,6 @@ export default function Dashboard() {
     }
   };
 
-  const loadAchievements = () => {
-    // تحميل الإنجازات من localStorage
-    try {
-      const saved = localStorage.getItem(`achievements_${user?.id}`);
-      if (saved) {
-        setRecentAchievements(JSON.parse(saved));
-      }
-    } catch (error) {
-      console.error("Error loading achievements:", error);
-    }
-  };
-
-  const loadBadges = () => {
-    try {
-      const saved = localStorage.getItem(`badges_${user?.id}`);
-      if (saved) {
-        setAllBadges(JSON.parse(saved));
-      }
-    } catch (error) {
-      console.error("Error loading badges:", error);
-    }
-  };
-
   const handleEdit = () => {
     setTempData(profileData);
     setIsEditing(true);
@@ -222,7 +209,7 @@ export default function Dashboard() {
         u.id !== user.id
       );
       if (exists) {
-        alert('❌ اسم المستخدم مستخدم بالفعل');
+        alert(language === 'ar' ? '❌ اسم المستخدم مستخدم بالفعل' : '❌ Username already taken');
         return;
       }
     }
@@ -240,7 +227,7 @@ export default function Dashboard() {
       localStorage.setItem('app_users', JSON.stringify(users));
     }
 
-    alert('✅ تم تحديث الملف الشخصي بنجاح!');
+    alert(language === 'ar' ? '✅ تم تحديث الملف الشخصي بنجاح!' : '✅ Profile updated successfully!');
     loadStats();
   };
 
@@ -260,20 +247,54 @@ export default function Dashboard() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-primary"></div>
-      </div>
-    );
-  }
+  // ====== الترجمات ======
+  const tDashboard = {
+    title: language === 'ar' ? 'Dashboard' : 'Dashboard',
+    welcome: language === 'ar' ? 'مرحباً' : 'Welcome',
+    yourProgress: language === 'ar' ? 'إليك ملخص تقدمك وإنجازاتك' : 'Here\'s your progress and achievements summary',
+    rank: language === 'ar' ? 'رتبتك' : 'Your Rank',
+    level: language === 'ar' ? 'المستوى' : 'Level',
+    points: language === 'ar' ? 'النقاط' : 'Points',
+    levelShort: language === 'ar' ? 'المستوى' : 'Level',
+    badges: language === 'ar' ? 'الشارات' : 'Badges',
+    coursesCompleted: language === 'ar' ? 'دورات مكتملة' : 'Courses Completed',
+    toolsUsed: language === 'ar' ? 'أدوات مستخدمة' : 'Tools Used',
+    streak: language === 'ar' ? 'أيام متتالية' : 'Day Streak',
+    challengesCompleted: language === 'ar' ? 'تحديات مكتملة' : 'Challenges Completed',
+    profile: language === 'ar' ? 'الملف الشخصي' : 'Profile',
+    logout: language === 'ar' ? 'تسجيل الخروج' : 'Logout',
+    languageLabel: language === 'ar' ? 'اللغة' : 'Language',
+    themeLabel: language === 'ar' ? 'المظهر' : 'Theme',
+    light: language === 'ar' ? 'فاتح' : 'Light',
+    dark: language === 'ar' ? 'داكن' : 'Dark',
+    system: language === 'ar' ? 'النظام' : 'System',
+    arabic: language === 'ar' ? '🇸🇦 العربية' : '🇸🇦 Arabic',
+    english: language === 'ar' ? '🇬🇧 الإنجليزية' : '🇬🇧 English',
+    displayName: language === 'ar' ? 'الاسم المعروض' : 'Display Name',
+    username: language === 'ar' ? 'اسم المستخدم' : 'Username',
+    email: language === 'ar' ? 'البريد الإلكتروني' : 'Email',
+    bioLabel: language === 'ar' ? 'نبذة عنك' : 'Bio',
+    locationLabel: language === 'ar' ? 'الموقع (اختياري)' : 'Location (Optional)',
+    websiteLabel: language === 'ar' ? 'الموقع الإلكتروني' : 'Website',
+    githubLabel: language === 'ar' ? 'GitHub' : 'GitHub',
+    joinedDate: language === 'ar' ? 'انضم في' : 'Joined on',
+    badgeLabel: language === 'ar' ? 'شارة' : 'Badge',
+    save: language === 'ar' ? 'حفظ' : 'Save',
+    cancel: language === 'ar' ? 'إلغاء' : 'Cancel',
+    editProfile: language === 'ar' ? 'تعديل الملف الشخصي' : 'Edit Profile',
+    rankBeginner: language === 'ar' ? 'مبتدئ' : 'Beginner',
+    rankIntermediate: language === 'ar' ? 'متوسط' : 'Intermediate',
+    rankAdvanced: language === 'ar' ? 'متقدم' : 'Advanced',
+    rankExpert: language === 'ar' ? 'خبير' : 'Expert',
+    rankLegendary: language === 'ar' ? 'أسطوري' : 'Legendary',
+  };
 
   if (!user) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="text-center py-12">
-          <p className="text-muted-foreground">يرجى تسجيل الدخول أولاً</p>
-          <Link href="/login" className="text-primary hover:underline">تسجيل الدخول</Link>
+          <p className="text-muted-foreground">{language === 'ar' ? 'يرجى تسجيل الدخول أولاً' : 'Please login first'}</p>
+          <Link href="/login" className="text-primary hover:underline">{language === 'ar' ? 'تسجيل الدخول' : 'Login'}</Link>
         </div>
       </div>
     );
@@ -286,31 +307,94 @@ export default function Dashboard() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <LayoutDashboard className="w-8 h-8 text-primary" />
-            Dashboard
+            {tDashboard.title}
           </h1>
           <p className="text-muted-foreground">
-            مرحباً {profileData.displayName}! 👋 إليك ملخص تقدمك وإنجازاتك
+            {tDashboard.welcome} {profileData.displayName}! 👋 {tDashboard.yourProgress}
           </p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
+          {/* زر اللغة */}
+          <div className="relative">
+            <button
+              onClick={() => setIsLanguageOpen(!isLanguageOpen)}
+              className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
+            >
+              <Globe className="w-4 h-4" />
+              {language === 'ar' ? '🇸🇦 عربي' : '🇬🇧 English'}
+              <ChevronDown className="w-3 h-3" />
+            </button>
+            {isLanguageOpen && (
+              <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
+                <button
+                  onClick={() => { setLanguage('ar'); setIsLanguageOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${language === 'ar' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  🇸🇦 العربية
+                </button>
+                <button
+                  onClick={() => { setLanguage('en'); setIsLanguageOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${language === 'en' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  🇬🇧 English
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* زر الثيم */}
+          <div className="relative">
+            <button
+              onClick={() => setIsThemeOpen(!isThemeOpen)}
+              className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
+            >
+              {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
+              {theme === 'dark' ? tDashboard.dark : theme === 'light' ? tDashboard.light : tDashboard.system}
+              <ChevronDown className="w-3 h-3" />
+            </button>
+            {isThemeOpen && (
+              <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
+                <button
+                  onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  <Sun className="w-4 h-4" /> {tDashboard.light}
+                </button>
+                <button
+                  onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  <Moon className="w-4 h-4" /> {tDashboard.dark}
+                </button>
+                <button
+                  onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  <Laptop className="w-4 h-4" /> {tDashboard.system}
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={() => setLocation('/profile')}
             className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
           >
-            <UserCircle className="w-4 h-4" />
-            الملف الشخصي
+            <User className="w-4 h-4" />
+            {tDashboard.profile}
           </button>
+
           <button
             onClick={logout}
             className="px-4 py-2 bg-red-500/20 text-red-400 rounded-xl text-sm hover:bg-red-500/30 transition flex items-center gap-2"
           >
             <LogOut className="w-4 h-4" />
-            تسجيل الخروج
+            {tDashboard.logout}
           </button>
         </div>
       </div>
 
-      {/* الملف الشخصي المصغر */}
+      {/* الملف الشخصي */}
       <div className="bg-card border border-border rounded-2xl p-6 mb-8">
         <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
           {/* الصورة */}
@@ -324,12 +408,12 @@ export default function Dashboard() {
             </div>
             {isEditing && (
               <button
-                onClick={() => document.getElementById('avatarInput')?.click()}
+                onClick={() => fileInputRef.current?.click()}
                 className="absolute bottom-0 right-0 p-1.5 bg-primary rounded-full hover:bg-primary/90 transition"
               >
                 <Camera className="w-3 h-3" />
                 <input
-                  id="avatarInput"
+                  ref={fileInputRef}
                   type="file"
                   accept="image/*"
                   onChange={handleAvatarUpload}
@@ -345,7 +429,7 @@ export default function Dashboard() {
               <div className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-sm text-muted-foreground">الاسم المعروض</label>
+                    <label className="text-sm text-muted-foreground">{tDashboard.displayName}</label>
                     <input
                       type="text"
                       value={tempData.displayName}
@@ -354,7 +438,7 @@ export default function Dashboard() {
                     />
                   </div>
                   <div>
-                    <label className="text-sm text-muted-foreground">اسم المستخدم</label>
+                    <label className="text-sm text-muted-foreground">{tDashboard.username}</label>
                     <input
                       type="text"
                       value={tempData.username}
@@ -363,7 +447,7 @@ export default function Dashboard() {
                     />
                   </div>
                   <div>
-                    <label className="text-sm text-muted-foreground">البريد الإلكتروني</label>
+                    <label className="text-sm text-muted-foreground">{tDashboard.email}</label>
                     <input
                       type="email"
                       value={tempData.email}
@@ -372,29 +456,29 @@ export default function Dashboard() {
                     />
                   </div>
                   <div>
-                    <label className="text-sm text-muted-foreground">الموقع</label>
+                    <label className="text-sm text-muted-foreground">{tDashboard.locationLabel}</label>
                     <input
                       type="text"
                       value={tempData.location}
                       onChange={(e) => setTempData({ ...tempData, location: e.target.value })}
                       className="w-full px-3 py-1.5 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary"
-                      placeholder="مدينتك، دولتك..."
+                      placeholder={language === 'ar' ? 'مدينتك، دولتك...' : 'Your city, country...'}
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="text-sm text-muted-foreground">نبذة عنك</label>
+                  <label className="text-sm text-muted-foreground">{tDashboard.bioLabel}</label>
                   <textarea
                     value={tempData.bio}
                     onChange={(e) => setTempData({ ...tempData, bio: e.target.value })}
                     rows={2}
                     className="w-full px-3 py-1.5 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary resize-none"
-                    placeholder="اكتب نبذة عنك..."
+                    placeholder={language === 'ar' ? 'اكتب نبذة عنك...' : 'Write a bio...'}
                   />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-sm text-muted-foreground">الموقع الإلكتروني</label>
+                    <label className="text-sm text-muted-foreground">{tDashboard.websiteLabel}</label>
                     <input
                       type="text"
                       value={tempData.website}
@@ -404,7 +488,7 @@ export default function Dashboard() {
                     />
                   </div>
                   <div>
-                    <label className="text-sm text-muted-foreground">GitHub</label>
+                    <label className="text-sm text-muted-foreground">{tDashboard.githubLabel}</label>
                     <input
                       type="text"
                       value={tempData.github}
@@ -420,14 +504,14 @@ export default function Dashboard() {
                     className="px-4 py-2 bg-primary text-white rounded-lg text-sm hover:bg-primary/90 transition flex items-center gap-2"
                   >
                     <Save className="w-4 h-4" />
-                    حفظ التغييرات
+                    {tDashboard.save}
                   </button>
                   <button
                     onClick={handleCancel}
                     className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-lg text-sm hover:bg-secondary/30 transition flex items-center gap-2"
                   >
                     <X className="w-4 h-4" />
-                    إلغاء
+                    {tDashboard.cancel}
                   </button>
                 </div>
               </div>
@@ -437,10 +521,10 @@ export default function Dashboard() {
                   <h2 className="text-xl font-bold">{profileData.displayName}</h2>
                   <span className="text-sm text-muted-foreground">@{profileData.username}</span>
                   <span className={`text-xs px-2 py-1 rounded-full ${
-                    stats.rank === "أسطوري" ? "bg-purple-500/20 text-purple-400" :
-                    stats.rank === "خبير" ? "bg-amber-500/20 text-amber-400" :
-                    stats.rank === "متقدم" ? "bg-blue-500/20 text-blue-400" :
-                    stats.rank === "متوسط" ? "bg-green-500/20 text-green-400" :
+                    stats.rank === (language === 'ar' ? 'أسطوري' : 'Legendary') ? "bg-purple-500/20 text-purple-400" :
+                    stats.rank === (language === 'ar' ? 'خبير' : 'Expert') ? "bg-amber-500/20 text-amber-400" :
+                    stats.rank === (language === 'ar' ? 'متقدم' : 'Advanced') ? "bg-blue-500/20 text-blue-400" :
+                    stats.rank === (language === 'ar' ? 'متوسط' : 'Intermediate') ? "bg-green-500/20 text-green-400" :
                     "bg-gray-500/20 text-gray-400"
                   }`}>
                     {stats.rank}
@@ -465,7 +549,7 @@ export default function Dashboard() {
                   {profileData.website && (
                     <a href={profileData.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline">
                       <Globe className="w-3 h-3" />
-                      موقعي
+                      {language === 'ar' ? 'موقعي' : 'My Site'}
                     </a>
                   )}
                   {profileData.github && (
@@ -476,11 +560,11 @@ export default function Dashboard() {
                   )}
                   <span className="flex items-center gap-1">
                     <CalendarIcon className="w-3 h-3" />
-                    انضم في {profileData.joinedDate}
+                    {tDashboard.joinedDate} {profileData.joinedDate}
                   </span>
                   <span className="flex items-center gap-1">
                     <BadgeCheck className="w-3 h-3 text-amber-400" />
-                    {stats.badges} شارة
+                    {stats.badges} {tDashboard.badgeLabel}
                   </span>
                 </div>
               </>
@@ -490,159 +574,27 @@ export default function Dashboard() {
           {/* رتبة + مستوى */}
           <div className="flex flex-col items-center gap-1 bg-secondary/10 px-6 py-3 rounded-xl flex-shrink-0">
             <span className="text-2xl font-bold text-amber-400">Lv.{stats.level}</span>
-            <span className="text-xs text-muted-foreground">المستوى</span>
+            <span className="text-xs text-muted-foreground">{tDashboard.level}</span>
             <div className="w-32 h-1.5 bg-secondary/30 rounded-full overflow-hidden">
               <div 
                 className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full"
                 style={{ width: `${(stats.points % 100)}%` }}
               />
             </div>
-            <span className="text-[10px] text-muted-foreground">{stats.points} نقطة</span>
+            <span className="text-[10px] text-muted-foreground">{stats.points} {tDashboard.points}</span>
           </div>
         </div>
       </div>
 
       {/* بطاقات الإحصائيات */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-4 mb-8">
-        <StatCard icon={<Star className="w-5 h-5 text-yellow-500" />} label="النقاط" value={stats.points} color="yellow" />
-        <StatCard icon={<TrendingUp className="w-5 h-5 text-green-500" />} label="المستوى" value={stats.level} color="green" />
-        <StatCard icon={<BadgeCheck className="w-5 h-5 text-purple-500" />} label="الشارات" value={stats.badges} color="purple" />
-        <StatCard icon={<CheckCircle className="w-5 h-5 text-blue-500" />} label="دورات مكتملة" value={stats.coursesCompleted} color="blue" />
-        <StatCard icon={<Wrench className="w-5 h-5 text-orange-500" />} label="أدوات مستخدمة" value={stats.toolsUsed} color="orange" />
-        <StatCard icon={<Flame className="w-5 h-5 text-red-500" />} label="أيام متتالية" value={stats.streak} color="red" />
-        <StatCard icon={<Target className="w-5 h-5 text-cyan-500" />} label="تحديات مكتملة" value={stats.challengesCompleted} color="cyan" />
-      </div>
-
-      {/* المحتوى الرئيسي */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* العمود الأيسر (2/3) */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Roadmap */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Rocket className="w-5 h-5 text-primary" />
-                خريطة الطريق (Roadmap)
-              </h2>
-              <Link href="/roadmap" className="text-sm text-primary hover:underline flex items-center gap-1">
-                عرض الكل <ArrowLeft className="w-4 h-4" />
-              </Link>
-            </div>
-            <div className="space-y-3">
-              {roadmapData.map((item, index) => (
-                <RoadmapItem 
-                  key={index}
-                  level={item.level}
-                  status={item.status as "completed" | "in-progress" | "locked"}
-                  tasks={item.tasks}
-                  progress={item.progress}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* المختبرات التعليمية */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-primary" />
-                مختبرات تعليمية
-              </h2>
-              <Link href="/labs" className="text-sm text-primary hover:underline flex items-center gap-1">
-                ابدأ التجربة <ArrowLeft className="w-4 h-4" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {labs.map((lab) => (
-                <LabCard key={lab.id} {...lab} />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* العمود الأيمن (1/3) */}
-        <div className="space-y-6">
-          {/* توصيات أسبوعية */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Calendar className="w-5 h-5 text-primary" />
-              <h2 className="text-xl font-bold">توصيات هذا الأسبوع</h2>
-              <span className="text-xs bg-primary/20 text-primary px-2 py-1 rounded-full">جديد</span>
-            </div>
-            <div className="space-y-3">
-              {weeklyRecommendations.map((rec) => (
-                <div key={rec.id} className="p-3 bg-secondary/20 rounded-lg hover:bg-secondary/30 transition cursor-pointer">
-                  <div className="flex items-start gap-3">
-                    <div className="p-2 bg-primary/10 rounded-lg">{rec.icon}</div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm">{rec.title}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{rec.description}</p>
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${
-                          rec.priority === "عالية" 
-                            ? "bg-red-500/20 text-red-400" 
-                            : rec.priority === "متوسطة"
-                            ? "bg-yellow-500/20 text-yellow-400"
-                            : "bg-green-500/20 text-green-400"
-                        }`}>
-                          {rec.priority}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{rec.type}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* الإنجازات الحديثة */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <h2 className="text-xl font-bold flex items-center gap-2 mb-4">
-              <Award className="w-5 h-5 text-primary" />
-              أحدث الإنجازات
-            </h2>
-            <div className="space-y-3 max-h-[300px] overflow-y-auto">
-              {recentAchievements.map((ach) => (
-                <div key={ach.id} className="flex items-center gap-3 p-2 bg-secondary/10 rounded-lg hover:bg-secondary/20 transition">
-                  {ach.icon}
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm">{ach.title}</p>
-                    <p className="text-xs text-muted-foreground">{ach.description}</p>
-                  </div>
-                  <span className="text-xs text-muted-foreground">{ach.date}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* الشارات */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <h2 className="text-xl font-bold flex items-center gap-2 mb-4">
-              <Medal className="w-5 h-5 text-primary" />
-              شاراتي
-            </h2>
-            <div className="grid grid-cols-4 gap-2">
-              {allBadges.slice(0, 8).map((badge) => (
-                <div 
-                  key={badge.id} 
-                  className={`p-2 rounded-lg text-center transition ${
-                    badge.earned 
-                      ? "bg-primary/20 border border-primary/30" 
-                      : "bg-secondary/20 border border-border opacity-50"
-                  }`}
-                  title={badge.description}
-                >
-                  <div className="text-2xl">{badge.icon}</div>
-                  <p className="text-[10px] mt-1 truncate">{badge.name}</p>
-                </div>
-              ))}
-            </div>
-            <Link href="/badges" className="text-xs text-primary hover:underline block text-center mt-3">
-              عرض جميع الشارات →
-            </Link>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-4">
+        <StatCard icon={<Star className="w-5 h-5 text-yellow-500" />} label={tDashboard.points} value={stats.points} color="yellow" />
+        <StatCard icon={<TrendingUp className="w-5 h-5 text-green-500" />} label={tDashboard.levelShort} value={stats.level} color="green" />
+        <StatCard icon={<BadgeCheck className="w-5 h-5 text-purple-500" />} label={tDashboard.badges} value={stats.badges} color="purple" />
+        <StatCard icon={<CheckCircle className="w-5 h-5 text-blue-500" />} label={tDashboard.coursesCompleted} value={stats.coursesCompleted} color="blue" />
+        <StatCard icon={<Wrench className="w-5 h-5 text-orange-500" />} label={tDashboard.toolsUsed} value={stats.toolsUsed} color="orange" />
+        <StatCard icon={<Flame className="w-5 h-5 text-red-500" />} label={tDashboard.streak} value={stats.streak} color="red" />
+        <StatCard icon={<Target className="w-5 h-5 text-cyan-500" />} label={tDashboard.challengesCompleted} value={stats.challengesCompleted} color="cyan" />
       </div>
     </div>
   );
@@ -670,58 +622,5 @@ function StatCard({ icon, label, value, color }: any) {
   );
 }
 
-function RoadmapItem({ level, status, tasks, progress }: any) {
-  const statusConfig = {
-    completed: { color: "text-green-500 border-green-500/30 bg-green-500/10", icon: <CheckCircle className="w-4 h-4" />, label: "✅ مكتمل" },
-    "in-progress": { color: "text-yellow-500 border-yellow-500/30 bg-yellow-500/10", icon: <Clock className="w-4 h-4" />, label: "⏳ جاري" },
-    locked: { color: "text-gray-500 border-gray-500/30 bg-gray-500/10", icon: <Lock className="w-4 h-4" />, label: "🔒 مغلق" },
-  };
-
-  const config = statusConfig[status];
-
-  return (
-    <div className={`p-3 border rounded-lg ${config.color}`}>
-      <div className="flex items-center gap-2 mb-2">
-        {config.icon}
-        <span className="font-bold">{level}</span>
-        <span className="text-xs opacity-60">{config.label}</span>
-        {status === "in-progress" && (
-          <span className="text-xs mr-auto">{progress}%</span>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {tasks.map((task: string, i: number) => (
-          <span key={i} className="text-xs px-2 py-1 bg-background/50 rounded-full">{task}</span>
-        ))}
-      </div>
-      {status === "in-progress" && (
-        <div className="w-full bg-background/30 rounded-full h-1.5 mt-2">
-          <div className="bg-yellow-500 h-1.5 rounded-full" style={{ width: `${progress}%` }}></div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LabCard({ title, description, icon, level, color }: any) {
-  const levelColors = {
-    مبتدئ: "bg-green-500/20 text-green-400",
-    متوسط: "bg-yellow-500/20 text-yellow-400",
-    متقدم: "bg-red-500/20 text-red-400",
-  };
-
-  return (
-    <div className={`p-4 bg-gradient-to-br ${color} rounded-lg hover:scale-[1.02] transition cursor-pointer border border-border`}>
-      <div className="flex items-start gap-3">
-        <span className="text-2xl">{icon}</span>
-        <div>
-          <h3 className="font-medium text-sm">{title}</h3>
-          <p className="text-xs text-muted-foreground mt-1">{description}</p>
-          <span className={`text-xs px-2 py-0.5 rounded-full mt-2 inline-block ${levelColors[level as keyof typeof levelColors]}`}>
-            {level}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
+// استيراد useLocation
+import { useLocation } from "wouter";

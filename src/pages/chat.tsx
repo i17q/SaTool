@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
+import { useLanguage } from "@/components/layout";
 import { Link } from "wouter";
 import { 
   Send, 
@@ -31,7 +32,12 @@ import {
   Paperclip,
   Download,
   Eye,
-  Calendar
+  Calendar,
+  Sun,
+  Moon,
+  Laptop,
+  ChevronDown,
+  Book
 } from "lucide-react";
 
 interface Message {
@@ -78,26 +84,21 @@ interface Favorite {
 }
 
 const REACTIONS = [
-  { emoji: "👍", label: "أعجبني" },
-  { emoji: "❤️", label: "حب" },
-  { emoji: "😂", label: "ضحك" },
-  { emoji: "😮", label: "مذهل" },
-  { emoji: "😢", label: "حزين" },
-  { emoji: "😡", label: "غاضب" }
+  { emoji: "👍", labelAr: "أعجبني", labelEn: "Like" },
+  { emoji: "❤️", labelAr: "حب", labelEn: "Love" },
+  { emoji: "😂", labelAr: "ضحك", labelEn: "Laugh" },
+  { emoji: "😮", labelAr: "مذهل", labelEn: "Amazing" },
+  { emoji: "😢", labelAr: "حزين", labelEn: "Sad" },
+  { emoji: "😡", labelAr: "غاضب", labelEn: "Angry" }
 ];
-
-const BotMessages = {
-  welcome: ["👋 مرحباً بك في الدردشة!"],
-  rules: ["📋 **قوانين الدردشة:**", "1️⃣ لا تشارك روابط", "2️⃣ احترم الأعضاء", "3️⃣ لا تستخدم ألفاظ غير لائقة"],
-  help: ["🆘 **مساعد الدردشة:**", "• @username - للإشارة", "• /rules - القوانين", "• /help - المساعدة", "• /online - المتصلين"],
-  spam: "🚫 ممنوع نشر الروابط!",
-  mention: (username: string) => `🔔 تمت الإشارة إليك بواسطة @${username}`,
-  gift: (sender: string, receiver: string, amount: number) => 
-    `🎁 ${sender} أهدى ${amount} نقطة لـ ${receiver}!`
-};
 
 export default function ChatPage() {
   const { user } = useAuth();
+  const { language, t } = useLanguage();
+  const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
+    return (localStorage.getItem('chat_theme') as "light" | "dark" | "system") || "dark";
+  });
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -122,6 +123,40 @@ export default function ChatPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [currentDate, setCurrentDate] = useState<string>("");
 
+  // تطبيق الثيم
+  useEffect(() => {
+    const applyTheme = () => {
+      const root = document.documentElement;
+      root.classList.remove('dark', 'light');
+      
+      if (theme === 'system') {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.classList.add(prefersDark ? 'dark' : 'light');
+        root.style.colorScheme = prefersDark ? 'dark' : 'light';
+        root.style.backgroundColor = prefersDark ? '#0a0a0a' : '#f5f5f5';
+        root.style.color = prefersDark ? '#ffffff' : '#1a1a1a';
+      } else if (theme === 'dark') {
+        root.classList.add('dark');
+        root.style.colorScheme = 'dark';
+        root.style.backgroundColor = '#0a0a0a';
+        root.style.color = '#ffffff';
+      } else if (theme === 'light') {
+        root.classList.add('light');
+        root.style.colorScheme = 'light';
+        root.style.backgroundColor = '#f5f5f5';
+        root.style.color = '#1a1a1a';
+      }
+      localStorage.setItem('chat_theme', theme);
+    };
+    applyTheme();
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemChange = () => {
+      if (theme === 'system') applyTheme();
+    };
+    mediaQuery.addEventListener('change', handleSystemChange);
+    return () => mediaQuery.removeEventListener('change', handleSystemChange);
+  }, [theme]);
+
   // تحميل الرسائل من localStorage
   useEffect(() => {
     loadMessages();
@@ -129,8 +164,8 @@ export default function ChatPage() {
     loadFavorites();
     
     setTimeout(() => {
-      sendBotMessage(BotMessages.welcome[0]);
-      setTimeout(() => sendBotMessage(BotMessages.rules.join('\n')), 1500);
+      sendBotMessage(language === 'ar' ? "👋 مرحباً بك في الدردشة!" : "👋 Welcome to the chat!");
+      setTimeout(() => sendBotMessage(language === 'ar' ? "📋 **قوانين الدردشة:**\n1️⃣ لا تشارك روابط\n2️⃣ احترم الأعضاء\n3️⃣ لا تستخدم ألفاظ غير لائقة" : "📋 **Chat Rules:**\n1️⃣ No sharing links\n2️⃣ Respect members\n3️⃣ No inappropriate language"), 1500);
     }, 1000);
     
     const interval = setInterval(() => {
@@ -149,7 +184,7 @@ export default function ChatPage() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [language]);
 
   // حفظ الرسائل عند التغيير
   useEffect(() => {
@@ -195,7 +230,7 @@ export default function ChatPage() {
             lastActive: new Date(), 
             isOnline: true, 
             isAdmin: true,
-            bio: "مدير الموقع 🚀",
+            bio: language === 'ar' ? "مدير الموقع 🚀" : "Site Admin 🚀",
             joinedDate: "2024-01-01",
             points: 999999
           }
@@ -236,7 +271,7 @@ export default function ChatPage() {
         lastActive: new Date(),
         isOnline: true,
         isAdmin: user.role === 'admin',
-        bio: "مستخدم جديد",
+        bio: language === 'ar' ? "مستخدم جديد" : "New user",
         joinedDate: new Date().toISOString().split('T')[0],
         points: user.points
       });
@@ -277,7 +312,7 @@ export default function ChatPage() {
             id: 1,
             username: "Admin",
             userId: 1,
-            text: "👋 مرحباً بك في غرفة الدردشة!",
+            text: language === 'ar' ? "👋 مرحباً بك في غرفة الدردشة!" : "👋 Welcome to the chat room!",
             timestamp: new Date(),
             isAdmin: true,
             messageId: `msg_${Date.now()}`
@@ -286,7 +321,7 @@ export default function ChatPage() {
             id: 2,
             username: "Admin",
             userId: 1,
-            text: "💬 يمكنك التحدث مع المجتمع هنا",
+            text: language === 'ar' ? "💬 يمكنك التحدث مع المجتمع هنا" : "💬 You can chat with the community here",
             timestamp: new Date(Date.now() - 1000),
             isAdmin: true,
             messageId: `msg_${Date.now() + 1}`
@@ -307,7 +342,7 @@ export default function ChatPage() {
       return;
     }
     const lastMsg = msgs[msgs.length - 1];
-    const date = lastMsg.timestamp.toLocaleDateString('ar-SA', { 
+    const date = lastMsg.timestamp.toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US', { 
       weekday: 'long', 
       year: 'numeric', 
       month: 'long', 
@@ -355,7 +390,7 @@ export default function ChatPage() {
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024 * 1024) {
-      alert('❌ حجم الملف يتجاوز 2GB');
+      alert(language === 'ar' ? '❌ حجم الملف يتجاوز 2GB' : '❌ File size exceeds 2GB');
       return;
     }
 
@@ -370,7 +405,7 @@ export default function ChatPage() {
         id: Date.now(),
         username: user?.displayName || user?.username || "مستخدم",
         userId: user?.id || 0,
-        text: `📎 أرسل ملف: ${file.name}`,
+        text: language === 'ar' ? `📎 أرسل ملف: ${file.name}` : `📎 Sent file: ${file.name}`,
         timestamp: new Date(),
         isAdmin: user?.role === 'admin',
         isPrivate: !!selectedUser,
@@ -424,8 +459,8 @@ export default function ChatPage() {
     if (loading) return;
 
     if (hasLinks(input)) {
-      alert('🚫 ممنوع نشر الروابط في الدردشة!');
-      sendBotMessage(BotMessages.spam);
+      alert(language === 'ar' ? '🚫 ممنوع نشر الروابط في الدردشة!' : '🚫 No links allowed in chat!');
+      sendBotMessage(language === 'ar' ? '🚫 ممنوع نشر الروابط!' : '🚫 No links allowed!');
       setInput("");
       return;
     }
@@ -465,7 +500,7 @@ export default function ChatPage() {
           id: Date.now() + Math.random(),
           username: "🤖 Bot",
           userId: 0,
-          text: BotMessages.mention(user.displayName || user.username),
+          text: language === 'ar' ? `🔔 تمت الإشارة إليك بواسطة @${user.displayName || user.username}` : `🔔 You were mentioned by @${user.displayName || user.username}`,
           timestamp: new Date(),
           isAdmin: true,
           isSystem: true,
@@ -486,16 +521,16 @@ export default function ChatPage() {
       if (input.trim().startsWith('/')) {
         const command = input.trim().toLowerCase();
         if (command === '/rules') {
-          sendBotMessage(BotMessages.rules.join('\n'));
+          sendBotMessage(language === 'ar' ? "📋 **قوانين الدردشة:**\n1️⃣ لا تشارك روابط\n2️⃣ احترم الأعضاء\n3️⃣ لا تستخدم ألفاظ غير لائقة" : "📋 **Chat Rules:**\n1️⃣ No sharing links\n2️⃣ Respect members\n3️⃣ No inappropriate language");
           setInput("");
           return;
         } else if (command === '/help') {
-          sendBotMessage(BotMessages.help.join('\n'));
+          sendBotMessage(language === 'ar' ? "🆘 **مساعد الدردشة:**\n• @username - للإشارة\n• /rules - القوانين\n• /help - المساعدة\n• /online - المتصلين" : "🆘 **Chat Help:**\n• @username - mention\n• /rules - rules\n• /help - help\n• /online - online users");
           setInput("");
           return;
         } else if (command === '/online') {
           const onlineCount = onlineUsers.filter(u => u.isOnline).length;
-          sendBotMessage(`🟢 المتصلون الآن: ${onlineCount} عضو`);
+          sendBotMessage(language === 'ar' ? `🟢 المتصلون الآن: ${onlineCount} عضو` : `🟢 Online now: ${onlineCount} members`);
           setInput("");
           return;
         }
@@ -509,7 +544,7 @@ export default function ChatPage() {
   };
 
   const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString(language === 'ar' ? 'ar-SA' : 'en-US', { hour: '2-digit', minute: '2-digit' });
   };
 
   const isOwnMessage = (message: Message) => {
@@ -565,17 +600,17 @@ export default function ChatPage() {
     if (!user || !selectedUser) return;
     
     if (user.id === selectedUser.userId) {
-      alert('❌ لا يمكنك إهداء نفسك!');
+      alert(language === 'ar' ? '❌ لا يمكنك إهداء نفسك!' : '❌ You cannot gift yourself!');
       return;
     }
 
     if (giftAmount <= 0) {
-      alert('❌ الرجاء إدخال مبلغ صحيح');
+      alert(language === 'ar' ? '❌ الرجاء إدخال مبلغ صحيح' : '❌ Please enter a valid amount');
       return;
     }
 
     if (user.points < giftAmount) {
-      alert(`❌ رصيدك غير كافٍ. لديك ${user.points} نقطة`);
+      alert(language === 'ar' ? `❌ رصيدك غير كافٍ. لديك ${user.points} نقطة` : `❌ Insufficient balance. You have ${user.points} points`);
       return;
     }
 
@@ -600,7 +635,7 @@ export default function ChatPage() {
         const treasury = parseInt(localStorage.getItem('treasury') || '0');
         localStorage.setItem('treasury', (treasury + treasuryAmount).toString());
 
-        sendBotMessage(`🎁 ${user.displayName || user.username} أهدى ${giftAmount} نقطة لـ ${selectedUser.displayName || selectedUser.username}!`);
+        sendBotMessage(`🎁 ${user.displayName || user.username} ${language === 'ar' ? 'أهدى' : 'gifted'} ${giftAmount} ${language === 'ar' ? 'نقطة' : 'points'} ${language === 'ar' ? 'لـ' : 'to'} ${selectedUser.displayName || selectedUser.username}!`);
 
         const updatedSender = { ...user, points: user.points - giftAmount };
         const updatedReceiver = { ...selectedUser, points: selectedUser.points + receiverAmount };
@@ -612,13 +647,13 @@ export default function ChatPage() {
         }));
         
         setSelectedUser(updatedReceiver);
-        alert(`✅ تم إهداء ${giftAmount} نقطة لـ ${selectedUser.displayName || selectedUser.username}!`);
+        alert(language === 'ar' ? `✅ تم إهداء ${giftAmount} نقطة لـ ${selectedUser.displayName || selectedUser.username}!` : `✅ Gifted ${giftAmount} points to ${selectedUser.displayName || selectedUser.username}!`);
         setShowGiftModal(false);
         setGiftAmount(0);
       }
     } catch (error) {
       console.error("Error sending gift:", error);
-      alert('❌ حدث خطأ أثناء إرسال الهدية');
+      alert(language === 'ar' ? '❌ حدث خطأ أثناء إرسال الهدية' : '❌ Error sending gift');
     }
 
     setGiftLoading(false);
@@ -640,11 +675,11 @@ export default function ChatPage() {
   };
 
   const deleteMessage = (messageId: number) => {
-    if (!confirm('هل أنت متأكد من حذف هذه الرسالة؟')) return;
+    if (!confirm(language === 'ar' ? 'هل أنت متأكد من حذف هذه الرسالة؟' : 'Are you sure you want to delete this message?')) return;
     
     const updatedMessages = messages.map(msg => {
       if (msg.id === messageId) {
-        return { ...msg, deleted: true, text: '🗑️ تم حذف هذه الرسالة' };
+        return { ...msg, deleted: true, text: language === 'ar' ? '🗑️ تم حذف هذه الرسالة' : '🗑️ This message was deleted' };
       }
       return msg;
     });
@@ -656,7 +691,7 @@ export default function ChatPage() {
   const copyMessageLink = (messageId: number) => {
     const link = `${window.location.origin}/chat#msg-${messageId}`;
     navigator.clipboard.writeText(link);
-    alert('✅ تم نسخ رابط الرسالة');
+    alert(language === 'ar' ? '✅ تم نسخ رابط الرسالة' : '✅ Message link copied');
     setContextMenu(null);
   };
 
@@ -703,11 +738,11 @@ export default function ChatPage() {
     
     let label = "";
     if (msgDateStr === todayStr) {
-      label = "اليوم";
+      label = language === 'ar' ? "اليوم" : "Today";
     } else if (msgDateStr === yesterday.toDateString()) {
-      label = "أمس";
+      label = language === 'ar' ? "أمس" : "Yesterday";
     } else {
-      label = msgDate.toLocaleDateString('ar-SA', { 
+      label = msgDate.toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US', { 
         weekday: 'long', 
         year: 'numeric', 
         month: 'long', 
@@ -744,6 +779,40 @@ export default function ChatPage() {
 
   const messageGroups = groupMessagesByDate(activeMessages);
 
+  // ترجمات
+  const tChat = {
+    chatTitle: language === 'ar' ? '💬 الدردشة العامة' : '💬 Public Chat',
+    onlineNow: language === 'ar' ? 'متصل الآن' : 'online now',
+    disconnected: language === 'ar' ? 'غير متصل' : 'Disconnected',
+    myMessages: language === 'ar' ? 'رسائلي' : 'My Messages',
+    searchUsers: language === 'ar' ? 'بحث عن مستخدم...' : 'Search users...',
+    noUsers: language === 'ar' ? 'لا يوجد مستخدمين' : 'No users found',
+    privateChat: language === 'ar' ? 'محادثة خاصة' : 'Private chat',
+    favorites: language === 'ar' ? 'المفضلة' : 'Favorites',
+    users: language === 'ar' ? 'المستخدمين' : 'Users',
+    typeMessage: language === 'ar' ? 'اكتب رسالتك...' : 'Type your message...',
+    send: language === 'ar' ? 'إرسال' : 'Send',
+    botActive: language === 'ar' ? 'بوت مساعد نشط' : 'Bot active',
+    loginToChat: language === 'ar' ? 'يرجى تسجيل الدخول للمشاركة في الدردشة' : 'Please login to join the chat',
+    noMessages: language === 'ar' ? 'لا توجد رسائل' : 'No messages',
+    beFirst: language === 'ar' ? 'كن أول من يكتب! 💬' : 'Be the first to write! 💬',
+    userProfile: language === 'ar' ? 'ملف المستخدم' : 'User Profile',
+    online: language === 'ar' ? 'متصل الآن' : 'Online now',
+    offline: language === 'ar' ? 'غير متصل' : 'Offline',
+    adminBadge: language === 'ar' ? 'مشرف' : 'Admin',
+    bio: language === 'ar' ? 'نبذة' : 'Bio',
+    joined: language === 'ar' ? 'تاريخ الانضمام' : 'Joined',
+    pointsLabel: language === 'ar' ? 'النقاط' : 'Points',
+    privateChatWith: language === 'ar' ? 'محادثة خاصة مع' : 'Private chat with',
+    giftPoints: language === 'ar' ? 'إهداء نقاط' : 'Gift Points',
+    addToFavorites: language === 'ar' ? 'إضافة للمفضلة' : 'Add to favorites',
+    removeFromFavorites: language === 'ar' ? 'إزالة من المفضلة' : 'Remove from favorites',
+    themeLabel: language === 'ar' ? 'المظهر' : 'Theme',
+    light: language === 'ar' ? 'فاتح' : 'Light',
+    dark: language === 'ar' ? 'داكن' : 'Dark',
+    system: language === 'ar' ? 'النظام' : 'System',
+  };
+
   return (
     <div className="container mx-auto px-4 py-6 max-w-6xl">
       {/* رأس الصفحة */}
@@ -755,21 +824,55 @@ export default function ChatPage() {
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <MessageCircle className="w-7 h-7 text-cyan-400" />
-              💬 الدردشة العامة
+              {tChat.chatTitle}
             </h1>
             <p className="text-sm text-muted-foreground flex items-center gap-2">
               <Users className="w-3 h-3" />
-              {onlineCount} متصل الآن
+              {onlineCount} {tChat.onlineNow}
               {!isConnected && (
                 <span className="text-red-400 flex items-center gap-1">
                   <WifiOff className="w-3 h-3" />
-                  غير متصل
+                  {tChat.disconnected}
                 </span>
               )}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
+          {/* زر الثيم */}
+          <div className="relative">
+            <button
+              onClick={() => setIsThemeOpen(!isThemeOpen)}
+              className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
+            >
+              {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
+              {theme === 'dark' ? tChat.dark : theme === 'light' ? tChat.light : tChat.system}
+              <ChevronDown className="w-3 h-3" />
+            </button>
+            {isThemeOpen && (
+              <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
+                <button
+                  onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  <Sun className="w-4 h-4" /> {tChat.light}
+                </button>
+                <button
+                  onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  <Moon className="w-4 h-4" /> {tChat.dark}
+                </button>
+                <button
+                  onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
+                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                >
+                  <Laptop className="w-4 h-4" /> {tChat.system}
+                </button>
+              </div>
+            )}
+          </div>
+
           {user && (
             <button
               onClick={() => setShowMyMessages(!showMyMessages)}
@@ -780,7 +883,7 @@ export default function ChatPage() {
               }`}
             >
               <Inbox className="w-4 h-4" />
-              رسائلي ({myMessages.length})
+              {tChat.myMessages} ({myMessages.length})
             </button>
           )}
           {user && (
@@ -799,7 +902,7 @@ export default function ChatPage() {
             <Search className="w-4 h-4 text-muted-foreground" />
             <input
               type="text"
-              placeholder="بحث عن مستخدم..."
+              placeholder={tChat.searchUsers}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="flex-1 bg-background border border-border rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:ring-2 focus:ring-primary"
@@ -811,7 +914,7 @@ export default function ChatPage() {
               <div>
                 <h4 className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
                   <Star className="w-3 h-3 text-yellow-400" />
-                  المفضلة ({favoriteUsers.length})
+                  {tChat.favorites} ({favoriteUsers.length})
                 </h4>
                 {favoriteUsers.map((u) => (
                   <UserItem
@@ -820,6 +923,7 @@ export default function ChatPage() {
                     isFavorite={true}
                     onToggleFavorite={() => toggleFavorite(u.userId)}
                     onClick={() => openUserProfile(u)}
+                    language={language}
                   />
                 ))}
               </div>
@@ -828,7 +932,7 @@ export default function ChatPage() {
             {otherUsers.length > 0 && (
               <div>
                 {favoriteUsers.length > 0 && (
-                  <h4 className="text-xs text-muted-foreground mb-2">المستخدمين</h4>
+                  <h4 className="text-xs text-muted-foreground mb-2">{tChat.users}</h4>
                 )}
                 {otherUsers.map((u) => (
                   <UserItem
@@ -837,6 +941,7 @@ export default function ChatPage() {
                     isFavorite={false}
                     onToggleFavorite={() => toggleFavorite(u.userId)}
                     onClick={() => openUserProfile(u)}
+                    language={language}
                   />
                 ))}
               </div>
@@ -844,7 +949,7 @@ export default function ChatPage() {
 
             {filteredUsers.length === 0 && (
               <div className="text-center text-muted-foreground text-sm py-4">
-                لا يوجد مستخدمين
+                {tChat.noUsers}
               </div>
             )}
           </div>
@@ -858,14 +963,14 @@ export default function ChatPage() {
               {showMyMessages ? (
                 <span className="font-bold flex items-center gap-2">
                   <Inbox className="w-5 h-5 text-primary" />
-                  رسائلي ({myMessages.length})
+                  {tChat.myMessages} ({myMessages.length})
                 </span>
               ) : isPrivateChat && selectedUser ? (
                 <>
                   <Circle className={`w-2 h-2 ${selectedUser.isOnline ? 'text-green-400' : 'text-gray-500'} fill-current`} />
                   <span className="font-bold">{selectedUser.displayName || selectedUser.username}</span>
                   <span className="text-xs text-muted-foreground">(@{selectedUser.username})</span>
-                  <span className="text-xs text-muted-foreground">(محادثة خاصة)</span>
+                  <span className="text-xs text-muted-foreground">({tChat.privateChat})</span>
                   <button
                     onClick={exitPrivateChat}
                     className="text-xs text-red-400 hover:text-red-300 transition"
@@ -874,7 +979,7 @@ export default function ChatPage() {
                   </button>
                 </>
               ) : (
-                <span className="font-bold">💬 الدردشة العامة</span>
+                <span className="font-bold">💬 {language === 'ar' ? 'الدردشة العامة' : 'Public Chat'}</span>
               )}
             </div>
             {!showMyMessages && isPrivateChat && selectedUser && (
@@ -882,19 +987,18 @@ export default function ChatPage() {
                 onClick={() => openUserProfile(selectedUser)}
                 className="text-xs text-primary hover:underline"
               >
-                عرض الملف
+                {language === 'ar' ? 'عرض الملف' : 'View Profile'}
               </button>
             )}
           </div>
 
           <div className="h-[500px] overflow-y-auto p-4 space-y-3" onClick={() => setContextMenu(null)}>
             {showMyMessages ? (
-              // عرض رسائلي (الملاحظات)
               myMessages.length === 0 ? (
                 <div className="text-center text-muted-foreground py-12">
                   <Inbox className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                  <p>لا توجد رسائل خاصة</p>
-                  <p className="text-sm">رسائلك ستظهر هنا</p>
+                  <p>{language === 'ar' ? 'لا توجد رسائل خاصة' : 'No private messages'}</p>
+                  <p className="text-sm">{language === 'ar' ? 'رسائلك ستظهر هنا' : 'Your messages will appear here'}</p>
                 </div>
               ) : (
                 myMessages.map((msg) => {
@@ -926,12 +1030,11 @@ export default function ChatPage() {
                 })
               )
             ) : (
-              // عرض الرسائل العامة مع فواصل التاريخ
               Object.keys(messageGroups).length === 0 ? (
                 <div className="text-center text-muted-foreground py-12">
                   <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                  <p>لا توجد رسائل</p>
-                  <p className="text-sm">كن أول من يكتب! 💬</p>
+                  <p>{tChat.noMessages}</p>
+                  <p className="text-sm">{tChat.beFirst}</p>
                 </div>
               ) : (
                 Object.keys(messageGroups).map((dateKey, index) => {
@@ -972,12 +1075,12 @@ export default function ChatPage() {
                                 </span>
                                 {msg.isAdmin && !isBot && (
                                   <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded">
-                                    مشرف
+                                    {language === 'ar' ? 'مشرف' : 'Admin'}
                                   </span>
                                 )}
                                 {msg.isPrivate && (
                                   <span className="text-[10px] bg-purple-500/20 text-purple-400 px-1.5 py-0.5 rounded">
-                                    خاص
+                                    {language === 'ar' ? 'خاص' : 'Private'}
                                   </span>
                                 )}
                                 {msg.mentions && msg.mentions.length > 0 && (
@@ -987,7 +1090,7 @@ export default function ChatPage() {
                                 )}
                                 {hasFile && (
                                   <span className="text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">
-                                    📎 ملف
+                                    📎 {language === 'ar' ? 'ملف' : 'File'}
                                   </span>
                                 )}
                                 <span className="text-[10px] opacity-50">
@@ -1010,7 +1113,7 @@ export default function ChatPage() {
                                       href={msg.file.data} 
                                       download={msg.file.name}
                                       className="p-1 hover:bg-secondary/30 rounded transition"
-                                      title="تحميل"
+                                      title={language === 'ar' ? 'تحميل' : 'Download'}
                                     >
                                       <Download className="w-3 h-3" />
                                     </a>
@@ -1055,7 +1158,7 @@ export default function ChatPage() {
                   key={r.emoji}
                   onClick={() => addReaction(showReactions, r.emoji)}
                   className="p-2 hover:bg-secondary/30 rounded-lg transition text-xl"
-                  title={r.label}
+                  title={language === 'ar' ? r.labelAr : r.labelEn}
                 >
                   {r.emoji}
                 </button>
@@ -1079,14 +1182,14 @@ export default function ChatPage() {
                 className="w-full px-3 py-2 text-sm text-red-400 hover:bg-red-500/20 rounded-lg transition flex items-center gap-2 text-right"
               >
                 <Trash2 className="w-4 h-4" />
-                حذف الرسالة
+                {language === 'ar' ? 'حذف الرسالة' : 'Delete Message'}
               </button>
               <button
                 onClick={() => copyMessageLink(contextMenu.messageId)}
                 className="w-full px-3 py-2 text-sm text-muted-foreground hover:bg-secondary/30 rounded-lg transition flex items-center gap-2 text-right"
               >
                 <Link2 className="w-4 h-4" />
-                نسخ رابط الرسالة
+                {language === 'ar' ? 'نسخ رابط الرسالة' : 'Copy Message Link'}
               </button>
             </div>
           )}
@@ -1099,7 +1202,7 @@ export default function ChatPage() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyPress}
-                    placeholder={showMyMessages ? "📝 اكتب ملاحظة جديدة..." : isPrivateChat && selectedUser ? `اكتب رسالة خاصة لـ ${selectedUser.displayName || selectedUser.username}...` : "اكتب رسالتك..."}
+                    placeholder={showMyMessages ? (language === 'ar' ? "📝 اكتب ملاحظة جديدة..." : "📝 Write a new note...") : isPrivateChat && selectedUser ? `${tChat.privateChatWith} ${selectedUser.displayName || selectedUser.username}...` : tChat.typeMessage}
                     className="flex-1 p-3 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary resize-none"
                     rows={2}
                     disabled={loading || !isConnected}
@@ -1108,7 +1211,7 @@ export default function ChatPage() {
                     <button
                       onClick={() => fileInputRef.current?.click()}
                       className="p-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
-                      title="رفع ملف"
+                      title={language === 'ar' ? 'رفع ملف' : 'Upload File'}
                     >
                       <Paperclip className="w-5 h-5" />
                     </button>
@@ -1126,14 +1229,14 @@ export default function ChatPage() {
                   className="px-5 py-2 bg-primary rounded-xl hover:bg-primary/90 transition disabled:opacity-50 flex items-center gap-2 self-end"
                 >
                   <Send className="w-4 h-4" />
-                  إرسال
+                  {tChat.send}
                 </button>
               </div>
               {isUploading && (
                 <div className="mt-2">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Upload className="w-3 h-3 animate-pulse" />
-                    جاري رفع الملف...
+                    {language === 'ar' ? 'جاري رفع الملف...' : 'Uploading file...'}
                     <span className="font-bold">{uploadProgress}%</span>
                   </div>
                   <div className="w-full h-1 bg-secondary/20 rounded-full mt-1 overflow-hidden">
@@ -1147,27 +1250,23 @@ export default function ChatPage() {
               <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
                 <span>
                   {showMyMessages ? (
-                    "📝 ملاحظاتك الشخصية - لا تظهر للآخرين"
+                    language === 'ar' ? "📝 ملاحظاتك الشخصية - لا تظهر للآخرين" : "📝 Your private notes - not visible to others"
                   ) : isPrivateChat && selectedUser ? (
-                    `🔒 محادثة خاصة مع ${selectedUser.displayName || selectedUser.username}`
+                    `🔒 ${tChat.privateChatWith} ${selectedUser.displayName || selectedUser.username}`
                   ) : (
-                    "💡 استخدم @ للإشارة، /rules للقوانين، /help للمساعدة"
+                    language === 'ar' ? "💡 استخدم @ للإشارة، /rules للقوانين، /help للمساعدة" : "💡 Use @ to mention, /rules for rules, /help for help"
                   )}
                 </span>
                 <span className="flex items-center gap-1">
                   <Bot className="w-3 h-3" />
-                  بوت مساعد نشط
+                  {tChat.botActive}
                 </span>
               </div>
             </div>
           ) : (
             <div className="p-6 text-center bg-secondary/10 border-t border-border">
               <p className="text-muted-foreground">
-                🔐 يرجى{' '}
-                <Link href="/login" className="text-primary hover:underline">
-                  تسجيل الدخول
-                </Link>
-                {' '}للمشاركة في الدردشة
+                🔐 {tChat.loginToChat}
               </p>
             </div>
           )}
@@ -1181,7 +1280,7 @@ export default function ChatPage() {
             <div className="flex justify-between items-start mb-4">
               <h2 className="text-xl font-bold flex items-center gap-2">
                 <User className="w-6 h-6 text-primary" />
-                ملف المستخدم
+                {tChat.userProfile}
               </h2>
               <button
                 onClick={() => setShowUserProfile(false)}
@@ -1202,7 +1301,7 @@ export default function ChatPage() {
                     <button
                       onClick={() => copyUsername(selectedUser.username)}
                       className="text-muted-foreground hover:text-white transition p-1"
-                      title="نسخ اسم المستخدم"
+                      title={language === 'ar' ? 'نسخ اسم المستخدم' : 'Copy username'}
                     >
                       {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
                     </button>
@@ -1214,7 +1313,7 @@ export default function ChatPage() {
                   <div className="flex items-center gap-2 mt-1">
                     <Circle className={`w-2 h-2 ${selectedUser.isOnline ? 'text-green-400' : 'text-gray-500'} fill-current`} />
                     <span className="text-sm text-muted-foreground">
-                      {selectedUser.isOnline ? '🟢 متصل الآن' : '⚫ غير متصل'}
+                      {selectedUser.isOnline ? `🟢 ${tChat.online}` : `⚫ ${tChat.offline}`}
                     </span>
                   </div>
                 </div>
@@ -1222,27 +1321,27 @@ export default function ChatPage() {
 
               {selectedUser.isAdmin && (
                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-2 text-center">
-                  <span className="text-sm text-amber-400">🛡️ مشرف</span>
+                  <span className="text-sm text-amber-400">🛡️ {tChat.adminBadge}</span>
                 </div>
               )}
 
               {selectedUser.bio && (
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">📝 نبذة</p>
+                  <p className="text-sm text-muted-foreground mb-1">📝 {tChat.bio}</p>
                   <p className="text-sm">{selectedUser.bio}</p>
                 </div>
               )}
 
               {selectedUser.joinedDate && (
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">📅 تاريخ الانضمام</p>
+                  <p className="text-sm text-muted-foreground mb-1">📅 {tChat.joined}</p>
                   <p className="text-sm">{selectedUser.joinedDate}</p>
                 </div>
               )}
 
               {selectedUser.points !== undefined && selectedUser.points !== null && (
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">⭐ النقاط</p>
+                  <p className="text-sm text-muted-foreground mb-1">⭐ {tChat.pointsLabel}</p>
                   <p className="text-sm font-bold text-amber-400">{selectedUser.points.toLocaleString()}</p>
                 </div>
               )}
@@ -1251,7 +1350,7 @@ export default function ChatPage() {
                 <button
                   onClick={() => {
                     if (user?.id === selectedUser.userId) {
-                      alert('❌ لا يمكنك بدء محادثة مع نفسك');
+                      alert(language === 'ar' ? '❌ لا يمكنك بدء محادثة مع نفسك' : '❌ You cannot start a chat with yourself');
                       return;
                     }
                     startPrivateChat(selectedUser);
@@ -1260,12 +1359,12 @@ export default function ChatPage() {
                   className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition flex items-center justify-center gap-2"
                 >
                   <MessageSquare className="w-4 h-4" />
-                  محادثة خاصة
+                  {language === 'ar' ? 'محادثة خاصة' : 'Private Chat'}
                 </button>
                 <button
                   onClick={() => {
                     if (user?.id === selectedUser.userId) {
-                      alert('❌ لا يمكنك إهداء نفسك');
+                      alert(language === 'ar' ? '❌ لا يمكنك إهداء نفسك' : '❌ You cannot gift yourself');
                       return;
                     }
                     setShowGiftModal(true);
@@ -1273,7 +1372,7 @@ export default function ChatPage() {
                   className="px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition flex items-center gap-2"
                 >
                   <Gift className="w-4 h-4" />
-                  إهداء نقاط
+                  {tChat.giftPoints}
                 </button>
                 <button
                   onClick={() => toggleFavorite(selectedUser.userId)}
@@ -1288,6 +1387,7 @@ export default function ChatPage() {
                   ) : (
                     <StarOff className="w-4 h-4" />
                   )}
+                  {favorites.some(f => f.userId === selectedUser.userId) ? tChat.removeFromFavorites : tChat.addToFavorites}
                 </button>
               </div>
             </div>
@@ -1302,7 +1402,7 @@ export default function ChatPage() {
             <div className="flex justify-between items-start mb-4">
               <h2 className="text-xl font-bold flex items-center gap-2">
                 <Gift className="w-6 h-6 text-green-400" />
-                🎁 إهداء نقاط
+                🎁 {tChat.giftPoints}
               </h2>
               <button
                 onClick={() => {
@@ -1317,14 +1417,14 @@ export default function ChatPage() {
 
             <div className="space-y-4">
               <div className="bg-secondary/10 rounded-xl p-3">
-                <p className="text-sm text-muted-foreground">إلى:</p>
+                <p className="text-sm text-muted-foreground">{language === 'ar' ? 'إلى:' : 'To:'}</p>
                 <p className="font-bold">{selectedUser.displayName || selectedUser.username}</p>
                 <p className="text-xs text-muted-foreground">@{selectedUser.username}</p>
               </div>
 
               <div>
                 <label className="text-sm text-muted-foreground mb-1 block">
-                  عدد النقاط للإهداء
+                  {language === 'ar' ? 'عدد النقاط للإهداء' : 'Points to gift'}
                 </label>
                 <input
                   type="number"
@@ -1333,26 +1433,26 @@ export default function ChatPage() {
                   className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary"
                   min={1}
                   max={user?.points || 0}
-                  placeholder={`الحد الأقصى: ${user?.points || 0} نقطة`}
+                  placeholder={language === 'ar' ? `الحد الأقصى: ${user?.points || 0} نقطة` : `Max: ${user?.points || 0} points`}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  ⚠️ سيتم خصم 20% كرسوم للموقع (80% تصل للمستلم)
+                  ⚠️ {language === 'ar' ? 'سيتم خصم 20% كرسوم للموقع (80% تصل للمستلم)' : '20% fee will be deducted (80% goes to the recipient)'}
                 </p>
               </div>
 
               <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
-                <p className="text-sm text-muted-foreground">ملخص:</p>
+                <p className="text-sm text-muted-foreground">{language === 'ar' ? 'ملخص:' : 'Summary:'}</p>
                 <div className="flex justify-between text-sm mt-1">
-                  <span>المبلغ المرسل:</span>
-                  <span className="font-bold text-amber-400">{giftAmount} نقطة</span>
+                  <span>{language === 'ar' ? 'المبلغ المرسل:' : 'Sent amount:'}</span>
+                  <span className="font-bold text-amber-400">{giftAmount} {language === 'ar' ? 'نقطة' : 'points'}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span>يصل للمستلم (80%):</span>
-                  <span className="font-bold text-green-400">{Math.floor(giftAmount * 0.8)} نقطة</span>
+                  <span>{language === 'ar' ? 'يصل للمستلم (80%):' : 'Recipient gets (80%):'}</span>
+                  <span className="font-bold text-green-400">{Math.floor(giftAmount * 0.8)} {language === 'ar' ? 'نقطة' : 'points'}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span>رسوم الموقع (20%):</span>
-                  <span className="font-bold text-blue-400">{Math.floor(giftAmount * 0.2)} نقطة</span>
+                  <span>{language === 'ar' ? 'رسوم الموقع (20%):' : 'Site fee (20%):'}</span>
+                  <span className="font-bold text-blue-400">{Math.floor(giftAmount * 0.2)} {language === 'ar' ? 'نقطة' : 'points'}</span>
                 </div>
               </div>
 
@@ -1364,14 +1464,19 @@ export default function ChatPage() {
                   }}
                   className="flex-1 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
                 >
-                  إلغاء
+                  {language === 'ar' ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   onClick={handleGift}
                   disabled={giftLoading || giftAmount <= 0 || !user || user.points < giftAmount}
                   className="flex-1 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-bold hover:from-green-600 hover:to-emerald-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  {giftLoading ? "جاري..." : <> <Gift className="w-4 h-4" /> إرسال الهدية </>}
+                  {giftLoading ? (language === 'ar' ? 'جاري...' : 'Loading...') : (
+                    <>
+                      <Gift className="w-4 h-4" />
+                      {language === 'ar' ? 'إرسال الهدية' : 'Send Gift'}
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -1383,7 +1488,7 @@ export default function ChatPage() {
 }
 
 // ======== مكون مستخدم ========
-function UserItem({ user, isFavorite, onToggleFavorite, onClick }: any) {
+function UserItem({ user, isFavorite, onToggleFavorite, onClick, language }: any) {
   const handleClick = () => {
     if (onClick) {
       onClick(user);
@@ -1401,7 +1506,9 @@ function UserItem({ user, isFavorite, onToggleFavorite, onClick }: any) {
         <span className="text-[10px] text-muted-foreground">@{user.username}</span>
       </div>
       {user.isAdmin && (
-        <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded flex-shrink-0">مشرف</span>
+        <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded flex-shrink-0">
+          {language === 'ar' ? 'مشرف' : 'Admin'}
+        </span>
       )}
       <button
         onClick={(e) => {

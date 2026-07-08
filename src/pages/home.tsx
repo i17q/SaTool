@@ -2,11 +2,11 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/layout";
-import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle, Calendar, Clock, AlertTriangle, Trophy, Star, Flame, Target, Rocket, Gamepad2, MessageSquare, ChevronRight, Sparkles, Gift, Award, BarChart3, Upload, FileCode, Send, Crown } from "lucide-react";
+import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle, Calendar, Clock, AlertTriangle, Trophy, Star, Flame, Target, Rocket, Gamepad2, MessageSquare, ChevronRight, Sparkles, Gift, Award, BarChart3, Upload, FileCode, Send, Crown, X, FileText, User, Calendar as CalendarIcon, ChevronDown, Check, Plus, Minus } from "lucide-react";
 
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
-    Terminal, Activity, Globe, Shield, Zap, Search, Lock, TrendingUp, Users, ShoppingCart, Copy, Download
+    Terminal, Activity, Globe, Shield, Zap, Search, Lock, TrendingUp, Users, ShoppingCart, Copy, Download, FileText, User, CalendarIcon, ChevronDown, Check, Plus, Minus
   };
   const Icon = icons[name] || Globe;
   return <Icon className="w-5 h-5" />;
@@ -94,13 +94,28 @@ interface WeeklyEvent {
   submissions: {
     userId: number;
     username: string;
+    displayName: string;
     code: string;
-    file?: string;
+    file?: {
+      name: string;
+      size: number;
+      type: string;
+      data: string;
+    };
     submittedAt: Date;
     status: "pending" | "approved" | "rejected";
     score?: number;
+    participationPoints: number; // 150 للمشاركة
+    submissionPoints: number; // 100 للتسليم
+    totalPoints: number;
   }[];
   status: "upcoming" | "active" | "ended";
+  currentStep: number;
+  steps: {
+    title: string;
+    description: string;
+    conditions: string[];
+  }[];
 }
 
 export default function Home() {
@@ -124,6 +139,19 @@ export default function Home() {
   const [submissionCode, setSubmissionCode] = useState("");
   const [submissionFile, setSubmissionFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [currentStep, setCurrentStep] = useState(0);
+  const [hasParticipated, setHasParticipated] = useState(false);
+
+  // تحميل حالة المشاركة
+  useEffect(() => {
+    if (user && weeklyEvent) {
+      const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
+      const userSubmission = submissions.find((s: any) => s.userId === user.id && s.eventId === weeklyEvent.id);
+      if (userSubmission) {
+        setHasParticipated(true);
+      }
+    }
+  }, [user, weeklyEvent]);
 
   const loadTools = () => {
     const tools = getAllTools();
@@ -159,28 +187,82 @@ export default function Home() {
     endDate.setDate(endDate.getDate() + 2);
     endDate.setHours(23, 59, 59, 999);
 
+    const steps = [
+      {
+        title: language === 'ar' ? "📋 الشروط والتعليمات" : "📋 Terms & Instructions",
+        description: language === 'ar' 
+          ? "اقرأ الشروط والتعليمات بعناية قبل البدء في التحدي" 
+          : "Read the terms and instructions carefully before starting the challenge",
+        conditions: [
+          language === 'ar' ? "يجب أن يكون الكود أصلياً وغير منسوخ" : "Code must be original and not copied",
+          language === 'ar' ? "يجب أن يعمل الكود بدون أخطاء" : "Code must work without errors",
+          language === 'ar' ? "يجب توثيق الكود بشكل جيد" : "Code must be well documented",
+          language === 'ar' ? "سيتم تقييم الكود بناءً على الجودة والسرعة والكفاءة" : "Code will be evaluated based on quality, speed, and efficiency",
+          language === 'ar' ? "المشاركة تحصل على 150 نقطة، والتسليم النهائي يحصل على 100 نقطة إضافية" : "Participation earns 150 points, final submission earns 100 bonus points"
+        ]
+      },
+      {
+        title: language === 'ar' ? "📝 أساسيات المشاركة" : "📝 Participation Basics",
+        description: language === 'ar' 
+          ? "تعرف على أساسيات المشاركة في التحدي" 
+          : "Learn the basics of participating in the challenge",
+        conditions: [
+          language === 'ar' ? "قم بإنشاء حساب على المنصة" : "Create an account on the platform",
+          language === 'ar' ? "اقرأ وصف التحدي بعناية" : "Read the challenge description carefully",
+          language === 'ar' ? "تأكد من فهم المتطلبات" : "Make sure you understand the requirements",
+          language === 'ar' ? "جهز بيئة التطوير المناسبة" : "Prepare the appropriate development environment",
+          language === 'ar' ? "اطلب المساعدة إذا واجهت صعوبة" : "Ask for help if you face difficulties"
+        ]
+      },
+      {
+        title: language === 'ar' ? "📤 تقديم المشاركة" : "📤 Submit Entry",
+        description: language === 'ar' 
+          ? "قدم الكود الخاص بك أو ارفع الملف" 
+          : "Submit your code or upload the file",
+        conditions: [
+          language === 'ar' ? "اكتب الكود في المحرر أو ارفع ملف" : "Write code in the editor or upload a file",
+          language === 'ar' ? "تأكد من أن الكود يعمل بشكل صحيح" : "Make sure the code works correctly",
+          language === 'ar' ? "أضف تعليقات توضيحية للكود" : "Add comments to the code",
+          language === 'ar' ? "سيتم تقييم الكود تلقائياً" : "Code will be evaluated automatically"
+        ]
+      }
+    ];
+
     const event: WeeklyEvent = {
       id: "week-1",
-      title: language === 'ar' ? "🚀 تحدّي الأسبوع: بناء سكربت أمني" : "🚀 Weekly Challenge: Build a Security Script",
+      title: language === 'ar' ? "🚀 تحدّي الأسبوع: بناء قاعدة بيانات دائمة" : "🚀 Weekly Challenge: Build a Permanent Database",
       description: language === 'ar' 
-        ? "اكتب سكربت بايثون يقوم بمسح المنافذ المفتوحة على شبكة محلية وأرسله للمراجعة" 
-        : "Write a Python script that scans open ports on a local network and submit it for review",
+        ? "ابني قاعدة بيانات دائمة للموقع باستخدام SQLite أو JSON، واربطها بواجهة أمامية بسيطة" 
+        : "Build a permanent database for the site using SQLite or JSON, and link it to a simple frontend",
       challenge: language === 'ar' 
-        ? "بناء سكربت مسح منافذ باستخدام Python" 
-        : "Build a port scanner using Python",
+        ? "بناء قاعدة بيانات دائمة للموقع" 
+        : "Build a permanent database for the site",
       startDate: startDate,
       endDate: endDate,
       reward: {
         points: 500,
-        badge: "🛡️ ماسح المنافذ"
+        badge: "🗄️ باني قواعد البيانات"
       },
       participants: 47,
       submissions: [],
-      status: "active"
+      status: "active",
+      currentStep: 0,
+      steps: steps
     };
 
     setWeeklyEvent(event);
     calculateTimeRemaining(event.endDate);
+    
+    // تحميل المشاركات السابقة
+    const savedSubmissions = localStorage.getItem('event_submissions');
+    if (savedSubmissions) {
+      const parsed = JSON.parse(savedSubmissions);
+      const eventSubmissions = parsed.filter((s: any) => s.eventId === event.id);
+      if (eventSubmissions.length > 0) {
+        event.submissions = eventSubmissions;
+        setWeeklyEvent(event);
+      }
+    }
   }, [language]);
 
   // ====== حساب الوقت المتبقي ======
@@ -227,14 +309,34 @@ export default function Home() {
 
     setSubmitting(true);
 
+    // حساب النقاط
+    const hasCode = submissionCode.trim().length > 0;
+    const hasFile = submissionFile !== null;
+    
+    // 150 نقطة للمشاركة
+    const participationPoints = 150;
+    // 100 نقطة للتسليم (إذا كان هناك كود أو ملف)
+    const submissionPoints = (hasCode || hasFile) ? 100 : 0;
+    const totalPoints = participationPoints + submissionPoints;
+
     // إضافة المشاركة
     const newSubmission = {
+      eventId: weeklyEvent?.id,
       userId: user.id,
-      username: user.displayName || user.username,
+      username: user.username,
+      displayName: user.displayName || user.username,
       code: submissionCode,
-      file: submissionFile ? submissionFile.name : undefined,
+      file: submissionFile ? {
+        name: submissionFile.name,
+        size: submissionFile.size,
+        type: submissionFile.type,
+        data: "" // سيتم تخزين الملف كـ base64
+      } : undefined,
       submittedAt: new Date(),
-      status: "pending" as const
+      status: "pending" as const,
+      participationPoints: participationPoints,
+      submissionPoints: submissionPoints,
+      totalPoints: totalPoints
     };
 
     // حفظ المشاركة
@@ -242,20 +344,34 @@ export default function Home() {
     submissions.push(newSubmission);
     localStorage.setItem('event_submissions', JSON.stringify(submissions));
 
-    // إضافة نقاط المشاركة (250)
+    // إضافة نقاط
     if (addPoints) {
-      addPoints(250);
+      addPoints(totalPoints);
     }
 
     setSubmitting(false);
     setShowSubmission(false);
     setSubmissionCode("");
     setSubmissionFile(null);
+    setHasParticipated(true);
     
     alert(language === 'ar' 
-      ? '✅ تم تقديم مشاركتك بنجاح! حصلت على 250 نقطة' 
-      : '✅ Submission successful! You earned 250 points'
+      ? `✅ تم تقديم مشاركتك بنجاح! حصلت على ${totalPoints} نقطة (150 للمشاركة + ${submissionPoints} للتسليم)` 
+      : `✅ Submission successful! You earned ${totalPoints} points (150 for participation + ${submissionPoints} for submission)`
     );
+  };
+
+  // ====== التنقل بين الخطوات ======
+  const nextStep = () => {
+    if (weeklyEvent && currentStep < weeklyEvent.steps.length - 1) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 0) {
+      setCurrentStep(currentStep - 1);
+    }
   };
 
   useEffect(() => {
@@ -424,6 +540,12 @@ export default function Home() {
     codeQuality: language === 'ar' ? 'جودة الكود' : 'Code Quality',
     speed: language === 'ar' ? 'السرعة' : 'Speed',
     efficiency: language === 'ar' ? 'الكفاءة' : 'Efficiency',
+    step: language === 'ar' ? 'خطوة' : 'Step',
+    of: language === 'ar' ? 'من' : 'of',
+    next: language === 'ar' ? 'التالي' : 'Next',
+    back: language === 'ar' ? 'السابق' : 'Back',
+    start: language === 'ar' ? 'ابدأ' : 'Start',
+    conditions: language === 'ar' ? 'الشروط' : 'Conditions',
   };
 
   if (selectedTool) {
@@ -510,6 +632,11 @@ export default function Home() {
                         ⚡ {language === 'ar' ? 'ينتهي قريباً!' : 'Ending Soon!'}
                       </span>
                     )}
+                    {hasParticipated && (
+                      <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full">
+                        ✅ {language === 'ar' ? 'شاركت' : 'Participated'}
+                      </span>
+                    )}
                   </div>
                   <p className="text-sm text-muted-foreground">{weeklyEvent.description}</p>
                 </div>
@@ -543,13 +670,15 @@ export default function Home() {
                   </div>
                 )}
                 
-                <button 
-                  onClick={() => setShowSubmission(true)}
-                  className="px-4 py-2 bg-primary text-white rounded-xl text-sm hover:bg-primary/90 transition whitespace-nowrap flex items-center gap-2"
-                >
-                  <Upload className="w-4 h-4" />
-                  {isEventNear ? tHome.eventJoin : tHome.eventParticipate}
-                </button>
+                {!hasParticipated && (
+                  <button 
+                    onClick={() => setShowSubmission(true)}
+                    className="px-4 py-2 bg-primary text-white rounded-xl text-sm hover:bg-primary/90 transition whitespace-nowrap flex items-center gap-2"
+                  >
+                    <Upload className="w-4 h-4" />
+                    {isEventNear ? tHome.eventJoin : tHome.eventParticipate}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -573,10 +702,16 @@ export default function Home() {
                 <Users className="w-4 h-4" />
                 {weeklyEvent.participants} {tHome.eventParticipants}
               </span>
-              {user && (
+              {user && !hasParticipated && (
                 <span className="flex items-center gap-1 text-green-400">
                   <CheckCircle className="w-4 h-4" />
                   {language === 'ar' ? 'يمكنك المشاركة' : 'You can participate'}
+                </span>
+              )}
+              {hasParticipated && (
+                <span className="flex items-center gap-1 text-green-400">
+                  <CheckCircle className="w-4 h-4" />
+                  {language === 'ar' ? 'تمت المشاركة ✅' : 'Participated ✅'}
                 </span>
               )}
             </div>
@@ -585,7 +720,7 @@ export default function Home() {
       )}
 
       {/* ====== مودال تقديم المشاركة ====== */}
-      {showSubmission && (
+      {showSubmission && weeklyEvent && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-card border border-border rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-start mb-4">
@@ -598,6 +733,7 @@ export default function Home() {
                   setShowSubmission(false);
                   setSubmissionCode("");
                   setSubmissionFile(null);
+                  setCurrentStep(0);
                 }}
                 className="text-muted-foreground hover:text-white transition"
               >
@@ -605,64 +741,121 @@ export default function Home() {
               </button>
             </div>
 
-            <p className="text-sm text-muted-foreground mb-4">
-              {tHome.submissionDesc}
-            </p>
+            {/* مؤشر الخطوات */}
+            <div className="flex items-center gap-2 mb-6">
+              {weeklyEvent.steps.map((_, index) => (
+                <div key={index} className="flex items-center">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                    index === currentStep ? 'bg-primary text-white' :
+                    index < currentStep ? 'bg-green-500/20 text-green-400' :
+                    'bg-secondary/20 text-muted-foreground'
+                  }`}>
+                    {index < currentStep ? <Check className="w-4 h-4" /> : index + 1}
+                  </div>
+                  {index < weeklyEvent.steps.length - 1 && (
+                    <div className={`w-12 h-0.5 ${
+                      index < currentStep ? 'bg-green-500/30' : 'bg-secondary/20'
+                    }`} />
+                  )}
+                </div>
+              ))}
+            </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm text-muted-foreground block mb-1">
-                  {language === 'ar' ? 'الكود' : 'Code'}
-                </label>
-                <textarea
-                  value={submissionCode}
-                  onChange={(e) => setSubmissionCode(e.target.value)}
-                  className="w-full px-4 py-3 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary resize-none font-mono text-sm"
-                  rows={8}
-                  placeholder={tHome.codePlaceholder}
-                />
-              </div>
+            {/* محتوى الخطوة الحالية */}
+            <div className="mb-6">
+              <h3 className="text-lg font-bold mb-2">
+                {tHome.step} {currentStep + 1} {tHome.of} {weeklyEvent.steps.length}: {weeklyEvent.steps[currentStep].title}
+              </h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                {weeklyEvent.steps[currentStep].description}
+              </p>
+              
+              {currentStep < 2 && (
+                <div className="bg-secondary/10 rounded-xl p-4">
+                  <h4 className="font-bold text-sm mb-2 flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-400" />
+                    {tHome.conditions}
+                  </h4>
+                  <ul className="space-y-2">
+                    {weeklyEvent.steps[currentStep].conditions.map((condition, index) => (
+                      <li key={index} className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <span className="text-primary mt-0.5">•</span>
+                        {condition}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-              <div>
-                <label className="text-sm text-muted-foreground block mb-1">
-                  {tHome.uploadFile}
-                </label>
-                <input
-                  type="file"
-                  onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)}
-                  className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary"
-                  accept=".py,.js,.java,.cpp,.c,.txt,.pdf,.zip"
-                />
-                {submissionFile && (
-                  <p className="text-xs text-green-400 mt-1">
-                    📎 {submissionFile.name} ({(submissionFile.size / 1024).toFixed(1)} KB)
-                  </p>
-                )}
-              </div>
+              {/* خطوة التقديم */}
+              {currentStep === 2 && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm text-muted-foreground block mb-1">
+                      {language === 'ar' ? 'الكود' : 'Code'}
+                    </label>
+                    <textarea
+                      value={submissionCode}
+                      onChange={(e) => setSubmissionCode(e.target.value)}
+                      className="w-full px-4 py-3 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary resize-none font-mono text-sm"
+                      rows={8}
+                      placeholder={tHome.codePlaceholder}
+                    />
+                  </div>
 
-              <div className="bg-secondary/10 rounded-xl p-3">
-                <p className="text-xs text-muted-foreground">
-                  💡 {language === 'ar' 
-                    ? 'ستحصل على 250 نقطة للمشاركة، وإذا فزت ستحصل على 500 نقطة إضافية!' 
-                    : 'You will get 250 points for participation, and if you win you get 500 bonus points!'}
-                </p>
-              </div>
+                  <div>
+                    <label className="text-sm text-muted-foreground block mb-1">
+                      {tHome.uploadFile}
+                    </label>
+                    <input
+                      type="file"
+                      onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)}
+                      className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary"
+                      accept=".py,.js,.java,.cpp,.c,.txt,.pdf,.zip,.sql,.json"
+                    />
+                    {submissionFile && (
+                      <p className="text-xs text-green-400 mt-1">
+                        📎 {submissionFile.name} ({(submissionFile.size / 1024).toFixed(1)} KB)
+                      </p>
+                    )}
+                  </div>
 
-              <div className="flex gap-3">
+                  <div className="bg-secondary/10 rounded-xl p-3">
+                    <p className="text-xs text-muted-foreground">
+                      💡 {language === 'ar' 
+                        ? '150 نقطة للمشاركة + 100 نقطة عند تقديم الكود أو الملف = 250 نقطة إجمالاً!' 
+                        : '150 points for participation + 100 points for submitting code or file = 250 points total!'}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* أزرار التنقل */}
+            <div className="flex gap-3">
+              {currentStep > 0 && (
                 <button
-                  onClick={() => {
-                    setShowSubmission(false);
-                    setSubmissionCode("");
-                    setSubmissionFile(null);
-                  }}
-                  className="flex-1 py-2.5 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
+                  onClick={prevStep}
+                  className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition flex items-center gap-2"
                 >
-                  {tHome.cancel}
+                  <ChevronLeft className="w-4 h-4" />
+                  {tHome.back}
                 </button>
+              )}
+              
+              {currentStep < weeklyEvent.steps.length - 1 ? (
+                <button
+                  onClick={nextStep}
+                  className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition flex items-center justify-center gap-2"
+                >
+                  {tHome.next}
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : (
                 <button
                   onClick={handleSubmit}
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-bold hover:from-green-600 hover:to-emerald-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {submitting ? (language === 'ar' ? 'جاري...' : 'Submitting...') : (
                     <>
@@ -671,7 +864,19 @@ export default function Home() {
                     </>
                   )}
                 </button>
-              </div>
+              )}
+              
+              <button
+                onClick={() => {
+                  setShowSubmission(false);
+                  setSubmissionCode("");
+                  setSubmissionFile(null);
+                  setCurrentStep(0);
+                }}
+                className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
+              >
+                {tHome.cancel}
+              </button>
             </div>
           </div>
         </div>
@@ -830,15 +1035,5 @@ export default function Home() {
         </div>
       </section>
     </div>
-  );
-}
-
-// مكون X (إغلاق)
-function X(props: any) {
-  return (
-    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
   );
 }
