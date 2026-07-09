@@ -48,7 +48,7 @@ export const useLanguage = () => {
   return context;
 };
 
-// ✅ الترجمات الكاملة للموقع
+// ✅ الترجمات
 const translations = {
   ar: {
     siteName: "SaTool",
@@ -343,3 +343,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     </LanguageContext.Provider>
   );
 }
+
+// ✅ التصدير الصحيح
+export { Layout };
