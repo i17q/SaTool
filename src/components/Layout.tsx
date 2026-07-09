@@ -31,7 +31,6 @@ import {
 } from "lucide-react";
 import { useState, useEffect, createContext, useContext } from "react";
 
-// ✅ إنشاء Context للغة
 interface LanguageContextType {
   language: "ar" | "en";
   setLanguage: (lang: "ar" | "en") => void;
@@ -48,7 +47,6 @@ export const useLanguage = () => {
   return context;
 };
 
-// ✅ الترجمات الكاملة للموقع
 const translations = {
   ar: {
     siteName: "SaTool",
