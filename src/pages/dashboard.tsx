@@ -1,5 +1,5 @@
 import { useAuth } from "@/lib/auth";
-import { useLanguage } from "@/components/layout";
+import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
   Award, 
