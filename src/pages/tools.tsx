@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
-import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
+import { useAuth } from "@/lib/auth";
 import { 
   Search, Terminal, Activity, Globe, Shield, Zap, Lock, 
   Coins, ShoppingCart, Copy, Download, CheckCircle, Users, 
