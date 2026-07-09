@@ -1,6 +1,6 @@
 import { Switch, Route } from "wouter";
 import { AuthProvider } from "@/lib/auth";
-import { Layout } from "@/components/layout";
+import { Layout } from "@/components/Layout";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/lib/toast";
 
