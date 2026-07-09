@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { useLanguage } from "@/components/layout";
+import { useLanguage } from "@/components/Layout";
 import { 
   ArrowLeft, 
   Rocket, 
