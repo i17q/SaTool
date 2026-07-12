@@ -5,6 +5,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
-    historyApiFallback: true, // ✅ يحل مشكلة الرفرش
+    historyApiFallback: true, // ✅ يحل مشكلة الرفرش (404 Not Found)
+  },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
   },
 })
