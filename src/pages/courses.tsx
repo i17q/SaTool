@@ -14,7 +14,7 @@ import {
   ChevronDown as ChevronDownIcon
 } from "lucide-react";
 
-// تحويل مدة الفيديو من نص (مثل "12:20" أو "2:34:11") إلى ثواني
+// ============= دوال المساعدة (بدون تغيير) =============
 const durationToSeconds = (duration: string): number => {
   const parts = duration.split(':');
   if (parts.length === 2) {
@@ -25,24 +25,21 @@ const durationToSeconds = (duration: string): number => {
   return 3600;
 };
 
-// حفظ تقدم الدورة للمستخدم
 const saveCourseProgress = (userId: number, courseId: number, progress: number) => {
   localStorage.setItem(`course_progress_${userId}_${courseId}`, progress.toString());
 };
 
-// جلب تقدم الدورة للمستخدم
 const getCourseProgress = (userId: number, courseId: number): number => {
   const saved = localStorage.getItem(`course_progress_${userId}_${courseId}`);
   return saved ? parseInt(saved) : 0;
 };
 
-// جلب قائمة الدورات المكتملة
 const getCompletedCourses = (userId: number): number[] => {
   const saved = localStorage.getItem(`completed_courses_${userId}`);
   return saved ? JSON.parse(saved) : [];
 };
 
-// جميع الدورات (32 دورة كاملة)
+// ============= بيانات الدورات والتدريبات (بدون تغيير) =============
 const courses = [
   { id: 1, title: "🌐 أساسيات الشبكات", duration: "12:20", level: "مبتدئ", description: "افهم كيف تعمل الشبكات: IP، DNS، Ping، والمنافذ", videoUrl: "https://www.youtube.com/embed/3QhU9jd03a0" },
   { id: 2, title: "🐧 لينكس Linux (للاختراق)", duration: "2:34:11", level: "مبتدئ", description: "تعلم أساسيات نظام لينكس المستخدم في الاختراق", videoUrl: "https://www.youtube.com/embed/v_1zB2WNN14" },
@@ -78,7 +75,6 @@ const courses = [
   { id: 32, title: "📱 اختراق الأندرويد", duration: "4:00:00", level: "متقدم", description: "تعلم اختراق تطبيقات وأجهزة الأندرويد", videoUrl: "https://www.youtube.com/embed/9kOgQKujF7Q" }
 ];
 
-// بيانات التدريب العملي
 const trainings = [
   {
     id: 1,
@@ -188,9 +184,197 @@ const trainings = [
   }
 ];
 
+// ============= المكون الفرعي: تفاصيل الدورة =============
+function CourseDetail({ 
+  course, 
+  onBack, 
+  initialProgress, 
+  isCompletedInitially,
+  user,
+  addPoints,
+  language,
+  tCourses 
+}: any) {
+  // ✅ جميع الخطافات في المستوى الأعلى للمكون الفرعي
+  const [progress, setProgress] = useState(initialProgress);
+  const [isCompleted, setIsCompleted] = useState(isCompletedInitially);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const totalSeconds = durationToSeconds(course.duration);
+  const intervalPerPercent = Math.max(1, Math.floor(totalSeconds / 100));
+  
+  useEffect(() => {
+    if (!isCompleted && user && totalSeconds > 0) {
+      intervalRef.current = setInterval(() => {
+        setProgress(prev => {
+          const newTime = Math.min(prev + 1, 100);
+          
+          if (newTime !== prev) {
+            saveCourseProgress(user.id, course.id, newTime);
+            
+            if (newTime >= 100 && !isCompleted) {
+              const completedList = getCompletedCourses(user.id);
+              if (!completedList.includes(course.id)) {
+                completedList.push(course.id);
+                localStorage.setItem(`completed_courses_${user.id}`, JSON.stringify(completedList));
+                
+                const currentPoints = parseInt(localStorage.getItem(`user_points_${user.id}`) || "0");
+                localStorage.setItem(`user_points_${user.id}`, (currentPoints + 50).toString());
+                if (addPoints) addPoints(50);
+                setIsCompleted(true);
+                alert(`🎉 تهانينا! أكملت دورة "${course.title}" وحصلت على 50 نقطة!`);
+                
+                if (intervalRef.current) clearInterval(intervalRef.current);
+              }
+            }
+          }
+          return newTime;
+        });
+      }, intervalPerPercent * 1000);
+    }
+    
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [course, isCompleted, user, totalSeconds, intervalPerPercent, addPoints]);
+
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-4xl">
+      <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">
+        ← {language === 'ar' ? 'العودة للدورات' : 'Back to courses'}
+      </button>
+      <div className="bg-card border border-primary/30 rounded-2xl p-6">
+        <h1 className="text-2xl font-bold text-white mb-2">{course.title}</h1>
+        <div className="flex gap-3 mb-6">
+          <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{course.duration}</span>
+          <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">{course.level}</span>
+          {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ {tCourses.completed}</span>}
+        </div>
+
+        <div className="aspect-video mb-6">
+          <iframe 
+            className="w-full h-full rounded-xl" 
+            src={course.videoUrl} 
+            title={course.title} 
+            allowFullScreen
+          ></iframe>
+        </div>
+
+        <p className="text-muted-foreground mb-6">{course.description}</p>
+
+        {user && !isCompleted && (
+          <div className="mt-6 bg-card border border-border rounded-xl p-4">
+            <div className="flex justify-between text-sm mb-2">
+              <span>{tCourses.progress}</span>
+              <span className="text-primary">{progress}%</span>
+            </div>
+            <div className="w-full bg-secondary rounded-full h-2 overflow-hidden">
+              <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
+            </div>
+            <p className="text-xs text-muted-foreground text-center mt-2">
+              💡 {tCourses.videoDuration}: {course.duration} | {tCourses.autoProgress}
+            </p>
+          </div>
+        )}
+
+        {isCompleted && (
+          <div className="mt-6 bg-green-500/20 border border-green-500/50 rounded-lg p-4 text-center">
+            <p className="text-green-400">✅ {tCourses.completedSuccess}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============= المكون الفرعي: تفاصيل التدريب =============
+function TrainingDetail({ training, onBack, language, tCourses }: any) {
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-4xl">
+      <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">
+        ← {language === 'ar' ? 'العودة للتدريبات' : 'Back to trainings'}
+      </button>
+      <div className={`bg-gradient-to-r ${training.color} rounded-2xl p-8 mb-8`}>
+        <h1 className="text-3xl font-bold text-white mb-3">{training.title}</h1>
+        <p className="text-white/90 text-lg mb-4">{training.description}</p>
+        <div className="flex gap-3">
+          <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{training.duration}</span>
+          <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{training.level}</span>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-6 mb-6">
+        <h2 className="text-xl font-bold mb-4">{tCourses.requirements}</h2>
+        <div className="flex flex-wrap gap-2">
+          {training.requirements.map((req: string, idx: number) => (
+            <span key={idx} className="bg-secondary px-3 py-1 rounded-full text-sm">{req}</span>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-6 mb-6">
+        <h2 className="text-xl font-bold mb-4">{tCourses.tools}</h2>
+        <div className="flex flex-wrap gap-2">
+          {training.tools.map((tool: string, idx: number) => (
+            <span key={idx} className="bg-primary/20 text-primary px-3 py-1 rounded-full text-sm">{tool}</span>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-6 mb-6 prose prose-invert max-w-none">
+        <h2 className="text-xl font-bold mb-4">{tCourses.description}</h2>
+        <p className="text-muted-foreground whitespace-pre-line">{training.fullDescription}</p>
+      </div>
+
+      {training.interactive && training.type === "typing" && (
+        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+          <TypingTrainer />
+        </div>
+      )}
+
+      {training.interactive && training.type === "terminal" && (
+        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+          <TerminalTrainer tool={training.terminalTool || "nmap"} />
+        </div>
+      )}
+
+      {training.interactive && training.type === "python" && (
+        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+          <PythonTrainer />
+        </div>
+      )}
+
+      {training.interactive && training.type === "python_shell" && (
+        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+          <PythonShell />
+        </div>
+      )}
+
+      {training.interactive && training.type === "web_editor" && (
+        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+          <WebEditor />
+        </div>
+      )}
+
+      {training.interactive && training.type === "quran" && (
+        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
+          <QuranReader />
+        </div>
+      )}
+
+      <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center mt-6">
+        <p className="text-yellow-400">{tCourses.warning}</p>
+      </div>
+    </div>
+  );
+}
+
+// ============= المكون الرئيسي =============
 export default function Courses() {
   const { user, addPoints } = useAuth();
   const { language, t } = useLanguage();
+  
+  // ✅ جميع الخطافات في المستوى الأعلى
   const [selectedCourse, setSelectedCourse] = useState<any>(null);
   const [selectedTraining, setSelectedTraining] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<"courses" | "trainings" | "certifications">("courses");
@@ -236,6 +420,7 @@ export default function Courses() {
     return () => mediaQuery.removeEventListener('change', handleSystemChange);
   }, [theme]);
 
+  // جلب بيانات التقدم
   useEffect(() => {
     if (user) {
       setCompletedCourses(getCompletedCourses(user.id));
@@ -246,181 +431,6 @@ export default function Courses() {
       setCourseProgress(progress);
     }
   }, [user]);
-
-  // مكون تفاصيل الدورة
-  if (selectedCourse) {
-    const [progress, setProgress] = useState(courseProgress[selectedCourse.id] || 0);
-    const [isCompleted, setIsCompleted] = useState(completedCourses.includes(selectedCourse.id));
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
-    
-    const totalSeconds = durationToSeconds(selectedCourse.duration);
-    const intervalPerPercent = Math.max(1, Math.floor(totalSeconds / 100));
-    
-    useEffect(() => {
-      if (!isCompleted && user && totalSeconds > 0) {
-        intervalRef.current = setInterval(() => {
-          setProgress(prev => {
-            const newTime = Math.min(prev + 1, 100);
-            
-            if (newTime !== prev) {
-              saveCourseProgress(user.id, selectedCourse.id, newTime);
-              
-              if (newTime >= 100 && !isCompleted) {
-                const completedList = getCompletedCourses(user.id);
-                if (!completedList.includes(selectedCourse.id)) {
-                  completedList.push(selectedCourse.id);
-                  localStorage.setItem(`completed_courses_${user.id}`, JSON.stringify(completedList));
-                  
-                  const currentPoints = parseInt(localStorage.getItem(`user_points_${user.id}`) || "0");
-                  localStorage.setItem(`user_points_${user.id}`, (currentPoints + 50).toString());
-                  if (addPoints) addPoints(50);
-                  setIsCompleted(true);
-                  alert(`🎉 تهانينا! أكملت دورة "${selectedCourse.title}" وحصلت على 50 نقطة!`);
-                  
-                  if (intervalRef.current) clearInterval(intervalRef.current);
-                }
-              }
-            }
-            return newTime;
-          });
-        }, intervalPerPercent * 1000);
-      }
-      
-      return () => {
-        if (intervalRef.current) clearInterval(intervalRef.current);
-      };
-    }, [selectedCourse, isCompleted, user, totalSeconds, intervalPerPercent]);
-
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <button onClick={() => setSelectedCourse(null)} className="text-muted-foreground hover:text-white mb-6 inline-block">
-          ← {language === 'ar' ? 'العودة للدورات' : 'Back to courses'}
-        </button>
-        <div className="bg-card border border-primary/30 rounded-2xl p-6">
-          <h1 className="text-2xl font-bold text-white mb-2">{selectedCourse.title}</h1>
-          <div className="flex gap-3 mb-6">
-            <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{selectedCourse.duration}</span>
-            <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">{selectedCourse.level}</span>
-            {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ {language === 'ar' ? 'مكتمل' : 'Completed'}</span>}
-          </div>
-
-          <div className="aspect-video mb-6">
-            <iframe 
-              className="w-full h-full rounded-xl" 
-              src={selectedCourse.videoUrl} 
-              title={selectedCourse.title} 
-              allowFullScreen
-            ></iframe>
-          </div>
-
-          <p className="text-muted-foreground mb-6">{selectedCourse.description}</p>
-
-          {user && !isCompleted && (
-            <div className="mt-6 bg-card border border-border rounded-xl p-4">
-              <div className="flex justify-between text-sm mb-2">
-                <span>{language === 'ar' ? '📊 تقدمك في الدورة (يتقدم حسب مدة الفيديو)' : '📊 Your progress (advances based on video duration)'}</span>
-                <span className="text-primary">{progress}%</span>
-              </div>
-              <div className="w-full bg-secondary rounded-full h-2 overflow-hidden">
-                <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
-              </div>
-              <p className="text-xs text-muted-foreground text-center mt-2">
-                💡 {language === 'ar' ? `مدة الفيديو: ${selectedCourse.duration} | يكتمل التقدم تلقائياً خلال هذه المدة` : `Video duration: ${selectedCourse.duration} | Progress completes automatically during this time`}
-              </p>
-            </div>
-          )}
-
-          {isCompleted && (
-            <div className="mt-6 bg-green-500/20 border border-green-500/50 rounded-lg p-4 text-center">
-              <p className="text-green-400">✅ {language === 'ar' ? 'تم إكمال هذه الدورة بنجاح! +50 نقطة' : 'Course completed successfully! +50 points'}</p>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // عرض تفاصيل التدريب العملي
-  if (selectedTraining) {
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <button onClick={() => setSelectedTraining(null)} className="text-muted-foreground hover:text-white mb-6 inline-block">
-          ← {language === 'ar' ? 'العودة للتدريبات' : 'Back to trainings'}
-        </button>
-        <div className={`bg-gradient-to-r ${selectedTraining.color} rounded-2xl p-8 mb-8`}>
-          <h1 className="text-3xl font-bold text-white mb-3">{selectedTraining.title}</h1>
-          <p className="text-white/90 text-lg mb-4">{selectedTraining.description}</p>
-          <div className="flex gap-3">
-            <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{selectedTraining.duration}</span>
-            <span className="text-xs bg-white/20 text-white px-2 py-1 rounded">{selectedTraining.level}</span>
-          </div>
-        </div>
-
-        <div className="bg-card border border-border rounded-xl p-6 mb-6">
-          <h2 className="text-xl font-bold mb-4">{language === 'ar' ? '📋 المتطلبات الأساسية' : '📋 Requirements'}</h2>
-          <div className="flex flex-wrap gap-2">
-            {selectedTraining.requirements.map((req: string, idx: number) => (
-              <span key={idx} className="bg-secondary px-3 py-1 rounded-full text-sm">{req}</span>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-card border border-border rounded-xl p-6 mb-6">
-          <h2 className="text-xl font-bold mb-4">{language === 'ar' ? '🛠️ الأدوات المستخدمة' : '🛠️ Tools'}</h2>
-          <div className="flex flex-wrap gap-2">
-            {selectedTraining.tools.map((tool: string, idx: number) => (
-              <span key={idx} className="bg-primary/20 text-primary px-3 py-1 rounded-full text-sm">{tool}</span>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-card border border-border rounded-xl p-6 mb-6 prose prose-invert max-w-none">
-          <h2 className="text-xl font-bold mb-4">{language === 'ar' ? '✍️ شرح التدريب' : '✍️ Training Description'}</h2>
-          <p className="text-muted-foreground whitespace-pre-line">{selectedTraining.fullDescription}</p>
-        </div>
-
-        {selectedTraining.interactive && selectedTraining.type === "typing" && (
-          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-            <TypingTrainer />
-          </div>
-        )}
-
-        {selectedTraining.interactive && selectedTraining.type === "terminal" && (
-          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-            <TerminalTrainer tool={selectedTraining.terminalTool || "nmap"} />
-          </div>
-        )}
-
-        {selectedTraining.interactive && selectedTraining.type === "python" && (
-          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-            <PythonTrainer />
-          </div>
-        )}
-
-        {selectedTraining.interactive && selectedTraining.type === "python_shell" && (
-          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-            <PythonShell />
-          </div>
-        )}
-
-        {selectedTraining.interactive && selectedTraining.type === "web_editor" && (
-          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-            <WebEditor />
-          </div>
-        )}
-
-        {selectedTraining.interactive && selectedTraining.type === "quran" && (
-          <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-            <QuranReader />
-          </div>
-        )}
-
-        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center mt-6">
-          <p className="text-yellow-400">{language === 'ar' ? '⚠️ هذا تدريب عملي للأغراض التعليمية فقط.' : '⚠️ This is a practical training for educational purposes only.'}</p>
-        </div>
-      </div>
-    );
-  }
 
   // الترجمة
   const tCourses = {
@@ -451,6 +461,34 @@ export default function Courses() {
     system: language === 'ar' ? 'النظام' : 'System',
   };
 
+  // ✅ العرض المشروط باستخدام مكونات فرعية
+  if (selectedCourse) {
+    return (
+      <CourseDetail
+        course={selectedCourse}
+        onBack={() => setSelectedCourse(null)}
+        initialProgress={courseProgress[selectedCourse.id] || 0}
+        isCompletedInitially={completedCourses.includes(selectedCourse.id)}
+        user={user}
+        addPoints={addPoints}
+        language={language}
+        tCourses={tCourses}
+      />
+    );
+  }
+
+  if (selectedTraining) {
+    return (
+      <TrainingDetail
+        training={selectedTraining}
+        onBack={() => setSelectedTraining(null)}
+        language={language}
+        tCourses={tCourses}
+      />
+    );
+  }
+
+  // ✅ العرض الرئيسي (قائمة الدورات والتدريبات)
   return (
     <div className="container mx-auto px-4 py-8">
       {/* رأس الصفحة مع زر الثيم */}
