@@ -8,6 +8,11 @@ import PythonShell from "@/components/PythonShell";
 import WebEditor from "@/components/WebEditor";
 import QuranReader from "@/components/QuranReader";
 import CertPathsPage from "@/pages/cert-paths";
+import { 
+  BookOpen, Clock, Users, Star, Play, ChevronRight, 
+  Search, Filter, ChevronDown, Sun, Moon, Laptop,
+  ChevronDown as ChevronDownIcon
+} from "lucide-react";
 
 // تحويل مدة الفيديو من نص (مثل "12:20" أو "2:34:11") إلى ثواني
 const durationToSeconds = (duration: string): number => {
