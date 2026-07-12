@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
 
-// ============= بيانات الدورات =============
+// ============= جميع الدورات (32 دورة) =============
 const courses = [
   { id: 1, title: "🌐 أساسيات الشبكات", duration: "12:20", level: "مبتدئ", description: "افهم كيف تعمل الشبكات: IP، DNS، Ping، والمنافذ", videoUrl: "https://www.youtube.com/embed/3QhU9jd03a0" },
   { id: 2, title: "🐧 لينكس Linux (للاختراق)", duration: "2:34:11", level: "مبتدئ", description: "تعلم أساسيات نظام لينكس المستخدم في الاختراق", videoUrl: "https://www.youtube.com/embed/v_1zB2WNN14" },
@@ -45,18 +45,18 @@ export default function Courses() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCourse, setSelectedCourse] = useState<any>(null);
 
-  // الترجمة
   const t = {
     title: language === 'ar' ? '📚 أكاديمية SaTool' : '📚 SaTool Academy',
     subtitle: language === 'ar' ? 'دورات متخصصة في الأمن السيبراني والاختراق الأخلاقي' : 'Specialized courses in cybersecurity and ethical hacking',
-    searchPlaceholder: language === 'ar' ? '🔍 ابحث عن دورة...' : '🔍 Search for a course...',
-    totalCourses: language === 'ar' ? '📊 إجمالي' : '📊 Total',
-    coursesCount: language === 'ar' ? 'دورة متخصصة' : 'specialized courses',
+    search: language === 'ar' ? '🔍 ابحث عن دورة...' : '🔍 Search for a course...',
+    total: language === 'ar' ? '📊 إجمالي' : '📊 Total',
+    courses: language === 'ar' ? 'دورة متخصصة' : 'specialized courses',
     back: language === 'ar' ? '← العودة للدورات' : '← Back to courses',
-    completed: language === 'ar' ? 'مكتمل' : 'Completed',
+    welcome: language === 'ar' ? 'مرحباً' : 'Welcome',
+    points: language === 'ar' ? 'نقطة' : 'points',
   };
 
-  // إذا تم اختيار دورة
+  // عرض تفاصيل الدورة
   if (selectedCourse) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -94,23 +94,21 @@ export default function Courses() {
         <p className="text-muted-foreground">{t.subtitle}</p>
         {user && (
           <p className="text-sm text-green-500 mt-2">
-            ✨ مرحباً {user.displayName} | رصيدك: {user.points} نقطة
+            ✨ {t.welcome} {user.displayName} | {t.points}: {user.points}
           </p>
         )}
       </div>
 
-      {/* شريط البحث */}
       <div className="mb-8">
         <input 
           type="text" 
-          placeholder={t.searchPlaceholder} 
+          placeholder={t.search} 
           value={searchTerm} 
           onChange={(e) => setSearchTerm(e.target.value)} 
           className="w-full max-w-md mx-auto block px-4 py-2 bg-card border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary" 
         />
       </div>
 
-      {/* شبكة الدورات */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {courses
           .filter(course => 
@@ -134,7 +132,7 @@ export default function Courses() {
       </div>
 
       <div className="text-center mt-10 text-muted-foreground text-sm">
-        {t.totalCourses} {courses.length} {t.coursesCount}
+        {t.total} {courses.length} {t.courses}
       </div>
     </div>
   );
