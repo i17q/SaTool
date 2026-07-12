@@ -3,14 +3,17 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 interface User {
   id: number;
   username: string;
+  email?: string;
   role: string;
   points: number;
   displayName: string;
+  specializations?: string[];
+  createdAt?: string;
 }
 
 interface AuthContextType {
   login: (username: string, password: string) => Promise<boolean>;
-  register: (username: string, password: string, displayName?: string) => Promise<boolean>;
+  register: (username: string, password: string, displayName?: string, email?: string, specializations?: string[]) => Promise<boolean>;
   logout: () => void;
   addPoints: (amount: number) => Promise<boolean>;
   removePoints: (amount: number) => Promise<boolean>;
@@ -18,29 +21,25 @@ interface AuthContextType {
   isAuthenticated: boolean;
 }
 
-// المستخدمون الافتراضيون - admin واحد فقط لا يمكن تسجيله
 const DEFAULT_USERS = [
-  { id: 1, username: 'admin', password: 'admin123', role: 'admin', points: 999999, displayName: 'Administrator' }
+  { id: 1, username: 'admin', password: 'admin123', email: 'admin@satool.com', role: 'admin', points: 999999, displayName: 'Administrator' },
+  { id: 2, username: 'user', password: 'user123', email: 'user@example.com', role: 'user', points: 100, displayName: 'Regular User' }
 ];
 
-// الأسماء المحجوزة (لا يمكن التسجيل بها)
 const RESERVED_USERNAMES = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
 
-// تهيئة localStorage
 const initUsers = () => {
   if (!localStorage.getItem('app_users')) {
     localStorage.setItem('app_users', JSON.stringify(DEFAULT_USERS));
   }
 };
 
-// تسجيل الدخول
 const login = async (username: string, password: string): Promise<boolean> => {
   initUsers();
   const users = JSON.parse(localStorage.getItem('app_users') || '[]');
   const user = users.find((u: any) => u.username === username && u.password === password);
   
   if (user) {
-    // تحميل النقاط من localStorage المنفصل
     const savedPoints = localStorage.getItem(`user_points_${user.id}`);
     if (savedPoints) {
       user.points = parseInt(savedPoints);
@@ -52,8 +51,13 @@ const login = async (username: string, password: string): Promise<boolean> => {
   return false;
 };
 
-// إنشاء حساب جديد
-const register = async (username: string, password: string, displayName?: string): Promise<boolean> => {
+const register = async (
+  username: string, 
+  password: string, 
+  displayName?: string,
+  email?: string,
+  specializations?: string[]
+): Promise<boolean> => {
   initUsers();
   
   const lowerUsername = username.toLowerCase();
@@ -67,13 +71,19 @@ const register = async (username: string, password: string, displayName?: string
     return false;
   }
   
+  if (email && users.find((u: any) => u.email === email)) {
+    return false;
+  }
+  
   const newUser = {
     id: Date.now(),
     username,
     password,
+    email: email || '',
     role: 'user',
     points: 100,
     displayName: displayName || username,
+    specializations: specializations || [],
     createdAt: new Date().toISOString()
   };
   
@@ -87,12 +97,10 @@ const register = async (username: string, password: string, displayName?: string
   return true;
 };
 
-// تسجيل الخروج
 const logout = (): void => {
   localStorage.removeItem('app_user');
 };
 
-// الحصول على المستخدم الحالي
 const getUser = (): User | null => {
   const userStr = localStorage.getItem('app_user');
   if (userStr) {
@@ -110,7 +118,6 @@ const getUser = (): User | null => {
   return null;
 };
 
-// إضافة نقاط
 const addPoints = async (amount: number): Promise<boolean> => {
   const currentUser = getUser();
   if (!currentUser) return false;
@@ -120,7 +127,6 @@ const addPoints = async (amount: number): Promise<boolean> => {
   
   localStorage.setItem(`user_points_${currentUser.id}`, newPoints.toString());
   
-  // تحديث في localStorage العام
   const allUsers = JSON.parse(localStorage.getItem('app_users') || '[]');
   const userIndex = allUsers.findIndex((u: any) => u.id === currentUser.id);
   if (userIndex !== -1) {
@@ -128,14 +134,12 @@ const addPoints = async (amount: number): Promise<boolean> => {
     localStorage.setItem('app_users', JSON.stringify(allUsers));
   }
   
-  // تحديث user الحالي
   const updatedUser = { ...currentUser, points: newPoints };
   localStorage.setItem('app_user', JSON.stringify(updatedUser));
   
   return true;
 };
 
-// حذف نقاط
 const removePoints = async (amount: number): Promise<boolean> => {
   const currentUser = getUser();
   if (!currentUser) return false;
@@ -158,7 +162,6 @@ const removePoints = async (amount: number): Promise<boolean> => {
   return true;
 };
 
-// التحقق من المصادقة
 const isAuthenticated = (): boolean => {
   return getUser() !== null;
 };
@@ -178,7 +181,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    // تحديث النقاط كل ثانية
     const interval = setInterval(() => {
       if (user) {
         const updatedUser = getUser();
