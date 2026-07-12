@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
+import { useLanguage } from "@/components/Layout";
 import TypingTrainer from "@/components/TypingTrainer";
 import TerminalTrainer from "@/components/TerminalTrainer";
 import PythonTrainer from "@/components/PythonTrainer";
@@ -182,14 +183,53 @@ const trainings = [
   }
 ];
 
-function Courses() {
+export default function Courses() {
   const { user, addPoints } = useAuth();
+  const { language, t } = useLanguage();
   const [selectedCourse, setSelectedCourse] = useState<any>(null);
   const [selectedTraining, setSelectedTraining] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<"courses" | "trainings" | "certifications">("courses");
   const [searchTerm, setSearchTerm] = useState("");
   const [completedCourses, setCompletedCourses] = useState<number[]>([]);
   const [courseProgress, setCourseProgress] = useState<Record<number, number>>({});
+  const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
+    return (localStorage.getItem('courses_theme') as "light" | "dark" | "system") || "dark";
+  });
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
+
+  // تطبيق الثيم
+  useEffect(() => {
+    const applyTheme = () => {
+      const root = document.documentElement;
+      root.classList.remove('dark', 'light');
+      
+      if (theme === 'system') {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.classList.add(prefersDark ? 'dark' : 'light');
+        root.style.colorScheme = prefersDark ? 'dark' : 'light';
+        root.style.backgroundColor = prefersDark ? '#0a0a0a' : '#f5f5f5';
+        root.style.color = prefersDark ? '#ffffff' : '#1a1a1a';
+      } else if (theme === 'dark') {
+        root.classList.add('dark');
+        root.style.colorScheme = 'dark';
+        root.style.backgroundColor = '#0a0a0a';
+        root.style.color = '#ffffff';
+      } else if (theme === 'light') {
+        root.classList.add('light');
+        root.style.colorScheme = 'light';
+        root.style.backgroundColor = '#f5f5f5';
+        root.style.color = '#1a1a1a';
+      }
+      localStorage.setItem('courses_theme', theme);
+    };
+    applyTheme();
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemChange = () => {
+      if (theme === 'system') applyTheme();
+    };
+    mediaQuery.addEventListener('change', handleSystemChange);
+    return () => mediaQuery.removeEventListener('change', handleSystemChange);
+  }, [theme]);
 
   useEffect(() => {
     if (user) {
@@ -249,14 +289,14 @@ function Courses() {
     return (
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <button onClick={() => setSelectedCourse(null)} className="text-muted-foreground hover:text-white mb-6 inline-block">
-          ← العودة للدورات
+          ← {language === 'ar' ? 'العودة للدورات' : 'Back to courses'}
         </button>
         <div className="bg-card border border-primary/30 rounded-2xl p-6">
           <h1 className="text-2xl font-bold text-white mb-2">{selectedCourse.title}</h1>
           <div className="flex gap-3 mb-6">
             <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{selectedCourse.duration}</span>
             <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">{selectedCourse.level}</span>
-            {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ مكتمل</span>}
+            {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ {language === 'ar' ? 'مكتمل' : 'Completed'}</span>}
           </div>
 
           <div className="aspect-video mb-6">
@@ -273,21 +313,21 @@ function Courses() {
           {user && !isCompleted && (
             <div className="mt-6 bg-card border border-border rounded-xl p-4">
               <div className="flex justify-between text-sm mb-2">
-                <span>📊 تقدمك في الدورة (يتقدم حسب مدة الفيديو)</span>
+                <span>{language === 'ar' ? '📊 تقدمك في الدورة (يتقدم حسب مدة الفيديو)' : '📊 Your progress (advances based on video duration)'}</span>
                 <span className="text-primary">{progress}%</span>
               </div>
               <div className="w-full bg-secondary rounded-full h-2 overflow-hidden">
                 <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
               </div>
               <p className="text-xs text-muted-foreground text-center mt-2">
-                💡 مدة الفيديو: {selectedCourse.duration} | يكتمل التقدم تلقائياً خلال هذه المدة
+                💡 {language === 'ar' ? `مدة الفيديو: ${selectedCourse.duration} | يكتمل التقدم تلقائياً خلال هذه المدة` : `Video duration: ${selectedCourse.duration} | Progress completes automatically during this time`}
               </p>
             </div>
           )}
 
           {isCompleted && (
             <div className="mt-6 bg-green-500/20 border border-green-500/50 rounded-lg p-4 text-center">
-              <p className="text-green-400">✅ تم إكمال هذه الدورة بنجاح! +50 نقطة</p>
+              <p className="text-green-400">✅ {language === 'ar' ? 'تم إكمال هذه الدورة بنجاح! +50 نقطة' : 'Course completed successfully! +50 points'}</p>
             </div>
           )}
         </div>
@@ -300,7 +340,7 @@ function Courses() {
     return (
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <button onClick={() => setSelectedTraining(null)} className="text-muted-foreground hover:text-white mb-6 inline-block">
-          ← العودة للتدريبات
+          ← {language === 'ar' ? 'العودة للتدريبات' : 'Back to trainings'}
         </button>
         <div className={`bg-gradient-to-r ${selectedTraining.color} rounded-2xl p-8 mb-8`}>
           <h1 className="text-3xl font-bold text-white mb-3">{selectedTraining.title}</h1>
@@ -312,7 +352,7 @@ function Courses() {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-6 mb-6">
-          <h2 className="text-xl font-bold mb-4">📋 المتطلبات الأساسية</h2>
+          <h2 className="text-xl font-bold mb-4">{language === 'ar' ? '📋 المتطلبات الأساسية' : '📋 Requirements'}</h2>
           <div className="flex flex-wrap gap-2">
             {selectedTraining.requirements.map((req: string, idx: number) => (
               <span key={idx} className="bg-secondary px-3 py-1 rounded-full text-sm">{req}</span>
@@ -321,7 +361,7 @@ function Courses() {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-6 mb-6">
-          <h2 className="text-xl font-bold mb-4">🛠️ الأدوات المستخدمة</h2>
+          <h2 className="text-xl font-bold mb-4">{language === 'ar' ? '🛠️ الأدوات المستخدمة' : '🛠️ Tools'}</h2>
           <div className="flex flex-wrap gap-2">
             {selectedTraining.tools.map((tool: string, idx: number) => (
               <span key={idx} className="bg-primary/20 text-primary px-3 py-1 rounded-full text-sm">{tool}</span>
@@ -330,7 +370,7 @@ function Courses() {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-6 mb-6 prose prose-invert max-w-none">
-          <h2 className="text-xl font-bold mb-4">✍️ شرح التدريب</h2>
+          <h2 className="text-xl font-bold mb-4">{language === 'ar' ? '✍️ شرح التدريب' : '✍️ Training Description'}</h2>
           <p className="text-muted-foreground whitespace-pre-line">{selectedTraining.fullDescription}</p>
         </div>
 
@@ -371,36 +411,103 @@ function Courses() {
         )}
 
         <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center mt-6">
-          <p className="text-yellow-400">⚠️ هذا تدريب عملي للأغراض التعليمية فقط.</p>
+          <p className="text-yellow-400">{language === 'ar' ? '⚠️ هذا تدريب عملي للأغراض التعليمية فقط.' : '⚠️ This is a practical training for educational purposes only.'}</p>
         </div>
       </div>
     );
   }
 
+  // الترجمة
+  const tCourses = {
+    title: language === 'ar' ? '📚 أكاديمية SaTool' : '📚 SaTool Academy',
+    subtitle: language === 'ar' ? 'دورات متخصصة وتدريبات عملية في الأمن السيبراني والاختراق الأخلاقي' : 'Specialized courses and practical training in cybersecurity and ethical hacking',
+    welcome: language === 'ar' ? 'مرحباً' : 'Welcome',
+    points: language === 'ar' ? 'نقطة' : 'points',
+    coursesTab: language === 'ar' ? '📚 دورات تدريبية' : '📚 Courses',
+    trainingsTab: language === 'ar' ? '🔧 تدريب عملي' : '🔧 Practical Training',
+    certsTab: language === 'ar' ? '🗺️ مسارات الشهادات' : '🗺️ Certification Paths',
+    searchPlaceholder: language === 'ar' ? '🔍 ابحث عن دورة...' : '🔍 Search for a course...',
+    totalCourses: language === 'ar' ? '📊 إجمالي' : '📊 Total',
+    coursesCount: language === 'ar' ? 'دورة متخصصة' : 'specialized courses',
+    backToCourses: language === 'ar' ? '← العودة للدورات' : '← Back to courses',
+    backToTrainings: language === 'ar' ? '← العودة للتدريبات' : '← Back to trainings',
+    completed: language === 'ar' ? 'مكتمل' : 'Completed',
+    progress: language === 'ar' ? '📊 تقدمك في الدورة (يتقدم حسب مدة الفيديو)' : '📊 Your progress (advances based on video duration)',
+    videoDuration: language === 'ar' ? 'مدة الفيديو' : 'Video duration',
+    autoProgress: language === 'ar' ? 'يكتمل التقدم تلقائياً خلال هذه المدة' : 'Progress completes automatically during this time',
+    completedSuccess: language === 'ar' ? 'تم إكمال هذه الدورة بنجاح! +50 نقطة' : 'Course completed successfully! +50 points',
+    requirements: language === 'ar' ? '📋 المتطلبات الأساسية' : '📋 Requirements',
+    tools: language === 'ar' ? '🛠️ الأدوات المستخدمة' : '🛠️ Tools',
+    description: language === 'ar' ? '✍️ شرح التدريب' : '✍️ Training Description',
+    warning: language === 'ar' ? '⚠️ هذا تدريب عملي للأغراض التعليمية فقط.' : '⚠️ This is a practical training for educational purposes only.',
+    themeLabel: language === 'ar' ? 'المظهر' : 'Theme',
+    light: language === 'ar' ? 'فاتح' : 'Light',
+    dark: language === 'ar' ? 'داكن' : 'Dark',
+    system: language === 'ar' ? 'النظام' : 'System',
+  };
+
   return (
     <div className="container mx-auto px-4 py-8">
-      <div className="text-center mb-10">
-        <h1 className="text-4xl font-bold mb-3">📚 أكاديمية SaTool</h1>
-        <p className="text-muted-foreground">دورات متخصصة وتدريبات عملية في الأمن السيبراني والاختراق الأخلاقي</p>
-        {user && <p className="text-sm text-green-500 mt-2">✨ مرحباً {user.displayName} | رصيدك: {user.points} نقطة</p>}
+      {/* رأس الصفحة مع زر الثيم */}
+      <div className="flex justify-between items-center mb-6">
+        <div className="text-center flex-1">
+          <h1 className="text-4xl font-bold mb-3">{tCourses.title}</h1>
+          <p className="text-muted-foreground">{tCourses.subtitle}</p>
+          {user && <p className="text-sm text-green-500 mt-2">✨ {tCourses.welcome} {user.displayName} | {language === 'ar' ? 'رصيدك' : 'Balance'}: {user.points} {tCourses.points}</p>}
+        </div>
+        
+        {/* زر الثيم */}
+        <div className="relative">
+          <button
+            onClick={() => setIsThemeOpen(!isThemeOpen)}
+            className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
+          >
+            {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
+            {theme === 'dark' ? tCourses.dark : theme === 'light' ? tCourses.light : tCourses.system}
+            <ChevronDown className="w-3 h-3" />
+          </button>
+          {isThemeOpen && (
+            <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
+              <button
+                onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
+                className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+              >
+                <Sun className="w-4 h-4" /> {tCourses.light}
+              </button>
+              <button
+                onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
+                className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+              >
+                <Moon className="w-4 h-4" /> {tCourses.dark}
+              </button>
+              <button
+                onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
+                className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+              >
+                <Laptop className="w-4 h-4" /> {tCourses.system}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* تبويبات */}
       <div className="flex gap-4 mb-8 border-b border-border justify-center">
         <button onClick={() => setActiveTab("courses")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "courses" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
-          📚 دورات تدريبية ({courses.length})
+          {tCourses.coursesTab} ({courses.length})
         </button>
         <button onClick={() => setActiveTab("trainings")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "trainings" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
-          🔧 تدريب عملي ({trainings.length})
+          {tCourses.trainingsTab} ({trainings.length})
         </button>
         <button onClick={() => setActiveTab("certifications")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "certifications" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
-          🗺️ مسارات الشهادات
+          {tCourses.certsTab}
         </button>
       </div>
 
       {activeTab === "courses" && (
         <>
           <div className="mb-8">
-            <input type="text" placeholder="🔍 ابحث عن دورة..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full max-w-md mx-auto block px-4 py-2 bg-card border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary" />
+            <input type="text" placeholder={tCourses.searchPlaceholder} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full max-w-md mx-auto block px-4 py-2 bg-card border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {courses.filter(course => course.title.toLowerCase().includes(searchTerm.toLowerCase()) || course.description.toLowerCase().includes(searchTerm.toLowerCase())).map(course => {
@@ -408,7 +515,7 @@ function Courses() {
               const progress = courseProgress[course.id] || 0;
               return (
                 <div key={course.id} onClick={() => setSelectedCourse(course)} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 hover:scale-[1.01] transition-all cursor-pointer relative">
-                  {isCompleted && <span className="absolute top-2 left-2 bg-green-500/20 text-green-400 text-xs px-2 py-0.5 rounded">✅ مكتمل</span>}
+                  {isCompleted && <span className="absolute top-2 left-2 bg-green-500/20 text-green-400 text-xs px-2 py-0.5 rounded">✅ {tCourses.completed}</span>}
                   {!isCompleted && progress > 0 && <span className="absolute top-2 left-2 bg-primary/20 text-primary text-xs px-2 py-0.5 rounded">{progress}%</span>}
                   <h3 className="text-lg font-bold text-white mb-2">{course.title}</h3>
                   <p className="text-muted-foreground text-sm mb-3">{course.description}</p>
@@ -420,7 +527,7 @@ function Courses() {
               );
             })}
           </div>
-          <div className="text-center mt-10 text-muted-foreground text-sm">📊 إجمالي {courses.length} دورة متخصصة</div>
+          <div className="text-center mt-10 text-muted-foreground text-sm">{tCourses.totalCourses} {courses.length} {tCourses.coursesCount}</div>
         </>
       )}
 
@@ -453,5 +560,3 @@ function Courses() {
     </div>
   );
 }
-
-export default Courses;
