@@ -105,8 +105,8 @@ interface WeeklyEvent {
     submittedAt: Date;
     status: "pending" | "approved" | "rejected";
     score?: number;
-    participationPoints: number; // 150 للمشاركة
-    submissionPoints: number; // 100 للتسليم
+    participationPoints: number;
+    submissionPoints: number;
     totalPoints: number;
   }[];
   status: "upcoming" | "active" | "ended";
@@ -177,12 +177,10 @@ export default function Home() {
   // ====== إعداد حدث الأسبوع ======
   useEffect(() => {
     const now = new Date();
-    // الجمعة 12 الظهر
     const startDate = new Date(now);
     startDate.setDate(startDate.getDate() + (5 - startDate.getDay()));
     startDate.setHours(12, 0, 0, 0);
     
-    // الأحد 12 الليل
     const endDate = new Date(startDate);
     endDate.setDate(endDate.getDate() + 2);
     endDate.setHours(23, 59, 59, 999);
@@ -220,7 +218,7 @@ export default function Home() {
           ? "قدم الكود الخاص بك أو ارفع الملف" 
           : "Submit your code or upload the file",
         conditions: [
-          language === 'ar' ? "اكتب الكود في المحرر أو ارفع ملف" : "Write code in the editor or upload a file",
+          language === 'ar' ? "اكتب الكود في المحرر أو ارفق ملف" : "Write code in the editor or upload a file",
           language === 'ar' ? "تأكد من أن الكود يعمل بشكل صحيح" : "Make sure the code works correctly",
           language === 'ar' ? "أضف تعليقات توضيحية للكود" : "Add comments to the code",
           language === 'ar' ? "سيتم تقييم الكود تلقائياً" : "Code will be evaluated automatically"
@@ -253,7 +251,6 @@ export default function Home() {
     setWeeklyEvent(event);
     calculateTimeRemaining(event.endDate);
     
-    // تحميل المشاركات السابقة
     const savedSubmissions = localStorage.getItem('event_submissions');
     if (savedSubmissions) {
       const parsed = JSON.parse(savedSubmissions);
@@ -309,17 +306,13 @@ export default function Home() {
 
     setSubmitting(true);
 
-    // حساب النقاط
     const hasCode = submissionCode.trim().length > 0;
     const hasFile = submissionFile !== null;
     
-    // 150 نقطة للمشاركة
     const participationPoints = 150;
-    // 100 نقطة للتسليم (إذا كان هناك كود أو ملف)
     const submissionPoints = (hasCode || hasFile) ? 100 : 0;
     const totalPoints = participationPoints + submissionPoints;
 
-    // إضافة المشاركة
     const newSubmission = {
       eventId: weeklyEvent?.id,
       userId: user.id,
@@ -330,7 +323,7 @@ export default function Home() {
         name: submissionFile.name,
         size: submissionFile.size,
         type: submissionFile.type,
-        data: "" // سيتم تخزين الملف كـ base64
+        data: ""
       } : undefined,
       submittedAt: new Date(),
       status: "pending" as const,
@@ -339,12 +332,10 @@ export default function Home() {
       totalPoints: totalPoints
     };
 
-    // حفظ المشاركة
     const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
     submissions.push(newSubmission);
     localStorage.setItem('event_submissions', JSON.stringify(submissions));
 
-    // إضافة نقاط
     if (addPoints) {
       addPoints(totalPoints);
     }
@@ -611,9 +602,76 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ✅ شريط المنصات - في المنتصف */}
+      <section className="container mx-auto px-4 -mt-8">
+        <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="flex items-center justify-center gap-4 flex-wrap">
+            {/* واتساب */}
+            <a
+              href="https://api.whatsapp.com/send/?phone=584262704288&text=%D8%A3%D8%B1%D9%8A%D8%AF+%D8%B4%D8%B1%D8%A7%D8%A1+%D9%86%D9%82%D8%A7%D8%B7+SaTool&type=phone_number&app_absent=0"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-2 px-4 py-2 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 hover:border-green-500/40 rounded-full transition-all duration-300"
+            >
+              <img 
+                src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                alt="WhatsApp"
+                className="w-5 h-5"
+              />
+              <span className="text-sm text-green-400 group-hover:text-green-300 hidden sm:inline">واتساب</span>
+            </a>
+
+            {/* ديسكورد */}
+            <a
+              href="https://discord.gg/satool"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-2 px-4 py-2 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/40 rounded-full transition-all duration-300"
+            >
+              <img 
+                src="https://upload.wikimedia.org/wikipedia/fr/4/4f/Discord_Logo_sans_texte.svg"
+                alt="Discord"
+                className="w-5 h-5"
+              />
+              <span className="text-sm text-indigo-400 group-hover:text-indigo-300 hidden sm:inline">ديسكورد</span>
+            </a>
+
+            {/* تيك توك */}
+            <a
+              href="https://www.tiktok.com/@satool.1?_r=1&_t=ZS-988yuimAFVZ"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-2 px-4 py-2 bg-black/50 hover:bg-black/70 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
+            >
+              <img 
+                src="https://upload.wikimedia.org/wikipedia/commons/a/a9/TikTok_logo.svg"
+                alt="TikTok"
+                className="w-5 h-5"
+              />
+              <span className="text-sm text-white/70 group-hover:text-white hidden sm:inline">تيك توك</span>
+            </a>
+
+            {/* إكس (تويتر سابقاً) */}
+            <a
+              href="https://twitter.com/satool"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
+            >
+              <img 
+                src="https://upload.wikimedia.org/wikipedia/commons/5/53/X_logo_2023_original.svg"
+                alt="X"
+                className="w-5 h-5"
+              />
+              <span className="text-sm text-white/70 group-hover:text-white hidden sm:inline">إكس</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* ====== حدث الأسبوع ====== */}
       {weeklyEvent && (
-        <section className="container mx-auto px-4 -mt-8">
+        <section className="container mx-auto px-4">
           <div className={`rounded-2xl p-6 border transition-all duration-500 ${
             isEventNear 
               ? 'bg-red-500/10 border-red-500/50 animate-pulse' 

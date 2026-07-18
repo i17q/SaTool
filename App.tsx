@@ -30,11 +30,14 @@ import ChallengesPage from "@/pages/challenges";
 import CertPathsPage from "@/pages/cert-paths";
 import ChatPage from "@/pages/chat";
 
-// ✅ الصفحات الجديدة
+// الصفحات الجديدة
 import Dashboard from "@/pages/dashboard";
 import SearchPage from "@/pages/search";
 import RoadmapPage from "@/pages/roadmap";
 import LabsPage from "@/pages/labs";
+
+// صفحة المشاركة للمستخدم
+import SubmitPage from "@/pages/submit";
 
 // استيرادات صفحات المشرف (Admin)
 import AdminDashboardPage from "@/pages/admin/index";
@@ -54,6 +57,12 @@ import Admin2FAPage from "@/pages/admin/2fa";
 import AdminReportsPage from "@/pages/admin/reports";
 import AdminDatabasePage from "@/pages/admin/database";
 import AdminSettingsPage from "@/pages/admin/settings";
+
+// إضافة صفحة إدارة الصيانة
+import AdminMaintenancePage from "@/pages/admin/maintenance";
+
+// ✅ إضافة صفحة إدارة المشاركات
+import AdminSubmissionsPage from "@/pages/admin/submissions";
 
 function App() {
   return (
@@ -103,11 +112,14 @@ function App() {
               <Route path="/certificate/:id" component={CertificatePage} />
               <Route path="/cert-paths" component={CertPathsPage} />
               
-              {/* ✅ الصفحات الجديدة */}
+              {/* الصفحات الجديدة */}
               <Route path="/dashboard" component={Dashboard} />
               <Route path="/search" component={SearchPage} />
               <Route path="/roadmap" component={RoadmapPage} />
               <Route path="/labs" component={LabsPage} />
+
+              {/* ✅ صفحة المشاركة للمستخدم */}
+              <Route path="/submit" component={SubmitPage} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
               <Route path="/admin" component={AdminDashboardPage} />
@@ -127,6 +139,12 @@ function App() {
               <Route path="/admin/reports" component={AdminReportsPage} />
               <Route path="/admin/database" component={AdminDatabasePage} />
               <Route path="/admin/settings" component={AdminSettingsPage} />
+              
+              {/* ✅ إضافة مسار إدارة الصيانة */}
+              <Route path="/admin/maintenance" component={AdminMaintenancePage} />
+              
+              {/* ✅ إضافة مسار إدارة المشاركات */}
+              <Route path="/admin/submissions" component={AdminSubmissionsPage} />
               
               {/* 404 - صفحة غير موجودة */}
               <Route component={NotFoundPage} />

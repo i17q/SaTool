@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import Notifications from "@/components/Notifications";
+import ShareButton from "@/components/ShareButton";
 import { 
   Shield, 
   LogOut, 
@@ -30,6 +31,10 @@ import {
   UserCircle
 } from "lucide-react";
 import { useState, useEffect, createContext, useContext } from "react";
+
+// ✅ نظام الصيانة
+import { getMaintenanceSettings } from '@/lib/maintenance';
+import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 // ✅ إنشاء Context للغة
 interface LanguageContextType {
@@ -138,6 +143,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
+  // ✅ نظام الصيانة
+  const [currentPath, setCurrentPath] = useState(window.location.pathname);
+
+  // تحديث المسار عند التغيير
+  useEffect(() => {
+    const handlePathChange = () => {
+      setCurrentPath(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePathChange);
+    return () => window.removeEventListener('popstate', handlePathChange);
+  }, []);
+
   const t = translations[language];
 
   const changeLanguage = (lang: "ar" | "en") => {
@@ -216,6 +233,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/support", icon: LifeBuoy, label: t.support },
     { href: "/tasks", icon: Target, label: t.tasks },
   ];
+
+  // ✅ التحقق من الصيانة
+  const maintenanceSettings = getMaintenanceSettings();
+  const section = currentPath.split('/')[1] || 'home';
+  
+  // إذا كانت الصيانة مفعلة
+  if (maintenanceSettings.isActive) {
+    const isFullMode = maintenanceSettings.mode === 'full';
+    const isUnderMaintenance = isFullMode || maintenanceSettings.sections.includes(section);
+    
+    if (isUnderMaintenance) {
+      return <MaintenanceScreen settings={maintenanceSettings} section={section} />;
+    }
+  }
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage: changeLanguage, t }}>
@@ -340,6 +371,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </footer>
       </div>
+
+      {/* ✅ زر المشاركة - يظهر فقط للمستخدمين المسجلين */}
+      {user && <ShareButton />}
     </LanguageContext.Provider>
   );
 }
