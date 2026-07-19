@@ -5,9 +5,12 @@ import { useAuth } from "@/lib/auth";
 import { 
   Search, Terminal, Activity, Globe, Shield, Zap, Lock, 
   Coins, ShoppingCart, Copy, Download, CheckCircle, Users, 
-  Eye, TrendingUp, Filter, ChevronDown, Wifi, Database, Code, Key,
-  Sun, Moon, Laptop, ChevronDown as ChevronDownIcon
+  Eye, TrendingUp, Filter, ChevronDown, Wifi, Database, Code, Key
 } from "lucide-react";
+
+// ✅ استيراد نظام الصيانة
+import { getMaintenanceSettings } from '@/lib/maintenance';
+import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
@@ -163,10 +166,6 @@ const getAllTools = () => {
 export default function ToolsPage() {
   const { user, addPoints, removePoints } = useAuth();
   const { language, t } = useLanguage();
-  const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
-    return (localStorage.getItem('tools_theme') as "light" | "dark" | "system") || "dark";
-  });
-  const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedTool, setSelectedTool] = useState<any>(null);
@@ -176,39 +175,15 @@ export default function ToolsPage() {
   const [tools, setTools] = useState<any[]>([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // تطبيق الثيم
-  useEffect(() => {
-    const applyTheme = () => {
-      const root = document.documentElement;
-      root.classList.remove('dark', 'light');
-      
-      if (theme === 'system') {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        root.classList.add(prefersDark ? 'dark' : 'light');
-        root.style.colorScheme = prefersDark ? 'dark' : 'light';
-        root.style.backgroundColor = prefersDark ? '#0a0a0a' : '#f5f5f5';
-        root.style.color = prefersDark ? '#ffffff' : '#1a1a1a';
-      } else if (theme === 'dark') {
-        root.classList.add('dark');
-        root.style.colorScheme = 'dark';
-        root.style.backgroundColor = '#0a0a0a';
-        root.style.color = '#ffffff';
-      } else if (theme === 'light') {
-        root.classList.add('light');
-        root.style.colorScheme = 'light';
-        root.style.backgroundColor = '#f5f5f5';
-        root.style.color = '#1a1a1a';
-      }
-      localStorage.setItem('tools_theme', theme);
-    };
-    applyTheme();
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleSystemChange = () => {
-      if (theme === 'system') applyTheme();
-    };
-    mediaQuery.addEventListener('change', handleSystemChange);
-    return () => mediaQuery.removeEventListener('change', handleSystemChange);
-  }, [theme]);
+  // ✅ التحقق من الصيانة
+  const maintenanceSettings = getMaintenanceSettings();
+  const isUnderMaintenance = maintenanceSettings.isActive && 
+    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('tools'));
+
+  // ✅ إذا كانت الصيانة مفعلة على الأدوات
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="tools" />;
+  }
 
   useEffect(() => {
     loadTools();
@@ -319,10 +294,6 @@ export default function ToolsPage() {
     databases: language === 'ar' ? '🗄️ قواعد البيانات' : '🗄️ Databases',
     encryption: language === 'ar' ? '🔐 التشفير' : '🔐 Encryption',
     premiumLabel: language === 'ar' ? '⭐ المميزة' : '⭐ Premium',
-    themeLabel: language === 'ar' ? 'المظهر' : 'Theme',
-    light: language === 'ar' ? 'فاتح' : 'Light',
-    dark: language === 'ar' ? 'داكن' : 'Dark',
-    system: language === 'ar' ? 'النظام' : 'System',
   };
 
   if (selectedTool) {
@@ -373,11 +344,38 @@ export default function ToolsPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="mb-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="relative overflow-hidden">
+      {/* ✅ خلفية متحركة */}
+      <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-pink-900/20 animate-gradient-xy"></div>
+      
+      {/* جسيمات متحركة */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {[...Array(30)].map((_, i) => (
+          <div
+            key={i}
+            className="absolute w-1.5 h-1.5 bg-primary/20 rounded-full animate-float"
+            style={{
+              top: `${Math.random() * 100}%`,
+              left: `${Math.random() * 100}%`,
+              animationDuration: `${3 + Math.random() * 5}s`,
+              animationDelay: `${Math.random() * 5}s`,
+              width: `${2 + Math.random() * 4}px`,
+              height: `${2 + Math.random() * 4}px`,
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="relative z-10 container mx-auto px-4 py-8 max-w-6xl">
+        {/* رأس الصفحة */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold mb-2">{tTools.title}</h1>
+            <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2 flex items-center gap-3">
+              <span className="text-4xl">🛠️</span>
+              <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+                {tTools.title}
+              </span>
+            </h1>
             <p className="text-muted-foreground">{tTools.description}</p>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
@@ -386,168 +384,158 @@ export default function ToolsPage() {
                 <p className="text-sm text-primary">✨ {tTools.welcome} {user.displayName} | {language === 'ar' ? 'رصيدك' : 'Balance'}: <span className="font-bold">{user.points}</span> {tTools.points}</p>
               </div>
             )}
-            
-            {/* زر الثيم */}
-            <div className="relative">
+          </div>
+        </div>
+
+        {/* شريط البحث والتصفية */}
+        <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-4 mb-8">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
+              <input
+                type="text"
+                placeholder={tTools.searchPlaceholder}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pr-12 pl-4 py-3 bg-background/50 border border-border rounded-xl text-foreground outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div className="relative md:w-64">
               <button
-                onClick={() => setIsThemeOpen(!isThemeOpen)}
-                className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                className="w-full px-4 py-3 bg-background/50 border border-border rounded-xl text-foreground flex items-center justify-between hover:border-primary/50 transition"
               >
-                {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
-                {theme === 'dark' ? tTools.dark : theme === 'light' ? tTools.light : tTools.system}
-                <ChevronDownIcon className="w-3 h-3" />
+                <span className="flex items-center gap-2">
+                  <Filter className="w-4 h-4 text-muted-foreground" />
+                  {getSelectedCategoryName()}
+                </span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
-              {isThemeOpen && (
-                <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
-                  <button
-                    onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
-                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                  >
-                    <Sun className="w-4 h-4" /> {tTools.light}
-                  </button>
-                  <button
-                    onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
-                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                  >
-                    <Moon className="w-4 h-4" /> {tTools.dark}
-                  </button>
-                  <button
-                    onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
-                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                  >
-                    <Laptop className="w-4 h-4" /> {tTools.system}
-                  </button>
+
+              {isDropdownOpen && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
+                  {toolCategories.map((category) => (
+                    <button
+                      key={category.id}
+                      onClick={() => {
+                        setSelectedCategory(category.id);
+                        setIsDropdownOpen(false);
+                      }}
+                      className={`w-full px-4 py-2.5 text-right text-sm hover:bg-secondary/30 transition flex items-center gap-2 ${
+                        selectedCategory === category.id ? 'bg-primary/20 text-primary' : 'text-foreground'
+                      }`}
+                    >
+                      <span className="text-lg">{language === 'ar' ? category.nameAr : category.nameEn}</span>
+                      {selectedCategory === category.id && (
+                        <span className="mr-auto text-primary">✓</span>
+                      )}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
+            <div className="flex items-center text-sm text-muted-foreground px-2">
+              {filteredTools.length} {language === 'ar' ? 'أدوات' : 'tools'}
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* البحث والتصفية */}
-      <div className="mb-8 flex flex-col md:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-          <input
-            type="text"
-            placeholder={tTools.searchPlaceholder}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pr-10 pl-4 py-2.5 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary transition"
-          />
-        </div>
-
-        {/* Dropdown للتصنيفات */}
-        <div className="relative md:w-64">
-          <button
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="w-full px-4 py-2.5 bg-card border border-border rounded-xl text-white flex items-center justify-between hover:border-primary/50 transition"
-          >
-            <span className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-muted-foreground" />
-              {getSelectedCategoryName()}
-            </span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-
-          {isDropdownOpen && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
-              {toolCategories.map((category) => (
-                <button
-                  key={category.id}
-                  onClick={() => {
-                    setSelectedCategory(category.id);
-                    setIsDropdownOpen(false);
-                  }}
-                  className={`w-full px-4 py-2.5 text-right text-sm hover:bg-secondary/30 transition flex items-center gap-2 ${
-                    selectedCategory === category.id ? 'bg-primary/20 text-primary' : 'text-foreground'
-                  }`}
-                >
-                  <span className="text-lg">{language === 'ar' ? category.nameAr : category.nameEn}</span>
-                  {selectedCategory === category.id && (
-                    <span className="mr-auto text-primary">✓</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center text-sm text-muted-foreground px-2">
-          {filteredTools.length} {language === 'ar' ? 'أدوات' : 'tools'}
-        </div>
-      </div>
-
-      {/* شبكة الأدوات */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {filteredTools.map((tool) => {
-          const isPurchased = purchasedTools.includes(tool.id);
-          const categoryInfo = toolCategories.find(c => c.id === tool.category);
-          const displayName = language === 'ar' ? tool.name : (tool.nameEn || tool.name);
-          const displayDesc = language === 'ar' ? tool.description : (tool.descriptionEn || tool.description);
-          
-          return (
-            <div key={tool.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 transition-all hover:shadow-lg hover:shadow-primary/5 group">
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-12 h-12 bg-background border border-border rounded-lg flex items-center justify-center text-primary group-hover:border-primary/50 transition">
-                  {getIcon(tool.icon)}
-                </div>
-                {tool.isPremium && (
-                  <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-1 rounded flex items-center gap-1">
-                    ⭐ {language === 'ar' ? 'مميزة' : 'Premium'}
-                  </span>
-                )}
-              </div>
-              
-              <h3 className="text-lg font-bold text-white mb-1">{displayName}</h3>
-              <p className="text-muted-foreground text-sm line-clamp-2">{displayDesc}</p>
-              
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-xs bg-secondary/50 px-2 py-1 rounded flex items-center gap-1">
-                  {language === 'ar' ? tool.categoryName : (tool.categoryNameEn || tool.categoryName)}
-                </span>
-                {tool.pointsCost > 0 ? (
-                  <span className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded flex items-center gap-1">
-                    <Coins className="w-3 h-3" /> {tool.pointsCost}
-                  </span>
-                ) : (
-                  <span className="text-xs bg-green-500/10 text-green-400 px-2 py-1 rounded">{language === 'ar' ? 'مجاني' : 'Free'}</span>
-                )}
-              </div>
-
-              <button
+        {/* شبكة الأدوات */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+          {filteredTools.map((tool, index) => {
+            const isPurchased = purchasedTools.includes(tool.id);
+            const displayName = language === 'ar' ? tool.name : (tool.nameEn || tool.name);
+            const displayDesc = language === 'ar' ? tool.description : (tool.descriptionEn || tool.description);
+            
+            // ألوان متعددة لكل أداة
+            const colors = [
+              'from-blue-500/20 to-blue-600/10 border-blue-500/30 hover:border-blue-400',
+              'from-purple-500/20 to-purple-600/10 border-purple-500/30 hover:border-purple-400',
+              'from-pink-500/20 to-pink-600/10 border-pink-500/30 hover:border-pink-400',
+              'from-green-500/20 to-green-600/10 border-green-500/30 hover:border-green-400',
+              'from-orange-500/20 to-orange-600/10 border-orange-500/30 hover:border-orange-400',
+              'from-cyan-500/20 to-cyan-600/10 border-cyan-500/30 hover:border-cyan-400',
+              'from-red-500/20 to-red-600/10 border-red-500/30 hover:border-red-400',
+              'from-indigo-500/20 to-indigo-600/10 border-indigo-500/30 hover:border-indigo-400',
+              'from-teal-500/20 to-teal-600/10 border-teal-500/30 hover:border-teal-400',
+              'from-amber-500/20 to-amber-600/10 border-amber-500/30 hover:border-amber-400',
+            ];
+            const colorIndex = index % colors.length;
+            const colorClass = colors[colorIndex];
+            
+            return (
+              <div 
+                key={tool.id} 
+                className={`group bg-gradient-to-br ${colorClass} rounded-2xl p-5 border transition-all duration-300 hover:shadow-2xl hover:shadow-primary/20 hover:-translate-y-2 backdrop-blur-sm relative overflow-hidden cursor-pointer`}
                 onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)}
-                disabled={purchasing}
-                className={`w-full mt-4 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition ${
-                  isPurchased 
-                    ? 'bg-primary/20 text-primary hover:bg-primary/30' 
-                    : 'bg-primary text-white hover:bg-primary/90'
-                } disabled:opacity-50`}
               >
-                <ShoppingCart className="w-4 h-4" />
-                {isPurchased 
-                  ? tTools.viewCode
-                  : (tool.pointsCost > 0 ? `${tTools.purchaseWith} (${tool.pointsCost} ${tTools.pointsCost})` : tTools.getFree)
-                }
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {filteredTools.length === 0 && (
-        <div className="text-center py-16 text-muted-foreground">
-          <div className="text-4xl mb-4">🔍</div>
-          <p className="text-lg">{tTools.noTools}</p>
-          <p className="text-sm mt-1">{language === 'ar' ? 'جرب تغيير كلمات البحث أو اختيار تصنيف آخر' : 'Try changing your search or selecting a different category'}</p>
-          <button 
-            onClick={() => { setSearch(""); setSelectedCategory("all"); }}
-            className="mt-4 px-4 py-2 bg-primary/20 text-primary rounded-lg text-sm hover:bg-primary/30 transition"
-          >
-            {tTools.resetFilters}
-          </button>
+                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-white/5 to-transparent"></div>
+                
+                <div className="absolute top-3 right-3 text-2xl font-black text-white/10 group-hover:text-white/20 transition-colors">
+                  #{index + 1}
+                </div>
+                
+                <div className="relative z-10">
+                  <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg shadow-primary/10">
+                    {getIcon(tool.icon)}
+                  </div>
+                  
+                  <h3 className="text-lg font-bold text-foreground mb-1 line-clamp-1 group-hover:text-primary transition-colors">
+                    {displayName}
+                  </h3>
+                  
+                  <p className="text-muted-foreground text-sm line-clamp-2 mb-3">
+                    {displayDesc}
+                  </p>
+                  
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs bg-white/10 backdrop-blur-sm text-foreground/70 px-2.5 py-1 rounded-full border border-white/10">
+                      {language === 'ar' ? tool.categoryName : (tool.categoryNameEn || tool.categoryName)}
+                    </span>
+                    {tool.pointsCost > 0 ? (
+                      <span className="text-xs bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full flex items-center gap-1 border border-amber-500/30 backdrop-blur-sm">
+                        <Coins className="w-3 h-3" /> {tool.pointsCost}
+                      </span>
+                    ) : (
+                      <span className="text-xs bg-green-500/30 text-green-300 px-2.5 py-1 rounded-full border border-green-500/30 backdrop-blur-sm">
+                        {language === 'ar' ? 'مجاني' : 'Free'}
+                      </span>
+                    )}
+                  </div>
+                  
+                  <button 
+                    className={`w-full py-2.5 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border group-hover:shadow-lg ${
+                      isPurchased 
+                        ? 'bg-primary/20 hover:bg-primary/30 border-primary/30 hover:border-primary/50' 
+                        : 'bg-white/10 hover:bg-white/20 border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    {isPurchased 
+                      ? tTools.viewCode
+                      : (tool.pointsCost > 0 ? `${tTools.purchaseWith} (${tool.pointsCost})` : tTools.getFree)
+                    }
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      )}
+
+        {filteredTools.length === 0 && (
+          <div className="text-center py-16 text-muted-foreground">
+            <div className="text-4xl mb-4">🔍</div>
+            <p className="text-lg">{tTools.noTools}</p>
+            <p className="text-sm mt-1">{language === 'ar' ? 'جرب تغيير كلمات البحث أو اختيار تصنيف آخر' : 'Try changing your search or selecting a different category'}</p>
+            <button 
+              onClick={() => { setSearch(""); setSelectedCategory("all"); }}
+              className="mt-4 px-4 py-2 bg-primary/20 text-primary rounded-lg text-sm hover:bg-primary/30 transition"
+            >
+              {tTools.resetFilters}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

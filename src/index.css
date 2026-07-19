@@ -116,3 +116,34 @@ body {
 .dark .bg-secondary {
   background-color: #1f2937;
 }
+
+/* ✅ خلفية متحركة للصفحة الرئيسية */
+@keyframes gradient-xy {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-gradient-xy {
+  background-size: 400% 400%;
+  animation: gradient-xy 15s ease infinite;
+}
+
+/* ✅ جسيمات متحركة */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(-30px) scale(1.5);
+    opacity: 0.8;
+  }
+}
+
+.animate-float {
+  animation: float linear infinite;
+}
