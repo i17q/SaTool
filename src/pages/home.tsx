@@ -623,7 +623,7 @@ export default function Home() {
 
             {/* ديسكورد */}
             <a
-              href="https://discord.gg/satool"
+              href="https://discord.gg/bRfjPtp8ST"
               target="_blank"
               rel="noopener noreferrer"
               className="group flex items-center gap-2 px-4 py-2 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/40 rounded-full transition-all duration-300"
