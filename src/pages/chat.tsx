@@ -40,6 +40,10 @@ import {
   Book
 } from "lucide-react";
 
+// ✅ استيراد نظام الصيانة
+import { getMaintenanceSettings } from '@/lib/maintenance';
+import MaintenanceScreen from '@/components/MaintenanceScreen';
+
 interface Message {
   id: number;
   username: string;
@@ -122,6 +126,16 @@ export default function ChatPage() {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [currentDate, setCurrentDate] = useState<string>("");
+
+  // ✅ التحقق من الصيانة
+  const maintenanceSettings = getMaintenanceSettings();
+  const isUnderMaintenance = maintenanceSettings.isActive && 
+    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('chat'));
+
+  // ✅ إذا كانت الصيانة مفعلة على الدردشة
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="chat" />;
+  }
 
   // تطبيق الثيم
   useEffect(() => {
@@ -814,675 +828,717 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6 max-w-6xl">
-      {/* رأس الصفحة */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="text-muted-foreground hover:text-white transition">
-            <ArrowLeft className="w-6 h-6" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <MessageCircle className="w-7 h-7 text-cyan-400" />
-              {tChat.chatTitle}
-            </h1>
-            <p className="text-sm text-muted-foreground flex items-center gap-2">
-              <Users className="w-3 h-3" />
-              {onlineCount} {tChat.onlineNow}
-              {!isConnected && (
-                <span className="text-red-400 flex items-center gap-1">
-                  <WifiOff className="w-3 h-3" />
-                  {tChat.disconnected}
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* زر الثيم */}
-          <div className="relative">
-            <button
-              onClick={() => setIsThemeOpen(!isThemeOpen)}
-              className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
-            >
-              {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
-              {theme === 'dark' ? tChat.dark : theme === 'light' ? tChat.light : tChat.system}
-              <ChevronDown className="w-3 h-3" />
-            </button>
-            {isThemeOpen && (
-              <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
-                <button
-                  onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  <Sun className="w-4 h-4" /> {tChat.light}
-                </button>
-                <button
-                  onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  <Moon className="w-4 h-4" /> {tChat.dark}
-                </button>
-                <button
-                  onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  <Laptop className="w-4 h-4" /> {tChat.system}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {user && (
-            <button
-              onClick={() => setShowMyMessages(!showMyMessages)}
-              className={`px-3 py-1.5 rounded-lg text-sm transition flex items-center gap-1 ${
-                showMyMessages 
-                  ? 'bg-primary/20 text-primary' 
-                  : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'
-              }`}
-            >
-              <Inbox className="w-4 h-4" />
-              {tChat.myMessages} ({myMessages.length})
-            </button>
-          )}
-          {user && (
-            <div className="text-sm text-muted-foreground flex items-center gap-2">
-              <Circle className={`w-2 h-2 ${isConnected ? 'text-green-400' : 'text-red-400'} fill-current`} />
-              {user.displayName || user.username}
-            </div>
-          )}
-        </div>
+    <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">
+      {/* ✅ خلفية متحركة */}
+      <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-pink-900/20 animate-gradient-xy"></div>
+      
+      {/* جسيمات متحركة */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {[...Array(25)].map((_, i) => (
+          <div
+            key={i}
+            className="absolute w-1.5 h-1.5 bg-primary/20 rounded-full animate-float"
+            style={{
+              top: `${Math.random() * 100}%`,
+              left: `${Math.random() * 100}%`,
+              animationDuration: `${3 + Math.random() * 5}s`,
+              animationDelay: `${Math.random() * 5}s`,
+              width: `${2 + Math.random() * 4}px`,
+              height: `${2 + Math.random() * 4}px`,
+            }}
+          />
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        {/* قائمة المستخدمين */}
-        <div className="lg:col-span-1 bg-card border border-border rounded-2xl p-4 h-[600px] overflow-y-auto">
-          <div className="flex items-center gap-2 mb-3">
-            <Search className="w-4 h-4 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder={tChat.searchUsers}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1 bg-background border border-border rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-
-          <div className="space-y-3">
-            {favoriteUsers.length > 0 && (
-              <div>
-                <h4 className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
-                  <Star className="w-3 h-3 text-yellow-400" />
-                  {tChat.favorites} ({favoriteUsers.length})
-                </h4>
-                {favoriteUsers.map((u) => (
-                  <UserItem
-                    key={u.userId}
-                    user={u}
-                    isFavorite={true}
-                    onToggleFavorite={() => toggleFavorite(u.userId)}
-                    onClick={() => openUserProfile(u)}
-                    language={language}
-                  />
-                ))}
-              </div>
-            )}
-
-            {otherUsers.length > 0 && (
-              <div>
-                {favoriteUsers.length > 0 && (
-                  <h4 className="text-xs text-muted-foreground mb-2">{tChat.users}</h4>
+      <div className="relative z-10 container mx-auto px-4 py-6 max-w-6xl">
+        {/* رأس الصفحة */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="text-muted-foreground hover:text-white transition">
+              <ArrowLeft className="w-6 h-6" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-bold flex items-center gap-2">
+                <MessageCircle className="w-7 h-7 text-cyan-400" />
+                {tChat.chatTitle}
+              </h1>
+              <p className="text-sm text-muted-foreground flex items-center gap-2">
+                <Users className="w-3 h-3" />
+                {onlineCount} {tChat.onlineNow}
+                {!isConnected && (
+                  <span className="text-red-400 flex items-center gap-1">
+                    <WifiOff className="w-3 h-3" />
+                    {tChat.disconnected}
+                  </span>
                 )}
-                {otherUsers.map((u) => (
-                  <UserItem
-                    key={u.userId}
-                    user={u}
-                    isFavorite={false}
-                    onToggleFavorite={() => toggleFavorite(u.userId)}
-                    onClick={() => openUserProfile(u)}
-                    language={language}
-                  />
-                ))}
-              </div>
-            )}
-
-            {filteredUsers.length === 0 && (
-              <div className="text-center text-muted-foreground text-sm py-4">
-                {tChat.noUsers}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* صندوق الرسائل */}
-        <div className="lg:col-span-3 bg-card border border-border rounded-2xl overflow-hidden">
-          {/* رأس المحادثة */}
-          <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-secondary/10">
-            <div className="flex items-center gap-2">
-              {showMyMessages ? (
-                <span className="font-bold flex items-center gap-2">
-                  <Inbox className="w-5 h-5 text-primary" />
-                  {tChat.myMessages} ({myMessages.length})
-                </span>
-              ) : isPrivateChat && selectedUser ? (
-                <>
-                  <Circle className={`w-2 h-2 ${selectedUser.isOnline ? 'text-green-400' : 'text-gray-500'} fill-current`} />
-                  <span className="font-bold">{selectedUser.displayName || selectedUser.username}</span>
-                  <span className="text-xs text-muted-foreground">(@{selectedUser.username})</span>
-                  <span className="text-xs text-muted-foreground">({tChat.privateChat})</span>
-                  <button
-                    onClick={exitPrivateChat}
-                    className="text-xs text-red-400 hover:text-red-300 transition"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </>
-              ) : (
-                <span className="font-bold">💬 {language === 'ar' ? 'الدردشة العامة' : 'Public Chat'}</span>
-              )}
-            </div>
-            {!showMyMessages && isPrivateChat && selectedUser && (
-              <button
-                onClick={() => openUserProfile(selectedUser)}
-                className="text-xs text-primary hover:underline"
-              >
-                {language === 'ar' ? 'عرض الملف' : 'View Profile'}
-              </button>
-            )}
-          </div>
-
-          <div className="h-[500px] overflow-y-auto p-4 space-y-3" onClick={() => setContextMenu(null)}>
-            {showMyMessages ? (
-              myMessages.length === 0 ? (
-                <div className="text-center text-muted-foreground py-12">
-                  <Inbox className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                  <p>{language === 'ar' ? 'لا توجد رسائل خاصة' : 'No private messages'}</p>
-                  <p className="text-sm">{language === 'ar' ? 'رسائلك ستظهر هنا' : 'Your messages will appear here'}</p>
-                </div>
-              ) : (
-                myMessages.map((msg) => {
-                  const own = isOwnMessage(msg);
-                  return (
-                    <div
-                      key={msg.id}
-                      className={`flex ${own ? 'justify-end' : 'justify-start'}`}
-                    >
-                      <div
-                        className={`max-w-[80%] rounded-2xl p-3 ${
-                          own
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-secondary/30 text-foreground'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <span className="font-bold text-sm">{msg.username}</span>
-                          <span className="text-[10px] opacity-50">
-                            {formatTime(msg.timestamp)}
-                          </span>
-                        </div>
-                        <p className="text-sm whitespace-pre-wrap break-words">
-                          {msg.text}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })
-              )
-            ) : (
-              Object.keys(messageGroups).length === 0 ? (
-                <div className="text-center text-muted-foreground py-12">
-                  <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                  <p>{tChat.noMessages}</p>
-                  <p className="text-sm">{tChat.beFirst}</p>
-                </div>
-              ) : (
-                Object.keys(messageGroups).map((dateKey, index) => {
-                  const msgs = messageGroups[dateKey];
-                  const date = new Date(dateKey);
-                  return (
-                    <div key={dateKey}>
-                      {index > 0 && renderDateSeparator(date)}
-                      {msgs.map((msg) => {
-                        const own = isOwnMessage(msg);
-                        const isBot = msg.userId === 0;
-                        const reactions = msg.reactions || {};
-                        const reactionKeys = Object.keys(reactions);
-                        const hasFile = msg.file !== undefined && msg.file !== null;
-                        
-                        return (
-                          <div
-                            key={msg.id}
-                            className={`flex ${own ? 'justify-end' : 'justify-start'} relative group`}
-                            onContextMenu={(e) => handleContextMenu(e, msg.id)}
-                          >
-                            <div
-                              className={`max-w-[80%] rounded-2xl p-3 ${
-                                own
-                                  ? 'bg-primary text-primary-foreground'
-                                  : isBot
-                                  ? 'bg-purple-500/20 border border-purple-500/30 text-purple-400'
-                                  : msg.isAdmin
-                                  ? 'bg-amber-500/20 border border-amber-500/30 text-amber-400'
-                                  : 'bg-secondary/30 text-foreground'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                <span className="font-bold text-sm">
-                                  {isBot ? '🤖' : ''} 
-                                  {msg.isAdmin && !isBot ? '🛡️' : ''} 
-                                  {msg.username}
-                                </span>
-                                {msg.isAdmin && !isBot && (
-                                  <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded">
-                                    {language === 'ar' ? 'مشرف' : 'Admin'}
-                                  </span>
-                                )}
-                                {msg.isPrivate && (
-                                  <span className="text-[10px] bg-purple-500/20 text-purple-400 px-1.5 py-0.5 rounded">
-                                    {language === 'ar' ? 'خاص' : 'Private'}
-                                  </span>
-                                )}
-                                {msg.mentions && msg.mentions.length > 0 && (
-                                  <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">
-                                    @{msg.mentions.join(', @')}
-                                  </span>
-                                )}
-                                {hasFile && (
-                                  <span className="text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">
-                                    📎 {language === 'ar' ? 'ملف' : 'File'}
-                                  </span>
-                                )}
-                                <span className="text-[10px] opacity-50">
-                                  {formatTime(msg.timestamp)}
-                                </span>
-                              </div>
-                              <p className="text-sm whitespace-pre-wrap break-words">
-                                {msg.text}
-                              </p>
-                              
-                              {hasFile && msg.file && (
-                                <div className="mt-2 p-2 bg-background/30 rounded-lg flex items-center gap-2">
-                                  {getFileIcon(msg.file.type)}
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-medium truncate">{msg.file.name}</p>
-                                    <p className="text-[10px] text-muted-foreground">{formatFileSize(msg.file.size)}</p>
-                                  </div>
-                                  {msg.file.data && (
-                                    <a 
-                                      href={msg.file.data} 
-                                      download={msg.file.name}
-                                      className="p-1 hover:bg-secondary/30 rounded transition"
-                                      title={language === 'ar' ? 'تحميل' : 'Download'}
-                                    >
-                                      <Download className="w-3 h-3" />
-                                    </a>
-                                  )}
-                                </div>
-                              )}
-                              
-                              {reactionKeys.length > 0 && (
-                                <div className="flex flex-wrap gap-1 mt-2">
-                                  {reactionKeys.map((emoji) => (
-                                    <span key={emoji} className="text-xs bg-background/30 px-1.5 py-0.5 rounded-full">
-                                      {emoji} {reactions[emoji]}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-
-                            {!msg.deleted && !showMyMessages && !msg.isNote && (
-                              <button
-                                onClick={() => setShowReactions(showReactions === msg.id ? null : msg.id)}
-                                className="absolute -bottom-2 -right-2 opacity-0 group-hover:opacity-100 transition bg-card border border-border rounded-full p-1 hover:bg-secondary/30"
-                              >
-                                <Smile className="w-3 h-3 text-muted-foreground" />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })
-              )
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {showReactions !== null && (
-            <div className="fixed bottom-20 left-1/2 -translate-x-1/2 bg-card border border-border rounded-xl shadow-2xl p-2 flex gap-1 z-50">
-              {REACTIONS.map((r) => (
-                <button
-                  key={r.emoji}
-                  onClick={() => addReaction(showReactions, r.emoji)}
-                  className="p-2 hover:bg-secondary/30 rounded-lg transition text-xl"
-                  title={language === 'ar' ? r.labelAr : r.labelEn}
-                >
-                  {r.emoji}
-                </button>
-              ))}
-              <button
-                onClick={() => setShowReactions(null)}
-                className="p-2 hover:bg-secondary/30 rounded-lg transition text-muted-foreground"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {contextMenu && (
-            <div 
-              className="fixed bg-card border border-border rounded-xl shadow-2xl p-1 z-50 min-w-[180px]"
-              style={{ top: contextMenu.y, left: contextMenu.x }}
-            >
-              <button
-                onClick={() => deleteMessage(contextMenu.messageId)}
-                className="w-full px-3 py-2 text-sm text-red-400 hover:bg-red-500/20 rounded-lg transition flex items-center gap-2 text-right"
-              >
-                <Trash2 className="w-4 h-4" />
-                {language === 'ar' ? 'حذف الرسالة' : 'Delete Message'}
-              </button>
-              <button
-                onClick={() => copyMessageLink(contextMenu.messageId)}
-                className="w-full px-3 py-2 text-sm text-muted-foreground hover:bg-secondary/30 rounded-lg transition flex items-center gap-2 text-right"
-              >
-                <Link2 className="w-4 h-4" />
-                {language === 'ar' ? 'نسخ رابط الرسالة' : 'Copy Message Link'}
-              </button>
-            </div>
-          )}
-
-          {user ? (
-            <div className="p-4 border-t border-border">
-              <div className="flex gap-2">
-                <div className="flex-1 flex gap-2">
-                  <textarea
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyPress}
-                    placeholder={showMyMessages ? (language === 'ar' ? "📝 اكتب ملاحظة جديدة..." : "📝 Write a new note...") : isPrivateChat && selectedUser ? `${tChat.privateChatWith} ${selectedUser.displayName || selectedUser.username}...` : tChat.typeMessage}
-                    className="flex-1 p-3 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary resize-none"
-                    rows={2}
-                    disabled={loading || !isConnected}
-                  />
-                  <div className="flex flex-col gap-1">
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="p-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
-                      title={language === 'ar' ? 'رفع ملف' : 'Upload File'}
-                    >
-                      <Paperclip className="w-5 h-5" />
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </div>
-                </div>
-                <button
-                  onClick={sendMessage}
-                  disabled={loading || !input.trim() || !isConnected || showMyMessages}
-                  className="px-5 py-2 bg-primary rounded-xl hover:bg-primary/90 transition disabled:opacity-50 flex items-center gap-2 self-end"
-                >
-                  <Send className="w-4 h-4" />
-                  {tChat.send}
-                </button>
-              </div>
-              {isUploading && (
-                <div className="mt-2">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Upload className="w-3 h-3 animate-pulse" />
-                    {language === 'ar' ? 'جاري رفع الملف...' : 'Uploading file...'}
-                    <span className="font-bold">{uploadProgress}%</span>
-                  </div>
-                  <div className="w-full h-1 bg-secondary/20 rounded-full mt-1 overflow-hidden">
-                    <div 
-                      className="h-full bg-primary rounded-full transition-all duration-300"
-                      style={{ width: `${uploadProgress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-              <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
-                <span>
-                  {showMyMessages ? (
-                    language === 'ar' ? "📝 ملاحظاتك الشخصية - لا تظهر للآخرين" : "📝 Your private notes - not visible to others"
-                  ) : isPrivateChat && selectedUser ? (
-                    `🔒 ${tChat.privateChatWith} ${selectedUser.displayName || selectedUser.username}`
-                  ) : (
-                    language === 'ar' ? "💡 استخدم @ للإشارة، /rules للقوانين، /help للمساعدة" : "💡 Use @ to mention, /rules for rules, /help for help"
-                  )}
-                </span>
-                <span className="flex items-center gap-1">
-                  <Bot className="w-3 h-3" />
-                  {tChat.botActive}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="p-6 text-center bg-secondary/10 border-t border-border">
-              <p className="text-muted-foreground">
-                🔐 {tChat.loginToChat}
               </p>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* نافذة الملف الشخصي */}
-      {showUserProfile && selectedUser && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-start mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <User className="w-6 h-6 text-primary" />
-                {tChat.userProfile}
-              </h2>
+          </div>
+          <div className="flex items-center gap-3">
+            {/* زر الثيم */}
+            <div className="relative">
               <button
-                onClick={() => setShowUserProfile(false)}
-                className="text-muted-foreground hover:text-white transition"
+                onClick={() => setIsThemeOpen(!isThemeOpen)}
+                className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
               >
-                <X className="w-5 h-5" />
+                {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
+                {theme === 'dark' ? tChat.dark : theme === 'light' ? tChat.light : tChat.system}
+                <ChevronDown className="w-3 h-3" />
               </button>
+              {isThemeOpen && (
+                <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
+                  <button
+                    onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
+                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                  >
+                    <Sun className="w-4 h-4" /> {tChat.light}
+                  </button>
+                  <button
+                    onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
+                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                  >
+                    <Moon className="w-4 h-4" /> {tChat.dark}
+                  </button>
+                  <button
+                    onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
+                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                  >
+                    <Laptop className="w-4 h-4" /> {tChat.system}
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center text-2xl">
-                  {selectedUser.displayName?.[0]?.toUpperCase() || selectedUser.username[0].toUpperCase()}
+            {user && (
+              <button
+                onClick={() => setShowMyMessages(!showMyMessages)}
+                className={`px-3 py-1.5 rounded-lg text-sm transition flex items-center gap-1 ${
+                  showMyMessages 
+                    ? 'bg-primary/20 text-primary' 
+                    : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'
+                }`}
+              >
+                <Inbox className="w-4 h-4" />
+                {tChat.myMessages} ({myMessages.length})
+              </button>
+            )}
+            {user && (
+              <div className="text-sm text-muted-foreground flex items-center gap-2">
+                <Circle className={`w-2 h-2 ${isConnected ? 'text-green-400' : 'text-red-400'} fill-current`} />
+                {user.displayName || user.username}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          {/* قائمة المستخدمين */}
+          <div className="lg:col-span-1 bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-4 h-[600px] overflow-y-auto">
+            <div className="flex items-center gap-2 mb-3">
+              <Search className="w-4 h-4 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder={tChat.searchUsers}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="flex-1 bg-background/50 border border-border rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            <div className="space-y-3">
+              {favoriteUsers.length > 0 && (
+                <div>
+                  <h4 className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
+                    <Star className="w-3 h-3 text-yellow-400" />
+                    {tChat.favorites} ({favoriteUsers.length})
+                  </h4>
+                  {favoriteUsers.map((u) => (
+                    <UserItem
+                      key={u.userId}
+                      user={u}
+                      isFavorite={true}
+                      onToggleFavorite={() => toggleFavorite(u.userId)}
+                      onClick={() => openUserProfile(u)}
+                      language={language}
+                    />
+                  ))}
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="font-bold text-lg">{selectedUser.displayName || selectedUser.username}</p>
-                    <button
-                      onClick={() => copyUsername(selectedUser.username)}
-                      className="text-muted-foreground hover:text-white transition p-1"
-                      title={language === 'ar' ? 'نسخ اسم المستخدم' : 'Copy username'}
-                    >
-                      {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  <p className="text-sm text-muted-foreground flex items-center gap-1">
-                    <AtSign className="w-3 h-3" />
-                    {selectedUser.username}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1">
+              )}
+
+              {otherUsers.length > 0 && (
+                <div>
+                  {favoriteUsers.length > 0 && (
+                    <h4 className="text-xs text-muted-foreground mb-2">{tChat.users}</h4>
+                  )}
+                  {otherUsers.map((u) => (
+                    <UserItem
+                      key={u.userId}
+                      user={u}
+                      isFavorite={false}
+                      onToggleFavorite={() => toggleFavorite(u.userId)}
+                      onClick={() => openUserProfile(u)}
+                      language={language}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {filteredUsers.length === 0 && (
+                <div className="text-center text-muted-foreground text-sm py-4">
+                  {tChat.noUsers}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* صندوق الرسائل */}
+          <div className="lg:col-span-3 bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl overflow-hidden">
+            {/* رأس المحادثة */}
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-secondary/10">
+              <div className="flex items-center gap-2">
+                {showMyMessages ? (
+                  <span className="font-bold flex items-center gap-2">
+                    <Inbox className="w-5 h-5 text-primary" />
+                    {tChat.myMessages} ({myMessages.length})
+                  </span>
+                ) : isPrivateChat && selectedUser ? (
+                  <>
                     <Circle className={`w-2 h-2 ${selectedUser.isOnline ? 'text-green-400' : 'text-gray-500'} fill-current`} />
-                    <span className="text-sm text-muted-foreground">
-                      {selectedUser.isOnline ? `🟢 ${tChat.online}` : `⚫ ${tChat.offline}`}
-                    </span>
+                    <span className="font-bold">{selectedUser.displayName || selectedUser.username}</span>
+                    <span className="text-xs text-muted-foreground">(@{selectedUser.username})</span>
+                    <span className="text-xs text-muted-foreground">({tChat.privateChat})</span>
+                    <button
+                      onClick={exitPrivateChat}
+                      className="text-xs text-red-400 hover:text-red-300 transition"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </>
+                ) : (
+                  <span className="font-bold">💬 {language === 'ar' ? 'الدردشة العامة' : 'Public Chat'}</span>
+                )}
+              </div>
+              {!showMyMessages && isPrivateChat && selectedUser && (
+                <button
+                  onClick={() => openUserProfile(selectedUser)}
+                  className="text-xs text-primary hover:underline"
+                >
+                  {language === 'ar' ? 'عرض الملف' : 'View Profile'}
+                </button>
+              )}
+            </div>
+
+            <div className="h-[500px] overflow-y-auto p-4 space-y-3" onClick={() => setContextMenu(null)}>
+              {showMyMessages ? (
+                myMessages.length === 0 ? (
+                  <div className="text-center text-muted-foreground py-12">
+                    <Inbox className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                    <p>{language === 'ar' ? 'لا توجد رسائل خاصة' : 'No private messages'}</p>
+                    <p className="text-sm">{language === 'ar' ? 'رسائلك ستظهر هنا' : 'Your messages will appear here'}</p>
                   </div>
+                ) : (
+                  myMessages.map((msg) => {
+                    const own = isOwnMessage(msg);
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex ${own ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div
+                          className={`max-w-[80%] rounded-2xl p-3 ${
+                            own
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-secondary/30 text-foreground'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 mb-1 flex-wrap">
+                            <span className="font-bold text-sm">{msg.username}</span>
+                            <span className="text-[10px] opacity-50">
+                              {formatTime(msg.timestamp)}
+                            </span>
+                          </div>
+                          <p className="text-sm whitespace-pre-wrap break-words">
+                            {msg.text}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )
+              ) : (
+                Object.keys(messageGroups).length === 0 ? (
+                  <div className="text-center text-muted-foreground py-12">
+                    <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                    <p>{tChat.noMessages}</p>
+                    <p className="text-sm">{tChat.beFirst}</p>
+                  </div>
+                ) : (
+                  Object.keys(messageGroups).map((dateKey, index) => {
+                    const msgs = messageGroups[dateKey];
+                    const date = new Date(dateKey);
+                    return (
+                      <div key={dateKey}>
+                        {index > 0 && renderDateSeparator(date)}
+                        {msgs.map((msg) => {
+                          const own = isOwnMessage(msg);
+                          const isBot = msg.userId === 0;
+                          const reactions = msg.reactions || {};
+                          const reactionKeys = Object.keys(reactions);
+                          const hasFile = msg.file !== undefined && msg.file !== null;
+                          
+                          return (
+                            <div
+                              key={msg.id}
+                              className={`flex ${own ? 'justify-end' : 'justify-start'} relative group`}
+                              onContextMenu={(e) => handleContextMenu(e, msg.id)}
+                            >
+                              <div
+                                className={`max-w-[80%] rounded-2xl p-3 ${
+                                  own
+                                    ? 'bg-primary text-primary-foreground'
+                                    : isBot
+                                    ? 'bg-purple-500/20 border border-purple-500/30 text-purple-400'
+                                    : msg.isAdmin
+                                    ? 'bg-amber-500/20 border border-amber-500/30 text-amber-400'
+                                    : 'bg-secondary/30 text-foreground'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                  <span className="font-bold text-sm">
+                                    {isBot ? '🤖' : ''} 
+                                    {msg.isAdmin && !isBot ? '🛡️' : ''} 
+                                    {msg.username}
+                                  </span>
+                                  {msg.isAdmin && !isBot && (
+                                    <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded">
+                                      {language === 'ar' ? 'مشرف' : 'Admin'}
+                                    </span>
+                                  )}
+                                  {msg.isPrivate && (
+                                    <span className="text-[10px] bg-purple-500/20 text-purple-400 px-1.5 py-0.5 rounded">
+                                      {language === 'ar' ? 'خاص' : 'Private'}
+                                    </span>
+                                  )}
+                                  {msg.mentions && msg.mentions.length > 0 && (
+                                    <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">
+                                      @{msg.mentions.join(', @')}
+                                    </span>
+                                  )}
+                                  {hasFile && (
+                                    <span className="text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">
+                                      📎 {language === 'ar' ? 'ملف' : 'File'}
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] opacity-50">
+                                    {formatTime(msg.timestamp)}
+                                  </span>
+                                </div>
+                                <p className="text-sm whitespace-pre-wrap break-words">
+                                  {msg.text}
+                                </p>
+                                
+                                {hasFile && msg.file && (
+                                  <div className="mt-2 p-2 bg-background/30 rounded-lg flex items-center gap-2">
+                                    {getFileIcon(msg.file.type)}
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-xs font-medium truncate">{msg.file.name}</p>
+                                      <p className="text-[10px] text-muted-foreground">{formatFileSize(msg.file.size)}</p>
+                                    </div>
+                                    {msg.file.data && (
+                                      <a 
+                                        href={msg.file.data} 
+                                        download={msg.file.name}
+                                        className="p-1 hover:bg-secondary/30 rounded transition"
+                                        title={language === 'ar' ? 'تحميل' : 'Download'}
+                                      >
+                                        <Download className="w-3 h-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                )}
+                                
+                                {reactionKeys.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 mt-2">
+                                    {reactionKeys.map((emoji) => (
+                                      <span key={emoji} className="text-xs bg-background/30 px-1.5 py-0.5 rounded-full">
+                                        {emoji} {reactions[emoji]}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              {!msg.deleted && !showMyMessages && !msg.isNote && (
+                                <button
+                                  onClick={() => setShowReactions(showReactions === msg.id ? null : msg.id)}
+                                  className="absolute -bottom-2 -right-2 opacity-0 group-hover:opacity-100 transition bg-card border border-border rounded-full p-1 hover:bg-secondary/30"
+                                >
+                                  <Smile className="w-3 h-3 text-muted-foreground" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })
+                )
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {showReactions !== null && (
+              <div className="fixed bottom-20 left-1/2 -translate-x-1/2 bg-card border border-border rounded-xl shadow-2xl p-2 flex gap-1 z-50">
+                {REACTIONS.map((r) => (
+                  <button
+                    key={r.emoji}
+                    onClick={() => addReaction(showReactions, r.emoji)}
+                    className="p-2 hover:bg-secondary/30 rounded-lg transition text-xl"
+                    title={language === 'ar' ? r.labelAr : r.labelEn}
+                  >
+                    {r.emoji}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setShowReactions(null)}
+                  className="p-2 hover:bg-secondary/30 rounded-lg transition text-muted-foreground"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {contextMenu && (
+              <div 
+                className="fixed bg-card border border-border rounded-xl shadow-2xl p-1 z-50 min-w-[180px]"
+                style={{ top: contextMenu.y, left: contextMenu.x }}
+              >
+                <button
+                  onClick={() => deleteMessage(contextMenu.messageId)}
+                  className="w-full px-3 py-2 text-sm text-red-400 hover:bg-red-500/20 rounded-lg transition flex items-center gap-2 text-right"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {language === 'ar' ? 'حذف الرسالة' : 'Delete Message'}
+                </button>
+                <button
+                  onClick={() => copyMessageLink(contextMenu.messageId)}
+                  className="w-full px-3 py-2 text-sm text-muted-foreground hover:bg-secondary/30 rounded-lg transition flex items-center gap-2 text-right"
+                >
+                  <Link2 className="w-4 h-4" />
+                  {language === 'ar' ? 'نسخ رابط الرسالة' : 'Copy Message Link'}
+                </button>
+              </div>
+            )}
+
+            {user ? (
+              <div className="p-4 border-t border-border">
+                <div className="flex gap-2">
+                  <div className="flex-1 flex gap-2">
+                    <textarea
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={handleKeyPress}
+                      placeholder={showMyMessages ? (language === 'ar' ? "📝 اكتب ملاحظة جديدة..." : "📝 Write a new note...") : isPrivateChat && selectedUser ? `${tChat.privateChatWith} ${selectedUser.displayName || selectedUser.username}...` : tChat.typeMessage}
+                      className="flex-1 p-3 bg-background/50 border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary resize-none"
+                      rows={2}
+                      disabled={loading || !isConnected}
+                    />
+                    <div className="flex flex-col gap-1">
+                      <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="p-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
+                        title={language === 'ar' ? 'رفع ملف' : 'Upload File'}
+                      >
+                        <Paperclip className="w-5 h-5" />
+                      </button>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    onClick={sendMessage}
+                    disabled={loading || !input.trim() || !isConnected || showMyMessages}
+                    className="px-5 py-2 bg-primary rounded-xl hover:bg-primary/90 transition disabled:opacity-50 flex items-center gap-2 self-end"
+                  >
+                    <Send className="w-4 h-4" />
+                    {tChat.send}
+                  </button>
+                </div>
+                {isUploading && (
+                  <div className="mt-2">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Upload className="w-3 h-3 animate-pulse" />
+                      {language === 'ar' ? 'جاري رفع الملف...' : 'Uploading file...'}
+                      <span className="font-bold">{uploadProgress}%</span>
+                    </div>
+                    <div className="w-full h-1 bg-secondary/20 rounded-full mt-1 overflow-hidden">
+                      <div 
+                        className="h-full bg-primary rounded-full transition-all duration-300"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
+                  <span>
+                    {showMyMessages ? (
+                      language === 'ar' ? "📝 ملاحظاتك الشخصية - لا تظهر للآخرين" : "📝 Your private notes - not visible to others"
+                    ) : isPrivateChat && selectedUser ? (
+                      `🔒 ${tChat.privateChatWith} ${selectedUser.displayName || selectedUser.username}`
+                    ) : (
+                      language === 'ar' ? "💡 استخدم @ للإشارة، /rules للقوانين، /help للمساعدة" : "💡 Use @ to mention, /rules for rules, /help for help"
+                    )}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Bot className="w-3 h-3" />
+                    {tChat.botActive}
+                  </span>
                 </div>
               </div>
+            ) : (
+              <div className="p-6 text-center bg-secondary/10 border-t border-border">
+                <p className="text-muted-foreground">
+                  🔐 {tChat.loginToChat}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
 
-              {selectedUser.isAdmin && (
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-2 text-center">
-                  <span className="text-sm text-amber-400">🛡️ {tChat.adminBadge}</span>
-                </div>
-              )}
-
-              {selectedUser.bio && (
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">📝 {tChat.bio}</p>
-                  <p className="text-sm">{selectedUser.bio}</p>
-                </div>
-              )}
-
-              {selectedUser.joinedDate && (
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">📅 {tChat.joined}</p>
-                  <p className="text-sm">{selectedUser.joinedDate}</p>
-                </div>
-              )}
-
-              {selectedUser.points !== undefined && selectedUser.points !== null && (
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">⭐ {tChat.pointsLabel}</p>
-                  <p className="text-sm font-bold text-amber-400">{selectedUser.points.toLocaleString()}</p>
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-2 pt-4 border-t border-border">
+        {/* نافذة الملف الشخصي */}
+        {showUserProfile && selectedUser && (
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+            <div className="bg-card border border-border rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
+              <div className="flex justify-between items-start mb-4">
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <User className="w-6 h-6 text-primary" />
+                  {tChat.userProfile}
+                </h2>
                 <button
-                  onClick={() => {
-                    if (user?.id === selectedUser.userId) {
-                      alert(language === 'ar' ? '❌ لا يمكنك بدء محادثة مع نفسك' : '❌ You cannot start a chat with yourself');
-                      return;
-                    }
-                    startPrivateChat(selectedUser);
-                    setShowUserProfile(false);
-                  }}
-                  className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition flex items-center justify-center gap-2"
+                  onClick={() => setShowUserProfile(false)}
+                  className="text-muted-foreground hover:text-white transition"
                 >
-                  <MessageSquare className="w-4 h-4" />
-                  {language === 'ar' ? 'محادثة خاصة' : 'Private Chat'}
+                  <X className="w-5 h-5" />
                 </button>
-                <button
-                  onClick={() => {
-                    if (user?.id === selectedUser.userId) {
-                      alert(language === 'ar' ? '❌ لا يمكنك إهداء نفسك' : '❌ You cannot gift yourself');
-                      return;
-                    }
-                    setShowGiftModal(true);
-                  }}
-                  className="px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition flex items-center gap-2"
-                >
-                  <Gift className="w-4 h-4" />
-                  {tChat.giftPoints}
-                </button>
-                <button
-                  onClick={() => toggleFavorite(selectedUser.userId)}
-                  className={`px-4 py-2 rounded-lg transition flex items-center gap-2 ${
-                    favorites.some(f => f.userId === selectedUser.userId)
-                      ? 'bg-yellow-500/20 text-yellow-400'
-                      : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'
-                  }`}
-                >
-                  {favorites.some(f => f.userId === selectedUser.userId) ? (
-                    <Star className="w-4 h-4 fill-current" />
-                  ) : (
-                    <StarOff className="w-4 h-4" />
-                  )}
-                  {favorites.some(f => f.userId === selectedUser.userId) ? tChat.removeFromFavorites : tChat.addToFavorites}
-                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center text-2xl">
+                    {selectedUser.displayName?.[0]?.toUpperCase() || selectedUser.username[0].toUpperCase()}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold text-lg">{selectedUser.displayName || selectedUser.username}</p>
+                      <button
+                        onClick={() => copyUsername(selectedUser.username)}
+                        className="text-muted-foreground hover:text-white transition p-1"
+                        title={language === 'ar' ? 'نسخ اسم المستخدم' : 'Copy username'}
+                      >
+                        {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1">
+                      <AtSign className="w-3 h-3" />
+                      {selectedUser.username}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Circle className={`w-2 h-2 ${selectedUser.isOnline ? 'text-green-400' : 'text-gray-500'} fill-current`} />
+                      <span className="text-sm text-muted-foreground">
+                        {selectedUser.isOnline ? `🟢 ${tChat.online}` : `⚫ ${tChat.offline}`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {selectedUser.isAdmin && (
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-2 text-center">
+                    <span className="text-sm text-amber-400">🛡️ {tChat.adminBadge}</span>
+                  </div>
+                )}
+
+                {selectedUser.bio && (
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">📝 {tChat.bio}</p>
+                    <p className="text-sm">{selectedUser.bio}</p>
+                  </div>
+                )}
+
+                {selectedUser.joinedDate && (
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">📅 {tChat.joined}</p>
+                    <p className="text-sm">{selectedUser.joinedDate}</p>
+                  </div>
+                )}
+
+                {selectedUser.points !== undefined && selectedUser.points !== null && (
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">⭐ {tChat.pointsLabel}</p>
+                    <p className="text-sm font-bold text-amber-400">{selectedUser.points.toLocaleString()}</p>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 pt-4 border-t border-border">
+                  <button
+                    onClick={() => {
+                      if (user?.id === selectedUser.userId) {
+                        alert(language === 'ar' ? '❌ لا يمكنك بدء محادثة مع نفسك' : '❌ You cannot start a chat with yourself');
+                        return;
+                      }
+                      startPrivateChat(selectedUser);
+                      setShowUserProfile(false);
+                    }}
+                    className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition flex items-center justify-center gap-2"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    {language === 'ar' ? 'محادثة خاصة' : 'Private Chat'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (user?.id === selectedUser.userId) {
+                        alert(language === 'ar' ? '❌ لا يمكنك إهداء نفسك' : '❌ You cannot gift yourself');
+                        return;
+                      }
+                      setShowGiftModal(true);
+                    }}
+                    className="px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition flex items-center gap-2"
+                  >
+                    <Gift className="w-4 h-4" />
+                    {tChat.giftPoints}
+                  </button>
+                  <button
+                    onClick={() => toggleFavorite(selectedUser.userId)}
+                    className={`px-4 py-2 rounded-lg transition flex items-center gap-2 ${
+                      favorites.some(f => f.userId === selectedUser.userId)
+                        ? 'bg-yellow-500/20 text-yellow-400'
+                        : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'
+                    }`}
+                  >
+                    {favorites.some(f => f.userId === selectedUser.userId) ? (
+                      <Star className="w-4 h-4 fill-current" />
+                    ) : (
+                      <StarOff className="w-4 h-4" />
+                    )}
+                    {favorites.some(f => f.userId === selectedUser.userId) ? tChat.removeFromFavorites : tChat.addToFavorites}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* مودال إهداء النقاط */}
-      {showGiftModal && selectedUser && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-2xl p-6 max-w-md w-full">
-            <div className="flex justify-between items-start mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Gift className="w-6 h-6 text-green-400" />
-                🎁 {tChat.giftPoints}
-              </h2>
-              <button
-                onClick={() => {
-                  setShowGiftModal(false);
-                  setGiftAmount(0);
-                }}
-                className="text-muted-foreground hover:text-white transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div className="bg-secondary/10 rounded-xl p-3">
-                <p className="text-sm text-muted-foreground">{language === 'ar' ? 'إلى:' : 'To:'}</p>
-                <p className="font-bold">{selectedUser.displayName || selectedUser.username}</p>
-                <p className="text-xs text-muted-foreground">@{selectedUser.username}</p>
-              </div>
-
-              <div>
-                <label className="text-sm text-muted-foreground mb-1 block">
-                  {language === 'ar' ? 'عدد النقاط للإهداء' : 'Points to gift'}
-                </label>
-                <input
-                  type="number"
-                  value={giftAmount}
-                  onChange={(e) => setGiftAmount(parseInt(e.target.value) || 0)}
-                  className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary"
-                  min={1}
-                  max={user?.points || 0}
-                  placeholder={language === 'ar' ? `الحد الأقصى: ${user?.points || 0} نقطة` : `Max: ${user?.points || 0} points`}
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  ⚠️ {language === 'ar' ? 'سيتم خصم 20% كرسوم للموقع (80% تصل للمستلم)' : '20% fee will be deducted (80% goes to the recipient)'}
-                </p>
-              </div>
-
-              <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
-                <p className="text-sm text-muted-foreground">{language === 'ar' ? 'ملخص:' : 'Summary:'}</p>
-                <div className="flex justify-between text-sm mt-1">
-                  <span>{language === 'ar' ? 'المبلغ المرسل:' : 'Sent amount:'}</span>
-                  <span className="font-bold text-amber-400">{giftAmount} {language === 'ar' ? 'نقطة' : 'points'}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span>{language === 'ar' ? 'يصل للمستلم (80%):' : 'Recipient gets (80%):'}</span>
-                  <span className="font-bold text-green-400">{Math.floor(giftAmount * 0.8)} {language === 'ar' ? 'نقطة' : 'points'}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span>{language === 'ar' ? 'رسوم الموقع (20%):' : 'Site fee (20%):'}</span>
-                  <span className="font-bold text-blue-400">{Math.floor(giftAmount * 0.2)} {language === 'ar' ? 'نقطة' : 'points'}</span>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
+        {/* مودال إهداء النقاط */}
+        {showGiftModal && selectedUser && (
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+            <div className="bg-card border border-border rounded-2xl p-6 max-w-md w-full">
+              <div className="flex justify-between items-start mb-4">
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <Gift className="w-6 h-6 text-green-400" />
+                  🎁 {tChat.giftPoints}
+                </h2>
                 <button
                   onClick={() => {
                     setShowGiftModal(false);
                     setGiftAmount(0);
                   }}
-                  className="flex-1 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
+                  className="text-muted-foreground hover:text-white transition"
                 >
-                  {language === 'ar' ? 'إلغاء' : 'Cancel'}
+                  <X className="w-5 h-5" />
                 </button>
-                <button
-                  onClick={handleGift}
-                  disabled={giftLoading || giftAmount <= 0 || !user || user.points < giftAmount}
-                  className="flex-1 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-bold hover:from-green-600 hover:to-emerald-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {giftLoading ? (language === 'ar' ? 'جاري...' : 'Loading...') : (
-                    <>
-                      <Gift className="w-4 h-4" />
-                      {language === 'ar' ? 'إرسال الهدية' : 'Send Gift'}
-                    </>
-                  )}
-                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="bg-secondary/10 rounded-xl p-3">
+                  <p className="text-sm text-muted-foreground">{language === 'ar' ? 'إلى:' : 'To:'}</p>
+                  <p className="font-bold">{selectedUser.displayName || selectedUser.username}</p>
+                  <p className="text-xs text-muted-foreground">@{selectedUser.username}</p>
+                </div>
+
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">
+                    {language === 'ar' ? 'عدد النقاط للإهداء' : 'Points to gift'}
+                  </label>
+                  <input
+                    type="number"
+                    value={giftAmount}
+                    onChange={(e) => setGiftAmount(parseInt(e.target.value) || 0)}
+                    className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary"
+                    min={1}
+                    max={user?.points || 0}
+                    placeholder={language === 'ar' ? `الحد الأقصى: ${user?.points || 0} نقطة` : `Max: ${user?.points || 0} points`}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    ⚠️ {language === 'ar' ? 'سيتم خصم 20% كرسوم للموقع (80% تصل للمستلم)' : '20% fee will be deducted (80% goes to the recipient)'}
+                  </p>
+                </div>
+
+                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+                  <p className="text-sm text-muted-foreground">{language === 'ar' ? 'ملخص:' : 'Summary:'}</p>
+                  <div className="flex justify-between text-sm mt-1">
+                    <span>{language === 'ar' ? 'المبلغ المرسل:' : 'Sent amount:'}</span>
+                    <span className="font-bold text-amber-400">{giftAmount} {language === 'ar' ? 'نقطة' : 'points'}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>{language === 'ar' ? 'يصل للمستلم (80%):' : 'Recipient gets (80%):'}</span>
+                    <span className="font-bold text-green-400">{Math.floor(giftAmount * 0.8)} {language === 'ar' ? 'نقطة' : 'points'}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>{language === 'ar' ? 'رسوم الموقع (20%):' : 'Site fee (20%):'}</span>
+                    <span className="font-bold text-blue-400">{Math.floor(giftAmount * 0.2)} {language === 'ar' ? 'نقطة' : 'points'}</span>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => {
+                      setShowGiftModal(false);
+                      setGiftAmount(0);
+                    }}
+                    className="flex-1 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
+                  >
+                    {language === 'ar' ? 'إلغاء' : 'Cancel'}
+                  </button>
+                  <button
+                    onClick={handleGift}
+                    disabled={giftLoading || giftAmount <= 0 || !user || user.points < giftAmount}
+                    className="flex-1 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-bold hover:from-green-600 hover:to-emerald-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {giftLoading ? (language === 'ar' ? 'جاري...' : 'Loading...') : (
+                      <>
+                        <Gift className="w-4 h-4" />
+                        {language === 'ar' ? 'إرسال الهدية' : 'Send Gift'}
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      {/* أنماط CSS */}
+      <style>{`
+        @keyframes gradient-xy {
+          0%, 100% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+        }
+        .animate-gradient-xy {
+          background-size: 400% 400%;
+          animation: gradient-xy 15s ease infinite;
+        }
+        @keyframes float {
+          0%, 100% { transform: translateY(0px) scale(1); opacity: 0.3; }
+          50% { transform: translateY(-30px) scale(1.5); opacity: 0.8; }
+        }
+        .animate-float {
+          animation: float linear infinite;
+        }
+      `}</style>
     </div>
   );
 }

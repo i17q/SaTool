@@ -967,61 +967,7 @@ export default function Home() {
             </div>
           </section>
 
-          {/* ====== الأدوات المتاحة ====== */}
-          <section className="container mx-auto px-4">
-            <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-6">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-1 h-8 bg-primary rounded-full"></div>
-                <h2 className="text-xl font-bold flex items-center gap-2">
-                  <Wrench className="w-5 h-5 text-primary" />
-                  {language === 'ar' ? 'الأدوات المتاحة' : 'Available Tools'}
-                </h2>
-                <span className="text-sm text-muted-foreground bg-secondary/20 px-2 py-0.5 rounded-full">
-                  {allTools.length}
-                </span>
-              </div>
-              
-              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-primary/5 to-secondary/5 border border-border/50 p-1">
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 p-3">
-                  {allTools.slice(0, 12).map((tool) => (
-                    <div
-                      key={tool.id}
-                      onClick={() => setSelectedTool(tool)}
-                      className="group relative bg-background/50 backdrop-blur-sm border border-border/50 rounded-xl p-4 hover:border-primary/50 hover:bg-primary/5 transition-all duration-300 cursor-pointer text-center"
-                    >
-                      <div className="w-10 h-10 mx-auto bg-primary/10 rounded-lg flex items-center justify-center text-primary mb-2 group-hover:scale-110 transition-transform duration-300">
-                        {getIcon(tool.icon)}
-                      </div>
-                      <p className="text-xs font-medium text-foreground/80 group-hover:text-primary transition-colors line-clamp-1">
-                        {tool.name}
-                      </p>
-                      {tool.pointsCost > 0 && (
-                        <span className="absolute -top-1 -right-1 text-[8px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-full border border-amber-500/30">
-                          {tool.pointsCost}
-                        </span>
-                      )}
-                      {!tool.pointsCost && (
-                        <span className="absolute -top-1 -right-1 text-[8px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded-full border border-green-500/30">
-                          مجاني
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                
-                <div className="text-center p-3 border-t border-border/50">
-                  <Link
-                    href="/tools"
-                    className="text-sm text-primary hover:text-primary/80 flex items-center justify-center gap-1 transition-colors"
-                  >
-                    {language === 'ar' ? 'عرض جميع الأدوات' : 'View All Tools'}
-                    <ChevronRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </section>
-
+      
           {/* أحدث 5 أدوات */}
           <section className="container mx-auto px-4">
             <div className="flex justify-between items-end mb-8">

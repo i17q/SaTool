@@ -1,460 +1,688 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { useLanguage } from "@/components/Layout";
+import { Link } from "wouter";
+import { 
+  Gamepad2, 
+  Shield, 
+  Trophy, 
+  Star, 
+  Clock, 
+  Users, 
+  Zap,
+  Target,
+  Rocket,
+  Brain,
+  Code,
+  Database,
+  Server,
+  Cloud,
+  Wifi,
+  Lock,
+  Key,
+  Fingerprint,
+  Smartphone,
+  Monitor,
+  Cpu,
+  HardDrive,
+  Network,
+  Globe,
+  BookOpen,
+  Eye,
+  Activity,
+  BarChart3,
+  PieChart,
+  TrendingUp,
+  ArrowUp,
+  ArrowDown,
+  ChevronRight,
+  ChevronLeft,
+  X,
+  Check,
+  AlertTriangle,
+  Info,
+  HelpCircle,
+  Settings,
+  User,
+  LogOut,
+  Sun,
+  Moon,
+  Laptop,
+  ChevronDown,
+  Search,
+  Construction,
+  Medal,
+  Award,
+  Flame,
+  Timer,
+  Play,
+  Pause,
+  RotateCcw,
+  Upload,
+  Download,
+  Share2,
+  Flag,
+  MapPin,
+  Compass,
+  Navigation,
+  Clock as ClockIcon,
+  Calendar as CalendarIcon,
+  Volume2,
+  VolumeX,
+  RefreshCw,
+  Plus,
+  Minus,
+  Crown,
+  Gem,
+  Sparkles
+} from "lucide-react";
 
-// مكون الروليت (3 محاولات فقط يومياً)
-function RouletteGame() {
-  const [spinning, setSpinning] = useState(false);
-  const [result, setResult] = useState<number | null>(null);
-  const [points, setPoints] = useState(0);
-  const [spinCount, setSpinCount] = useState(0);
-  const [spinsLeft, setSpinsLeft] = useState(3);
-  const { user, addPoints } = useAuth();
+// ✅ استيراد نظام الصيانة
+import { getMaintenanceSettings } from '@/lib/maintenance';
+import MaintenanceScreen from '@/components/MaintenanceScreen';
 
-  useEffect(() => {
-    const savedDate = localStorage.getItem("roulette_date");
-    const today = new Date().toDateString();
-    
-    if (savedDate !== today) {
-      localStorage.setItem("roulette_spins", "0");
-      localStorage.setItem("roulette_date", today);
-      setSpinCount(0);
-      setSpinsLeft(3);
-    } else {
-      const savedSpins = localStorage.getItem("roulette_spins");
-      const spins = savedSpins ? parseInt(savedSpins) : 0;
-      setSpinCount(spins);
-      setSpinsLeft(3 - spins);
-    }
-    
-    const savedPoints = localStorage.getItem("roulette_points");
-    if (savedPoints) setPoints(parseInt(savedPoints));
-  }, []);
-
-  const spin = () => {
-    if (spinning) return;
-    if (spinCount >= 3) {
-      alert("❌ لقد استنفدت محاولاتك الـ 3 لهذا اليوم! عاود غداً");
-      return;
-    }
-    
-    setSpinning(true);
-    setResult(null);
-    
-    const random = Math.floor(Math.random() * 37);
-    
-    setTimeout(() => {
-      setResult(random);
-      setSpinning(false);
-      
-      let earned = 0;
-      if (random === 0) {
-        earned = 100;
-      } else if (random % 2 === 0) {
-        earned = 10;
-      } else {
-        earned = 5;
-      }
-      
-      const newPoints = points + earned;
-      setPoints(newPoints);
-      localStorage.setItem("roulette_points", newPoints.toString());
-      
-      if (user && addPoints) {
-        addPoints(earned);
-      }
-      
-      const newSpinCount = spinCount + 1;
-      setSpinCount(newSpinCount);
-      setSpinsLeft(3 - newSpinCount);
-      
-      localStorage.setItem("roulette_spins", newSpinCount.toString());
-      
-      setTimeout(() => {
-        setResult(null);
-      }, 3000);
-    }, 2000);
-  };
-
-  return (
-    <div className="bg-card border border-border rounded-xl p-6">
-      <h2 className="text-2xl font-bold mb-4 text-center">🎰 الروليت</h2>
-      
-      <div className="text-center mb-4">
-        <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm ${
-          spinsLeft > 0 ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"
-        }`}>
-          🎲 محاولات اليوم: {spinsLeft} / 3
-        </div>
-      </div>
-      
-      <div className="text-center mb-6">
-        <div className="text-6xl font-bold mb-4">
-          {spinning ? "🌀" : result !== null ? result : "🎲"}
-        </div>
-        <button
-          onClick={spin}
-          disabled={spinning || spinCount >= 3}
-          className="px-6 py-3 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {spinning ? "جاري الدوران..." : spinCount >= 3 ? "انتهت المحاولات" : "🔄 دوران"}
-        </button>
-        <p className="text-sm text-muted-foreground mt-3">
-          🎯 0 = 100 نقطة | 🟢 زوجي = 10 نقاط | 🔴 فردي = 5 نقاط
-        </p>
-        {points > 0 && (
-          <p className="text-sm text-green-500 mt-2">✨ إجمالي أرباحك من الروليت: {points} نقطة</p>
-        )}
-      </div>
-    </div>
-  );
+// بيانات الألعاب
+interface Game {
+  id: string;
+  title: string;
+  description: string;
+  icon: any;
+  category: "educational" | "puzzle" | "strategy" | "memory" | "arcade";
+  level: "beginner" | "intermediate" | "advanced" | "expert";
+  points: number;
+  duration: string;
+  difficulty: number;
+  players: number;
+  underDevelopment?: boolean;
+  features: string[];
+  howToPlay: string[];
 }
 
-// مكون المسابقات مع تحديات حقيقية (نقاط تصل إلى 100)
-function ContestsGame() {
-  const [selectedContest, setSelectedContest] = useState<any>(null);
-  const [joinedContests, setJoinedContests] = useState<number[]>([]);
-  const [completedChallenges, setCompletedChallenges] = useState<number[]>([]);
-  const [challengeAnswer, setChallengeAnswer] = useState("");
-  const [challengeMessage, setChallengeMessage] = useState("");
-  const { user, addPoints } = useAuth();
-
-  const contests = [
-    { 
-      id: 1, 
-      name: "🏆 مسابقة البرمجة السريعة", 
-      prize: 100, 
-      participants: 12, 
-      deadline: "2026-06-10", 
-      difficulty: "متوسط",
-      challenge: {
-        title: "💻 تحدي البرمجة",
-        description: "أكمل الكود التالي لجمع الأرقام من 1 إلى 10:",
-        code: `total = 0
-for i in range(1, 11):
-    _____
-print(total)`,
-        correct: "total += i",
-        hint: "استخدم نفس المتغير total مع i"
-      }
-    },
-    { 
-      id: 2, 
-      name: "🥇 تحدى اختراق الشبكات", 
-      prize: 100, 
-      participants: 8, 
-      deadline: "2026-06-15", 
-      difficulty: "صعب",
-      challenge: {
-        title: "🌐 تحدي الشبكات",
-        description: "ما هو الأمر في Nmap الذي يقوم بفحص المنافذ المفتوحة؟",
-        type: "options",
-        options: ["nmap -sV", "nmap -p 1-1000", "nmap -O", "nmap -A"],
-        correct: "nmap -p 1-1000"
-      }
-    },
-    { 
-      id: 3, 
-      name: "🎯 مسابقة كتابة الأكواد", 
-      prize: 100, 
-      participants: 24, 
-      deadline: "2026-06-08", 
-      difficulty: "سهل",
-      challenge: {
-        title: "🎨 تحدي HTML",
-        description: "أي من هذه الأكواد ينشئ زر باللون الأزرق؟",
-        type: "options",
-        options: [
-          "<button style='color:blue'>نص</button>",
-          "<button style='background:red'>نص</button>",
-          "<button style='background:blue'>نص</button>",
-          "<div style='background:blue'>نص</div>"
-        ],
-        correct: "<button style='background:blue'>نص</button>"
-      }
-    },
-    { 
-      id: 4, 
-      name: "🔐 تحدى الأمن السيبراني", 
-      prize: 100, 
-      participants: 15, 
-      deadline: "2026-06-20", 
-      difficulty: "متوسط",
-      challenge: {
-        title: "🔒 تحدي التشفير",
-        description: "قم بفك تشفير النص التالي (Base64): c2F0b29s",
-        type: "text",
-        correct: "satool",
-        hint: "استخدم أداة فك Base64"
-      }
-    },
-    { 
-      id: 5, 
-      name: "⚡ تحدى سطر الأوامر", 
-      prize: 100, 
-      participants: 18, 
-      deadline: "2026-06-25", 
-      difficulty: "متوسط",
-      challenge: {
-        title: "💻 تحدي Linux",
-        description: "ما هو الأمر الذي يعرض محتويات المجلد الحالي؟",
-        type: "options",
-        options: ["pwd", "cd", "ls", "cat"],
-        correct: "ls"
-      }
-    },
-    { 
-      id: 6, 
-      name: "🗄️ تحدى قواعد البيانات", 
-      prize: 100, 
-      participants: 10, 
-      deadline: "2026-06-30", 
-      difficulty: "صعب",
-      challenge: {
-        title: "📊 تحدي SQL",
-        description: "أي أمر يستخدم لجلب جميع البيانات من جدول 'users'؟",
-        type: "options",
-        options: [
-          "SELECT * FROM users",
-          "GET ALL FROM users",
-          "SELECT users FROM *",
-          "FIND * IN users"
-        ],
-        correct: "SELECT * FROM users"
-      }
-    }
-  ];
-
-  useEffect(() => {
-    const saved = localStorage.getItem("joined_contests");
-    if (saved) {
-      setJoinedContests(JSON.parse(saved));
-    }
-    const savedCompleted = localStorage.getItem("completed_challenges");
-    if (savedCompleted) {
-      setCompletedChallenges(JSON.parse(savedCompleted));
-    }
-  }, []);
-
-  const joinContest = (contest: any) => {
-    if (!user) {
-      alert("يجب تسجيل الدخول أولاً");
-      return;
-    }
-    
-    if (joinedContests.includes(contest.id)) {
-      alert("⚠️ لقد انضممت لهذه المسابقة بالفعل!");
-      return;
-    }
-    
-    const newJoined = [...joinedContests, contest.id];
-    setJoinedContests(newJoined);
-    localStorage.setItem("joined_contests", JSON.stringify(newJoined));
-    
-    alert(`✅ تم الانضمام إلى ${contest.name}`);
-    if (addPoints) addPoints(50);
-  };
-
-  const submitChallenge = () => {
-    if (!selectedContest) return;
-    
-    let isCorrect = false;
-    let userAnswer = challengeAnswer.trim();
-    
-    if (selectedContest.challenge.type === "text") {
-      isCorrect = userAnswer.toLowerCase() === selectedContest.challenge.correct.toLowerCase();
-    } else if (selectedContest.challenge.type === "options") {
-      isCorrect = userAnswer === selectedContest.challenge.correct;
-    } else {
-      // code completion challenge
-      isCorrect = userAnswer === selectedContest.challenge.correct;
-    }
-    
-    if (isCorrect) {
-      if (!completedChallenges.includes(selectedContest.id)) {
-        const newCompleted = [...completedChallenges, selectedContest.id];
-        setCompletedChallenges(newCompleted);
-        localStorage.setItem("completed_challenges", JSON.stringify(newCompleted));
-        
-        const prizePoints = selectedContest.prize;
-        if (addPoints) addPoints(prizePoints);
-        
-        setChallengeMessage(`✅ إجابة صحيحة! ربحت ${prizePoints} نقطة!`);
-      } else {
-        setChallengeMessage("⚠️ لقد أكملت هذا التحدي بالفعل!");
-      }
-    } else {
-      const hint = selectedContest.challenge.hint ? `\n💡 تلميح: ${selectedContest.challenge.hint}` : "";
-      setChallengeMessage(`❌ إجابة خاطئة! حاول مرة أخرى.${hint}`);
-    }
-    
-    setTimeout(() => {
-      setChallengeMessage("");
-    }, 4000);
-  };
-
-  if (selectedContest) {
-    const isCompleted = completedChallenges.includes(selectedContest.id);
-    
-    return (
-      <div>
-        <button onClick={() => { setSelectedContest(null); setChallengeAnswer(""); setChallengeMessage(""); }} className="text-primary mb-4">
-          ← العودة للمسابقات
-        </button>
-        <div className="bg-card border border-primary/30 rounded-2xl p-6">
-          <h2 className="text-2xl font-bold mb-2">{selectedContest.name}</h2>
-          <p className="text-muted-foreground mb-4">🎁 {selectedContest.prize} نقطة عند الإكمال</p>
-          
-          <div className="bg-secondary/20 rounded-xl p-4 mb-6">
-            <h3 className="text-xl font-bold mb-3">{selectedContest.challenge.title}</h3>
-            <p className="text-muted-foreground mb-4">{selectedContest.challenge.description}</p>
-            
-            {selectedContest.challenge.code && (
-              <pre className="bg-black p-3 rounded-lg text-green-400 text-sm mb-4 overflow-x-auto">
-                {selectedContest.challenge.code}
-              </pre>
-            )}
-            
-            {selectedContest.challenge.type === "options" && (
-              <div className="space-y-2">
-                {selectedContest.challenge.options.map((opt: string, idx: number) => (
-                  <label key={idx} className="flex items-center gap-3 p-2 bg-background rounded-lg cursor-pointer hover:bg-secondary/20">
-                    <input
-                      type="radio"
-                      name="challenge"
-                      value={opt}
-                      onChange={(e) => setChallengeAnswer(e.target.value)}
-                      disabled={isCompleted}
-                      className="w-4 h-4"
-                    />
-                    <span className="font-mono text-sm">{opt}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            
-            {selectedContest.challenge.type === "text" && (
-              <input
-                type="text"
-                value={challengeAnswer}
-                onChange={(e) => setChallengeAnswer(e.target.value)}
-                placeholder="اكتب إجابتك هنا..."
-                disabled={isCompleted}
-                className="w-full p-3 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary"
-              />
-            )}
-            
-            {selectedContest.challenge.type === undefined && (
-              <input
-                type="text"
-                value={challengeAnswer}
-                onChange={(e) => setChallengeAnswer(e.target.value)}
-                placeholder="اكمل الكود..."
-                disabled={isCompleted}
-                className="w-full p-3 bg-background border border-border rounded-lg text-white font-mono outline-none focus:ring-2 focus:ring-primary"
-              />
-            )}
-            
-            {!isCompleted ? (
-              <button
-                onClick={submitChallenge}
-                className="w-full mt-4 px-4 py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 transition"
-              >
-                🚀 تقديم الإجابة
-              </button>
-            ) : (
-              <div className="mt-4 p-3 bg-green-500/20 border border-green-500/50 rounded-lg text-center">
-                <p className="text-green-400">✅ تم إكمال هذا التحدي بنجاح!</p>
-                <p className="text-sm text-green-400">✨ حصلت على {selectedContest.prize} نقطة</p>
-              </div>
-            )}
-            
-            {challengeMessage && (
-              <div className={`mt-4 p-3 rounded-lg text-center ${
-                challengeMessage.includes("صحيحة") ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"
-              }`}>
-                {challengeMessage}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
+const gamesData: Game[] = [
+  {
+    id: "game-1",
+    title: "🧠 تحدي الذاكرة الأمني",
+    description: "اختبر ذاكرتك في تذكر المصطلحات الأمنية ومفاهيم الأمن السيبراني",
+    icon: Brain,
+    category: "memory",
+    level: "beginner",
+    points: 30,
+    duration: "5 دقائق",
+    difficulty: 2,
+    players: 1247,
+    underDevelopment: true,
+    features: [
+      "بطاقات تفاعلية",
+      "تحدي الذاكرة",
+      "مصطلحات أمنية",
+      "نظام نقاط"
+    ],
+    howToPlay: [
+      "اطلب البطاقات لتظهر",
+      "ابحث عن الأزواج المتطابقة",
+      "كل زوج صحيح يعطيك نقاط",
+      "أكمل جميع الأزواج للفوز"
+    ]
+  },
+  {
+    id: "game-2",
+    title: "🛡️ حماية القلعة",
+    description: "دافع عن القلعة من الهجمات السيبرانية باستخدام أدوات الأمن المناسبة",
+    icon: Shield,
+    category: "strategy",
+    level: "intermediate",
+    points: 50,
+    duration: "10 دقائق",
+    difficulty: 3,
+    players: 856,
+    underDevelopment: true,
+    features: [
+      "ألعاب استراتيجية",
+      "هجمات سيبرانية",
+      "أدوات أمنية",
+      "تحديات متزايدة"
+    ],
+    howToPlay: [
+      "اختر الأدوات المناسبة للدفاع",
+      "واجه أنواع مختلفة من الهجمات",
+      "خطط استراتيجيتك بعناية",
+      "نجح في صد جميع الهجمات"
+    ]
+  },
+  {
+    id: "game-3",
+    title: "🔍 مطاردة الثغرات",
+    description: "ابحث عن الثغرات الأمنية في الكود وحدد نقاط الضعف قبل المهاجمين",
+    icon: Target,
+    category: "educational",
+    level: "advanced",
+    points: 75,
+    duration: "15 دقيقة",
+    difficulty: 4,
+    players: 523,
+    underDevelopment: true,
+    features: [
+      "تحليل الكود",
+      "اكتشاف الثغرات",
+      "تحديات زمنية",
+      "تقييم الأداء"
+    ],
+    howToPlay: [
+      "اقرأ الكود المقدم بعناية",
+      "حدد جميع الثغرات الأمنية",
+      "اختر التصحيح المناسب",
+      "أكمل المهمة في الوقت المحدد"
+    ]
+  },
+  {
+    id: "game-4",
+    title: "⚡ سباق التشفير",
+    description: "تنافس في فك تشفير الرسائل وحل ألغاز التشفير في أسرع وقت",
+    icon: Lock,
+    category: "puzzle",
+    level: "expert",
+    points: 100,
+    duration: "20 دقيقة",
+    difficulty: 5,
+    players: 234,
+    underDevelopment: true,
+    features: [
+      "ألغاز تشفير",
+      "سباق زمني",
+      "أنواع متعددة من التشفير",
+      "لوحة المتصدرين"
+    ],
+    howToPlay: [
+      "استلم الرسالة المشفرة",
+      "استخدم المفاتيح لفك التشفير",
+      "اكتب الرسالة الأصلية",
+      "كل مستوى يزداد صعوبة"
+    ]
   }
-
-  return (
-    <div className="bg-card border border-border rounded-xl p-6">
-      <h2 className="text-2xl font-bold mb-4 text-center">🏆 المسابقات</h2>
-      <p className="text-center text-sm text-muted-foreground mb-4">✨ كل مسابقة تمنحك 100 نقطة عند الإكمال!</p>
-      <div className="space-y-3">
-        {contests.map(contest => {
-          const isJoined = joinedContests.includes(contest.id);
-          const isCompleted = completedChallenges.includes(contest.id);
-          
-          return (
-            <div key={contest.id} className="flex justify-between items-center p-3 bg-secondary/20 rounded-lg">
-              <div>
-                <h3 className="font-bold">{contest.name}</h3>
-                <p className="text-xs text-muted-foreground">🎁 {contest.prize} نقطة | 👥 {contest.participants} مشارك | 📅 {contest.deadline}</p>
-                <span className={`text-xs px-2 py-0.5 rounded mt-1 inline-block ${
-                  contest.difficulty === "سهل" ? "bg-green-500/20 text-green-400" :
-                  contest.difficulty === "متوسط" ? "bg-yellow-500/20 text-yellow-400" :
-                  "bg-red-500/20 text-red-400"
-                }`}>
-                  {contest.difficulty}
-                </span>
-              </div>
-              <div className="flex gap-2">
-                {isCompleted && (
-                  <span className="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs">✅ مكتمل</span>
-                )}
-                {!isJoined ? (
-                  <button onClick={() => joinContest(contest)} className="px-4 py-1 bg-primary/20 text-primary rounded-lg text-sm hover:bg-primary/30">
-                    انضم
-                  </button>
-                ) : (
-                  <button onClick={() => setSelectedContest(contest)} className="px-4 py-1 bg-primary/20 text-primary rounded-lg text-sm hover:bg-primary/30">
-                    {isCompleted ? "عرض التحدي" : "ابدأ التحدي"}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <p className="text-xs text-muted-foreground text-center mt-4">
-        ✨ الانضمام لأي مسابقة يمنحك 50 نقطة | إكمال التحدي يمنحك 100 نقطة إضافية!
-      </p>
-    </div>
-  );
-}
+];
 
 export default function GamesPage() {
-  const [activeGame, setActiveGame] = useState<"roulette" | "contests">("roulette");
+  const { user } = useAuth();
+  const { language, t } = useLanguage();
+  const [selectedGame, setSelectedGame] = useState<Game | null>(null);
+  const [showGameDetails, setShowGameDetails] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
+    return (localStorage.getItem('games_theme') as "light" | "dark" | "system") || "dark";
+  });
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const [filter, setFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [score, setScore] = useState(0);
+  const [highScore, setHighScore] = useState(0);
+
+  // ✅ التحقق من الصيانة
+  const maintenanceSettings = getMaintenanceSettings();
+  const isUnderMaintenance = maintenanceSettings.isActive && 
+    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('games'));
+
+  // ✅ إذا كانت الصيانة مفعلة على الألعاب
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="games" />;
+  }
+
+  // تطبيق الثيم
+  useEffect(() => {
+    const applyTheme = () => {
+      const root = document.documentElement;
+      root.classList.remove('dark', 'light');
+      
+      if (theme === 'system') {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.classList.add(prefersDark ? 'dark' : 'light');
+        root.style.colorScheme = prefersDark ? 'dark' : 'light';
+        root.style.backgroundColor = prefersDark ? '#0a0a0a' : '#f5f5f5';
+        root.style.color = prefersDark ? '#ffffff' : '#1a1a1a';
+      } else if (theme === 'dark') {
+        root.classList.add('dark');
+        root.style.colorScheme = 'dark';
+        root.style.backgroundColor = '#0a0a0a';
+        root.style.color = '#ffffff';
+      } else if (theme === 'light') {
+        root.classList.add('light');
+        root.style.colorScheme = 'light';
+        root.style.backgroundColor = '#f5f5f5';
+        root.style.color = '#1a1a1a';
+      }
+      localStorage.setItem('games_theme', theme);
+    };
+    applyTheme();
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemChange = () => {
+      if (theme === 'system') applyTheme();
+    };
+    mediaQuery.addEventListener('change', handleSystemChange);
+    return () => mediaQuery.removeEventListener('change', handleSystemChange);
+  }, [theme]);
+
+  // تحميل أعلى نتيجة
+  useEffect(() => {
+    if (user) {
+      const saved = localStorage.getItem(`games_highscore_${user.id}`);
+      if (saved) {
+        setHighScore(parseInt(saved));
+      }
+    }
+  }, [user]);
+
+  // الحصول على لون المستوى
+  const getLevelColor = (level: string) => {
+    const colors = {
+      beginner: "text-green-400 bg-green-500/10 border-green-500/20",
+      intermediate: "text-blue-400 bg-blue-500/10 border-blue-500/20",
+      advanced: "text-purple-400 bg-purple-500/10 border-purple-500/20",
+      expert: "text-amber-400 bg-amber-500/10 border-amber-500/20"
+    };
+    return colors[level as keyof typeof colors] || colors.beginner;
+  };
+
+  // الحصول على اسم المستوى
+  const getLevelName = (level: string) => {
+    const names = {
+      beginner: language === 'ar' ? 'مبتدئ' : 'Beginner',
+      intermediate: language === 'ar' ? 'متوسط' : 'Intermediate',
+      advanced: language === 'ar' ? 'متقدم' : 'Advanced',
+      expert: language === 'ar' ? 'خبير' : 'Expert'
+    };
+    return names[level as keyof typeof names] || names.beginner;
+  };
+
+  // الحصول على اسم التصنيف
+  const getCategoryName = (category: string) => {
+    const names = {
+      educational: language === 'ar' ? 'تعليمي' : 'Educational',
+      puzzle: language === 'ar' ? 'ألغاز' : 'Puzzle',
+      strategy: language === 'ar' ? 'استراتيجي' : 'Strategy',
+      memory: language === 'ar' ? 'ذاكرة' : 'Memory',
+      arcade: language === 'ar' ? 'آركيد' : 'Arcade'
+    };
+    return names[category as keyof typeof names] || category;
+  };
+
+  // عرض النجوم للصعوبة
+  const renderDifficulty = (difficulty: number) => {
+    return (
+      <div className="flex items-center gap-0.5">
+        {[...Array(5)].map((_, i) => (
+          <Star 
+            key={i} 
+            className={`w-3 h-3 ${i < difficulty ? 'text-yellow-400 fill-yellow-400' : 'text-gray-500'}`} 
+          />
+        ))}
+      </div>
+    );
+  };
+
+  // تصفية الألعاب
+  const filterGames = () => {
+    return gamesData.filter(game => {
+      const matchFilter = filter === "all" || game.category === filter;
+      const matchSearch = game.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          game.description.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchFilter && matchSearch;
+    });
+  };
+
+  const filteredGames = filterGames();
+
+  // ترجمات
+  const tGames = {
+    title: language === 'ar' ? '🎮 الألعاب' : '🎮 Games',
+    description: language === 'ar' ? 'تعلم الأمن السيبراني من خلال الألعاب التفاعلية' : 'Learn cybersecurity through interactive games',
+    allUnderDevelopment: language === 'ar' ? '🚧 جميع الألعاب قيد التطوير حالياً' : '🚧 All games are currently under development',
+    comingSoon: language === 'ar' ? 'سيتم إطلاق الألعاب قريباً' : 'Games will be launched soon',
+    level: language === 'ar' ? 'المستوى' : 'Level',
+    points: language === 'ar' ? 'نقاط' : 'Points',
+    duration: language === 'ar' ? 'المدة' : 'Duration',
+    difficulty: language === 'ar' ? 'الصعوبة' : 'Difficulty',
+    players: language === 'ar' ? 'لاعب' : 'Players',
+    underDevelopment: language === 'ar' ? '🚧 قيد التطوير' : '🚧 Under Development',
+    details: language === 'ar' ? 'تفاصيل اللعبة' : 'Game Details',
+    features: language === 'ar' ? 'المميزات' : 'Features',
+    howToPlay: language === 'ar' ? 'طريقة اللعب' : 'How to Play',
+    search: language === 'ar' ? '🔍 ابحث عن لعبة...' : '🔍 Search games...',
+    filter: language === 'ar' ? 'تصفية' : 'Filter',
+    all: language === 'ar' ? 'الكل' : 'All',
+    educational: language === 'ar' ? 'تعليمي' : 'Educational',
+    puzzle: language === 'ar' ? 'ألغاز' : 'Puzzle',
+    strategy: language === 'ar' ? 'استراتيجي' : 'Strategy',
+    memory: language === 'ar' ? 'ذاكرة' : 'Memory',
+    arcade: language === 'ar' ? 'آركيد' : 'Arcade',
+    loginRequired: language === 'ar' ? 'يرجى تسجيل الدخول للعب' : 'Please login to play',
+    themeLabel: language === 'ar' ? 'المظهر' : 'Theme',
+    light: language === 'ar' ? 'فاتح' : 'Light',
+    dark: language === 'ar' ? 'داكن' : 'Dark',
+    system: language === 'ar' ? 'النظام' : 'System',
+    noResults: language === 'ar' ? 'لا توجد نتائج' : 'No results found',
+    close: language === 'ar' ? 'إغلاق' : 'Close',
+    highScore: language === 'ar' ? 'أعلى نتيجة' : 'High Score',
+    play: language === 'ar' ? 'العب الآن' : 'Play Now',
+    score: language === 'ar' ? 'النتيجة' : 'Score',
+    yourScore: language === 'ar' ? 'نتيجتك' : 'Your Score',
+  };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <div className="text-center mb-8">
-        <h1 className="text-4xl font-bold mb-3">🎲 ألعاب وتحديات</h1>
-        <p className="text-muted-foreground">اربح نقاط إضافية من خلال الألعاب والمسابقات</p>
+    <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">
+      {/* ✅ خلفية متحركة */}
+      <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-green-900/20 animate-gradient-xy"></div>
+      
+      {/* جسيمات متحركة */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {[...Array(30)].map((_, i) => (
+          <div
+            key={i}
+            className="absolute w-1.5 h-1.5 bg-primary/20 rounded-full animate-float"
+            style={{
+              top: `${Math.random() * 100}%`,
+              left: `${Math.random() * 100}%`,
+              animationDuration: `${3 + Math.random() * 5}s`,
+              animationDelay: `${Math.random() * 5}s`,
+              width: `${2 + Math.random() * 4}px`,
+              height: `${2 + Math.random() * 4}px`,
+            }}
+          />
+        ))}
       </div>
 
-      <div className="flex gap-4 mb-8 border-b border-border justify-center">
-        <button 
-          onClick={() => setActiveGame("roulette")} 
-          className={`pb-3 px-6 font-medium transition-colors ${activeGame === "roulette" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}
-        >
-          🎰 روليت
-        </button>
-        <button 
-          onClick={() => setActiveGame("contests")} 
-          className={`pb-3 px-6 font-medium transition-colors ${activeGame === "contests" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}
-        >
-          🏆 مسابقات
-        </button>
+      <div className="relative z-10 container mx-auto px-4 py-8 max-w-6xl">
+        {/* رأس الصفحة */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+          <div>
+            <div className="flex items-center gap-3">
+              <Gamepad2 className="w-8 h-8 text-primary" />
+              <h1 className="text-3xl md:text-4xl font-bold text-foreground flex items-center gap-3">
+                <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-green-400 bg-clip-text text-transparent">
+                  {tGames.title}
+                </span>
+              </h1>
+            </div>
+            <p className="text-muted-foreground mt-1">{tGames.description}</p>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* أعلى نتيجة */}
+            {user && highScore > 0 && (
+              <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2">
+                <span className="text-sm text-amber-400 flex items-center gap-1">
+                  <Trophy className="w-4 h-4" /> {tGames.highScore}: {highScore}
+                </span>
+              </div>
+            )}
+            {/* زر الثيم */}
+            <div className="relative">
+              <button
+                onClick={() => setIsThemeOpen(!isThemeOpen)}
+                className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
+              >
+                {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
+                {theme === 'dark' ? tGames.dark : theme === 'light' ? tGames.light : tGames.system}
+                <ChevronDown className="w-3 h-3" />
+              </button>
+              {isThemeOpen && (
+                <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
+                  <button
+                    onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
+                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                  >
+                    <Sun className="w-4 h-4" /> {tGames.light}
+                  </button>
+                  <button
+                    onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
+                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                  >
+                    <Moon className="w-4 h-4" /> {tGames.dark}
+                  </button>
+                  <button
+                    onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
+                    className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
+                  >
+                    <Laptop className="w-4 h-4" /> {tGames.system}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* إعلان قيد التطوير */}
+        <div className="bg-green-500/10 border-2 border-green-500/30 rounded-2xl p-8 mb-8 text-center">
+          <Gamepad2 className="w-16 h-16 text-green-400 mx-auto mb-4 animate-pulse" />
+          <h2 className="text-2xl font-bold text-green-400 mb-2">{tGames.allUnderDevelopment}</h2>
+          <p className="text-green-400/70">{tGames.comingSoon}</p>
+          <div className="mt-4 flex justify-center gap-2">
+            <span className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-sm">🚧 {language === 'ar' ? 'جاري التطوير' : 'In Development'}</span>
+            <span className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-sm">⚡ {language === 'ar' ? 'قريباً' : 'Coming Soon'}</span>
+          </div>
+        </div>
+
+        {/* البحث والتصفية */}
+        <div className="flex flex-col md:flex-row gap-4 mb-8">
+          <div className="flex-1 relative">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+            <input
+              type="text"
+              placeholder={tGames.search}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pr-10 pl-4 py-2.5 bg-background/50 border border-border rounded-xl text-foreground outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            {["all", "educational", "puzzle", "strategy", "memory", "arcade"].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setFilter(cat)}
+                className={`px-3 py-1.5 rounded-lg text-sm transition ${
+                  filter === cat 
+                    ? 'bg-primary/20 text-primary border border-primary/30' 
+                    : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'
+                }`}
+              >
+                {cat === "all" ? tGames.all : 
+                 cat === "educational" ? tGames.educational :
+                 cat === "puzzle" ? tGames.puzzle :
+                 cat === "strategy" ? tGames.strategy :
+                 cat === "memory" ? tGames.memory :
+                 tGames.arcade}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* الألعاب - كلها قيد التطوير */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredGames.length === 0 ? (
+            <div className="col-span-full text-center py-16 text-muted-foreground">
+              <Gamepad2 className="w-12 h-12 mx-auto mb-3 opacity-20" />
+              <p className="text-lg">{tGames.noResults}</p>
+            </div>
+          ) : (
+            filteredGames.map((game) => {
+              const Icon = game.icon;
+              
+              return (
+                <div 
+                  key={game.id}
+                  className="bg-card/80 backdrop-blur-sm border border-green-500/30 rounded-2xl p-6 transition-all hover:scale-[1.02] hover:border-green-500/50"
+                >
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-14 h-14 bg-green-500/20 rounded-xl flex items-center justify-center text-green-400">
+                      <Icon className="w-7 h-7" />
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-full flex items-center gap-1 animate-pulse">
+                        <Construction className="w-3 h-3" /> {tGames.underDevelopment}
+                      </span>
+                      {renderDifficulty(game.difficulty)}
+                    </div>
+                  </div>
+
+                  <h3 className="text-lg font-bold text-foreground mb-2">{game.title}</h3>
+                  <p className="text-sm text-muted-foreground mb-4">{game.description}</p>
+
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    <span className={`text-xs px-2 py-1 rounded-full border ${getLevelColor(game.level)}`}>
+                      {getLevelName(game.level)}
+                    </span>
+                    <span className="text-xs bg-secondary/20 text-muted-foreground px-2 py-1 rounded-full">
+                      {getCategoryName(game.category)}
+                    </span>
+                    <span className="text-xs bg-amber-500/10 text-amber-400 px-2 py-1 rounded-full flex items-center gap-1">
+                      <Star className="w-3 h-3" /> {game.points}
+                    </span>
+                    <span className="text-xs bg-blue-500/10 text-blue-400 px-2 py-1 rounded-full flex items-center gap-1">
+                      <Users className="w-3 h-3" /> {game.players}
+                    </span>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setSelectedGame(game);
+                      setShowGameDetails(true);
+                    }}
+                    className="w-full py-2.5 bg-green-500/20 text-green-400 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 cursor-not-allowed opacity-80"
+                    disabled
+                  >
+                    <Construction className="w-4 h-4" />
+                    {tGames.underDevelopment}
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
 
-      {activeGame === "roulette" && <RouletteGame />}
-      {activeGame === "contests" && <ContestsGame />}
+      {/* نافذة تفاصيل اللعبة */}
+      {showGameDetails && selectedGame && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-green-500/30 rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start mb-4">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Gamepad2 className="w-6 h-6 text-primary" />
+                {tGames.details}
+              </h2>
+              <button
+                onClick={() => { setShowGameDetails(false); setSelectedGame(null); }}
+                className="text-muted-foreground hover:text-white transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-green-500/20 rounded-xl flex items-center justify-center text-green-400">
+                  {selectedGame.icon && <selectedGame.icon className="w-6 h-6" />}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-lg font-bold">{selectedGame.title}</h3>
+                    <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full flex items-center gap-1 animate-pulse">
+                      <Construction className="w-3 h-3" /> {tGames.underDevelopment}
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">{selectedGame.description}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-secondary/10 rounded-xl p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{tGames.level}</p>
+                  <p className="font-bold">{getLevelName(selectedGame.level)}</p>
+                </div>
+                <div className="bg-secondary/10 rounded-xl p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{tGames.duration}</p>
+                  <p className="font-bold">{selectedGame.duration}</p>
+                </div>
+                <div className="bg-secondary/10 rounded-xl p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{tGames.difficulty}</p>
+                  <div className="flex justify-center">{renderDifficulty(selectedGame.difficulty)}</div>
+                </div>
+                <div className="bg-secondary/10 rounded-xl p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{tGames.players}</p>
+                  <p className="font-bold">{selectedGame.players}</p>
+                </div>
+              </div>
+
+              {/* المميزات */}
+              {selectedGame.features && selectedGame.features.length > 0 && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-2">{tGames.features}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedGame.features.map((feature, index) => (
+                      <span key={index} className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-full">
+                        {feature}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* طريقة اللعب */}
+              {selectedGame.howToPlay && selectedGame.howToPlay.length > 0 && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-2">{tGames.howToPlay}</p>
+                  <ul className="space-y-1">
+                    {selectedGame.howToPlay.map((step, index) => (
+                      <li key={index} className="text-sm flex items-start gap-2 p-2 bg-secondary/10 rounded-lg">
+                        <span className="w-6 h-6 bg-primary/20 rounded-full flex items-center justify-center text-primary text-xs font-bold flex-shrink-0">
+                          {index + 1}
+                        </span>
+                        {step}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 text-center">
+                <Construction className="w-8 h-8 text-green-400 mx-auto mb-2 animate-pulse" />
+                <p className="text-sm text-green-400 font-medium">{tGames.underDevelopment}</p>
+                <p className="text-xs text-green-400/70 mt-1">{language === 'ar' ? 'سيتم إطلاق هذه اللعبة قريباً' : 'This game will be launched soon'}</p>
+              </div>
+
+              <div className="flex gap-3 pt-4 border-t border-border">
+                <button
+                  onClick={() => { setShowGameDetails(false); setSelectedGame(null); }}
+                  className="flex-1 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
+                >
+                  {tGames.close}
+                </button>
+                <button
+                  disabled
+                  className="flex-1 py-2 bg-green-500/20 text-green-400 rounded-xl flex items-center justify-center gap-2 cursor-not-allowed opacity-60"
+                >
+                  <Construction className="w-4 h-4" />
+                  {tGames.underDevelopment}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* أنماط CSS */}
+      <style>{`
+        @keyframes gradient-xy {
+          0%, 100% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+        }
+        .animate-gradient-xy {
+          background-size: 400% 400%;
+          animation: gradient-xy 15s ease infinite;
+        }
+        @keyframes float {
+          0%, 100% { transform: translateY(0px) scale(1); opacity: 0.3; }
+          50% { transform: translateY(-30px) scale(1.5); opacity: 0.8; }
+        }
+        .animate-float {
+          animation: float linear infinite;
+        }
+      `}</style>
     </div>
   );
 }

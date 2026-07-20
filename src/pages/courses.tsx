@@ -6,7 +6,6 @@ import TerminalTrainer from "@/components/TerminalTrainer";
 import PythonTrainer from "@/components/PythonTrainer";
 import PythonShell from "@/components/PythonShell";
 import WebEditor from "@/components/WebEditor";
-import QuranReader from "@/components/QuranReader";
 import CertPathsPage from "@/pages/cert-paths";
 import { 
   BookOpen, Clock, Users, Star, Play, ChevronRight, 
@@ -145,19 +144,6 @@ const trainings = [
   },
   {
     id: 6,
-    title: "📖 المصحف الشريف",
-    description: "اقرأ آيات من القرآن الكريم مع تتبع التقدم ونظام نقاط",
-    duration: "مستمر",
-    level: "جميع المستويات",
-    requirements: ["لا تحتاج إلى كتابة", "اتصال بالإنترنت", "تركيز وخشوع"],
-    tools: ["مصحف كامل", "أكثر من 100 آية", "تتبع التقدم", "نظام نقاط", "ختمة كاملة"],
-    color: "from-emerald-500 to-teal-500",
-    interactive: true,
-    type: "quran",
-    fullDescription: "اقرأ آيات من القرآن الكريم وحسن تلاوتك مع نظام تحفيزي.\n\n**الميزات:**\n- ✅ مصحف كامل (أكثر من 100 آية)\n- ✅ تتبع عدد الآيات المقروءة\n- ✅ نظام نقاط وتحفيز\n- ✅ سجل يومي للتقدم\n- ✅ إمكانية ختم القرآن كاملاً\n\n**نظام المكافآت:**\n- قراءة آية: +10 نقاط\n- قراءة سورة كاملة: +100 نقطة\n- قراءة 10 سور: +500 نقطة\n- ختم القرآن كاملاً: +5000 نقطة"
-  },
-  {
-    id: 7,
     title: "✏️ محرر الأكواد (HTML/CSS/JS)",
     description: "اكتب HTML، CSS، JavaScript وشاهد النتيجة مباشرة",
     duration: "مستمر",
@@ -170,7 +156,7 @@ const trainings = [
     fullDescription: "محرر ويب متكامل لتجربة أكواد HTML و CSS و JavaScript مباشرة.\n\n**الميزات:**\n- ✅ محرر أكواد مع تمييز الألوان\n- ✅ معاينة فورية للنتيجة\n- ✅ أمثلة جاهزة للتعلم\n- ✅ حفظ المشاريع محلياً\n- ✅ ملء الشاشة\n- ✅ نسخ الكل\n- ✅ تحميل الملف\n\n**نظام المكافآت:**\n- كل تجربة كود: +5 نقاط\n- إنشاء صفحة كاملة: +50 نقطة\n- حفظ المشروع: +10 نقاط"
   },
   {
-    id: 8,
+    id: 7,
     title: "💻 محرر أساسيات البرمجة",
     description: "محرر تفاعلي لتعلم أساسيات البرمجة ومفاهيمها",
     duration: "مستمر",
@@ -356,11 +342,6 @@ function TrainingDetail({ training, onBack, language, tCourses }: any) {
         </div>
       )}
 
-      {training.interactive && training.type === "quran" && (
-        <div className="bg-card border border-primary/30 rounded-2xl p-6 mt-8">
-          <QuranReader />
-        </div>
-      )}
 
       <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center mt-6">
         <p className="text-yellow-400">{tCourses.warning}</p>
