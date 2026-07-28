@@ -16,36 +16,53 @@ import {
   Clock as ClockIcon, Calendar as CalendarIcon, Swords, UsersRound,
   Crown as CrownIcon, Gift, Trophy as TrophyIcon,
   Medal as MedalIcon, Gem as GemIcon, Sparkle, Bug, 
-  Shield as ShieldIcon, Sword, Terminal, Layers
+  Shield as ShieldIcon, Sword, Terminal, Layers, Wifi as WifiIcon,
+  Server as ServerIcon, Database as DatabaseIcon
 } from "lucide-react";
 
-// ====== بيانات المهام ======
+// ====== بيانات المهام مع شبكات وهمية ======
 const ALL_TASKS = {
   // 🛡️ مهام الدفاع (الفريق الأزرق)
   defense: [
     {
       id: 'def-1',
-      title: 'فحص الثغرات الأساسية',
-      description: 'استخدم أداة Nmap لفحص الخادم وتحديد المنافذ المفتوحة والخدمات المشغلة',
-      icon: Shield,
+      title: '🛡️ استكشاف الشبكة الدفاعية',
+      description: 'قم بمسح الشبكة الوهمية وتحديد الأجهزة المتصلة والمنافذ المفتوحة',
+      icon: Network,
       type: 'individual',
       points: 15,
       teamPoints: 10,
       category: 'defense',
       difficulty: 2,
       completed: false,
+      // 🖥️ شبكة وهمية
+      simulation: {
+        type: 'network_scan',
+        network: '192.168.1.0/24',
+        devices: [
+          { ip: '192.168.1.1', name: 'Gateway', status: 'online', services: ['DHCP', 'DNS'] },
+          { ip: '192.168.1.10', name: 'Web Server', status: 'online', services: ['HTTP', 'HTTPS', 'SSH'] },
+          { ip: '192.168.1.20', name: 'Database Server', status: 'online', services: ['MySQL', 'PostgreSQL'] },
+          { ip: '192.168.1.30', name: 'Workstation-1', status: 'online', services: ['SMB', 'RDP'] },
+          { ip: '192.168.1.40', name: 'Workstation-2', status: 'offline', services: [] },
+          { ip: '192.168.1.50', name: 'Firewall', status: 'online', services: ['SSH'] },
+        ],
+        openPorts: [22, 80, 443, 3306, 5432, 445, 3389],
+        vulnerableServices: ['SSH v2.0', 'Apache 2.4.49', 'MySQL 5.7']
+      },
       steps: [
-        'قم بتثبيت أداة Nmap على جهازك',
-        'شغل الأمر: nmap -sV -p- target-server.com',
-        'حدد المنافذ المفتوحة والخدمات',
-        'اكتب تقريراً بالنتائج'
+        'افتح أداة Nmap (محاكاة)',
+        'شغل الأمر: nmap -sV -p- 192.168.1.0/24',
+        'حدد الأجهزة المتصلة (أي IPs ظهرت)',
+        'حدد المنافذ المفتوحة والخدمات المشغلة',
+        'اكتب تقريراً بالأجهزة المكتشفة'
       ],
-      hints: ['استخدم -sV للحصول على إصدار الخدمات', 'المنافذ الشائعة: 22 SSH, 80 HTTP, 443 HTTPS']
+      hints: ['ابحث عن IPs التي تبدأ بـ 192.168.1', 'المنافذ الشائعة: 22 SSH, 80 HTTP, 443 HTTPS', 'الأجهزة الـ offline لا تستجيب للـ ping']
     },
     {
       id: 'def-2',
-      title: 'تحليل سجلات الخادم',
-      description: 'حلل سجلات الوصول للخادم وحدد أي محاولات اختراق أو أنشطة مشبوهة',
+      title: '🛡️ تحليل سجلات الهجوم',
+      description: 'حلل سجلات الوصول الوهمية وحدد محاولات الاختراق والأنشطة المشبوهة',
       icon: Eye,
       type: 'individual',
       points: 20,
@@ -53,37 +70,69 @@ const ALL_TASKS = {
       category: 'defense',
       difficulty: 3,
       completed: false,
+      simulation: {
+        type: 'log_analysis',
+        logs: [
+          { time: '10:23:15', ip: '192.168.1.100', event: 'Failed password for root', severity: 'high' },
+          { time: '10:23:45', ip: '192.168.1.100', event: 'Failed password for admin', severity: 'high' },
+          { time: '10:24:10', ip: '192.168.1.100', event: 'Failed password for user', severity: 'medium' },
+          { time: '10:25:30', ip: '10.0.0.50', event: 'Successful login for admin', severity: 'low' },
+          { time: '10:26:00', ip: '10.0.0.50', event: 'Accessed /etc/passwd', severity: 'critical' },
+          { time: '10:27:15', ip: '192.168.1.105', event: 'SQL Injection attempt', severity: 'high' },
+          { time: '10:28:00', ip: '192.168.1.105', event: 'XSS attempt on login page', severity: 'medium' },
+          { time: '10:29:30', ip: '192.168.1.110', event: 'Normal user login', severity: 'low' },
+        ],
+        suspiciousIPs: ['192.168.1.100', '192.168.1.105', '10.0.0.50'],
+        attackPatterns: ['Brute Force', 'SQL Injection', 'XSS', 'Privilege Escalation']
+      },
       steps: [
-        'حمّل ملف السجلات (access.log)',
+        'افتح ملف السجلات (الموجود في المحاكاة)',
         'ابحث عن محاولات تسجيل دخول فاشلة',
         'حدد عناوين IP المشبوهة',
-        'اكتب تقريراً بالنتائج'
+        'صنف الأحداث حسب الخطورة (عالية، متوسطة، منخفضة)',
+        'اكتب تقريراً بالأنشطة المشبوهة'
       ],
-      hints: ['ابحث عن "Failed password" في السجلات', 'استخدم grep لتصفية النتائج']
+      hints: ['ابحث عن "Failed password"', 'IPs المتكررة تعني هجوم Brute Force', 'الأحداث الحرجة تحتاج تدخل فوري']
     },
     {
       id: 'def-3',
-      title: 'إعداد جدار ناري',
-      description: 'قم بإعداد قواعد جدار ناري بسيطة لحماية الخادم من الهجمات الشائعة',
-      icon: Lock,
+      title: '🛡️ إعداد جدار ناري (جماعي)',
+      description: 'بالتعاون مع فريقك، قوموا بإعداد قواعد جدار ناري لحماية الشبكة الوهمية',
+      icon: ShieldIcon,
       type: 'team',
       points: 25,
       teamPoints: 15,
       category: 'defense',
       difficulty: 3,
       completed: false,
+      simulation: {
+        type: 'firewall',
+        network: '192.168.1.0/24',
+        currentRules: [
+          { id: 1, from: 'any', to: '192.168.1.10', port: 80, action: 'ALLOW' },
+          { id: 2, from: 'any', to: '192.168.1.10', port: 443, action: 'ALLOW' },
+          { id: 3, from: 'any', to: '192.168.1.20', port: 3306, action: 'ALLOW' },
+          { id: 4, from: 'any', to: 'any', port: 22, action: 'ALLOW' },
+        ],
+        threats: [
+          { from: '192.168.1.100', to: '192.168.1.10', port: 22, count: 150 },
+          { from: '192.168.1.105', to: '192.168.1.20', port: 3306, count: 89 },
+          { from: '10.0.0.50', to: '192.168.1.10', port: 443, count: 45 },
+        ]
+      },
       steps: [
-        'افتح ملف تكوين الجدار الناري',
-        'أضف قاعدة لمنع الوصول إلى المنفذ 22 من الخارج',
-        'أضف قاعدة للسماح فقط بعناوين IP محددة',
-        'طبّق القواعد واختبرها'
+        'حدد القواعد الحالية في الجدار الناري',
+        'حدد التهديدات الأكثر خطورة (أعلى عدد محاولات)',
+        'أضف قواعد لمنع IPs المشبوهة',
+        'طبّق القواعد واختبر فعاليتها',
+        'وثق القواعد الجديدة'
       ],
-      hints: ['استخدم iptables على Linux', 'اختبر القواعد باستخدام nmap']
+      hints: ['ركز على IPs التي تحاول أكثر من 50 مرة', 'استخدم DENY بدلاً من ALLOW للقواعد الجديدة', 'احتفظ بالقواعد الأساسية (HTTP, HTTPS)']
     },
     {
       id: 'def-4',
-      title: 'تشفير البيانات الحساسة',
-      description: 'قم بتشفير ملف حساس باستخدام GPG وأرسله بشكل آمن',
+      title: '🛡️ تشفير البيانات السرية',
+      description: 'قم بتشفير ملف سري وهمي باستخدام GPG وأرسله بشكل آمن',
       icon: Key,
       type: 'individual',
       points: 20,
@@ -91,32 +140,54 @@ const ALL_TASKS = {
       category: 'defense',
       difficulty: 3,
       completed: false,
+      simulation: {
+        type: 'encryption',
+        files: [
+          { name: 'secret_passwords.txt', content: 'admin: SuperSecret123\nuser: Password123\ndb: DatabasePass!' },
+          { name: 'api_keys.txt', content: 'API_KEY: sk-1234567890\nSECRET: abcdefghijklmnop' },
+          { name: 'server_config.conf', content: 'PORT=8080\nDB_HOST=localhost\nDB_USER=root' },
+        ],
+        encryptionMethods: ['GPG', 'AES-256', 'OpenSSL']
+      },
       steps: [
-        'قم بتثبيت GPG على جهازك',
-        'أنشئ مفتاح GPG جديد',
-        'قم بتشفير ملف نصي',
-        'أرسل الملف المشفر للفريق'
+        'اختر ملفاً سرياً من القائمة',
+        'استخدم GPG لتشفير الملف',
+        'ضع كلمة مرور قوية للتشفير',
+        'أرسل الملف المشفر للفريق (محاكاة)',
+        'تأكد من أن الملف مشفر بشكل صحيح'
       ],
-      hints: ['استخدم gpg --gen-key لإنشاء مفتاح', 'gpg -c file.txt لتشفير الملف']
+      hints: ['استخدم gpg -c file.txt', 'كلمة المرور يجب أن تكون 8 أحرف على الأقل', 'الملف المشفر ينتهي بـ .gpg']
     },
     {
       id: 'def-5',
-      title: 'تحدي الفريق: حماية الشبكة',
-      description: 'بالتعاون مع فريقك، قوموا بتطبيق إجراءات أمنية شاملة للشبكة',
-      icon: ShieldIcon,
+      title: '🛡️ حماية الشبكة المتقدمة (جماعي)',
+      description: 'كفريق، قوموا بتطبيق إجراءات أمنية شاملة لحماية الشبكة الوهمية من هجوم شامل',
+      icon: Server,
       type: 'team',
       points: 35,
       teamPoints: 25,
       category: 'defense',
       difficulty: 4,
       completed: false,
+      simulation: {
+        type: 'advanced_defense',
+        network: '192.168.1.0/24',
+        attackVectors: [
+          { type: 'DDoS', target: '192.168.1.10', intensity: 'high' },
+          { type: 'Brute Force', target: '192.168.1.20', intensity: 'medium' },
+          { type: 'Man-in-the-Middle', target: '192.168.1.0/24', intensity: 'low' },
+          { type: 'Malware', target: '192.168.1.30', intensity: 'critical' },
+        ],
+        defenses: ['Firewall', 'IDS/IPS', 'Antivirus', 'Encryption', 'Access Control']
+      },
       steps: [
         'قسّموا المهام بين أعضاء الفريق',
-        'طبّقوا جداراً نارياً على الخادم',
+        'طبّقوا جداراً نارياً على جميع الخوادم',
         'فعّلوا نظام كشف التسلل (IDS)',
-        'وثقوا الإجراءات المتخذة'
+        'نفذوا تحديثات أمنية عاجلة',
+        'وثقوا جميع الإجراءات المتخذة'
       ],
-      hints: ['استخدم Snort كـ IDS', 'تأكد من تحديث جميع الأنظمة']
+      hints: ['ركز على الهجمات الحرجة أولاً', 'استخدم أكثر من طبقة حماية', 'وثق كل خطوة تتخذونها']
     }
   ],
   
@@ -124,8 +195,8 @@ const ALL_TASKS = {
   attack: [
     {
       id: 'att-1',
-      title: 'مسح المنافذ المتقدم',
-      description: 'استخدم تقنيات مسح متقدمة لتجاوز الجدران النارية واكتشاف الخدمات المخفية',
+      title: '⚔️ استكشاف الشبكة الهجومية',
+      description: 'قم بمسح الشبكة الوهمية وتحديد نقاط الضعف والأهداف المحتملة للهجوم',
       icon: Swords,
       type: 'individual',
       points: 15,
@@ -133,18 +204,36 @@ const ALL_TASKS = {
       category: 'attack',
       difficulty: 2,
       completed: false,
+      simulation: {
+        type: 'network_scan_attack',
+        network: '10.0.0.0/24',
+        devices: [
+          { ip: '10.0.0.1', name: 'Gateway', status: 'online', services: ['DHCP', 'DNS'] },
+          { ip: '10.0.0.10', name: 'Target Server', status: 'online', services: ['HTTP', 'HTTPS', 'FTP'] },
+          { ip: '10.0.0.20', name: 'Database', status: 'online', services: ['MongoDB', 'Redis'] },
+          { ip: '10.0.0.30', name: 'Admin Workstation', status: 'online', services: ['RDP', 'SMB'] },
+          { ip: '10.0.0.40', name: 'Backup Server', status: 'offline', services: [] },
+        ],
+        vulnerabilities: [
+          { target: '10.0.0.10', port: 21, service: 'FTP', vuln: 'Anonymous login allowed' },
+          { target: '10.0.0.10', port: 80, service: 'HTTP', vuln: 'Directory listing enabled' },
+          { target: '10.0.0.20', port: 27017, service: 'MongoDB', vuln: 'Default credentials' },
+          { target: '10.0.0.30', port: 3389, service: 'RDP', vuln: 'Weak password policy' },
+        ]
+      },
       steps: [
-        'استخدم Nmap مع خيارات متقدمة',
-        'شغل: nmap -sS -sV -p- --fragment target.com',
-        'حلل النتائج وحدد الخدمات المخفية',
-        'سجل المنافذ والخدمات المكتشفة'
+        'افتح أداة Nmap (محاكاة)',
+        'شغل: nmap -sV -p- 10.0.0.0/24',
+        'حدد الأجهزة المتصلة والخدمات المشغلة',
+        'حدد نقاط الضعف المحتملة في كل جهاز',
+        'اكتب تقريراً بالأهداف المحتملة للهجوم'
       ],
-      hints: ['استخدم -f لتجزئة الحزم', 'جرب -sS للمسح الخفي']
+      hints: ['ابحث عن الخدمات الضعيفة مثل FTP', 'المنافذ المفتوحة الغريبة قد تكون ثغرات', 'الأجهزة الـ offline ليست أهدافاً حالياً']
     },
     {
       id: 'att-2',
-      title: 'اختبار اختراق التطبيق',
-      description: 'قم باختبار اختراق تطبيق ويب بسيط وابحث عن ثغرات XSS و SQL Injection',
+      title: '⚔️ اختبار اختراق التطبيق',
+      description: 'قم باختبار اختراق تطبيق ويب وهمي وابحث عن ثغرات XSS و SQL Injection',
       icon: Bug,
       type: 'individual',
       points: 20,
@@ -152,18 +241,33 @@ const ALL_TASKS = {
       category: 'attack',
       difficulty: 3,
       completed: false,
+      simulation: {
+        type: 'web_app_test',
+        url: 'http://target-app.local',
+        forms: [
+          { id: 'login', fields: ['username', 'password'] },
+          { id: 'search', fields: ['query'] },
+          { id: 'comment', fields: ['name', 'email', 'message'] },
+        ],
+        vulnerabilities: [
+          { type: 'XSS', field: 'search', payload: '<script>alert("XSS")</script>' },
+          { type: 'SQL Injection', field: 'login_username', payload: "' OR 1=1--" },
+          { type: 'File Upload', field: 'avatar', payload: 'malicious.php' },
+        ]
+      },
       steps: [
-        'افتح تطبيق الويب المستهدف',
-        'جرب إدخال <script>alert(1)</script> في حقول الإدخال',
-        'جرب إدخال \' OR 1=1-- في حقول البحث',
-        'سجل الثغرات المكتشفة'
+        'افتح تطبيق الويب الوهمي',
+        'جرب إدخال <script>alert(1)</script> في حقل البحث',
+        'جرب إدخال \' OR 1=1-- في حقل اسم المستخدم',
+        'جرب رفع ملف PHP بدلاً من صورة',
+        'سجل جميع الثغرات المكتشفة'
       ],
-      hints: ['جرب حقول البحث والتعليقات', 'استخدم أدوات مثل Burp Suite']
+      hints: ['جرب حقول البحث والتعليقات أولاً', 'استخدم Burp Suite لتعديل الطلبات', 'الثغرات البسيطة قد تؤدي إلى اختراق كامل']
     },
     {
       id: 'att-3',
-      title: 'هجوم الهندسة الاجتماعية',
-      description: 'قم بإنشاء حملة فيشينغ وهمية لاختبار وعي الفريق الآخر',
+      title: '⚔️ هجوم الهندسة الاجتماعية (جماعي)',
+      description: 'كفريق، قوموا بتصميم وتنفيذ حملة فيشينغ وهمية لاختبار وعي الفريق الآخر',
       icon: Brain,
       type: 'team',
       points: 25,
@@ -171,18 +275,28 @@ const ALL_TASKS = {
       category: 'attack',
       difficulty: 3,
       completed: false,
+      simulation: {
+        type: 'phishing',
+        templates: [
+          { subject: '🔐 تحديث أمني عاجل - مطلوب تغيير كلمة المرور', content: 'نظام الأمان يطلب منك تحديث كلمة المرور خلال 24 ساعة...' },
+          { subject: '📦 تأكيد طلبية جديدة - رقم #38291', content: 'تم استلام طلبية جديدة باسمك، يرجى تأكيدها...' },
+          { subject: '💰 فائز بالجائزة الكبرى!', content: 'تهانينا! لقد فزت بجائزة 10000$، يرجى تسجيل بياناتك...' },
+        ],
+        targets: ['team_member_1', 'team_member_2', 'team_member_3']
+      },
       steps: [
-        'أنشئ بريداً إلكترونياً وهمياً احترافياً',
-        'أرسله لأعضاء الفريق الآخر',
-        'تتبع من وقع في الفخ',
-        'حلل النتائج وقدم تقريراً'
+        'اختاروا قالباً للبريد الإلكتروني',
+        'أنشئوا بريداً إلكترونياً احترافياً ومقنعاً',
+        'أرسلوه لأعضاء الفريق الآخر (محاكاة)',
+        'تتبعوا من وقع في الفخ',
+        'حللوا النتائج واكتبوا تقريراً'
       ],
-      hints: ['استخدم موضوعاً مقنعاً مثل "تحديث أمني"', 'لا ترسل روابط ضارة حقيقية']
+      hints: ['استخدموا مواضيع عاجلة ومقنعة', 'أضيفوا شعارات وهمية لشركات معروفة', 'لا ترسلوا روابط ضارة حقيقية']
     },
     {
       id: 'att-4',
-      title: 'تحليل الثغرات الأمنية',
-      description: 'استخدم أدوات تحليل الثغرات لتحديد نقاط الضعف في نظام مستهدف',
+      title: '⚔️ تحليل الثغرات المتقدمة',
+      description: 'استخدم أدوات تحليل الثغرات لتحديد نقاط الضعف في نظام مستهدف وهمي',
       icon: AlertTriangle,
       type: 'individual',
       points: 20,
@@ -190,18 +304,36 @@ const ALL_TASKS = {
       category: 'attack',
       difficulty: 3,
       completed: false,
+      simulation: {
+        type: 'vulnerability_scan',
+        target: '10.0.0.10',
+        findings: [
+          { severity: 'critical', title: 'Remote Code Execution', description: 'Apache 2.4.49 ثغرة RCE' },
+          { severity: 'high', title: 'SQL Injection', description: 'تطبيق الويب يحتوي على SQL Injection' },
+          { severity: 'medium', title: 'Cross-Site Scripting', description: 'XSS في صفحة التعليقات' },
+          { severity: 'low', title: 'Directory Listing', description: 'مجلدات حساسة مرئية للعموم' },
+          { severity: 'info', title: 'Server Fingerprint', description: 'الخادم يعرض إصدار Apache' },
+        ],
+        recommendedActions: [
+          'تحديث Apache إلى 2.4.50+',
+          'تنفيذ prepared statements في التطبيق',
+          'تشفير مخرجات HTML',
+          'إيقاف Directory Listing',
+        ]
+      },
       steps: [
-        'حمّل أداة OpenVAS أو Nessus',
-        'قم بمسح النظام المستهدف',
-        'حلل التقرير وحدد الثغرات الحرجة',
-        'اكتب ملخصاً للثغرات'
+        'افتح أداة OpenVAS (محاكاة)',
+        'قم بمسح النظام المستهدف 10.0.0.10',
+        'حلل التقرير وحدد الثغرات حسب الخطورة',
+        'رتب الثغرات من الأكثر خطورة إلى الأقل',
+        'اقترح إجراءات علاجية لكل ثغرة'
       ],
-      hints: ['الثغرات الحرجة تكون بدرجة 9.0+', 'ركز على الثغرات القابلة للاستغلال']
+      hints: ['الثغرات الحرجة (critical) يجب معالجتها أولاً', 'انظر إلى الإجراءات المقترحة لحل كل ثغرة', 'بعض الثغرات البسيطة قد تؤدي إلى ثغرات خطيرة']
     },
     {
       id: 'att-5',
-      title: 'تحدي الفريق: اختراق آمن',
-      description: 'قم بمحاكاة هجوم اختراق كامل على بيئة اختبارية آمنة مع فريقك',
+      title: '⚔️ اختراق آمن متكامل (جماعي)',
+      description: 'كفريق، قوموا بمحاكاة هجوم اختراق كامل على بيئة وهمية آمنة مع توثيق جميع الخطوات',
       icon: Sword,
       type: 'team',
       points: 35,
@@ -209,13 +341,24 @@ const ALL_TASKS = {
       category: 'attack',
       difficulty: 4,
       completed: false,
+      simulation: {
+        type: 'full_penetration',
+        environment: '10.0.0.0/24',
+        phases: [
+          { name: 'Reconnaissance', steps: ['مسح الشبكة', 'تحديد الأهداف'] },
+          { name: 'Scanning', steps: ['مسح المنافذ', 'تحليل الخدمات'] },
+          { name: 'Exploitation', steps: ['استغلال الثغرات', 'الحصول على وصول'] },
+          { name: 'Post-Exploitation', steps: ['تصعيد الصلاحيات', 'جمع المعلومات'] },
+        ],
+        tools: ['Nmap', 'Metasploit', 'Hydra', 'Burp Suite']
+      },
       steps: [
-        'خططوا لاستراتيجية الهجوم',
-        'نفذوا الهجوم على البيئة الاختبارية',
-        'وثقوا جميع الخطوات المتخذة',
-        'قدموا تقريراً مفصلاً للفريق الآخر'
+        'خططوا لاستراتيجية الهجوم الكاملة',
+        'نفذوا المراحل الأربع (Reconnaissance → Post-Exploitation)',
+        'وثقوا جميع الخطوات المتخذة بالتفصيل',
+        'قدموا تقريراً شاملاً للفريق الآخر'
       ],
-      hints: ['استخدموا أدوات مثل Metasploit', 'تأكدوا من أنها بيئة اختبارية آمنة']
+      hints: ['ابدأوا بمسح الشبكة أولاً', 'حددوا الهدف الأضعف للاختراق', 'التوثيق الجيد يظهر الاحترافية']
     }
   ]
 };
@@ -257,16 +400,20 @@ export default function ChallengesPage() {
     return saved ? JSON.parse(saved) : [];
   });
   
-  // ====== حالة المهام ======
+  // ====== حالة المهام حسب الفريق ======
   const [tasks, setTasks] = useState<any[]>(() => {
     const saved = localStorage.getItem('season_tasks');
     if (saved) {
       const parsed = JSON.parse(saved);
       if (parsed.length > 0) return parsed;
     }
-    // دمج مهام الدفاع والهجوم
-    return [...ALL_TASKS.defense, ...ALL_TASKS.attack];
+    return [];
   });
+  
+  // ====== حالة المحاكاة ======
+  const [showSimulation, setShowSimulation] = useState(false);
+  const [simulationData, setSimulationData] = useState<any>(null);
+  const [simulationStep, setSimulationStep] = useState(0);
   
   // ====== حالة الموسم ======
   const [currentSeason] = useState(seasonsData[0]);
@@ -278,9 +425,16 @@ export default function ChallengesPage() {
     return (localStorage.getItem('challenges_theme') as "light" | "dark" | "system") || "dark";
   });
   const [isThemeOpen, setIsThemeOpen] = useState(false);
-  const [filter, setFilter] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  
+  // ====== تحميل مهام الفريق عند الانضمام ======
+  useEffect(() => {
+    if (userTeam && tasks.length === 0) {
+      const teamTasks = userTeam === 'blue' ? ALL_TASKS.defense : ALL_TASKS.attack;
+      setTasks(teamTasks);
+      localStorage.setItem('season_tasks', JSON.stringify(teamTasks));
+    }
+  }, [userTeam]);
   
   // ====== حساب الوقت المتبقي ======
   useEffect(() => {
@@ -305,9 +459,11 @@ export default function ChallengesPage() {
     return () => clearInterval(interval);
   }, [currentSeason]);
   
-  // ====== حفظ المهام في localStorage ======
+  // ====== حفظ المهام ======
   useEffect(() => {
-    localStorage.setItem('season_tasks', JSON.stringify(tasks));
+    if (tasks.length > 0) {
+      localStorage.setItem('season_tasks', JSON.stringify(tasks));
+    }
   }, [tasks]);
   
   // ====== اختيار الفريق ======
@@ -321,6 +477,11 @@ export default function ChallengesPage() {
     setHasJoined(true);
     localStorage.setItem('user_team', teamId);
     localStorage.setItem('has_joined_team', 'true');
+    
+    // تحميل مهام الفريق
+    const teamTasks = teamId === 'blue' ? ALL_TASKS.defense : ALL_TASKS.attack;
+    setTasks(teamTasks);
+    localStorage.setItem('season_tasks', JSON.stringify(teamTasks));
     
     const newPlayer = {
       id: user?.id || Date.now(),
@@ -375,6 +536,15 @@ export default function ChallengesPage() {
     
     alert(`✅ ${language === 'ar' ? 'تم إكمال المهمة!' : 'Task completed!'} 
     ${language === 'ar' ? `+${points} نقطة فردية، +${teamPoints} للفريق` : `+${points} personal points, +${teamPoints} for team`}`);
+  };
+  
+  // ====== فتح المحاكاة ======
+  const openSimulation = (task: any) => {
+    setSelectedTask(task);
+    setSimulationData(task.simulation);
+    setSimulationStep(0);
+    setShowSimulation(true);
+    setShowTaskDetails(false);
   };
   
   // ====== الحصول على لون الفريق ======
@@ -435,7 +605,6 @@ export default function ChallengesPage() {
     details: language === 'ar' ? 'تفاصيل المهمة' : 'Task Details',
     close: language === 'ar' ? 'إغلاق' : 'Close',
     search: language === 'ar' ? '🔍 ابحث عن مهمة...' : '🔍 Search tasks...',
-    filter: language === 'ar' ? 'تصفية' : 'Filter',
     all: language === 'ar' ? 'الكل' : 'All',
     noResults: language === 'ar' ? 'لا توجد نتائج' : 'No results found',
     light: language === 'ar' ? 'فاتح' : 'Light',
@@ -448,6 +617,11 @@ export default function ChallengesPage() {
     hideHint: language === 'ar' ? 'إخفاء التلميح' : 'Hide Hint',
     topBluePlayers: language === 'ar' ? 'أفضل لاعبي الدفاع' : 'Top Defense Players',
     topRedPlayers: language === 'ar' ? 'أفضل لاعبي الهجوم' : 'Top Attack Players',
+    simulation: language === 'ar' ? '🖥️ بيئة المحاكاة' : '🖥️ Simulation Environment',
+    runSimulation: language === 'ar' ? '▶️ تشغيل المحاكاة' : '▶️ Run Simulation',
+    nextStep: language === 'ar' ? 'التالي' : 'Next',
+    prevStep: language === 'ar' ? 'السابق' : 'Previous',
+    completeTask: language === 'ar' ? '✅ إكمال المهمة' : '✅ Complete Task',
   };
   
   // ====== تطبيق الثيم ======
@@ -475,14 +649,6 @@ export default function ChallengesPage() {
     return () => mediaQuery.removeEventListener('change', handleSystemChange);
   }, [theme]);
   
-  // ====== تصفية المهام ======
-  const filteredTasks = tasks.filter(task => {
-    const matchFilter = filter === "all" || task.category === filter;
-    const matchSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                        task.description.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchFilter && matchSearch;
-  });
-  
   // ====== إذا لم يسجل الدخول ======
   if (!user) {
     return (
@@ -503,7 +669,6 @@ export default function ChallengesPage() {
   
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">
-      {/* خلفية متحركة */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-red-900/20 animate-gradient-xy"></div>
       
       <div className="relative z-10 container mx-auto px-4 py-8 max-w-6xl">
@@ -522,12 +687,8 @@ export default function ChallengesPage() {
           </div>
           
           <div className="flex items-center gap-3 flex-wrap">
-            {/* زر الثيم */}
             <div className="relative">
-              <button
-                onClick={() => setIsThemeOpen(!isThemeOpen)}
-                className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
-              >
+              <button onClick={() => setIsThemeOpen(!isThemeOpen)} className="px-3 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2">
                 {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
                 {theme === 'dark' ? tChallenges.dark : theme === 'light' ? tChallenges.light : tChallenges.system}
                 <ChevronDown className="w-3 h-3" />
@@ -541,15 +702,8 @@ export default function ChallengesPage() {
               )}
             </div>
             
-            {/* زر لوحة الشرف */}
-            <button
-              onClick={() => setShowLeaderboard(!showLeaderboard)}
-              className={`px-3 py-2 rounded-xl text-sm transition flex items-center gap-2 ${
-                showLeaderboard ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'
-              }`}
-            >
-              <Trophy className="w-4 h-4" />
-              {tChallenges.leaderboard}
+            <button onClick={() => setShowLeaderboard(!showLeaderboard)} className={`px-3 py-2 rounded-xl text-sm transition flex items-center gap-2 ${showLeaderboard ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'}`}>
+              <Trophy className="w-4 h-4" /> {tChallenges.leaderboard}
             </button>
           </div>
         </div>
@@ -674,33 +828,22 @@ export default function ChallengesPage() {
         )}
         
         {/* ════════════════════════════════════ */}
-        {/* ✅ البحث والتصفية */}
+        {/* ✅ قائمة المهام (حسب الفريق) */}
         {/* ════════════════════════════════════ */}
-        <div className="flex flex-col md:flex-row gap-4 mb-8">
-          <div className="flex-1 relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <input type="text" placeholder={tChallenges.search} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pr-10 pl-4 py-2.5 bg-background/50 border border-border rounded-xl text-foreground outline-none focus:ring-2 focus:ring-primary" />
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            {["all", "defense", "attack"].map((cat) => (
-              <button key={cat} onClick={() => setFilter(cat)} className={`px-3 py-1.5 rounded-lg text-sm transition ${filter === cat ? 'bg-primary/20 text-primary border border-primary/30' : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/30'}`}>
-                {cat === "all" ? tChallenges.all : cat === "defense" ? tChallenges.defense : tChallenges.attack}
-              </button>
-            ))}
-          </div>
-        </div>
+        <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
+          <Target className="w-6 h-6 text-primary" />
+          {tChallenges.tasks}
+          <span className="text-sm text-muted-foreground">({tasks.filter(t => t.completed).length}/{tasks.length})</span>
+        </h2>
         
-        {/* ════════════════════════════════════ */}
-        {/* ✅ قائمة المهام */}
-        {/* ════════════════════════════════════ */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredTasks.length === 0 ? (
+          {tasks.length === 0 ? (
             <div className="col-span-full text-center py-16 text-muted-foreground">
               <Target className="w-12 h-12 mx-auto mb-3 opacity-20" />
-              <p className="text-lg">{tChallenges.noResults}</p>
+              <p className="text-lg">{language === 'ar' ? 'لا توجد مهام متاحة لفريقك' : 'No tasks available for your team'}</p>
             </div>
           ) : (
-            filteredTasks.map((task) => {
+            tasks.map((task) => {
               const Icon = typeof task.icon === 'function' ? task.icon : Target;
               const isCompleted = task.completed;
               const isTeam = task.type === 'team';
@@ -736,8 +879,8 @@ export default function ChallengesPage() {
                     )}
                   </div>
                   
-                  <button onClick={() => { if (isCompleted) { setSelectedTask(task); setShowTaskDetails(true); } else { completeTask(task.id); } }} disabled={isCompleted} className={`w-full py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 ${isCompleted ? 'bg-green-500/20 text-green-400 cursor-default' : isDefense ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'}`}>
-                    {isCompleted ? <><CheckCircle className="w-4 h-4" /> {tChallenges.completed}</> : <><Check className="w-4 h-4" /> {tChallenges.complete}</>}
+                  <button onClick={() => { if (isCompleted) { setSelectedTask(task); setShowTaskDetails(true); } else { openSimulation(task); } }} disabled={isCompleted} className={`w-full py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 ${isCompleted ? 'bg-green-500/20 text-green-400 cursor-default' : isDefense ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'}`}>
+                    {isCompleted ? <><CheckCircle className="w-4 h-4" /> {tChallenges.completed}</> : <><Play className="w-4 h-4" /> {tChallenges.runSimulation}</>}
                   </button>
                 </div>
               );
@@ -747,9 +890,150 @@ export default function ChallengesPage() {
       </div>
       
       {/* ════════════════════════════════════ */}
+      {/* ✅ نافذة المحاكاة */}
+      {/* ════════════════════════════════════ */}
+      {showSimulation && selectedTask && simulationData && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-primary/30 rounded-2xl p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start mb-4">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Server className="w-6 h-6 text-primary" />
+                {tChallenges.simulation}
+              </h2>
+              <button onClick={() => { setShowSimulation(false); setSimulationData(null); setSelectedTask(null); setSimulationStep(0); }} className="text-muted-foreground hover:text-white transition">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="bg-secondary/10 rounded-xl p-4 mb-4">
+              <h3 className="text-lg font-bold text-foreground mb-2">{selectedTask.title}</h3>
+              <p className="text-sm text-muted-foreground">{selectedTask.description}</p>
+            </div>
+            
+            {/* ✅ عرض بيانات المحاكاة */}
+            <div className="space-y-4">
+              {/* عرض الشبكة */}
+              {simulationData.type === 'network_scan' || simulationData.type === 'network_scan_attack' ? (
+                <div className="bg-green-500/5 border border-green-500/30 rounded-xl p-4">
+                  <h4 className="font-bold text-green-400 mb-3 flex items-center gap-2"><WifiIcon className="w-4 h-4" /> {language === 'ar' ? 'الشبكة المكتشفة' : 'Network Discovered'}</h4>
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">🌐 {simulationData.network}</p>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                      {simulationData.devices.map((device: any, idx: number) => (
+                        <div key={idx} className={`p-2 rounded-lg text-sm ${device.status === 'online' ? 'bg-green-500/10 border border-green-500/20' : 'bg-red-500/10 border border-red-500/20'}`}>
+                          <div className="flex items-center justify-between">
+                            <span>{device.ip}</span>
+                            <span className={`text-xs ${device.status === 'online' ? 'text-green-400' : 'text-red-400'}`}>{device.status === 'online' ? '🟢' : '🔴'}</span>
+                          </div>
+                          <div className="text-xs text-muted-foreground">{device.name}</div>
+                          <div className="text-xs text-muted-foreground">{device.services.join(', ')}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              
+              {/* عرض السجلات */}
+              {simulationData.type === 'log_analysis' ? (
+                <div className="bg-yellow-500/5 border border-yellow-500/30 rounded-xl p-4">
+                  <h4 className="font-bold text-yellow-400 mb-3 flex items-center gap-2"><Terminal className="w-4 h-4" /> {language === 'ar' ? 'سجلات الأحداث' : 'Event Logs'}</h4>
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                    {simulationData.logs.map((log: any, idx: number) => (
+                      <div key={idx} className={`text-xs p-1 rounded ${log.severity === 'critical' ? 'bg-red-500/20 text-red-400' : log.severity === 'high' ? 'bg-orange-500/20 text-orange-400' : log.severity === 'medium' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-green-500/20 text-green-400'}`}>
+                        {log.time} | {log.ip} | {log.event} | 🔴 {log.severity}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex gap-2 flex-wrap">
+                    {simulationData.suspiciousIPs.map((ip: string, idx: number) => (
+                      <span key={idx} className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded-full">🚨 {ip}</span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              
+              {/* عرض الجدار الناري */}
+              {simulationData.type === 'firewall' ? (
+                <div className="bg-blue-500/5 border border-blue-500/30 rounded-xl p-4">
+                  <h4 className="font-bold text-blue-400 mb-3 flex items-center gap-2"><ShieldIcon className="w-4 h-4" /> {language === 'ar' ? 'قواعد الجدار الناري' : 'Firewall Rules'}</h4>
+                  <div className="space-y-1">
+                    {simulationData.currentRules.map((rule: any, idx: number) => (
+                      <div key={idx} className="text-xs flex items-center justify-between p-1 bg-secondary/10 rounded">
+                        <span>{rule.from} → {rule.to}:{rule.port}</span>
+                        <span className={rule.action === 'ALLOW' ? 'text-green-400' : 'text-red-400'}>{rule.action}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2">
+                    <h5 className="text-xs font-bold text-red-400">{language === 'ar' ? '🚨 التهديدات المكتشفة' : '🚨 Detected Threats'}</h5>
+                    {simulationData.threats.map((threat: any, idx: number) => (
+                      <div key={idx} className="text-xs text-red-400/70">⚠️ {threat.from} → {threat.to}:{threat.port} ({threat.count} {language === 'ar' ? 'محاولة' : 'attempts'})</div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              
+              {/* عرض التشفير */}
+              {simulationData.type === 'encryption' ? (
+                <div className="bg-purple-500/5 border border-purple-500/30 rounded-xl p-4">
+                  <h4 className="font-bold text-purple-400 mb-3 flex items-center gap-2"><Key className="w-4 h-4" /> {language === 'ar' ? 'الملفات السرية' : 'Secret Files'}</h4>
+                  {simulationData.files.map((file: any, idx: number) => (
+                    <div key={idx} className="p-2 bg-secondary/10 rounded-lg mb-2">
+                      <div className="font-mono text-sm text-foreground">📄 {file.name}</div>
+                      <div className="text-xs text-muted-foreground font-mono">{file.content}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              
+              {/* عرض التطبيق الوهمي */}
+              {simulationData.type === 'web_app_test' ? (
+                <div className="bg-cyan-500/5 border border-cyan-500/30 rounded-xl p-4">
+                  <h4 className="font-bold text-cyan-400 mb-3 flex items-center gap-2"><Globe className="w-4 h-4" /> {language === 'ar' ? 'تطبيق الويب الهدف' : 'Target Web App'}</h4>
+                  <p className="text-sm text-muted-foreground">🔗 {simulationData.url}</p>
+                  <div className="mt-2 space-y-1">
+                    {simulationData.forms.map((form: any, idx: number) => (
+                      <div key={idx} className="text-xs p-1 bg-secondary/10 rounded">📝 {form.id}: {form.fields.join(', ')}</div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              
+              {/* عرض الثغرات */}
+              {simulationData.type === 'vulnerability_scan' ? (
+                <div className="bg-red-500/5 border border-red-500/30 rounded-xl p-4">
+                  <h4 className="font-bold text-red-400 mb-3 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {language === 'ar' ? 'الثغرات المكتشفة' : 'Vulnerabilities Found'}</h4>
+                  {simulationData.findings.map((finding: any, idx: number) => (
+                    <div key={idx} className={`p-2 rounded-lg mb-1 text-sm ${finding.severity === 'critical' ? 'bg-red-500/20 border border-red-500/30' : finding.severity === 'high' ? 'bg-orange-500/20 border border-orange-500/30' : finding.severity === 'medium' ? 'bg-yellow-500/20 border border-yellow-500/30' : 'bg-blue-500/20 border border-blue-500/30'}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold">{finding.title}</span>
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${finding.severity === 'critical' ? 'bg-red-500/30 text-red-400' : finding.severity === 'high' ? 'bg-orange-500/30 text-orange-400' : finding.severity === 'medium' ? 'bg-yellow-500/30 text-yellow-400' : 'bg-blue-500/30 text-blue-400'}`}>{finding.severity}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">{finding.description}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            
+            {/* ✅ أزرار التحكم */}
+            <div className="flex gap-3 mt-6 pt-4 border-t border-border">
+              <button onClick={() => { setShowSimulation(false); setSimulationData(null); setSelectedTask(null); setSimulationStep(0); }} className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition">
+                {tChallenges.close}
+              </button>
+              <button onClick={() => { completeTask(selectedTask.id); setShowSimulation(false); setSimulationData(null); setSelectedTask(null); setSimulationStep(0); }} className="flex-1 py-2 bg-green-500/20 text-green-400 hover:bg-green-500/30 rounded-xl transition flex items-center justify-center gap-2">
+                <Check className="w-4 h-4" /> {tChallenges.completeTask}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* ════════════════════════════════════ */}
       {/* ✅ نافذة تفاصيل المهمة */}
       {/* ════════════════════════════════════ */}
-      {showTaskDetails && selectedTask && (
+      {showTaskDetails && selectedTask && !showSimulation && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-card border border-border rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-start mb-4">
@@ -787,7 +1071,6 @@ export default function ChallengesPage() {
                 </div>
               </div>
               
-              {/* الخطوات */}
               {selectedTask.steps && selectedTask.steps.length > 0 && (
                 <div>
                   <p className="text-sm font-bold text-muted-foreground mb-2">{tChallenges.steps}</p>
@@ -802,7 +1085,6 @@ export default function ChallengesPage() {
                 </div>
               )}
               
-              {/* التلميحات */}
               {selectedTask.hints && selectedTask.hints.length > 0 && (
                 <div>
                   <button onClick={() => setShowHint(!showHint)} className="text-sm text-primary hover:text-primary/80 transition flex items-center gap-2">
@@ -823,9 +1105,6 @@ export default function ChallengesPage() {
               
               <div className="flex gap-3 pt-4 border-t border-border">
                 <button onClick={() => { setShowTaskDetails(false); setSelectedTask(null); setShowHint(false); }} className="flex-1 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition">{tChallenges.close}</button>
-                {!selectedTask.completed && (
-                  <button onClick={() => { completeTask(selectedTask.id); setShowTaskDetails(false); setSelectedTask(null); }} className="flex-1 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition">{tChallenges.complete}</button>
-                )}
               </div>
             </div>
           </div>
