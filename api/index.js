@@ -1,0 +1,16 @@
+import pg from 'pg';
+import { createApp, ensureAdmin } from './app.js';
+import { SCHEMA } from './schema.js';
+
+const { DATABASE_URL, JWT_SECRET, ALLOWED_ORIGINS = '', ADMIN_USERNAME, ADMIN_PASSWORD, PORT = 3000 } = process.env;
+if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
+if (!JWT_SECRET) throw new Error('JWT_SECRET is required');
+
+const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: /localhost|127\.0\.0\.1/.test(DATABASE_URL) ? false : { rejectUnauthorized: false }, max: 10 });
+const db = { query: (sql, params) => pool.query(sql, params) };
+
+for (const stmt of SCHEMA) await db.query(stmt);
+console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD }));
+
+const app = createApp({ db, jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) });
+app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));

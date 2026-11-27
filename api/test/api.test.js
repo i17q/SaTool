@@ -1,0 +1,132 @@
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { createApp, ensureAdmin } from '../app.js';
+import { SCHEMA } from '../schema.js';
+
+// Minimal Postgres->SQLite shim so the routes can be exercised without a Postgres server.
+function sqliteDb() {
+  const s = new DatabaseSync(':memory:');
+  s.exec('PRAGMA foreign_keys = ON');
+  const tr = (sql) => sql
+    .replace(/\$(\d+)/g, '?$1')
+    .replace(/SERIAL PRIMARY KEY/g, 'INTEGER PRIMARY KEY AUTOINCREMENT')
+    .replace(/TIMESTAMPTZ NOT NULL DEFAULT now\(\)/g, 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
+  return {
+    async query(sql, params = []) {
+      const q = tr(sql);
+      const st = s.prepare(q);
+      if (/^\s*select/i.test(q) || /returning/i.test(q)) return { rows: st.all(...params) };
+      st.run(...params); return { rows: [] };
+    },
+  };
+}
+
+let base, server, db;
+before(async () => {
+  db = sqliteDb();
+  for (const stmt of SCHEMA) await db.query(stmt);
+  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: ['https://ok.example'], bcryptRounds: 4 });
+  await new Promise((r) => { server = app.listen(0, r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => server.close());
+
+const call = async (method, path, body, token) => {
+  const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+
+let alice, bob, boss;
+
+test('register validates and creates user with server-set role/points', async () => {
+  assert.equal((await call('POST', '/api/auth/register', { username: 'ab', password: 'longenough1' })).status, 400);
+  assert.equal((await call('POST', '/api/auth/register', { username: 'alice', password: 'short' })).status, 400);
+  assert.equal((await call('POST', '/api/auth/register', { username: 'Admin', password: 'longenough1' })).status, 400);
+  const r = await call('POST', '/api/auth/register', { username: 'alice', password: 'longenough1', role: 'admin', points: 99999, email: 'a@x.io' });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.user.role, 'user');
+  assert.equal(r.body.user.points, 100);
+  assert.equal(r.body.user.password_hash, undefined);
+  alice = r.body;
+  bob = (await call('POST', '/api/auth/register', { username: 'bob', password: 'longenough2' })).body;
+  assert.equal((await call('POST', '/api/auth/register', { username: 'ALICE', password: 'longenough1' })).status, 409);
+  assert.equal((await call('POST', '/api/auth/register', { username: 'carol', password: 'longenough1', email: 'a@x.io' })).status, 409);
+});
+
+test('login works, rejects bad passwords, throttles', async () => {
+  const ok = await call('POST', '/api/auth/login', { username: 'Alice', password: 'longenough1' });
+  assert.equal(ok.status, 200);
+  boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body;
+  assert.equal(boss.user.role, 'admin');
+  for (let i = 0; i < 8; i++) assert.equal((await call('POST', '/api/auth/login', { username: 'bob', password: 'nope' })).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'bob', password: 'longenough2' })).status, 429);
+});
+
+test('me requires a valid token', async () => {
+  assert.equal((await call('GET', '/api/auth/me')).status, 401);
+  assert.equal((await call('GET', '/api/auth/me', null, alice.token + 'x')).status, 401);
+  assert.equal((await call('GET', '/api/auth/me', null, alice.token)).body.user.username, 'alice');
+});
+
+test('per-user data store isolates users and blocks protected keys', async () => {
+  assert.equal((await call('PUT', '/api/data/notes', { value: 'hello' }, alice.token)).status, 200);
+  assert.equal((await call('PUT', '/api/data/user_points_1', { value: '999999' }, alice.token)).status, 400);
+  assert.equal((await call('PUT', '/api/data/app_user', { value: '{}' }, alice.token)).status, 400);
+  assert.equal((await call('PUT', '/api/data/bad key', { value: 'x' }, alice.token)).status, 400);
+  assert.equal((await call('PUT', '/api/data/n', { value: 5 }, alice.token)).status, 400);
+  assert.deepEqual((await call('GET', '/api/data', null, alice.token)).body.data, { notes: 'hello' });
+  assert.deepEqual((await call('GET', '/api/data', null, bob.token)).body.data, {});
+  await call('DELETE', '/api/data/notes', null, alice.token);
+  assert.deepEqual((await call('GET', '/api/data', null, alice.token)).body.data, {});
+});
+
+test('points: server enforces limits and floor', async () => {
+  assert.equal((await call('POST', '/api/points/delta', { delta: 501 }, alice.token)).status, 400);
+  assert.equal((await call('POST', '/api/points/delta', { delta: 1.5 }, alice.token)).status, 400);
+  assert.equal((await call('POST', '/api/points/delta', { delta: 50, reason: 'quiz' }, alice.token)).body.points, 150);
+  assert.equal((await call('POST', '/api/points/delta', { delta: -1000 }, alice.token)).status, 400);
+  assert.equal((await call('POST', '/api/points/delta', { delta: -50 }, alice.token)).body.points, 100);
+  for (let i = 0; i < 3; i++) await call('POST', '/api/points/delta', { delta: 500 }, bob.token);
+  assert.equal((await call('POST', '/api/points/delta', { delta: 500 }, bob.token)).status, 200); // 2000 total
+  assert.equal((await call('POST', '/api/points/delta', { delta: 1 }, bob.token)).status, 429);
+});
+
+test('admin endpoints are admin-only', async () => {
+  assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 403);
+  assert.equal((await call('PATCH', `/api/admin/users/${alice.user.id}`, { role: 'admin' }, alice.token)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${alice.user.id}/points`, { delta: 1000 }, alice.token)).status, 403);
+  const list = await call('GET', '/api/admin/users', null, boss.token);
+  assert.equal(list.status, 200);
+  assert.ok(list.body.users.length >= 3);
+});
+
+test('admin can manage users; last admin is protected; role change applies immediately', async () => {
+  const p = await call('PATCH', `/api/admin/users/${alice.user.id}`, { role: 'admin' }, boss.token);
+  assert.equal(p.body.user.role, 'admin');
+  assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 200);
+  assert.equal((await call('PATCH', `/api/admin/users/${alice.user.id}`, { role: 'user' }, boss.token)).status, 200);
+  assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 403);
+  assert.equal((await call('PATCH', `/api/admin/users/${boss.user.id}`, { role: 'user' }, boss.token)).status, 400);
+  assert.equal((await call('POST', `/api/admin/users/${alice.user.id}/points`, { delta: 25, reason: 'gift' }, boss.token)).body.points, 125);
+  assert.equal((await call('DELETE', `/api/admin/users/${boss.user.id}`, null, boss.token)).status, 400);
+  assert.equal((await call('DELETE', `/api/admin/users/${bob.user.id}`, null, boss.token)).status, 200);
+  assert.equal((await call('GET', '/api/auth/me', null, bob.token)).status, 401);
+});
+
+test('public directory hides emails; password change works', async () => {
+  const d = await call('GET', '/api/users', null, alice.token);
+  assert.ok(d.body.users.every((u) => u.email === undefined && u.password_hash === undefined));
+  assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'wrong', newPassword: 'newlongpass1' }, alice.token)).status, 401);
+  assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'longenough1', newPassword: 'newlongpass1' }, alice.token)).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'alice', password: 'newlongpass1' })).status, 200);
+});
+
+test('CORS only allows listed origins; ensureAdmin does not overwrite', async () => {
+  const ok = await fetch(base + '/healthz', { headers: { Origin: 'https://ok.example' } });
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'https://ok.example');
+  const bad = await fetch(base + '/healthz', { headers: { Origin: 'https://evil.example' } });
+  assert.equal(bad.headers.get('access-control-allow-origin'), null);
+  assert.equal(await ensureAdmin(db, { username: 'x', password: 'y' }, 4), 'exists');
+});

@@ -1,4 +1,6 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { api, ApiError, errorMessage, getToken, setToken, setUnauthorizedHandler } from './api';
+import { hydrate, refreshDirectory, setBalance, stopSync } from './server-sync';
 
 interface User {
   id: number;
@@ -22,197 +24,152 @@ interface AuthContextType {
   isLoading: boolean;
 }
 
-const DEFAULT_USERS = [
-  { id: 1, username: 'admin', password: 'admin123', email: 'admin@satool.com', role: 'admin', points: 999999, displayName: 'Administrator' },
-  { id: 2, username: 'user', password: 'user123', email: 'user@example.com', role: 'user', points: 100, displayName: 'Regular User' }
-];
 
-const RESERVED_USERNAMES = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
+let lastError = '';
+export const getAuthError = () => lastError;
 
-const initUsers = () => {
-  if (!localStorage.getItem('app_users')) {
-    localStorage.setItem('app_users', JSON.stringify(DEFAULT_USERS));
-  }
-};
+const toLocalUser = (u: User): User => u;
 
-const login = async (username: string, password: string): Promise<boolean> => {
-  initUsers();
-  const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-  const user = users.find((u: any) => u.username === username && u.password === password);
-  
-  if (user) {
-    const savedPoints = localStorage.getItem(`user_points_${user.id}`);
-    if (savedPoints) {
-      user.points = parseInt(savedPoints);
-    }
-    const { password, ...safeUser } = user;
-    localStorage.setItem('app_user', JSON.stringify(safeUser));
-    return true;
-  }
-  return false;
-};
-
-const register = async (
-  username: string, 
-  password: string, 
-  displayName?: string,
-  email?: string,
-  specializations?: string[]
-): Promise<boolean> => {
-  initUsers();
-  
-  const lowerUsername = username.toLowerCase();
-  if (RESERVED_USERNAMES.includes(lowerUsername)) {
-    return false;
-  }
-  
-  const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-  
-  if (users.find((u: any) => u.username.toLowerCase() === lowerUsername)) {
-    return false;
-  }
-  
-  if (email && users.find((u: any) => u.email === email)) {
-    return false;
-  }
-  
-  const newUser = {
-    id: Date.now(),
-    username,
-    password,
-    email: email || '',
-    role: 'user',
-    points: 100,
-    displayName: displayName || username,
-    specializations: specializations || [],
-    createdAt: new Date().toISOString()
-  };
-  
-  users.push(newUser);
-  localStorage.setItem('app_users', JSON.stringify(users));
-  localStorage.setItem(`user_points_${newUser.id}`, '100');
-  
-  const { password: _, ...safeUser } = newUser;
-  localStorage.setItem('app_user', JSON.stringify(safeUser));
-  
-  return true;
-};
-
-const logout = (): void => {
-  localStorage.removeItem('app_user');
+const cacheUser = (u: User) => {
+  localStorage.setItem('app_user', JSON.stringify(u));
 };
 
 const getUser = (): User | null => {
-  const userStr = localStorage.getItem('app_user');
-  if (userStr) {
-    try {
-      const user = JSON.parse(userStr);
-      const savedPoints = localStorage.getItem(`user_points_${user.id}`);
-      if (savedPoints) {
-        user.points = parseInt(savedPoints);
-      }
-      return user;
-    } catch {
-      return null;
-    }
+  try {
+    const raw = localStorage.getItem('app_user');
+    if (!raw) return null;
+    const user = JSON.parse(raw);
+    const saved = localStorage.getItem(`user_points_${user.id}`);
+    if (saved) user.points = parseInt(saved);
+    return user;
+  } catch {
+    return null;
   }
-  return null;
-};
-
-const addPoints = async (amount: number): Promise<boolean> => {
-  const currentUser = getUser();
-  if (!currentUser) return false;
-  
-  const currentPoints = parseInt(localStorage.getItem(`user_points_${currentUser.id}`) || "0");
-  const newPoints = currentPoints + amount;
-  
-  localStorage.setItem(`user_points_${currentUser.id}`, newPoints.toString());
-  
-  const allUsers = JSON.parse(localStorage.getItem('app_users') || '[]');
-  const userIndex = allUsers.findIndex((u: any) => u.id === currentUser.id);
-  if (userIndex !== -1) {
-    allUsers[userIndex].points = newPoints;
-    localStorage.setItem('app_users', JSON.stringify(allUsers));
-  }
-  
-  const updatedUser = { ...currentUser, points: newPoints };
-  localStorage.setItem('app_user', JSON.stringify(updatedUser));
-  
-  return true;
-};
-
-const removePoints = async (amount: number): Promise<boolean> => {
-  const currentUser = getUser();
-  if (!currentUser) return false;
-  
-  const currentPoints = parseInt(localStorage.getItem(`user_points_${currentUser.id}`) || "0");
-  const newPoints = Math.max(0, currentPoints - amount);
-  
-  localStorage.setItem(`user_points_${currentUser.id}`, newPoints.toString());
-  
-  const allUsers = JSON.parse(localStorage.getItem('app_users') || '[]');
-  const userIndex = allUsers.findIndex((u: any) => u.id === currentUser.id);
-  if (userIndex !== -1) {
-    allUsers[userIndex].points = newPoints;
-    localStorage.setItem('app_users', JSON.stringify(allUsers));
-  }
-  
-  const updatedUser = { ...currentUser, points: newPoints };
-  localStorage.setItem('app_user', JSON.stringify(updatedUser));
-  
-  return true;
-};
-
-const isAuthenticated = (): boolean => {
-  return getUser() !== null;
 };
 
 // ===== السياق والمزود =====
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(getUser());
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(!!getToken());
 
-  useEffect(() => {
-    const handleStorageChange = () => {
-      setUser(getUser());
-    };
-    
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+  const startSession = useCallback(async (u: User) => {
+    await hydrate(u.id, (p) => setUser((cur) => (cur ? { ...cur, points: p } : cur)));
+    cacheUser(u);
+    setBalance(u.points);
+    await refreshDirectory();
+    setUser(toLocalUser(u));
   }, []);
 
+  const endSession = useCallback(() => {
+    setToken(null);
+    stopSync();
+    setUser(null);
+  }, []);
+
+  // Restore the session on page load.
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (user) {
-        const updatedUser = getUser();
-        if (updatedUser && updatedUser.points !== user.points) {
-          setUser(updatedUser);
-        }
+    setUnauthorizedHandler(endSession);
+    const token = getToken();
+    if (!token) { setIsLoading(false); return; }
+    (async () => {
+      try {
+        const { user: u } = await api<{ user: User }>('GET', '/api/auth/me');
+        await startSession(u);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) endSession();
+      } finally {
+        setIsLoading(false);
       }
+    })();
+    return () => setUnauthorizedHandler(null);
+  }, [startSession, endSession]);
+
+  // Keep role/points/directory fresh.
+  useEffect(() => {
+    if (!user) return;
+    const id = setInterval(async () => {
+      try {
+        const { user: u } = await api<{ user: User }>('GET', '/api/auth/me');
+        setBalance(u.points);
+        setUser((cur) => (cur ? { ...cur, ...u } : cur));
+        cacheUser(u);
+        await refreshDirectory();
+      } catch { /* offline or logged out */ }
+    }, 30000);
+    return () => clearInterval(id);
+  }, [user?.id]);
+
+  // Reflect local balance changes made elsewhere in the app.
+  useEffect(() => {
+    if (!user) return;
+    const id = setInterval(() => {
+      const updated = getUser();
+      if (updated && updated.points !== user.points) setUser((cur) => (cur ? { ...cur, points: updated.points } : cur));
     }, 1000);
-    return () => clearInterval(interval);
+    return () => clearInterval(id);
   }, [user]);
+
+  const login = async (username: string, password: string): Promise<boolean> => {
+    lastError = '';
+    try {
+      const r = await api<{ token: string; user: User }>('POST', '/api/auth/login', { username, password });
+      setToken(r.token);
+      await startSession(r.user);
+      return true;
+    } catch (e) {
+      lastError = errorMessage(e);
+      return false;
+    }
+  };
+
+  const register = async (
+    username: string, password: string, displayName?: string, email?: string, specializations?: string[]
+  ): Promise<boolean> => {
+    lastError = '';
+    try {
+      const r = await api<{ token: string; user: User }>('POST', '/api/auth/register', { username, password, displayName, email, specializations });
+      setToken(r.token);
+      await startSession(r.user);
+      return true;
+    } catch (e) {
+      lastError = errorMessage(e);
+      return false;
+    }
+  };
+
+  const changePoints = async (delta: number): Promise<boolean> => {
+    if (!user) return false;
+    try {
+      const r = await api<{ points: number }>('POST', '/api/points/delta', { delta, reason: 'app' });
+      setBalance(r.points);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   return (
     <AuthContext.Provider
       value={{
         login,
         register,
-        logout,
-        addPoints,
-        removePoints,
+        logout: endSession,
+        addPoints: (amount: number) => changePoints(Math.abs(amount)),
+        removePoints: (amount: number) => changePoints(-Math.abs(amount)),
         user,
-        isAuthenticated: isAuthenticated(),
-        isLoading: false
+        isAuthenticated: user !== null,
+        isLoading,
       }}
     >
-      {children}
+      {isLoading ? (
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>...</div>
+      ) : children}
     </AuthContext.Provider>
   );
 };
 
-// ===== الخطوة السحرية: تصدير useAuth =====
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (!context) {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
+import { api } from "@/lib/api";
 import { useLocation, Link } from "wouter";
 import { Coins, Send, History, ArrowRight, Search, Users, RefreshCw } from "lucide-react";
 
@@ -47,16 +48,13 @@ export default function AdminPoints() {
     loadData();
   }, []);
 
-  const loadData = () => {
-    // جلب جميع المستخدمين من localStorage
-    let storedUsers = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    
-    // عرض جميع المستخدمين (ما عدا الأدمن)
-    const allUsers = storedUsers.filter((u: any) => u.username !== "admin");
-    console.log("📋 جميع المستخدمين المسجلين:", allUsers);
-    setUsers(allUsers);
-
-    // جلب المعاملات
+  const loadData = async () => {
+    try {
+      const r = await api<{ users: User[] }>("GET", "/api/admin/users");
+      setUsers(r.users);
+    } catch {
+      toast.error("تعذر تحميل المستخدمين");
+    }
     const storedTransactions = JSON.parse(localStorage.getItem("satool_transactions") || "[]");
     setTransactions(storedTransactions);
   };
@@ -78,37 +76,24 @@ export default function AdminPoints() {
     }
   };
 
-  const handleTransfer = () => {
+  const handleTransfer = async () => {
     if (!toUserId && !selectedUser) { toast.error("يرجى إدخال معرف المستخدم أو البحث عنه أولاً"); return; }
     const targetId = toUserId ? parseInt(toUserId) : selectedUser?.id;
     const targetUser = users.find(u => u.id === targetId);
     if (!targetUser) { toast.error("المستخدم غير موجود"); return; }
     const amountNum = parseInt(amount);
     if (isNaN(amountNum) || amountNum <= 0) { toast.error("المبلغ يجب أن يكون أكبر من 0"); return; }
-    
+
     setLoading(true);
-    
-    // إضافة نقاط للمستخدم
-    let storedUsers = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    const updatedUsers = storedUsers.map((u: any) => {
-      if (u.id === targetUser.id) {
-        return { ...u, points: (u.points || 0) + amountNum };
-      }
-      return u;
-    });
-    localStorage.setItem("satool_users", JSON.stringify(updatedUsers));
-    
-    // تحديث القائمة المحلية
-    setUsers(users.map(u => 
-      u.id === targetUser.id ? { ...u, points: (u.points || 0) + amountNum } : u
-    ));
-    
-    // تحديث المستخدم الحالي إذا كان هو نفسه
-    if (user && user.id === targetUser.id) {
-      const currentUser = { ...user, points: (user.points || 0) + amountNum };
-      localStorage.setItem("satool_user", JSON.stringify(currentUser));
+    try {
+      const r = await api<{ points: number }>("POST", `/api/admin/users/${targetUser.id}/points`, { delta: amountNum, reason: note || "admin transfer" });
+      setUsers(users.map(u => u.id === targetUser.id ? { ...u, points: r.points } : u));
+    } catch {
+      toast.error("تعذر تحويل النقاط");
+      setLoading(false);
+      return;
     }
-    
+
     // تسجيل المعاملة
     const newTransaction: Transaction = {
       id: Date.now(),

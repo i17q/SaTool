@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { useAuth } from "@/lib/auth";
+import { useAuth, getAuthError } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
 import { 
   User, 
@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 
 export default function RegisterPage() {
-  const { login, user } = useAuth();
+  const { register, user } = useAuth();
   const [, setLocation] = useLocation();
   const [formData, setFormData] = useState({
     username: "",
@@ -79,8 +79,8 @@ export default function RegisterPage() {
       return;
     }
     
-    if (password.length < 6) {
-      setError("⚠️ كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+    if (password.length < 8) {
+      setError("⚠️ كلمة المرور يجب أن تكون 8 أحرف على الأقل");
       return;
     }
     
@@ -92,45 +92,15 @@ export default function RegisterPage() {
     setLoading(true);
     setError("");
     
-    // محاكاة التسجيل
-    setTimeout(() => {
-      const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-      
-      if (users.find((u: any) => u.username === username)) {
-        setError("❌ اسم المستخدم موجود بالفعل");
-        setLoading(false);
-        return;
-      }
-      
-      if (email && users.find((u: any) => u.email === email)) {
-        setError("❌ البريد الإلكتروني مستخدم بالفعل");
-        setLoading(false);
-        return;
-      }
-      
-      const newUser = {
-        id: Date.now(),
-        username,
-        password,
-        displayName: displayName || username,
-        email: email || "",
-        role: "user",
-        points: 100,
-        createdAt: new Date().toISOString()
-      };
-      
-      users.push(newUser);
-      localStorage.setItem('app_users', JSON.stringify(users));
-      localStorage.setItem(`user_points_${newUser.id}`, "100");
-      
-      setSuccess(true);
+    const ok = await register(username, password, displayName || username, email || undefined);
+    if (!ok) {
+      setError("❌ " + (getAuthError() || "حدث خطأ، يرجى المحاولة مرة أخرى"));
       setLoading(false);
-      
-      setTimeout(() => {
-        login(username, password);
-        setLocation("/");
-      }, 1500);
-    }, 800);
+      return;
+    }
+    setSuccess(true);
+    setLoading(false);
+    setTimeout(() => setLocation("/"), 1000);
   };
 
   // ترجمات

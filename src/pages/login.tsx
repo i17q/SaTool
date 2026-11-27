@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { useAuth } from "@/lib/auth";
+import { useAuth, getAuthError } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
 import { 
   User, 
@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 
 export default function LoginPage() {
-  const { login, user } = useAuth();
+  const { login, register, user } = useAuth();
   const [, setLocation] = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -68,7 +68,7 @@ export default function LoginPage() {
     if (success) {
       setLocation("/");
     } else {
-      setError("❌ اسم المستخدم أو كلمة المرور غير صحيحة");
+      setError("❌ " + (getAuthError() || "اسم المستخدم أو كلمة المرور غير صحيحة"));
     }
     setLoading(false);
   };
@@ -82,8 +82,8 @@ export default function LoginPage() {
       return;
     }
     
-    if (password.length < 6) {
-      setRegisterError("⚠️ كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+    if (password.length < 8) {
+      setRegisterError("⚠️ كلمة المرور يجب أن تكون 8 أحرف على الأقل");
       return;
     }
     
@@ -95,39 +95,15 @@ export default function LoginPage() {
     setLoading(true);
     setRegisterError("");
     
-    // محاكاة التسجيل
-    setTimeout(() => {
-      const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-      
-      if (users.find((u: any) => u.username === username)) {
-        setRegisterError("❌ اسم المستخدم موجود بالفعل");
-        setLoading(false);
-        return;
-      }
-      
-      const newUser = {
-        id: Date.now(),
-        username,
-        password,
-        displayName: displayName || username,
-        email: email || "",
-        role: "user",
-        points: 100,
-        createdAt: new Date().toISOString()
-      };
-      
-      users.push(newUser);
-      localStorage.setItem('app_users', JSON.stringify(users));
-      localStorage.setItem(`user_points_${newUser.id}`, "100");
-      
-      setRegisterSuccess(true);
+    const ok = await register(username, password, displayName || username, email || undefined);
+    if (!ok) {
+      setRegisterError("❌ " + (getAuthError() || "حدث خطأ، يرجى المحاولة مرة أخرى"));
       setLoading(false);
-      
-      setTimeout(() => {
-        login(username, password);
-        setLocation("/");
-      }, 1500);
-    }, 800);
+      return;
+    }
+    setRegisterSuccess(true);
+    setLoading(false);
+    setTimeout(() => setLocation("/"), 1000);
   };
 
   // ترجمات
