@@ -541,7 +541,6 @@ export default function RoadmapPage() {
     title: language === 'ar' ? '🗺️ خريطة التعلم' : '🗺️ Learning Roadmap',
     description: language === 'ar' ? 'مسارك التعليمي في الأمن السيبراني' : 'Your cybersecurity learning path',
     progress: language === 'ar' ? 'تقدمك' : 'Your Progress',
-    completed: language === 'ar' ? 'مكتمل' : 'Completed',
     remaining: language === 'ar' ? 'متبقي' : 'Remaining',
     level: language === 'ar' ? 'المستوى' : 'Level',
     rank: language === 'ar' ? 'الرتبة' : 'Rank',

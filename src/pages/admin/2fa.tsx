@@ -23,6 +23,7 @@ export default function Admin2FAPage() {
   };
 
   const handleVerify = () => {
+    if (!user) return;
     if (verify2FACode(secret, code)) {
       enable2FA(user.id, secret);
       setEnabled(true);
@@ -36,6 +37,7 @@ export default function Admin2FAPage() {
   };
 
   const handleDisable = () => {
+    if (!user) return;
     disable2FA(user.id);
     setEnabled(false);
     setMessage("❌ تم تعطيل المصادقة الثنائية");

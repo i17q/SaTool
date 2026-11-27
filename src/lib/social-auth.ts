@@ -8,7 +8,7 @@ export const handleGoogleLogin = () => {
 export const initTelegramLogin = (callback: (user: any) => void) => {
     // @ts-ignore
     window.TelegramLoginWidget = {
-        onAuth: (user) => {
+        onAuth: (user: any) => {
             callback(user);
         }
     };

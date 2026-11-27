@@ -283,6 +283,7 @@ export default function Dashboard() {
     games: language === 'ar' ? 'الألعاب' : 'Games',
     challenges: language === 'ar' ? 'التحديات' : 'Challenges',
     chat: language === 'ar' ? 'الدردشة' : 'Chat',
+    admin: language === 'ar' ? 'لوحة التحكم' : 'Admin Panel',
   };
 
   if (!user) {

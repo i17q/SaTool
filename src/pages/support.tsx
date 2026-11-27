@@ -88,7 +88,9 @@ import {
   X,
   ChevronRight,
   ChevronLeft,
-  Send
+  Send,
+  ChevronUp,
+  Ticket as TicketIcon,
 } from "lucide-react";
 
 // ✅ استيراد نظام الصيانة
@@ -621,7 +623,7 @@ export default function SupportPage() {
                 <div className="space-y-4">
                   {tickets.length === 0 ? (
                     <div className="text-center py-16 text-muted-foreground">
-                      <Ticket className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                      <TicketIcon className="w-12 h-12 mx-auto mb-3 opacity-20" />
                       <p className="text-lg">{tSupport.noTickets}</p>
                     </div>
                   ) : (

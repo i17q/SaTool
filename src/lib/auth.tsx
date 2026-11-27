@@ -19,6 +19,7 @@ interface AuthContextType {
   removePoints: (amount: number) => Promise<boolean>;
   user: User | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
 }
 
 const DEFAULT_USERS = [
@@ -202,7 +203,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         addPoints,
         removePoints,
         user,
-        isAuthenticated: isAuthenticated()
+        isAuthenticated: isAuthenticated(),
+        isLoading: false
       }}
     >
       {children}

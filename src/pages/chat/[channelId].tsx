@@ -149,7 +149,7 @@ export default function ChatRoom() {
       formData.append('file', selectedFile);
       
       try {
-        const res = await fetch('http://localhost:3002/api/upload', {
+        const res = await fetch(`${import.meta.env.VITE_API_URL ?? ""}/api/upload`, {
           method: 'POST',
           body: formData
         });
@@ -298,7 +298,7 @@ export default function ChatRoom() {
           </h1>
           {channel.type === "vip" && <Lock className="w-5 h-5 text-amber-400" />}
           {channel.type === "private" && <Users className="w-5 h-5 text-purple-400" />}
-          {channel.admins?.includes(user?.id || 0) && <Shield className="w-5 h-5 text-primary" title="أدمن القناة" />}
+          {channel.admins?.includes(user?.id || 0) && <span title="أدمن القناة"><Shield className="w-5 h-5 text-primary" /></span>}
         </div>
         <div className="flex gap-4">
           {canAddAdmin() && (

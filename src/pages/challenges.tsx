@@ -18,7 +18,8 @@ import {
   Medal as MedalIcon, Gem as GemIcon, Sparkle, Bug, 
   Shield as ShieldIcon, Sword, Terminal, Layers, Wifi as WifiIcon,
   Server as ServerIcon, Database as DatabaseIcon, MessageCircle,
-  HelpCircle as HelpCircleIcon, Bot, Link2, Ban
+  HelpCircle as HelpCircleIcon, Bot, Link2, Ban,
+  Send,
 } from "lucide-react";
 
 // ====== بيانات المهام ======
@@ -744,6 +745,9 @@ export default function ChallengesPage() {
   
   // ====== ترجمات ======
   const tChallenges = {
+    dark: language === 'ar' ? 'داكن' : 'Dark',
+    light: language === 'ar' ? 'فاتح' : 'Light',
+    system: language === 'ar' ? 'النظام' : 'System',
     title: language === 'ar' ? '🏆 موسم التحديات' : '🏆 Challenge Season',
     description: language === 'ar' ? 'تنافس مع فريقك في موسم التحديات' : 'Compete with your team in the challenge season',
     chooseTeam: language === 'ar' ? 'اختر فريقك' : 'Choose Your Team',

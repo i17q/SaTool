@@ -26,7 +26,7 @@ interface User {
 
 export default function AdminPoints() {
   const { user, isLoading } = useAuth();
-  const { toast } = useToast();
+  const toast = useToast();
   const [, setLocation] = useLocation();
   const [users, setUsers] = useState<User[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);

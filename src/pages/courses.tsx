@@ -184,7 +184,7 @@ function CourseDetail({
   // ✅ جميع الخطافات في المستوى الأعلى للمكون الفرعي
   const [progress, setProgress] = useState(initialProgress);
   const [isCompleted, setIsCompleted] = useState(isCompletedInitially);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   const totalSeconds = durationToSeconds(course.duration);
   const intervalPerPercent = Math.max(1, Math.floor(totalSeconds / 100));

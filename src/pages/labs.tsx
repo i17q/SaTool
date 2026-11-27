@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Play, Clock, Users, Star, Terminal, Shield, Globe, Lock, Wrench, Target, X, Code, BookOpen, CheckCircle, Sandbox, Sparkles } from "lucide-react";
+import { ArrowLeft, Play, Clock, Users, Star, Terminal, Shield, Globe, Lock, Wrench, Target, X, Code, BookOpen, CheckCircle, Sparkles } from "lucide-react";
 
 export default function LabsPage() {
   const [selectedLab, setSelectedLab] = useState<any>(null);

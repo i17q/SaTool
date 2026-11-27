@@ -23,7 +23,7 @@ export default function BotMaker() {
   const [selectedBot, setSelectedBot] = useState<Bot | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newBotName, setNewBotName] = useState("");
-  const [newCommand, setNewCommand] = useState({ trigger: "", response: "", type: "text" as const, pointsAmount: 0 });
+  const [newCommand, setNewCommand] = useState({ trigger: "", response: "", type: "text" as "text" | "points", pointsAmount: 0 });
   const [message, setMessage] = useState("");
   const [activeTab, setActiveTab] = useState<"myBots" | "marketplace">("myBots");
 

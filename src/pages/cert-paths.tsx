@@ -153,8 +153,8 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
   const [examStarted, setExamStarted] = useState(false);
   const [canLeave, setCanLeave] = useState(false);
   const isCompleted = completedCerts.includes(cert.id);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const videoTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const videoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ✅ منع النسخ فقط أثناء الاختبار (وليس في كل الموقع)
   useEffect(() => {

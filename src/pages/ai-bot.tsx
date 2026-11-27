@@ -18,10 +18,13 @@ interface ChatSession {
 }
 
 // Google Gemini API Configuration
-const GEMINI_API_KEY = "AQ.Ab8RN6JD1ksimp8HGEnl6YwpLOXY4Fknf-lEvn7WEH7GQg0rzQ";
+const GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? "";
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
 
 const getGeminiResponse = async (question: string): Promise<string> => {
+  if (!GEMINI_API_KEY) {
+    return "المساعد غير مفعّل حالياً: لم يتم ضبط مفتاح الخدمة.";
+  }
   try {
     const response = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
       method: "POST",

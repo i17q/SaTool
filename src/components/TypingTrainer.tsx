@@ -51,7 +51,7 @@ export default function TypingTrainer() {
   const [earnedPoints, setEarnedPoints] = useState(0);
   const [lessonProgress, setLessonProgress] = useState<Record<string, number>>({});
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentLesson = lessons.letters[currentLessonIndex];
   const currentText = lessons.texts[0];
