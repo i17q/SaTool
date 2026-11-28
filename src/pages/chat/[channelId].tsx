@@ -43,7 +43,7 @@ export default function ChatRoom() {
 
   useEffect(() => {
     const channels = JSON.parse(localStorage.getItem("satool_channels") || "[]");
-    const found = channels.find((c: Channel) => c.id === parseInt(channelId));
+    const found = channels.find((c: Channel) => c.id === parseInt(channelId || "0"));
     setChannel(found);
   }, [channelId]);
 
@@ -166,7 +166,7 @@ export default function ChatRoom() {
     
     const newMsg: Message = {
       id: Date.now(),
-      channelId: parseInt(channelId),
+      channelId: parseInt(channelId || "0"),
       userId: user.id,
       username: user.username,
       displayName: user.displayName,
@@ -193,7 +193,7 @@ export default function ChatRoom() {
           title: `📢 ${channel?.name}`,
           body: `${user.displayName}: ${newMessage.slice(0, 50)}${newMessage.length > 50 ? '...' : ''}`,
           type: 'channel',
-          channelId: parseInt(channelId),
+          channelId: parseInt(channelId || "0"),
           read: false,
           createdAt: new Date().toISOString()
         });

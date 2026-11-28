@@ -26,7 +26,7 @@ export default function PrivateChatPage() {
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const otherUserId = parseInt(params.userId);
+  const otherUserId = parseInt(params.userId || "0");
 
   useEffect(() => {
     if (!user) {

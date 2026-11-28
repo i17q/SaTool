@@ -286,7 +286,7 @@ export default function SupportPage() {
   const sendReply = () => {
     if (!selectedTicket || !replyMessage.trim()) return;
 
-    const updatedTickets = tickets.map(t => {
+    const updatedTickets: Ticket[] = tickets.map((t): Ticket => {
       if (t.id === selectedTicket.id) {
         return {
           ...t,

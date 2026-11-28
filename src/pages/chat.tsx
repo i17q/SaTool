@@ -650,7 +650,7 @@ export default function ChatPage() {
         sendBotMessage(`🎁 ${user.displayName || user.username} ${language === 'ar' ? 'أهدى' : 'gifted'} ${giftAmount} ${language === 'ar' ? 'نقطة' : 'points'} ${language === 'ar' ? 'لـ' : 'to'} ${selectedUser.displayName || selectedUser.username}!`);
 
         const updatedSender = { ...user, points: user.points - giftAmount };
-        const updatedReceiver = { ...selectedUser, points: selectedUser.points + receiverAmount };
+        const updatedReceiver = { ...selectedUser, points: (selectedUser.points || 0) + receiverAmount };
         
         setOnlineUsers(onlineUsers.map(u => {
           if (u.userId === user.id) return { ...u, points: updatedSender.points };

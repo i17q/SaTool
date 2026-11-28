@@ -193,7 +193,7 @@ function CourseDetail({
   useEffect(() => {
     if (!isCompleted && user && totalSeconds > 0) {
       intervalRef.current = setInterval(() => {
-        setProgress(prev => {
+        setProgress((prev: any) => {
           const newTime = Math.min(prev + 1, 100);
           
           if (newTime !== prev) {

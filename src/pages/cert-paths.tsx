@@ -391,7 +391,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
           <p className="text-lg mb-4">{question.text}</p>
           
           <div className="space-y-2">
-            {question.options.map((opt, idx) => (
+            {question.options.map((opt: any, idx: number) => (
               <label key={idx} className="flex items-center gap-3 p-3 bg-background rounded-lg cursor-pointer hover:bg-secondary/20">
                 <input 
                   type="radio" 

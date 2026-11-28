@@ -327,63 +327,63 @@ export default function AdminSettingsPage() {
             <ToggleSwitch
               label="وضع الصيانة"
               value={tempSettings.maintenanceMode}
-              onChange={(val) => setTempSettings({ ...tempSettings, maintenanceMode: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, maintenanceMode: val })}
               disabled={!isEditing}
               color="red"
             />
             <ToggleSwitch
               label="التسجيل مفتوح"
               value={tempSettings.registrationEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, registrationEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, registrationEnabled: val })}
               disabled={!isEditing}
               color="green"
             />
             <ToggleSwitch
               label="الدردشة"
               value={tempSettings.chatEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, chatEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, chatEnabled: val })}
               disabled={!isEditing}
               color="blue"
             />
             <ToggleSwitch
               label="الأدوات"
               value={tempSettings.toolsEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, toolsEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, toolsEnabled: val })}
               disabled={!isEditing}
               color="purple"
             />
             <ToggleSwitch
               label="الألعاب"
               value={tempSettings.gamesEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, gamesEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, gamesEnabled: val })}
               disabled={!isEditing}
               color="yellow"
             />
             <ToggleSwitch
               label="التحديات"
               value={tempSettings.challengesEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, challengesEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, challengesEnabled: val })}
               disabled={!isEditing}
               color="orange"
             />
             <ToggleSwitch
               label="النقاط"
               value={tempSettings.pointsEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, pointsEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, pointsEnabled: val })}
               disabled={!isEditing}
               color="amber"
             />
             <ToggleSwitch
               label="الهدايا"
               value={tempSettings.giftsEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, giftsEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, giftsEnabled: val })}
               disabled={!isEditing}
               color="pink"
             />
             <ToggleSwitch
               label="الخزنة"
               value={tempSettings.treasuryEnabled}
-              onChange={(val) => setTempSettings({ ...tempSettings, treasuryEnabled: val })}
+              onChange={(val: any) => setTempSettings({ ...tempSettings, treasuryEnabled: val })}
               disabled={!isEditing}
               color="emerald"
             />
