@@ -29,7 +29,7 @@ const listUser = (r) => ({ id: r.id, username: r.username, displayName: r.displa
 function safeJson(s, d) { try { return JSON.parse(s); } catch { return d; } }
 const isInt = (n) => Number.isInteger(n) && Math.abs(n) < 1e9;
 
-export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10, geminiKey = process.env.GEMINI_API_KEY, fetchImpl = globalThis.fetch }) {
+export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10, geminiKey = process.env.GEMINI_API_KEY, registerLimitPerHour = 5, fetchImpl = globalThis.fetch }) {
   if (!jwtSecret || jwtSecret.length < 16) throw new Error('JWT secret is missing or too short');
   const app = express();
   app.set('trust proxy', 1);
@@ -92,7 +92,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
   // ---- auth ----
+  const regByIp = new Map();
   app.post('/api/auth/register', wrap(async (req, res) => {
+    const nowMs = Date.now();
+    const hits = (regByIp.get(req.ip) || []).filter((t) => nowMs - t < 3_600_000);
+    if (hits.length >= registerLimitPerHour) return res.status(429).json({ error: 'rate_limited' });
     const { username, password, displayName, email, specializations } = req.body || {};
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) return res.status(400).json({ error: 'invalid_username' });
     if (RESERVED.includes(username.toLowerCase())) return res.status(400).json({ error: 'reserved_username' });
@@ -107,6 +111,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         `INSERT INTO users (username, username_lower, email, display_name, password_hash, points, specializations)
          VALUES ($1,$2,$3,$4,$5,100,$6) RETURNING *`,
         [username, username.toLowerCase(), mail || null, name, hash, JSON.stringify(specs)]);
+      hits.push(nowMs); regByIp.set(req.ip, hits);
       return res.status(201).json({ token: sign(rows[0].id), user: publicUser(rows[0]) });
     } catch (e) {
       if (/unique|duplicate/i.test(String(e.message))) return res.status(409).json({ error: 'already_exists' });

@@ -27,7 +27,7 @@ before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
   await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
-  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: ['https://ok.example'], bcryptRounds: 4,
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: ['https://ok.example'], bcryptRounds: 4, registerLimitPerHour: 1000,
     geminiKey: 'fake-key',
     fetchImpl: async (_u, o) => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'echo:' + JSON.parse(o.body).contents[0].parts[0].text.slice(-4) }] } }] }) }) });
   await new Promise((r) => { server = app.listen(0, r); });
@@ -143,4 +143,14 @@ test('ai proxy requires login and validates input', async () => {
   const ok = await call('POST', '/api/ai/ask', { question: 'ping' }, u.token);
   assert.equal(ok.status, 200);
   assert.equal(ok.body.answer, 'echo:ping');
+});
+
+test('register is throttled per IP', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 2 });
+  const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
+  const post = (n) => fetch(`http://127.0.0.1:${srv.address().port}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: n, password: 'longenough1' }) }).then((r) => r.status);
+  assert.equal(await post('thr_a'), 201);
+  assert.equal(await post('thr_b'), 201);
+  assert.equal(await post('thr_c'), 429);
+  srv.close();
 });

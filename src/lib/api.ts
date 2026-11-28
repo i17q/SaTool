@@ -48,6 +48,8 @@ export const errorMessage = (e: unknown): string => {
     weak_password: "كلمة المرور يجب أن تكون 8 أحرف على الأقل",
     invalid_email: "البريد الإلكتروني غير صالح",
     already_exists: "اسم المستخدم أو البريد مستخدم بالفعل",
+    rate_limited: "محاولات كثيرة، حاول لاحقاً",
+    invalid_name: "الاسم مطلوب",
     network_error: "تعذر الاتصال بالخادم، حاول مرة أخرى",
   };
   return map[code] || "حدث خطأ، يرجى المحاولة مرة أخرى";
