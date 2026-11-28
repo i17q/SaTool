@@ -62,16 +62,6 @@ export const getReferralCount = (userId: number): number => {
   return parseInt(localStorage.getItem(`referral_count_${userId}`) || "0");
 };
 
-export const addReferral = (userId: number, referredId: number) => {
-  const count = getReferralCount(userId) + 1;
-  localStorage.setItem(`referral_count_${userId}`, count.toString());
-  addActivity(userId, `🎁 دعوت مستخدم جديد (${referredId}) وحصلت على 50 نقطة`);
-  
-  // إضافة نقاط للمُحيل
-  const currentPoints = parseInt(localStorage.getItem(`user_points_${userId}`) || "0");
-  localStorage.setItem(`user_points_${userId}`, (currentPoints + 50).toString());
-};
-
 // سجل النشاطات
 export const addActivity = (userId: number, activity: string) => {
   const activities = JSON.parse(localStorage.getItem(`activities_${userId}`) || "[]");

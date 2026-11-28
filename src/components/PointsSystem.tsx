@@ -11,7 +11,7 @@ interface Achievement {
 }
 
 export default function PointsSystem() {
-  const { user, addPoints: addUserPoints } = useAuth();
+  const { user } = useAuth();
   const [points, setPoints] = useState(0);
   const [level, setLevel] = useState(1);
   const [nextLevelPoints, setNextLevelPoints] = useState(100);
@@ -86,24 +86,6 @@ export default function PointsSystem() {
     const newActivities = [activity, ...recentActivities.slice(0, 9)];
     setRecentActivities(newActivities);
     localStorage.setItem(`recent_activities_${user?.id}`, JSON.stringify(newActivities));
-  };
-
-  const addPoints = (amount: number, reason: string) => {
-    if (!user) return;
-    const currentPoints = parseInt(localStorage.getItem(`user_points_${user.id}`) || "0");
-    const newPoints = currentPoints + amount;
-    localStorage.setItem(`user_points_${user.id}`, newPoints.toString());
-    setPoints(newPoints);
-    
-    const newLevel = Math.floor(newPoints / 100) + 1;
-    if (newLevel > level) {
-      setLevel(newLevel);
-      addActivity(`🎉 رفعة! وصلت للمستوى ${newLevel}`);
-    }
-    
-    addActivity(`✨ +${amount} نقطة: ${reason}`);
-    if (addUserPoints) addUserPoints(amount);
-    loadLeaderboard();
   };
 
   return (
