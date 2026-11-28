@@ -1,9 +1,10 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, ReactNode } from "react";
 import { Switch, Route } from "wouter";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { Layout } from "@/components/Layout";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/lib/toast";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 // استيرادات الصفحات الرئيسية
 import HomePage from "@/pages/home";
@@ -56,12 +57,28 @@ const AdminReportsPage = lazy(() => import("@/pages/admin/reports"));
 const AdminDatabasePage = lazy(() => import("@/pages/admin/database"));
 const AdminSettingsPage = lazy(() => import("@/pages/admin/settings"));
 
+const LegalPage = lazy(() => import("@/pages/legal"));
+const RoulettePage = lazy(() => import("@/pages/roulette"));
+const ContestsPage = lazy(() => import("@/pages/contests"));
+const AiBotPage = lazy(() => import("@/pages/ai-bot"));
+const SubmitPage = lazy(() => import("@/pages/submit"));
+const AdminMaintenancePage = lazy(() => import("@/pages/admin/maintenance"));
+const AdminSubmissionsPage = lazy(() => import("@/pages/admin/submissions"));
+
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user || user.role !== "admin") return <NotFoundPage />;
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
           <Layout>
+            <ErrorBoundary>
             <Suspense fallback={<div className="py-24 text-center text-muted-foreground">جاري التحميل...</div>}>
             <Switch>
               {/* الصفحات الرئيسية */}
@@ -131,9 +148,19 @@ function App() {
               <Route path="/admin/settings" component={AdminSettingsPage} />
               
               {/* 404 - صفحة غير موجودة */}
+              <Route path="/about">{() => <LegalPage kind="about" />}</Route>
+              <Route path="/privacy">{() => <LegalPage kind="privacy" />}</Route>
+              <Route path="/terms">{() => <LegalPage kind="terms" />}</Route>
+              <Route path="/roulette" component={RoulettePage} />
+              <Route path="/contests" component={ContestsPage} />
+              <Route path="/ai-bot" component={AiBotPage} />
+              <Route path="/submit" component={SubmitPage} />
+              <Route path="/admin/maintenance">{() => <AdminOnly><AdminMaintenancePage /></AdminOnly>}</Route>
+              <Route path="/admin/submissions" component={AdminSubmissionsPage} />
               <Route component={NotFoundPage} />
             </Switch>
             </Suspense>
+            </ErrorBoundary>
           </Layout>
         </ToastProvider>
       </AuthProvider>
