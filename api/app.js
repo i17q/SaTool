@@ -373,6 +373,27 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ items: await visibleItems(key, me) });
   }));
 
+  // ---- site-wide config (maintenance mode, site settings): everyone reads, only admins write ----
+  const CONFIG_KEYS = ['maintenance_settings', 'site_settings'];
+  app.get('/api/config', wrap(async (_req, res) => {
+    const { rows } = await db.query('SELECT item_id, data FROM shared_items WHERE key = $1', ['config']);
+    const out = {};
+    for (const r of rows) out[r.item_id] = safeJson(r.data, null);
+    res.json({ config: out });
+  }));
+  app.put('/api/admin/config/:name', auth, adminOnly, wrap(async (req, res) => {
+    const name = req.params.name;
+    const value = req.body && req.body.value;
+    if (!CONFIG_KEYS.includes(name)) return res.status(404).json({ error: 'unknown_key' });
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return res.status(400).json({ error: 'invalid_request' });
+    const data = JSON.stringify(value);
+    if (data.length > 50_000) return res.status(413).json({ error: 'too_large' });
+    const ex = (await db.query('SELECT seq FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0];
+    if (ex) await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [data, 'config', name]);
+    else await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['config', name, req.user.id, data]);
+    res.json({ ok: true });
+  }));
+
   // ---- one-time rewards (courses, certificates, achievements): each ref pays once per user ----
   app.post('/api/rewards/once', auth, wrap(async (req, res) => {
     const { ref, amount } = req.body || {};

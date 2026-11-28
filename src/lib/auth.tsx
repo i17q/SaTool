@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { api, ApiError, errorMessage, getToken, setToken, setUnauthorizedHandler } from './api';
-import { hydrate, refreshDirectory, setBalance, stopSync, applyGifts } from './server-sync';
+import { hydrate, refreshDirectory, setBalance, stopSync, applyGifts, startConfigSync } from './server-sync';
 
 interface User {
   id: number;
@@ -70,6 +70,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   // Restore the session on page load.
+  useEffect(() => { startConfigSync(); }, []);
+
   useEffect(() => {
     setUnauthorizedHandler(endSession);
     const token = getToken();

@@ -154,3 +154,17 @@ test('register is throttled per IP', async () => {
   assert.equal(await post('thr_c'), 429);
   srv.close();
 });
+
+test('site config: public read, admin-only write', async () => {
+  const admin = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body;
+  const u = (await call('POST', '/api/auth/register', { username: 'cfguser', password: 'longenough1' })).body;
+  const v = { isActive: true, mode: 'full', sections: [], message: 'x', endTime: null };
+  assert.equal((await call('PUT', '/api/admin/config/maintenance_settings', { value: v })).status, 401);
+  assert.equal((await call('PUT', '/api/admin/config/maintenance_settings', { value: v }, u.token)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/config/bogus', { value: v }, admin.token)).status, 404);
+  assert.equal((await call('PUT', '/api/admin/config/maintenance_settings', { value: v }, admin.token)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/config/maintenance_settings', { value: { ...v, isActive: false } }, admin.token)).status, 200);
+  const pub = await call('GET', '/api/config');
+  assert.equal(pub.status, 200);
+  assert.equal(pub.body.config.maintenance_settings.isActive, false);
+});

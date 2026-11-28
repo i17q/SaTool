@@ -4,7 +4,8 @@
 import { api, getToken } from "./api";
 
 const SHARED_KEYS: Record<string, number> = { chat_messages: 4000, satool_tickets: 15000, satool_ticket_replies: 15000 }; // poll interval (ms)
-const LOCAL_ONLY = /^(satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
+const CONFIG_KEYS = ["maintenance_settings", "site_settings"]; // site-wide, admin-written, public-read
+const LOCAL_ONLY = /^(maintenance_settings$|site_settings$|satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
 const POINTS_KEY = /^user_points_(\d+)$/;
 const KEY_OK = /^[A-Za-z0-9_.:-]{1,100}$/;
 const MAX_VALUE = 256 * 1024;
@@ -94,6 +95,32 @@ function queue(key: string, value: string | null) {
   if (!timer) timer = setTimeout(() => flush(), 600);
 }
 
+// ---- site-wide config: visible to everyone (even logged out), written only by admins ----
+const isAdminNow = () => { try { return JSON.parse(window.localStorage.getItem("app_user") || "null")?.role === "admin"; } catch { return false; } };
+function pushConfig(key: string, value: string) {
+  if (!isAdminNow() || !getToken()) return;
+  try { api("PUT", `/api/admin/config/${key}`, { value: JSON.parse(value) }).catch(() => {}); } catch { /* not JSON */ }
+}
+async function pullConfig() {
+  try {
+    const { config } = await api<{ config: Record<string, unknown> }>("GET", "/api/config");
+    for (const key of CONFIG_KEYS) {
+      const next = config[key] == null ? null : JSON.stringify(config[key]);
+      const cur = window.localStorage.getItem(key);
+      if (next === null || next === cur) continue;
+      raw.set.call(window.localStorage, key, next);
+      try { window.dispatchEvent(new StorageEvent("storage", { key, newValue: next })); } catch { /* ignore */ }
+    }
+  } catch { /* offline */ }
+}
+let configTimer: ReturnType<typeof setInterval> | null = null;
+export function startConfigSync() {
+  install();
+  if (configTimer) return;
+  pullConfig();
+  configTimer = setInterval(pullConfig, 30000);
+}
+
 function sendPointsDelta(delta: number) {
   pointsChain = pointsChain.then(async () => {
     try {
@@ -128,6 +155,11 @@ function install() {
         const next = parseInt(String(value), 10);
         raw.set.call(this, k, String(value));
         if (Number.isFinite(next) && next !== old) sendPointsDelta(next - old);
+        return;
+      }
+      if (CONFIG_KEYS.includes(k)) {
+        raw.set.call(this, k, String(value));
+        pushConfig(k, String(value));
         return;
       }
       if (k in SHARED_KEYS) {
@@ -179,7 +211,7 @@ export function stopSync() {
   currentUserId = null;
   onPoints = null;
   const ls = window.localStorage;
-  for (const k of Object.keys(ls)) if (!/^(theme|language|satool_theme|satool_language)/.test(k)) raw.remove.call(ls, k);
+  for (const k of Object.keys(ls)) if (!/^(theme|language|satool_theme|satool_language|maintenance_settings$|site_settings$)/.test(k)) raw.remove.call(ls, k);
 }
 
 // Plan gifts sent by other users are delivered through the server inbox.
