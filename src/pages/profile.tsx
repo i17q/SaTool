@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { User, Calendar, Award, ShoppingBag, Plus, Edit2, Star, TrendingUp, Shield, Crown, Coins } from "lucide-react";
 import { exportAllData, importAllData } from "@/lib/sync";
+import { api, errorMessage } from "@/lib/api";
 
 // جلب جميع الأدوات من التخزين
 const getAllToolsFromStorage = () => {
@@ -82,20 +83,35 @@ export default function ProfilePage() {
     }
   };
 
-  const updateProfile = () => {
+  const updateProfile = async () => {
     if (!user) return;
-    const updatedUser = { ...user, displayName };
-    localStorage.setItem("app_user", JSON.stringify(updatedUser));
-    
-    const allUsers = JSON.parse(localStorage.getItem("app_users") || "[]");
-    const index = allUsers.findIndex((u: any) => u.id === user.id);
-    if (index !== -1) {
-      allUsers[index].displayName = displayName;
-      localStorage.setItem("app_users", JSON.stringify(allUsers));
+    const name = displayName.trim();
+    if (!name) { setMessage("❌ الاسم مطلوب"); setTimeout(() => setMessage(""), 3000); return; }
+    try {
+      await api("PATCH", "/api/auth/profile", { displayName: name });
+      const updatedUser = { ...user, displayName: name };
+      localStorage.setItem("app_user", JSON.stringify(updatedUser));
+      setEditing(false);
+      setMessage("✅ تم تحديث الملف الشخصي");
+    } catch (e) {
+      setMessage("❌ " + errorMessage(e));
     }
-    
-    setEditing(false);
-    setMessage("✅ تم تحديث الملف الشخصي");
+    setTimeout(() => setMessage(""), 3000);
+  };
+
+  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
+  const changePassword = async () => {
+    if (pw.next.length < 8) { setMessage("❌ كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل"); }
+    else if (pw.next !== pw.confirm) { setMessage("❌ تأكيد كلمة المرور غير مطابق"); }
+    else {
+      try {
+        await api("POST", "/api/auth/change-password", { currentPassword: pw.current, newPassword: pw.next });
+        setPw({ current: "", next: "", confirm: "" });
+        setMessage("✅ تم تغيير كلمة المرور");
+      } catch (e) {
+        setMessage("❌ " + errorMessage(e));
+      }
+    }
     setTimeout(() => setMessage(""), 3000);
   };
 
@@ -227,6 +243,16 @@ export default function ProfilePage() {
         <div className="bg-card border border-border rounded-xl p-4 text-center"><p className="text-2xl font-bold text-primary">{purchasedTools.length}</p><p className="text-xs text-muted-foreground">الأدوات المشتراة</p></div>
         <div className="bg-card border border-border rounded-xl p-4 text-center"><p className="text-2xl font-bold text-primary">{achievements.filter(a => a.achieved).length}</p><p className="text-xs text-muted-foreground">الإنجازات المحققة</p></div>
         <div className="bg-card border border-border rounded-xl p-4 text-center"><p className="text-2xl font-bold text-primary">{user.points || 0}</p><p className="text-xs text-muted-foreground">رصيد النقاط</p></div>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-4 mb-8">
+        <h3 className="font-bold mb-3">🔐 تغيير كلمة المرور</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
+          <input type="password" autoComplete="current-password" placeholder="كلمة المرور الحالية" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className="px-3 py-2 bg-secondary rounded-lg text-sm" />
+          <input type="password" autoComplete="new-password" placeholder="كلمة المرور الجديدة" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className="px-3 py-2 bg-secondary rounded-lg text-sm" />
+          <input type="password" autoComplete="new-password" placeholder="تأكيد كلمة المرور" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} className="px-3 py-2 bg-secondary rounded-lg text-sm" />
+        </div>
+        <button onClick={changePassword} className="px-4 py-2 bg-primary rounded-lg text-sm">تغيير</button>
       </div>
 
       <div className="flex gap-4 mb-6 border-b border-border">

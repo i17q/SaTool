@@ -159,3 +159,34 @@ test('one-time rewards pay once per ref and are capped', async () => {
   assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 50 }, b.token)).status, 200);
   assert.equal((await call('POST', '/api/gifts/abc/ack', {}, a.token)).status, 400);
 });
+
+test('shared lists: chat is public, tickets are private to owner and admin, replies follow the ticket', async () => {
+  const ops = (key, body, tok) => call('POST', `/api/shared/${key}/ops`, body, tok);
+  assert.equal((await call('GET', '/api/shared/unknown_key', null, a.token)).status, 404);
+  // chat: anyone can read; you can only post as yourself; others' messages can't be edited
+  await ops('chat_messages', { add: [{ id: 1, userId: a.user.id, text: 'hi' }, { id: 2, userId: b.user.id, text: 'forged' }, { id: 3, userId: 0, text: 'bot' }] }, a.token);
+  let chat = (await call('GET', '/api/shared/chat_messages', null, b.token)).body.items;
+  assert.deepEqual(chat.map((m) => m.id), [1]);
+  await ops('chat_messages', { update: [{ id: 1, userId: b.user.id, text: 'hacked' }], remove: [1] }, b.token);
+  chat = (await call('GET', '/api/shared/chat_messages', null, a.token)).body.items;
+  assert.equal(chat[0].text, 'hi');
+  await ops('chat_messages', { update: [{ id: 1, userId: 999, text: 'edited' }] }, a.token);
+  chat = (await call('GET', '/api/shared/chat_messages', null, b.token)).body.items;
+  assert.deepEqual([chat[0].text, chat[0].userId], ['edited', a.user.id]);
+  // tickets
+  await ops('satool_tickets', { add: [{ id: 'T1', userId: a.user.id, title: 'help', status: 'open' }] }, a.token);
+  await ops('satool_tickets', { add: [{ id: 'T2', userId: b.user.id, title: 'other', status: 'open' }] }, b.token);
+  assert.deepEqual((await call('GET', '/api/shared/satool_tickets', null, a.token)).body.items.map((x) => x.id), ['T1']);
+  assert.deepEqual((await call('GET', '/api/shared/satool_tickets', null, boss.token)).body.items.map((x) => x.id), ['T1', 'T2']);
+  // users can't change ticket status, admins can
+  await ops('satool_tickets', { update: [{ id: 'T1', userId: a.user.id, title: 'help', status: 'closed' }] }, a.token);
+  assert.equal((await call('GET', '/api/shared/satool_tickets', null, a.token)).body.items[0].status, 'open');
+  await ops('satool_tickets', { update: [{ id: 'T1', title: 'help', status: 'in_progress' }] }, boss.token);
+  assert.equal((await call('GET', '/api/shared/satool_tickets', null, a.token)).body.items[0].status, 'in_progress');
+  // replies: owner and admin may reply; outsiders may not; owner sees admin replies
+  await ops('satool_ticket_replies', { add: [{ id: 11, ticketId: 'T1', userId: boss.user.id, content: 'looking', isAdmin: true }] }, boss.token);
+  await ops('satool_ticket_replies', { add: [{ id: 12, ticketId: 'T1', userId: b.user.id, content: 'intruder' }] }, b.token);
+  await ops('satool_ticket_replies', { add: [{ id: 13, ticketId: 'T1', userId: a.user.id, content: 'thanks' }] }, a.token);
+  assert.deepEqual((await call('GET', '/api/shared/satool_ticket_replies', null, a.token)).body.items.map((x) => x.id), [11, 13]);
+  assert.deepEqual((await call('GET', '/api/shared/satool_ticket_replies', null, b.token)).body.items, []);
+});

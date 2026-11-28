@@ -3,7 +3,8 @@
 // Identity and the points balance are server-owned and never written through the generic store.
 import { api, getToken } from "./api";
 
-const LOCAL_ONLY = /^(satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language)/;
+const SHARED_KEYS: Record<string, number> = { chat_messages: 4000, satool_tickets: 15000, satool_ticket_replies: 15000 }; // poll interval (ms)
+const LOCAL_ONLY = /^(satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
 const POINTS_KEY = /^user_points_(\d+)$/;
 const KEY_OK = /^[A-Za-z0-9_.:-]{1,100}$/;
 const MAX_VALUE = 256 * 1024;
@@ -35,6 +36,55 @@ function flush(keepalive = false) {
       : api("PUT", `/api/data/${encodeURIComponent(key)}`, { value }, { keepalive });
     p.catch(() => { /* best effort; next write retries */ });
   }
+}
+
+const parseList = (v: string | null): any[] => { try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };
+const sameItem = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+
+function sendSharedOps(key: string, oldValue: string | null, newValue: string | null) {
+  const before = new Map(parseList(oldValue).map((i) => [String(i?.id), i]));
+  const after = new Map(parseList(newValue).map((i) => [String(i?.id), i]));
+  const add: any[] = [], update: any[] = [], remove: any[] = [];
+  for (const [id, item] of after) {
+    if (!before.has(id)) add.push(item);
+    else if (!sameItem(before.get(id), item)) update.push(item);
+  }
+  for (const [id, item] of before) if (!after.has(id)) remove.push(item.id);
+  if (!add.length && !update.length && !remove.length) return;
+  api<{ items: any[] }>("POST", `/api/shared/${key}/ops`, { add, update, remove })
+    .then((r) => applySharedItems(key, r.items))
+    .catch(() => { /* next poll restores the authoritative list */ });
+}
+
+function applySharedItems(key: string, items: any[]) {
+  const ls = window.localStorage;
+  let merged = items;
+  if (key === "chat_messages") {
+    // Bot/system messages (no real userId) live only in this browser; keep them next to the shared ones.
+    const seen = new Set(items.map((i) => String(i?.id)));
+    const local = parseList(ls.getItem(key)).filter((i) => !i?.userId && !seen.has(String(i?.id)));
+    merged = [...items, ...local].sort((a, b) => Number(a.id) - Number(b.id));
+  }
+  const next = JSON.stringify(merged);
+  if (ls.getItem(key) === next) return;
+  raw.set.call(ls, key, next);
+  try { window.dispatchEvent(new StorageEvent("storage", { key, newValue: next })); } catch { /* ignore */ }
+}
+
+const pollers = new Map<string, ReturnType<typeof setInterval>>();
+async function pullShared(key: string) {
+  if (!enabled || !getToken()) return;
+  try { applySharedItems(key, (await api<{ items: any[] }>("GET", `/api/shared/${key}`)).items); } catch { /* offline */ }
+}
+function startSharedSync() {
+  for (const [key, every] of Object.entries(SHARED_KEYS)) {
+    pullShared(key);
+    pollers.set(key, setInterval(() => pullShared(key), every));
+  }
+}
+function stopSharedSync() {
+  pollers.forEach((t) => clearInterval(t));
+  pollers.clear();
 }
 
 function queue(key: string, value: string | null) {
@@ -80,12 +130,21 @@ function install() {
         if (Number.isFinite(next) && next !== old) sendPointsDelta(next - old);
         return;
       }
+      if (k in SHARED_KEYS) {
+        const old = this.getItem(k);
+        raw.set.call(this, k, String(value));
+        sendSharedOps(k, old, String(value));
+        return;
+      }
       queue(k, String(value));
     }
     raw.set.call(this, k, String(value));
   };
   Storage.prototype.removeItem = function (key: string) {
-    if (enabled && isLS(this)) queue(String(key), null);
+    if (enabled && isLS(this)) {
+      if (String(key) in SHARED_KEYS) { sendSharedOps(String(key), this.getItem(String(key)), null); }
+      else queue(String(key), null);
+    }
     raw.remove.call(this, key);
   };
   window.addEventListener("beforeunload", () => flush(true));
@@ -102,6 +161,7 @@ export async function hydrate(userId: number, onPointsChange?: (p: number) => vo
   for (const k of Object.keys(ls)) if (!LOCAL_ONLY.test(k)) raw.remove.call(ls, k);
   for (const [k, v] of Object.entries(data)) raw.set.call(ls, k, v);
   enabled = true;
+  startSharedSync();
 }
 
 // Public user directory is mirrored into `app_users` (read-only) for pages that list users.
@@ -113,6 +173,7 @@ export async function refreshDirectory() {
 }
 
 export function stopSync() {
+  stopSharedSync();
   flush();
   enabled = false;
   currentUserId = null;

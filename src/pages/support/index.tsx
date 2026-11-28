@@ -21,6 +21,14 @@ export default function Support() {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
 
+  // refresh when another user's changes arrive from the server
+  const [syncTick, setSyncTick] = useState(0);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key && e.key.startsWith("satool_ticket")) setSyncTick((n) => n + 1); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   useEffect(() => {
     const stored = localStorage.getItem("satool_tickets");
     if (stored) {
@@ -35,7 +43,7 @@ export default function Support() {
         }
       }
     }
-  }, [user]);
+  }, [user, syncTick]);
 
   const createTicket = () => {
     if (!user) return;

@@ -35,6 +35,14 @@ export default function TicketView() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [accessDenied, setAccessDenied] = useState(false);
 
+  // refresh when another user's changes arrive from the server
+  const [syncTick, setSyncTick] = useState(0);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key && e.key.startsWith("satool_ticket")) setSyncTick((n) => n + 1); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     
@@ -58,7 +66,8 @@ export default function TicketView() {
     const allReplies = JSON.parse(localStorage.getItem("satool_ticket_replies") || "[]");
     const ticketReplies = allReplies.filter((r: Reply) => r.ticketId === ticketId);
     setReplies(ticketReplies);
-  }, [ticketId, user]);
+    setAccessDenied(false);
+  }, [ticketId, user, syncTick]);
 
   useEffect(() => {
     if (scrollRef.current) {

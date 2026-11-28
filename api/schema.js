@@ -40,6 +40,16 @@ export const SCHEMA = [
      ref TEXT NOT NULL,
      PRIMARY KEY (user_id, ref)
    )`,
+  `CREATE TABLE IF NOT EXISTS shared_items (
+     seq SERIAL PRIMARY KEY,
+     key TEXT NOT NULL,
+     item_id TEXT NOT NULL,
+     owner_id INTEGER NOT NULL,
+     audience_id INTEGER NOT NULL,
+     data TEXT NOT NULL,
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     UNIQUE (key, item_id)
+   )`,
   `CREATE TABLE IF NOT EXISTS treasury (id INTEGER PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0)`,
   `INSERT INTO treasury (id, balance) VALUES (1, 0) ON CONFLICT (id) DO NOTHING`,
   `CREATE TABLE IF NOT EXISTS recharge_codes (

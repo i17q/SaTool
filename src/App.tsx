@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Switch, Route } from "wouter";
 import { AuthProvider } from "@/lib/auth";
 import { Layout } from "@/components/Layout";
@@ -7,53 +8,53 @@ import { ToastProvider } from "@/lib/toast";
 // استيرادات الصفحات الرئيسية
 import HomePage from "@/pages/home";
 import LoginPage from "@/pages/login";
-import RegisterPage from "@/pages/register";
-import ToolsPage from "@/pages/tools";
-import ToolRunnerPage from "@/pages/tool-runner";
-import TasksPage from "@/pages/tasks";
-import SupportPage from "@/pages/support/index";
-import TicketViewPage from "@/pages/support/[id]";
-import FileCreatorPage from "@/pages/file-creator";
-import PlansPage from "@/pages/plans";
-import MyToolsPage from "@/pages/my-tools";
-import CommunityToolsPage from "@/pages/community-tools";
-import ProfilePage from "@/pages/profile";
-import RechargePageMain from "@/pages/recharge";
+const RegisterPage = lazy(() => import("@/pages/register"));
+const ToolsPage = lazy(() => import("@/pages/tools"));
+const ToolRunnerPage = lazy(() => import("@/pages/tool-runner"));
+const TasksPage = lazy(() => import("@/pages/tasks"));
+const SupportPage = lazy(() => import("@/pages/support/index"));
+const TicketViewPage = lazy(() => import("@/pages/support/[id]"));
+const FileCreatorPage = lazy(() => import("@/pages/file-creator"));
+const PlansPage = lazy(() => import("@/pages/plans"));
+const MyToolsPage = lazy(() => import("@/pages/my-tools"));
+const CommunityToolsPage = lazy(() => import("@/pages/community-tools"));
+const ProfilePage = lazy(() => import("@/pages/profile"));
+const RechargePageMain = lazy(() => import("@/pages/recharge"));
 import NotFoundPage from "@/pages/not-found";
-import CoursesPage from "@/pages/courses";
-import PointsPage from "@/pages/points";
-import GamesPage from "@/pages/games";
-import CertificatePage from "@/pages/certificate";
-import BlogPage from "@/pages/blog";
-import ForgotPasswordPage from "@/pages/forgot-password";
-import ChallengesPage from "@/pages/challenges";
-import CertPathsPage from "@/pages/cert-paths";
-import ChatPage from "@/pages/chat";
+const CoursesPage = lazy(() => import("@/pages/courses"));
+const PointsPage = lazy(() => import("@/pages/points"));
+const GamesPage = lazy(() => import("@/pages/games"));
+const CertificatePage = lazy(() => import("@/pages/certificate"));
+const BlogPage = lazy(() => import("@/pages/blog"));
+const ForgotPasswordPage = lazy(() => import("@/pages/forgot-password"));
+const ChallengesPage = lazy(() => import("@/pages/challenges"));
+const CertPathsPage = lazy(() => import("@/pages/cert-paths"));
+const ChatPage = lazy(() => import("@/pages/chat"));
 
 // ✅ الصفحات الجديدة
-import Dashboard from "@/pages/dashboard";
-import SearchPage from "@/pages/search";
-import RoadmapPage from "@/pages/roadmap";
-import LabsPage from "@/pages/labs";
+const Dashboard = lazy(() => import("@/pages/dashboard"));
+const SearchPage = lazy(() => import("@/pages/search"));
+const RoadmapPage = lazy(() => import("@/pages/roadmap"));
+const LabsPage = lazy(() => import("@/pages/labs"));
 
 // استيرادات صفحات المشرف (Admin)
-import AdminDashboardPage from "@/pages/admin/index";
-import AdminToolsPage from "@/pages/admin/tools";
-import AdminCategoriesPage from "@/pages/admin/categories";
-import AdminTicketsPage from "@/pages/admin/tickets";
-import AdminChatPage from "@/pages/admin/chat";
-import AdminPlansPage from "@/pages/admin/plans";
-import AdminPointsPage from "@/pages/admin/points";
-import AdminUploadToolPage from "@/pages/admin/upload-tool";
-import AdminRouletteControlPage from "@/pages/admin/roulette-control";
-import AdminUsersPage from "@/pages/admin/users";
-import AdminRechargeCodesPage from "@/pages/admin/recharge-codes";
-import AdminBotSettings from "@/pages/admin/bot";
-import AdminStatsPage from "@/pages/admin/stats";
-import Admin2FAPage from "@/pages/admin/2fa";
-import AdminReportsPage from "@/pages/admin/reports";
-import AdminDatabasePage from "@/pages/admin/database";
-import AdminSettingsPage from "@/pages/admin/settings";
+const AdminDashboardPage = lazy(() => import("@/pages/admin/index"));
+const AdminToolsPage = lazy(() => import("@/pages/admin/tools"));
+const AdminCategoriesPage = lazy(() => import("@/pages/admin/categories"));
+const AdminTicketsPage = lazy(() => import("@/pages/admin/tickets"));
+const AdminChatPage = lazy(() => import("@/pages/admin/chat"));
+const AdminPlansPage = lazy(() => import("@/pages/admin/plans"));
+const AdminPointsPage = lazy(() => import("@/pages/admin/points"));
+const AdminUploadToolPage = lazy(() => import("@/pages/admin/upload-tool"));
+const AdminRouletteControlPage = lazy(() => import("@/pages/admin/roulette-control"));
+const AdminUsersPage = lazy(() => import("@/pages/admin/users"));
+const AdminRechargeCodesPage = lazy(() => import("@/pages/admin/recharge-codes"));
+const AdminBotSettings = lazy(() => import("@/pages/admin/bot"));
+const AdminStatsPage = lazy(() => import("@/pages/admin/stats"));
+const Admin2FAPage = lazy(() => import("@/pages/admin/2fa"));
+const AdminReportsPage = lazy(() => import("@/pages/admin/reports"));
+const AdminDatabasePage = lazy(() => import("@/pages/admin/database"));
+const AdminSettingsPage = lazy(() => import("@/pages/admin/settings"));
 
 function App() {
   return (
@@ -61,6 +62,7 @@ function App() {
       <AuthProvider>
         <ToastProvider>
           <Layout>
+            <Suspense fallback={<div className="py-24 text-center text-muted-foreground">جاري التحميل...</div>}>
             <Switch>
               {/* الصفحات الرئيسية */}
               <Route path="/" component={HomePage} />
@@ -131,6 +133,7 @@ function App() {
               {/* 404 - صفحة غير موجودة */}
               <Route component={NotFoundPage} />
             </Switch>
+            </Suspense>
           </Layout>
         </ToastProvider>
       </AuthProvider>

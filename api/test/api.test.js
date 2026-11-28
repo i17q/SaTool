@@ -118,6 +118,9 @@ test('admin can manage users; last admin is protected; role change applies immed
 test('public directory hides emails; password change works', async () => {
   const d = await call('GET', '/api/users', null, alice.token);
   assert.ok(d.body.users.every((u) => u.email === undefined && u.password_hash === undefined));
+  assert.equal((await call('PATCH', '/api/auth/profile', { displayName: '  ' }, alice.token)).status, 400);
+  assert.equal((await call('PATCH', '/api/auth/profile', { displayName: 'Alice Q' }, alice.token)).body.displayName, 'Alice Q');
+  assert.equal((await call('GET', '/api/auth/me', null, alice.token)).body.user.displayName, 'Alice Q');
   assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'wrong', newPassword: 'newlongpass1' }, alice.token)).status, 401);
   assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'longenough1', newPassword: 'newlongpass1' }, alice.token)).status, 200);
   assert.equal((await call('POST', '/api/auth/login', { username: 'alice', password: 'newlongpass1' })).status, 200);

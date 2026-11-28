@@ -115,6 +115,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ ok: true });
   }));
 
+  app.patch('/api/auth/profile', auth, wrap(async (req, res) => {
+    const { displayName } = req.body || {};
+    if (typeof displayName !== 'string' || !displayName.trim()) return res.status(400).json({ error: 'invalid_name' });
+    const name = displayName.trim().slice(0, 60);
+    await db.query('UPDATE users SET display_name = $1 WHERE id = $2', [name, req.user.id]);
+    res.json({ ok: true, displayName: name });
+  }));
+
   // ---- public directory (no emails) ----
   app.get('/api/users', auth, wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT id, username, display_name, role, points FROM users ORDER BY id LIMIT 5000');
@@ -265,6 +273,76 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const reward = Math.min(score, 100);
     const points = reward > 0 ? await credit(req.user.id, reward, 'quiz') : req.user.points;
     res.json({ reward, points });
+  }));
+
+  // ---- shared lists (chat, tickets, ticket replies): every item has an owner, the server enforces who sees/changes what ----
+  const SHARED = {
+    chat_messages:         { ownerField: 'userId', read: 'all',      add: 'self',   change: 'owner', max: 500 },
+    satool_tickets:        { ownerField: 'userId', read: 'owner',    add: 'self',   change: 'admin', max: 3000 },
+    satool_ticket_replies: { ownerField: 'userId', read: 'audience', add: 'ticket', change: 'owner', max: 10000 },
+  };
+  const sharedAdds = new Map();
+  const visibleItems = async (key, user) => {
+    const cfg = SHARED[key];
+    let sql = 'SELECT data FROM shared_items WHERE key = $1';
+    const params = [key];
+    if (user.role !== 'admin' && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
+    if (user.role !== 'admin' && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
+    sql += ` ORDER BY seq DESC LIMIT ${cfg.max}`;
+    const { rows } = await db.query(sql, params);
+    return rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
+  };
+  const sharedKey = (req, res, next) => (SHARED[req.params.key] ? next() : res.status(404).json({ error: 'unknown_key' }));
+
+  app.get('/api/shared/:key', auth, sharedKey, wrap(async (req, res) => {
+    res.json({ items: await visibleItems(req.params.key, req.user) });
+  }));
+
+  app.post('/api/shared/:key/ops', auth, sharedKey, wrap(async (req, res) => {
+    const key = req.params.key;
+    const cfg = SHARED[key];
+    const me = req.user;
+    const isAdmin = me.role === 'admin';
+    const { add = [], update = [], remove = [] } = req.body || {};
+    if (![add, update, remove].every(Array.isArray) || add.length + update.length + remove.length > 200) return res.status(400).json({ error: 'invalid_request' });
+    const w = sharedAdds.get(me.id);
+    const now = Date.now();
+    if (!w || now - w.start > 60_000) sharedAdds.set(me.id, { start: now, n: add.length });
+    else if ((w.n += add.length) > 60) return res.status(429).json({ error: 'rate_limited' });
+    const valid = (it) => it && typeof it === 'object' && !Array.isArray(it) && ['string', 'number'].includes(typeof it.id) && String(it.id).length <= 80 && JSON.stringify(it).length <= 20_000;
+
+    for (const item of add) {
+      if (!valid(item)) continue;
+      let owner = Number(item[cfg.ownerField]);
+      if (!Number.isInteger(owner) || (!isAdmin && owner !== me.id)) continue;
+      let audience = owner;
+      if (cfg.add === 'ticket') {
+        const t = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', String(item.ticketId)])).rows[0];
+        if (!t || (!isAdmin && t.owner_id !== me.id)) continue;
+        audience = t.owner_id;
+      }
+      await db.query(
+        `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO NOTHING`,
+        [key, String(item.id), owner, audience, JSON.stringify(item)]);
+    }
+    const canChange = (row) => isAdmin || (cfg.change === 'owner' && row.owner_id === me.id);
+    for (const item of update) {
+      if (!valid(item)) continue;
+      const row = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(item.id)])).rows[0];
+      if (!row || !canChange(row)) continue;
+      item[cfg.ownerField] = row.owner_id; // ownership can't be transferred
+      await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [JSON.stringify(item), key, String(item.id)]);
+    }
+    for (const id of remove) {
+      if (!['string', 'number'].includes(typeof id)) continue;
+      const row = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(id)])).rows[0];
+      if (!row || !canChange(row)) continue;
+      await db.query('DELETE FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(id)]);
+    }
+    if (key === 'chat_messages' && add.length) {
+      await db.query('DELETE FROM shared_items WHERE key = $1 AND seq <= (SELECT seq FROM shared_items WHERE key = $1 ORDER BY seq DESC LIMIT 1 OFFSET $2)', [key, cfg.max]);
+    }
+    res.json({ items: await visibleItems(key, me) });
   }));
 
   // ---- one-time rewards (courses, certificates, achievements): each ref pays once per user ----

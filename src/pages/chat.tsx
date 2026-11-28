@@ -310,6 +310,13 @@ export default function ChatPage() {
     localStorage.setItem('online_users', JSON.stringify(updatedUsers));
   };
 
+  useEffect(() => {
+    // messages from other users arrive through the server sync
+    const onStorage = (e: StorageEvent) => { if (e.key === 'chat_messages') loadMessages(); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const loadMessages = () => {
     try {
       const saved = localStorage.getItem('chat_messages');
