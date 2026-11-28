@@ -27,7 +27,9 @@ before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
   await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
-  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: ['https://ok.example'], bcryptRounds: 4 });
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: ['https://ok.example'], bcryptRounds: 4,
+    geminiKey: 'fake-key',
+    fetchImpl: async (_u, o) => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'echo:' + JSON.parse(o.body).contents[0].parts[0].text.slice(-4) }] } }] }) }) });
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -132,4 +134,13 @@ test('CORS only allows listed origins; ensureAdmin does not overwrite', async ()
   const bad = await fetch(base + '/healthz', { headers: { Origin: 'https://evil.example' } });
   assert.equal(bad.headers.get('access-control-allow-origin'), null);
   assert.equal(await ensureAdmin(db, { username: 'x', password: 'y' }, 4), 'exists');
+});
+
+test('ai proxy requires login and validates input', async () => {
+  const u = (await call('POST', '/api/auth/register', { username: 'aiuser', password: 'longenough1' })).body;
+  assert.equal((await call('POST', '/api/ai/ask', { question: 'hi' })).status, 401);
+  assert.equal((await call('POST', '/api/ai/ask', { question: '' }, u.token)).status, 400);
+  const ok = await call('POST', '/api/ai/ask', { question: 'ping' }, u.token);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.answer, 'echo:ping');
 });

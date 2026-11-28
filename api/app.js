@@ -29,7 +29,7 @@ const listUser = (r) => ({ id: r.id, username: r.username, displayName: r.displa
 function safeJson(s, d) { try { return JSON.parse(s); } catch { return d; } }
 const isInt = (n) => Number.isInteger(n) && Math.abs(n) < 1e9;
 
-export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10 }) {
+export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10, geminiKey = process.env.GEMINI_API_KEY, fetchImpl = globalThis.fetch }) {
   if (!jwtSecret || jwtSecret.length < 16) throw new Error('JWT secret is missing or too short');
   const app = express();
   app.set('trust proxy', 1);
@@ -65,6 +65,29 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     next();
   });
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'forbidden' }));
+
+  // ---- AI assistant proxy (key stays on the server) ----
+  const aiUse = new Map();
+  app.post('/api/ai/ask', auth, wrap(async (req, res) => {
+    if (!geminiKey) return res.status(503).json({ error: 'ai_disabled' });
+    const q = req.body && req.body.question;
+    if (typeof q !== 'string' || !q.trim() || q.length > 2000) return res.status(400).json({ error: 'invalid_question' });
+    const now = Date.now();
+    const recent = (aiUse.get(req.user.id) || []).filter((t) => now - t < 3_600_000);
+    if (recent.length >= 30) return res.status(429).json({ error: 'rate_limited' });
+    recent.push(now); aiUse.set(req.user.id, recent);
+    const r = await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: `أنت مساعد تقني محترف متخصص في البرمجة والأمن السيبراني. أجب باللغة العربية بشكل مفيد وواضح ومختصر. السؤال: ${q.trim()}` }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 800 },
+      }),
+    });
+    if (!r.ok) { console.error('gemini', r.status); return res.status(502).json({ error: 'ai_failed' }); }
+    const data = await r.json();
+    res.json({ answer: data.candidates?.[0]?.content?.parts?.[0]?.text || '' });
+  }));
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { api, ApiError } from "@/lib/api";
 import { Send, Trash2, Copy, Check, Bot, User, Loader2, History, Edit2 } from "lucide-react";
 
 interface Message {
@@ -17,53 +18,15 @@ interface ChatSession {
   updatedAt: Date;
 }
 
-// Google Gemini API Configuration
-const GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? "";
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
-
 const getGeminiResponse = async (question: string): Promise<string> => {
-  if (!GEMINI_API_KEY) {
-    return "المساعد غير مفعّل حالياً: لم يتم ضبط مفتاح الخدمة.";
-  }
   try {
-    const response = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              {
-                text: `أنت مساعد تقني محترف متخصص في البرمجة والأمن السيبراني. أجب باللغة العربية بشكل مفيد وواضح ومختصر. السؤال: ${question}`
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 800,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.text();
-      console.error("Gemini API Error:", errorData);
-      throw new Error(`API Error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const aiResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    
-    if (aiResponse) {
-      return aiResponse;
-    }
-    
-    return "عذراً، لم أستطع معالجة طلبك. حاول مرة أخرى.";
+    const data = await api<{ answer: string }>("POST", "/api/ai/ask", { question });
+    return data.answer || "عذراً، لم أستطع معالجة طلبك. حاول مرة أخرى.";
   } catch (error) {
-    console.error("Gemini API Error:", error);
+    if (error instanceof ApiError) {
+      if (error.code === "ai_disabled") return "المساعد غير مفعّل حالياً.";
+      if (error.code === "rate_limited") return "وصلت للحد الأقصى من الأسئلة هذه الساعة. حاول لاحقاً.";
+    }
     return "عذراً، حدث خطأ في الاتصال بالذكاء الاصطناعي. حاول مرة أخرى.";
   }
 };
