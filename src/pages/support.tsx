@@ -737,7 +737,7 @@ export default function SupportPage() {
                 rel="noopener noreferrer"
                 className="text-primary hover:underline"
               >
-                +971 428 270 4288
+                +58 426-2704288
               </a>
               <p className="text-xs text-muted-foreground mt-2">{tSupport.hours}</p>
             </div>
