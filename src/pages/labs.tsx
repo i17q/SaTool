@@ -1,3 +1,4 @@
+import { safeEval } from "@/lib/safe-eval";
 import { Link } from "wouter";
 import { useState } from "react";
 import { ArrowLeft, Play, Clock, Users, Star, Terminal, Shield, Globe, Lock, Wrench, Target, X, Code, BookOpen, CheckCircle, Sparkles } from "lucide-react";
@@ -166,7 +167,7 @@ export default function LabsPage() {
           const match2 = line.match(/print\((.*?)\)/);
           if (match2) {
             try {
-              const result = eval(match2[1]);
+              const result = safeEval(match2[1]);
               output += String(result) + "\n";
               continue;
             } catch {
@@ -176,7 +177,7 @@ export default function LabsPage() {
         } else if (line.includes("=") && !line.startsWith("#")) {
           // محاكاة تنفيذ المتغيرات
           try {
-            eval(line);
+            safeEval(line.split("=").pop() || "");
           } catch {}
         } else if (line.startsWith("#")) {
           continue;
@@ -184,7 +185,7 @@ export default function LabsPage() {
           continue;
         } else if (!line.startsWith("for") && !line.startsWith("if") && !line.startsWith("def")) {
           try {
-            const result = eval(line);
+            const result = safeEval(line);
             if (result !== undefined) {
               output += String(result) + "\n";
             }

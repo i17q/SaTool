@@ -1,3 +1,4 @@
+import { safeEval } from "@/lib/safe-eval";
 import { useState, useRef, useEffect } from "react";
 
 // دوال بايثون المدمجة
@@ -169,7 +170,7 @@ const executePython = (code: string): { output: string; error: string | null } =
       // تقييم تعبير مباشر (مثل 5+3)
       if (!line.includes("=") && !line.startsWith("print")) {
         try {
-          let result = eval(line);
+          const result = safeEval(line);
           output += `${result}\n`;
         } catch (e) {
           // تجاهل
