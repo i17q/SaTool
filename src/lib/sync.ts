@@ -111,11 +111,6 @@ export const importAllData = (userId: number, data: any) => {
     localStorage.setItem('app_user', JSON.stringify(data.user));
   }
   
-  // استعادة النقاط
-  if (data.points) {
-    localStorage.setItem(`user_points_${userId}`, data.points);
-  }
-  
   // استعادة بيانات الدورات
   if (data.completedCourses) {
     localStorage.setItem(`completed_courses_${userId}`, data.completedCourses);

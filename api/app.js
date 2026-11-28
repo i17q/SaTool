@@ -2,13 +2,14 @@ import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { randomInt, randomBytes } from 'node:crypto';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
 const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
 // Keys the client may never write through the generic store: identity and balance live on the server.
-const PROTECTED_KEY = /^(user_points|app_user|app_users|satool_token)/;
+const PROTECTED_KEY = /^(user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last)/;
 const MAX_VALUE = 256 * 1024;
 const MAX_KEYS = 500;
 const MAX_AWARD = 500;          // max points a single client-initiated award may add
@@ -215,6 +216,195 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!Number.isInteger(id) || id === req.user.id) return res.status(400).json({ error: 'invalid_id' });
     await db.query('DELETE FROM users WHERE id = $1', [id]);
     res.json({ ok: true });
+  }));
+
+
+  // ---- helpers for server-owned point flows ----
+  const dubaiDay = (offsetDays = 0) => new Date(Date.now() + 4 * 3600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
+  const credit = async (userId, delta, reason, actorId = null) => {
+    const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, userId]);
+    if (rows[0]) await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [userId, delta, String(reason).slice(0, 120), actorId ?? userId]);
+    return rows[0]?.points;
+  };
+  // One claim per kind per Dubai calendar day. Returns { ok, prevStreak }.
+  const takeDaily = async (userId, kind) => {
+    const today = dubaiDay();
+    const row = (await db.query('SELECT day, streak FROM claims WHERE user_id = $1 AND kind = $2', [userId, kind])).rows[0];
+    if (row && row.day === today) return { ok: false };
+    const prevStreak = row && row.day === dubaiDay(-1) ? row.streak : 0;
+    if (row) {
+      const u = await db.query('UPDATE claims SET day = $1, streak = $2 WHERE user_id = $3 AND kind = $4 AND day = $5 RETURNING streak', [today, prevStreak + 1, userId, kind, row.day]);
+      return u.rows[0] ? { ok: true, prevStreak } : { ok: false };
+    }
+    try { await db.query('INSERT INTO claims (user_id, kind, day, streak) VALUES ($1,$2,$3,1)', [userId, kind, today]); return { ok: true, prevStreak: 0 }; }
+    catch { return { ok: false }; }
+  };
+
+  // ---- daily-limited rewards (the server decides the amount) ----
+  app.get('/api/claims', auth, wrap(async (req, res) => {
+    const today = dubaiDay();
+    const { rows } = await db.query('SELECT kind, day, streak FROM claims WHERE user_id = $1', [req.user.id]);
+    const out = {};
+    for (const r of rows) out[r.kind] = { claimedToday: r.day === today, streak: r.day === today || r.day === dubaiDay(-1) ? r.streak : 0 };
+    res.json({ claims: out });
+  }));
+
+  app.post('/api/claims/daily', auth, wrap(async (req, res) => {
+    const t = await takeDaily(req.user.id, 'daily');
+    if (!t.ok) return res.status(409).json({ error: 'already_claimed' });
+    const reward = Math.min(50 + t.prevStreak * 10, 200);
+    const points = await credit(req.user.id, reward, 'daily reward');
+    res.json({ reward, streak: t.prevStreak + 1, points });
+  }));
+
+  app.post('/api/claims/quiz', auth, wrap(async (req, res) => {
+    const score = Number(req.body?.score);
+    if (!Number.isInteger(score) || score < 0) return res.status(400).json({ error: 'invalid_score' });
+    const t = await takeDaily(req.user.id, 'quiz');
+    if (!t.ok) return res.status(409).json({ error: 'already_claimed' });
+    const reward = Math.min(score, 100);
+    const points = reward > 0 ? await credit(req.user.id, reward, 'quiz') : req.user.points;
+    res.json({ reward, points });
+  }));
+
+  // ---- one-time rewards (courses, certificates, achievements): each ref pays once per user ----
+  app.post('/api/rewards/once', auth, wrap(async (req, res) => {
+    const { ref, amount } = req.body || {};
+    if (typeof ref !== 'string' || !/^[A-Za-z0-9_.:-]{1,80}$/.test(ref) || !Number.isInteger(amount) || amount < 1 || amount > MAX_AWARD) return res.status(400).json({ error: 'invalid_request' });
+    try { await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [req.user.id, ref]); }
+    catch { return res.status(409).json({ error: 'already_rewarded' }); }
+    res.json({ points: await credit(req.user.id, amount, `reward ${ref}`) });
+  }));
+
+  // ---- games: draws happen on the server ----
+  const PRIZES = [10, 20, 30, 50, 0, 100, 5, 200, 0, 500, 1000];
+  app.post('/api/games/roulette', auth, wrap(async (req, res) => {
+    const t = await takeDaily(req.user.id, 'roulette');
+    if (!t.ok) return res.status(409).json({ error: 'already_played' });
+    const prize = PRIZES[randomInt(PRIZES.length)];
+    const points = prize > 0 ? await credit(req.user.id, prize, 'roulette') : req.user.points;
+    res.json({ prize, points });
+  }));
+
+  const guessGames = new Map();
+  app.post('/api/games/guess/start', auth, wrap(async (req, res) => {
+    const row = (await db.query('SELECT day FROM claims WHERE user_id = $1 AND kind = $2', [req.user.id, 'guess'])).rows[0];
+    if (row && row.day === dubaiDay()) return res.status(409).json({ error: 'already_played' });
+    guessGames.set(req.user.id, { secret: randomInt(100) + 1, attempts: 0 });
+    res.json({ ok: true });
+  }));
+  app.post('/api/games/guess', auth, wrap(async (req, res) => {
+    const g = guessGames.get(req.user.id);
+    const n = Number(req.body?.number);
+    if (!g) return res.status(400).json({ error: 'no_game' });
+    if (!Number.isInteger(n) || n < 1 || n > 100) return res.status(400).json({ error: 'invalid_number' });
+    g.attempts++;
+    if (n !== g.secret) {
+      if (g.attempts >= 10) { guessGames.delete(req.user.id); return res.json({ result: 'lost', attempts: g.attempts }); }
+      return res.json({ result: n < g.secret ? 'higher' : 'lower', attempts: g.attempts });
+    }
+    guessGames.delete(req.user.id);
+    const t = await takeDaily(req.user.id, 'guess');
+    if (!t.ok) return res.status(409).json({ error: 'already_played' });
+    const reward = Math.max(100 - g.attempts * 2, 10);
+    const points = await credit(req.user.id, reward, 'guess game');
+    res.json({ result: 'won', reward, attempts: g.attempts, points });
+  }));
+
+  // ---- transfers / gifts (20% fee goes to the treasury) ----
+  const GIFT_FEE_PERCENT = 20;
+  app.post('/api/points/transfer', auth, wrap(async (req, res) => {
+    const to = Number(req.body?.toUserId);
+    const amount = Number(req.body?.amount);
+    if (!Number.isInteger(to) || !Number.isInteger(amount) || amount < 1 || amount > 1_000_000) return res.status(400).json({ error: 'invalid_request' });
+    if (to === req.user.id) return res.status(400).json({ error: 'self_transfer' });
+    const target = (await db.query('SELECT id FROM users WHERE id = $1', [to])).rows[0];
+    if (!target) return res.status(404).json({ error: 'not_found' });
+    const received = Math.floor((amount * (100 - GIFT_FEE_PERCENT)) / 100);
+    const fee = amount - received;
+    const mine = await credit(req.user.id, -amount, `gift to #${to}`);
+    if (mine === undefined) return res.status(400).json({ error: 'insufficient_points' });
+    await credit(to, received, `gift from #${req.user.id}`, req.user.id);
+    await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [fee]);
+    res.json({ points: mine, received, fee });
+  }));
+
+  // plan gifts: sender pays, recipient's client applies the plan from its inbox
+  app.post('/api/gifts', auth, wrap(async (req, res) => {
+    const { toUsername, kind, value, cost } = req.body || {};
+    if (kind !== 'plan' || typeof value !== 'string' || !value || value.length > 60 || typeof toUsername !== 'string' || !isInt(cost) || cost < 0) return res.status(400).json({ error: 'invalid_request' });
+    const target = (await db.query('SELECT id FROM users WHERE username_lower = $1', [toUsername.toLowerCase()])).rows[0];
+    if (!target) return res.status(404).json({ error: 'not_found' });
+    if (target.id === req.user.id) return res.status(400).json({ error: 'self_transfer' });
+    let points = req.user.points;
+    if (cost > 0) {
+      points = await credit(req.user.id, -cost, `gift ${kind} to #${target.id}`);
+      if (points === undefined) return res.status(400).json({ error: 'insufficient_points' });
+    }
+    await db.query('INSERT INTO gifts (from_id, to_id, kind, value) VALUES ($1,$2,$3,$4)', [req.user.id, target.id, kind, value]);
+    res.json({ points });
+  }));
+  app.get('/api/gifts/inbox', auth, wrap(async (req, res) => {
+    const { rows } = await db.query('SELECT id, kind, value FROM gifts WHERE to_id = $1 AND delivered = 0 ORDER BY id', [req.user.id]);
+    res.json({ gifts: rows });
+  }));
+  app.post('/api/gifts/:id/ack', auth, wrap(async (req, res) => {
+    if (!Number.isInteger(Number(req.params.id))) return res.status(400).json({ error: 'invalid_id' });
+    await db.query('UPDATE gifts SET delivered = 1 WHERE id = $1 AND to_id = $2', [Number(req.params.id), req.user.id]);
+    res.json({ ok: true });
+  }));
+
+  // ---- recharge codes: created by admins, redeemed once ----
+  app.post('/api/recharge/redeem', auth, wrap(async (req, res) => {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return res.status(400).json({ error: 'invalid_code' });
+    const { rows } = await db.query(
+      'UPDATE recharge_codes SET used_by = $1, used_at = $2 WHERE code = $3 AND used_by IS NULL AND expires_at > $4 RETURNING points, plan',
+      [req.user.id, new Date().toISOString(), code, new Date().toISOString()]);
+    if (!rows[0]) return res.status(400).json({ error: 'invalid_code' });
+    const points = rows[0].points > 0 ? await credit(req.user.id, rows[0].points, `code ${code}`) : req.user.points;
+    res.json({ points, added: rows[0].points, plan: rows[0].plan || null });
+  }));
+  app.get('/api/admin/codes', auth, adminOnly, wrap(async (_req, res) => {
+    const { rows } = await db.query('SELECT * FROM recharge_codes ORDER BY created_at DESC LIMIT 1000');
+    res.json({ codes: rows.map((r) => ({ code: r.code, points: r.points, planName: r.plan || undefined, expiresAt: r.expires_at, used: r.used_by != null, usedBy: r.used_by, usedAt: r.used_at, createdAt: r.created_at })) });
+  }));
+  app.post('/api/admin/codes', auth, adminOnly, wrap(async (req, res) => {
+    const { code, points, plan, expiresInHours } = req.body || {};
+    const c = (typeof code === 'string' && code.trim() ? code.trim() : randomBytes(5).toString('hex')).toUpperCase();
+    if (!/^[A-Z0-9_-]{3,40}$/.test(c) || !isInt(points) || points < 0 || points > 1_000_000 || !isInt(expiresInHours) || expiresInHours < 1 || expiresInHours > 24 * 365) return res.status(400).json({ error: 'invalid_request' });
+    try {
+      await db.query('INSERT INTO recharge_codes (code, points, plan, expires_at, created_at) VALUES ($1,$2,$3,$4,$5)',
+        [c, points, typeof plan === 'string' && plan ? plan.slice(0, 60) : null, new Date(Date.now() + expiresInHours * 3600_000).toISOString(), new Date().toISOString()]);
+    } catch (e) {
+      if (/unique|duplicate/i.test(String(e.message))) return res.status(409).json({ error: 'already_exists' });
+      throw e;
+    }
+    res.status(201).json({ code: c });
+  }));
+  app.delete('/api/admin/codes/:code', auth, adminOnly, wrap(async (req, res) => {
+    await db.query('DELETE FROM recharge_codes WHERE code = $1', [String(req.params.code).toUpperCase()]);
+    res.json({ ok: true });
+  }));
+
+  // ---- treasury (admin moves points between own balance and the treasury) ----
+  app.get('/api/admin/treasury', auth, adminOnly, wrap(async (_req, res) => {
+    res.json({ balance: (await db.query('SELECT balance FROM treasury WHERE id = 1')).rows[0].balance });
+  }));
+  app.post('/api/admin/treasury', auth, adminOnly, wrap(async (req, res) => {
+    const delta = Number(req.body?.delta);
+    if (!isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_request' });
+    // delta > 0: admin -> treasury; delta < 0: treasury -> admin
+    if (delta > 0) {
+      const mine = await credit(req.user.id, -delta, 'to treasury');
+      if (mine === undefined) return res.status(400).json({ error: 'insufficient_points' });
+      await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [delta]);
+      return res.json({ points: mine, balance: (await db.query('SELECT balance FROM treasury WHERE id = 1')).rows[0].balance });
+    }
+    const t = await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1 AND balance + $1 >= 0 RETURNING balance', [delta]);
+    if (!t.rows[0]) return res.status(400).json({ error: 'insufficient_treasury' });
+    const mine = await credit(req.user.id, -delta, 'from treasury');
+    res.json({ points: mine, balance: t.rows[0].balance });
   }));
 
   app.use((_req, res) => res.status(404).json({ error: 'not_found' }));

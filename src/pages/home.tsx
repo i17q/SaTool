@@ -336,10 +336,6 @@ export default function Home() {
     submissions.push(newSubmission);
     localStorage.setItem('event_submissions', JSON.stringify(submissions));
 
-    if (addPoints) {
-      addPoints(totalPoints);
-    }
-
     setSubmitting(false);
     setShowSubmission(false);
     setSubmissionCode("");
@@ -409,7 +405,7 @@ export default function Home() {
     };
   }, [user]);
 
-  const purchaseTool = (tool: any) => {
+  const purchaseTool = async (tool: any) => {
     if (!user) {
       alert("يجب تسجيل الدخول أولاً");
       return;
@@ -429,7 +425,12 @@ export default function Home() {
     setPurchasing(true);
     
     if (tool.pointsCost > 0 && removePoints) {
-      removePoints(tool.pointsCost);
+      const charged = await removePoints(tool.pointsCost);
+      if (!charged) {
+        setPurchasing(false);
+        alert("⚠️ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى");
+        return;
+      }
     }
     
     const newPurchased = [...purchasedTools, tool.id];

@@ -120,3 +120,17 @@ export function stopSync() {
   const ls = window.localStorage;
   for (const k of Object.keys(ls)) if (!/^(theme|language|satool_theme|satool_language)/.test(k)) raw.remove.call(ls, k);
 }
+
+// Plan gifts sent by other users are delivered through the server inbox.
+export async function applyGifts(userId: number) {
+  try {
+    const { gifts } = await api<{ gifts: { id: number; kind: string; value: string }[] }>("GET", "/api/gifts/inbox");
+    for (const g of gifts) {
+      if (g.kind === "plan") window.localStorage.setItem(`user_plan_${userId}`, g.value);
+      await api("POST", `/api/gifts/${g.id}/ack`);
+    }
+    return gifts.length;
+  } catch {
+    return 0;
+  }
+}

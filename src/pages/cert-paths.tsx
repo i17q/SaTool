@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 interface Certification {
@@ -239,7 +240,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
       const newPoints = totalPoints + cert.points;
       setTotalPoints(newPoints);
       localStorage.setItem(`cert_points_${user?.id}`, newPoints.toString());
-      if (addPoints) addPoints(cert.points);
+      api("POST", "/api/rewards/once", { ref: `cert:${cert.id}`, amount: Math.min(cert.points, 500) }).catch(() => {});
     }
   };
 

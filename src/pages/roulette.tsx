@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { Link } from "wouter";
 import { Trophy, Dice1 as Dice, RefreshCw, Gift, Coins, Users, Crown, Clock } from "lucide-react";
 
 // جلب ترتيب المتصدرين
 const getLeaderboard = () => {
-  const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
+  const users = JSON.parse(localStorage.getItem("app_users") || "[]");
   const sorted = [...users].sort((a, b) => (b.points || 0) - (a.points || 0));
   return sorted.slice(0, 10).map((u, i) => ({
     rank: i + 1,
@@ -47,20 +48,16 @@ export default function RoulettePage() {
     return () => clearInterval(interval);
   }, [user?.points]);
 
-  // تحميل الحالات المحفوظة
+  // الحالات اليومية من الخادم
   useEffect(() => {
-    const today = new Date().toDateString();
-    
-    const lastRoulette = localStorage.getItem("satool_roulette_last");
-    if (lastRoulette === today) {
-      setRouletteUsed(true);
-    }
-    
-    const lastGuess = localStorage.getItem("satool_guess_last");
-    if (lastGuess === today) {
-      setGuessUsed(true);
-    }
-  }, []);
+    if (!user) return;
+    api<{ claims: Record<string, { claimedToday: boolean }> }>("GET", "/api/claims")
+      .then(({ claims }) => {
+        setRouletteUsed(!!claims.roulette?.claimedToday);
+        setGuessUsed(!!claims.guess?.claimedToday);
+      })
+      .catch(() => {});
+  }, [user?.id]);
 
   // تحديث الإحصائيات
   useEffect(() => {
@@ -85,27 +82,23 @@ export default function RoulettePage() {
     setRouletteResult(null);
     setRouletteMessage("");
     
-    const prizes = [10, 20, 30, 50, 0, 100, 5, 200, 0, 500, 1000];
-    const randomIndex = Math.floor(Math.random() * prizes.length);
-    const prize = prizes[randomIndex];
-    
-    setTimeout(() => {
-      setRouletteResult(prize);
-      setRouletteSpinning(false);
-      
-      if (prize > 0) {
-        addPoints(prize);
-        setRouletteMessage(`🎉 ربحت ${prize} نقطة!`);
-      } else {
-        setRouletteMessage(`😢 للأسف، لم تربح شيئاً. حاول غداً!`);
-      }
-      
-      localStorage.setItem("satool_roulette_last", new Date().toDateString());
-      setRouletteUsed(true);
-      setLastUpdate(Date.now());
-      
-      setTimeout(() => setRouletteMessage(""), 3000);
-    }, 2000);
+    api<{ prize: number }>("POST", "/api/games/roulette")
+      .then(({ prize }) => {
+        setTimeout(() => {
+          setRouletteResult(prize);
+          setRouletteSpinning(false);
+          setRouletteMessage(prize > 0 ? `🎉 ربحت ${prize} نقطة!` : `😢 للأسف، لم تربح شيئاً. حاول غداً!`);
+          setRouletteUsed(true);
+          setLastUpdate(Date.now());
+          setTimeout(() => setRouletteMessage(""), 3000);
+        }, 2000);
+      })
+      .catch(() => {
+        setRouletteSpinning(false);
+        setRouletteUsed(true);
+        setRouletteMessage("⚠️ استخدمت الروليت اليوم! ارجع غداً.");
+        setTimeout(() => setRouletteMessage(""), 3000);
+      });
   };
 
   // ==================== تخمين الرقم ====================
@@ -122,49 +115,52 @@ export default function RoulettePage() {
       return;
     }
     
-    const number = Math.floor(Math.random() * 100) + 1;
-    setSecretNumber(number);
-    setGuessGameActive(true);
-    setGuessMessage("");
-    setGuess("");
-    setGuessAttempts(0);
-    setGuessPrize(100);
+    api("POST", "/api/games/guess/start")
+      .then(() => {
+        setSecretNumber(1);
+        setGuessGameActive(true);
+        setGuessMessage("");
+        setGuess("");
+        setGuessAttempts(0);
+        setGuessPrize(100);
+      })
+      .catch(() => {
+        setGuessUsed(true);
+        setGuessMessage("⚠️ استخدمت لعبة التخمين اليوم! ارجع غداً.");
+        setTimeout(() => setGuessMessage(""), 3000);
+      });
   };
 
   const submitGuess = () => {
     if (!guessGameActive) return;
-    if (!secretNumber) return;
-    
     const guessNum = parseInt(guess);
     if (isNaN(guessNum) || guessNum < 1 || guessNum > 100) {
       setGuessMessage("⚠️ أدخل رقماً بين 1 و 100");
       return;
     }
-    
-    const newAttempts = guessAttempts + 1;
-    setGuessAttempts(newAttempts);
-    
-    if (guessNum === secretNumber) {
-      let pointsWon = Math.max(100 - (newAttempts * 2), 10);
-      addPoints(pointsWon);
-      setGuessMessage(`🎉 صحيح! ربحت ${pointsWon} نقطة بعد ${newAttempts} محاولات!`);
-      localStorage.setItem("satool_guess_last", new Date().toDateString());
-      setGuessUsed(true);
-      setGuessGameActive(false);
-      setLastUpdate(Date.now());
-      setTimeout(() => setGuessMessage(""), 3000);
-    } else if (guessNum < secretNumber) {
-      setGuessMessage(`📈 الرقم أكبر... جرب مرة ثانية (${newAttempts}/10)`);
-    } else {
-      setGuessMessage(`📉 الرقم أصغر... جرب مرة ثانية (${newAttempts}/10)`);
-    }
-    setGuess("");
-    
-    if (newAttempts >= 10) {
-      setGuessMessage(`😢 انتهت المحاولات! الرقم كان ${secretNumber}`);
-      setGuessGameActive(false);
-      setTimeout(() => setGuessMessage(""), 3000);
-    }
+
+    api<{ result: string; attempts: number; reward?: number }>("POST", "/api/games/guess", { number: guessNum })
+      .then((r) => {
+        setGuessAttempts(r.attempts);
+        if (r.result === "won") {
+          setGuessMessage(`🎉 صحيح! ربحت ${r.reward} نقطة بعد ${r.attempts} محاولات!`);
+          setGuessUsed(true);
+          setGuessGameActive(false);
+          setLastUpdate(Date.now());
+          setTimeout(() => setGuessMessage(""), 3000);
+        } else if (r.result === "lost") {
+          setGuessMessage("😢 انتهت المحاولات (10). ابدأ لعبة جديدة.");
+          setGuessGameActive(false);
+        } else if (r.result === "higher") {
+          setGuessMessage(`📈 الرقم أكبر... جرب مرة ثانية (${r.attempts}/10)`);
+        } else {
+          setGuessMessage(`📉 الرقم أصغر... جرب مرة ثانية (${r.attempts}/10)`);
+        }
+      })
+      .catch(() => {
+        setGuessMessage("⚠️ تعذر إكمال اللعبة. ابدأ من جديد.");
+        setGuessGameActive(false);
+      });
   };
 
   if (!user) {

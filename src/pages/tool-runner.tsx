@@ -124,11 +124,13 @@ export default function ToolRunner() {
     // التحقق إذا كان المستخدم قد اشترى هذه الأداة من قبل
     if (foundTool && user) {
       const purchased = localStorage.getItem(`tool_purchased_${user.id}_${foundTool.id}`);
-      setHasPurchased(purchased === "true");
+      let inList = false;
+      try { inList = JSON.parse(localStorage.getItem(`satool_purchased_tools_${user.id}`) || "[]").includes(foundTool.id); } catch { /* ignore */ }
+      setHasPurchased(purchased === "true" || inList);
     }
   }, [slug, user]);
 
-  const handlePurchase = () => {
+  const handlePurchase = async () => {
     if (!user) {
       alert("❌ يجب تسجيل الدخول أولاً");
       return;
@@ -141,11 +143,22 @@ export default function ToolRunner() {
     
     setPurchasing(true);
     
-    // خصم النقاط
-    removePoints(tool.pointsCost);
+    // خصم النقاط (يتأكد منه الخادم)
+    if (tool.pointsCost > 0) {
+      const charged = await removePoints(tool.pointsCost);
+      if (!charged) {
+        setPurchasing(false);
+        alert("❌ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى");
+        return;
+      }
+    }
     
     // تسجيل أن المستخدم اشترى هذه الأداة
     localStorage.setItem(`tool_purchased_${user.id}_${tool.id}`, "true");
+    try {
+      const list = JSON.parse(localStorage.getItem(`satool_purchased_tools_${user.id}`) || "[]");
+      if (!list.includes(tool.id)) localStorage.setItem(`satool_purchased_tools_${user.id}`, JSON.stringify([...list, tool.id]));
+    } catch { /* ignore */ }
     
     // زيادة عدد الاستخدامات
     incrementToolUses(tool.id);

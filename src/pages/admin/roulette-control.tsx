@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { useLocation, Link } from "wouter";
 
 interface Participant {
@@ -69,15 +70,10 @@ export default function AdminRouletteControl() {
     const winner = participants[randomIndex];
     
     // إضافة النقاط للفائز
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
-    const updatedUsers = users.map((u: any) => {
-      if (u.id === winner.userId) {
-        return { ...u, points: (u.points || 0) + prizePoints };
-      }
-      return u;
+    api("POST", `/api/admin/users/${winner.userId}/points`, { delta: prizePoints, reason: "roulette winner" }).catch(() => {
+      alert("⚠️ تعذر إضافة نقاط الفائز");
     });
-    localStorage.setItem("satool_users", JSON.stringify(updatedUsers));
-    
+
     saveRouletteData({
       isActive: false,
       startTime: "",

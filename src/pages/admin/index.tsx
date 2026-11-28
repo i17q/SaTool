@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { 
@@ -153,14 +154,13 @@ export default function AdminDashboardPage() {
         return plan === 'pro' || plan === 'lifetime';
       }).length,
       totalPoints: totalPoints,
-      treasury: parseInt(localStorage.getItem('treasury') || '0'),
+      treasury: treasury,
       submissions: submissions.length
     });
   };
 
   const loadTreasury = () => {
-    const treasuryData = parseInt(localStorage.getItem('treasury') || '0');
-    setTreasury(treasuryData);
+    api<{ balance: number }>("GET", "/api/admin/treasury").then((r) => { setTreasury(r.balance); setStats((p: any) => ({ ...p, treasury: r.balance })); }).catch(() => {});
   };
 
   const loadContests = () => {
@@ -174,7 +174,7 @@ export default function AdminDashboardPage() {
   };
 
   // ====== إدارة الخزنة ======
-  const handleAddToTreasury = () => {
+  const handleAddToTreasury = async () => {
     const amount = parseInt(addTreasuryAmount);
     if (isNaN(amount) || amount <= 0) {
       setTreasuryError(language === 'ar' ? '❌ أدخل مبلغ صحيح' : '❌ Enter a valid amount');
@@ -193,22 +193,10 @@ export default function AdminDashboardPage() {
     setTreasuryError("");
 
     try {
-      // خصم من الأدمن
-      if (user) {
-        const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-        const userIndex = users.findIndex((u: any) => u.id === user.id);
-        if (userIndex !== -1) {
-          users[userIndex].points -= amount;
-          localStorage.setItem('app_users', JSON.stringify(users));
-          localStorage.setItem(`user_points_${user.id}`, (user.points - amount).toString());
-        }
-      }
+      // الخادم ينقل النقاط من رصيدك للخزنة
+      const r = await api<{ balance: number }>("POST", "/api/admin/treasury", { delta: amount });
+      const newTreasury = r.balance;
 
-      // إضافة للخزنة
-      const currentTreasury = parseInt(localStorage.getItem('treasury') || '0');
-      const newTreasury = currentTreasury + amount;
-      localStorage.setItem('treasury', newTreasury.toString());
-      
       setTreasury(newTreasury);
       setAddTreasuryAmount("");
       alert(language === 'ar' 
@@ -223,7 +211,7 @@ export default function AdminDashboardPage() {
     loadStats();
   };
 
-  const handleWithdrawFromTreasury = () => {
+  const handleWithdrawFromTreasury = async () => {
     const amount = parseInt(withdrawTreasuryAmount);
     if (isNaN(amount) || amount <= 0) {
       setTreasuryError(language === 'ar' ? '❌ أدخل مبلغ صحيح' : '❌ Enter a valid amount');
@@ -241,21 +229,10 @@ export default function AdminDashboardPage() {
     setTreasuryError("");
 
     try {
-      // سحب من الخزنة وإضافة للأدمن
-      const newTreasury = treasury - amount;
-      localStorage.setItem('treasury', newTreasury.toString());
+      // الخادم ينقل النقاط من الخزنة لرصيدك
+      const r = await api<{ balance: number }>("POST", "/api/admin/treasury", { delta: -amount });
+      const newTreasury = r.balance;
 
-      // إضافة للأدمن
-      if (user) {
-        const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-        const userIndex = users.findIndex((u: any) => u.id === user.id);
-        if (userIndex !== -1) {
-          users[userIndex].points += amount;
-          localStorage.setItem('app_users', JSON.stringify(users));
-          localStorage.setItem(`user_points_${user.id}`, (user.points + amount).toString());
-        }
-      }
-      
       setTreasury(newTreasury);
       setWithdrawTreasuryAmount("");
       alert(language === 'ar' 

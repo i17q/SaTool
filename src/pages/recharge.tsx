@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
@@ -150,6 +151,9 @@ export default function RechargePage() {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<RechargePackage | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [redeemInput, setRedeemInput] = useState("");
+  const [redeemMessage, setRedeemMessage] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [userPoints, setUserPoints] = useState(0);
   const [rechargeHistory, setRechargeHistory] = useState<any[]>([]);
@@ -220,61 +224,45 @@ export default function RechargePage() {
     setShowConfirm(true);
   };
 
-  // تأكيد الشحن
+  // الباقات تُدفع عبر واتساب؛ النقاط تصل بكود شحن يرسله المتجر ويُفعَّل هنا
   const confirmRecharge = () => {
     if (!selectedPackage || !user) return;
 
-    setLoading(true);
+    const totalPoints = selectedPackage.points + (selectedPackage.bonus || 0);
+    const whatsappLink = `https://wa.me/9714282704288?text=${encodeURIComponent(
+      language === 'ar'
+        ? `مرحباً، أريد شراء باقة ${selectedPackage.name} (${totalPoints} نقطة) - اسم المستخدم: ${user.username}`
+        : `Hello, I want to purchase the ${selectedPackage.name} package (${totalPoints} points) - username: ${user.username}`
+    )}`;
 
-    setTimeout(() => {
-      const totalPoints = selectedPackage.points + (selectedPackage.bonus || 0);
-      
-      if (addPoints) {
-        addPoints(totalPoints);
-      }
-      
-      const newPoints = userPoints + totalPoints;
-      setUserPoints(newPoints);
-      localStorage.setItem(`user_points_${user.id}`, newPoints.toString());
-      
-      const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-      const userIndex = users.findIndex((u: any) => u.id === user.id);
-      if (userIndex !== -1) {
-        users[userIndex].points = newPoints;
-        localStorage.setItem('app_users', JSON.stringify(users));
-      }
+    setShowConfirm(false);
+    setSelectedPackage(null);
+    window.open(whatsappLink, '_blank');
 
+    alert(language === 'ar'
+      ? '📱 أكمل الدفع عبر واتساب. بعد التأكيد ستستلم كود شحن، أدخله في خانة "كود الشحن" لإضافة النقاط.'
+      : '📱 Complete the payment on WhatsApp. You will receive a recharge code to enter in the "Recharge code" box.');
+  };
+
+  // تفعيل كود الشحن (يتحقق منه الخادم)
+  const redeemCode = async () => {
+    if (!user || !redeemInput.trim() || redeeming) return;
+    setRedeeming(true);
+    setRedeemMessage("");
+    try {
+      const r = await api<{ added: number; points: number }>("POST", "/api/recharge/redeem", { code: redeemInput });
+      setUserPoints(r.points);
+      setRedeemInput("");
+      setRedeemMessage(language === 'ar' ? `✅ تمت إضافة ${r.added} نقطة` : `✅ ${r.added} points added`);
       const history = JSON.parse(localStorage.getItem(`recharge_history_${user.id}`) || '[]');
-      const newEntry = {
-        id: Date.now(),
-        package: selectedPackage.name,
-        points: selectedPackage.points,
-        bonus: selectedPackage.bonus || 0,
-        total: totalPoints,
-        price: selectedPackage.price,
-        date: new Date().toISOString()
-      };
-      history.unshift(newEntry);
+      history.unshift({ id: Date.now(), package: language === 'ar' ? 'كود شحن' : 'Recharge code', points: r.added, bonus: 0, total: r.added, price: 0, date: new Date().toISOString() });
       localStorage.setItem(`recharge_history_${user.id}`, JSON.stringify(history));
       setRechargeHistory(history);
-
-      setLoading(false);
-      setShowConfirm(false);
-      setSelectedPackage(null);
-      
-      const whatsappLink = `https://wa.me/9714282704288?text=${encodeURIComponent(
-        language === 'ar' 
-          ? `مرحباً، أريد شراء باقة ${selectedPackage.name} (${selectedPackage.points} نقطة + ${selectedPackage.bonus || 0} بونص = ${totalPoints} نقطة)`
-          : `Hello, I want to purchase ${selectedPackage.name} package (${selectedPackage.points} points + ${selectedPackage.bonus || 0} bonus = ${totalPoints} points)`
-      )}`;
-      
-      window.open(whatsappLink, '_blank');
-      
-      alert(language === 'ar' 
-        ? `✅ تم شحن ${totalPoints} نقطة بنجاح!\n📱 سيتم توجيهك إلى واتساب لإتمام الدفع` 
-        : `✅ Successfully recharged ${totalPoints} points!\n📱 You will be redirected to WhatsApp to complete payment`
-      );
-    }, 1500);
+    } catch {
+      setRedeemMessage(language === 'ar' ? '❌ الكود غير صالح أو مستخدم أو منتهي' : '❌ Invalid, used or expired code');
+    } finally {
+      setRedeeming(false);
+    }
   };
 
   // ترجمات
@@ -430,6 +418,28 @@ export default function RechargePage() {
               );
             })}
           </div>
+        </div>
+
+        {/* كود الشحن */}
+        <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-6 mb-8">
+          <h3 className="text-lg font-bold mb-3">{language === 'ar' ? 'كود الشحن' : 'Recharge code'}</h3>
+          <div className="flex gap-3">
+            <input
+              value={redeemInput}
+              onChange={(e) => setRedeemInput(e.target.value)}
+              placeholder={language === 'ar' ? 'أدخل الكود' : 'Enter code'}
+              dir="ltr"
+              className="flex-1 px-4 py-3 bg-background border border-border rounded-xl"
+            />
+            <button
+              onClick={redeemCode}
+              disabled={redeeming || !redeemInput.trim()}
+              className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 disabled:opacity-50"
+            >
+              {language === 'ar' ? 'تفعيل' : 'Redeem'}
+            </button>
+          </div>
+          {redeemMessage && <p className="mt-3 text-sm">{redeemMessage}</p>}
         </div>
 
         {/* زر التواصل مع المتجر */}

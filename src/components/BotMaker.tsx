@@ -47,7 +47,7 @@ export default function BotMaker() {
     setMyBots(bots);
   };
 
-  const createBot = () => {
+  const createBot = async () => {
     if (!user) {
       setMessage("⚠️ يجب تسجيل الدخول أولاً");
       setTimeout(() => setMessage(""), 2000);
@@ -71,7 +71,13 @@ export default function BotMaker() {
       return;
     }
 
-    if (user?.role !== "admin" && removePoints) removePoints(BOT_COST);
+    if (user?.role !== "admin" && removePoints) {
+      const charged = await removePoints(BOT_COST);
+      if (!charged) {
+        setMessage("⚠️ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى");
+        return;
+      }
+    }
 
     const newBot: Bot = {
       id: Date.now().toString(),

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { Link } from "wouter";
 
 interface RechargeCode {
@@ -23,66 +24,49 @@ export default function AdminRechargeCodesPage() {
     loadCodes();
   }, []);
 
-  const loadCodes = () => {
-    const saved = localStorage.getItem("recharge_codes");
-    if (saved) {
-      setCodes(JSON.parse(saved));
-    } else {
-      const defaultCodes: RechargeCode[] = [
-        { code: "SATOOL100", points: 100, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), used: false, createdAt: new Date().toISOString() },
-        { code: "SATOOL500", points: 500, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), used: false, createdAt: new Date().toISOString() }
-      ];
-      setCodes(defaultCodes);
-      localStorage.setItem("recharge_codes", JSON.stringify(defaultCodes));
+  const loadCodes = async () => {
+    try {
+      const r = await api<{ codes: RechargeCode[] }>("GET", "/api/admin/codes");
+      setCodes(r.codes);
+    } catch {
+      setMessage("❌ تعذر تحميل الأكواد");
     }
-  };
-
-  const saveCodes = (newCodes: RechargeCode[]) => {
-    localStorage.setItem("recharge_codes", JSON.stringify(newCodes));
-    setCodes(newCodes);
   };
 
   const generateRandomCode = () => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let result = "";
-    for (let i = 0; i < 8; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
+    const bytes = crypto.getRandomValues(new Uint8Array(10));
+    return Array.from(bytes, (b) => chars[b % chars.length]).join("");
   };
 
-  const addCode = () => {
-    let codeValue = newCode.code;
-    if (!codeValue) {
-      codeValue = generateRandomCode();
+  const addCode = async () => {
+    const codeValue = (newCode.code || generateRandomCode()).toUpperCase();
+    try {
+      await api("POST", "/api/admin/codes", {
+        code: codeValue,
+        points: newCode.type === "points" ? newCode.points : 0,
+        plan: newCode.type === "plan" ? "pro" : undefined,
+        expiresInHours: newCode.expiresIn,
+      });
+      setNewCode({ code: "", points: 100, expiresIn: 24, type: "points" });
+      setMessage(`✅ تم إضافة كود ${codeValue}`);
+      loadCodes();
+    } catch (e: any) {
+      setMessage(e?.code === "already_exists" ? "❌ الكود موجود مسبقاً" : "❌ تعذر إضافة الكود");
     }
-
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + newCode.expiresIn);
-
-    const newCodeObj: RechargeCode = {
-      code: codeValue.toUpperCase(),
-      points: newCode.type === "points" ? newCode.points : 0,
-      planName: newCode.type === "plan" ? "احترافي" : undefined,
-      expiresAt: expiresAt.toISOString(),
-      used: false,
-      createdAt: new Date().toISOString()
-    };
-
-    const updatedCodes = [...codes, newCodeObj];
-    saveCodes(updatedCodes);
-    setNewCode({ code: "", points: 100, expiresIn: 24, type: "points" });
-    setMessage(`✅ تم إضافة كود ${codeValue.toUpperCase()}`);
-    setTimeout(() => setMessage(""), 2000);
+    setTimeout(() => setMessage(""), 2500);
   };
 
-  const deleteCode = (codeToDelete: string) => {
-    if (confirm(`هل أنت متأكد من حذف الكود ${codeToDelete}؟`)) {
-      const updatedCodes = codes.filter(c => c.code !== codeToDelete);
-      saveCodes(updatedCodes);
+  const deleteCode = async (codeToDelete: string) => {
+    if (!confirm(`هل أنت متأكد من حذف الكود ${codeToDelete}؟`)) return;
+    try {
+      await api("DELETE", `/api/admin/codes/${encodeURIComponent(codeToDelete)}`);
       setMessage(`🗑️ تم حذف الكود ${codeToDelete}`);
-      setTimeout(() => setMessage(""), 2000);
+      loadCodes();
+    } catch {
+      setMessage("❌ تعذر حذف الكود");
     }
+    setTimeout(() => setMessage(""), 2000);
   };
 
   const getStatusBadge = (code: RechargeCode) => {

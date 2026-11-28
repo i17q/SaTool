@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { api, ApiError, errorMessage, getToken, setToken, setUnauthorizedHandler } from './api';
-import { hydrate, refreshDirectory, setBalance, stopSync } from './server-sync';
+import { hydrate, refreshDirectory, setBalance, stopSync, applyGifts } from './server-sync';
 
 interface User {
   id: number;
@@ -59,6 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     cacheUser(u);
     setBalance(u.points);
     await refreshDirectory();
+    await applyGifts(u.id);
     setUser(toLocalUser(u));
   }, []);
 
@@ -96,6 +97,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser((cur) => (cur ? { ...cur, ...u } : cur));
         cacheUser(u);
         await refreshDirectory();
+        await applyGifts(u.id);
       } catch { /* offline or logged out */ }
     }, 30000);
     return () => clearInterval(id);

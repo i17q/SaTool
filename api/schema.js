@@ -28,4 +28,36 @@ export const SCHEMA = [
      actor_id INTEGER,
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  `CREATE TABLE IF NOT EXISTS claims (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     day TEXT NOT NULL,
+     streak INTEGER NOT NULL DEFAULT 1,
+     PRIMARY KEY (user_id, kind)
+   )`,
+  `CREATE TABLE IF NOT EXISTS rewards_once (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     ref TEXT NOT NULL,
+     PRIMARY KEY (user_id, ref)
+   )`,
+  `CREATE TABLE IF NOT EXISTS treasury (id INTEGER PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0)`,
+  `INSERT INTO treasury (id, balance) VALUES (1, 0) ON CONFLICT (id) DO NOTHING`,
+  `CREATE TABLE IF NOT EXISTS recharge_codes (
+     code TEXT PRIMARY KEY,
+     points INTEGER NOT NULL DEFAULT 0,
+     plan TEXT,
+     expires_at TEXT NOT NULL,
+     used_by INTEGER,
+     used_at TEXT,
+     created_at TEXT NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS gifts (
+     id SERIAL PRIMARY KEY,
+     from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     value TEXT NOT NULL,
+     delivered INTEGER NOT NULL DEFAULT 0,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
 ];

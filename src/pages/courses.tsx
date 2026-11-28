@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
 import TypingTrainer from "@/components/TypingTrainer";
@@ -204,9 +205,7 @@ function CourseDetail({
                 completedList.push(course.id);
                 localStorage.setItem(`completed_courses_${user.id}`, JSON.stringify(completedList));
                 
-                const currentPoints = parseInt(localStorage.getItem(`user_points_${user.id}`) || "0");
-                localStorage.setItem(`user_points_${user.id}`, (currentPoints + 50).toString());
-                if (addPoints) addPoints(50);
+                api("POST", "/api/rewards/once", { ref: `course:${course.id}`, amount: 50 }).catch(() => {});
                 setIsCompleted(true);
                 alert(`🎉 تهانينا! أكملت دورة "${course.title}" وحصلت على 50 نقطة!`);
                 

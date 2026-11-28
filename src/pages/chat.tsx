@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
@@ -631,24 +632,14 @@ export default function ChatPage() {
     setGiftLoading(true);
 
     const receiverAmount = Math.floor(giftAmount * 0.8);
-    const treasuryAmount = Math.floor(giftAmount * 0.2);
 
     try {
-      const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-      const senderIndex = users.findIndex((u: any) => u.id === user.id);
-      const receiverIndex = users.findIndex((u: any) => u.id === selectedUser.userId);
-
-      if (senderIndex !== -1 && receiverIndex !== -1) {
-        users[senderIndex].points -= giftAmount;
-        users[receiverIndex].points += receiverAmount;
-        
-        localStorage.setItem('app_users', JSON.stringify(users));
-        localStorage.setItem(`user_points_${user.id}`, (user.points - giftAmount).toString());
-        localStorage.setItem(`user_points_${selectedUser.userId}`, (selectedUser.points + receiverAmount).toString());
-
-        const treasury = parseInt(localStorage.getItem('treasury') || '0');
-        localStorage.setItem('treasury', (treasury + treasuryAmount).toString());
-
+      // الخادم ينفذ التحويل ويستقطع الرسوم (20%) للخزنة
+      await api<{ points: number; received: number; fee: number }>("POST", "/api/points/transfer", {
+        toUserId: selectedUser.userId,
+        amount: giftAmount,
+      });
+      {
         sendBotMessage(`🎁 ${user.displayName || user.username} ${language === 'ar' ? 'أهدى' : 'gifted'} ${giftAmount} ${language === 'ar' ? 'نقطة' : 'points'} ${language === 'ar' ? 'لـ' : 'to'} ${selectedUser.displayName || selectedUser.username}!`);
 
         const updatedSender = { ...user, points: user.points - giftAmount };
@@ -667,7 +658,7 @@ export default function ChatPage() {
       }
     } catch (error) {
       console.error("Error sending gift:", error);
-      alert(language === 'ar' ? '❌ حدث خطأ أثناء إرسال الهدية' : '❌ Error sending gift');
+      alert(language === 'ar' ? '❌ تعذر إرسال الهدية. تحقق من رصيدك وحاول مرة أخرى' : '❌ Could not send the gift. Check your balance and try again');
     }
 
     setGiftLoading(false);

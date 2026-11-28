@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect } from "react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
@@ -271,7 +272,7 @@ export default function PlansPage() {
   }, [user]);
 
   // شراء الخطة بالنقاط
-  const purchasePlan = (plan: Plan) => {
+  const purchasePlan = async (plan: Plan) => {
     if (!user) {
       alert(language === 'ar' ? '⚠️ يرجى تسجيل الدخول أولاً' : '⚠️ Please login first');
       return;
@@ -301,24 +302,16 @@ export default function PlansPage() {
       : `Are you sure you want to purchase "${plan.name}" for ${plan.pricePoints} points?`
     )) return;
 
-    // ✅ خصم النقاط من المشتري
-    if (removePoints) {
-      removePoints(plan.pricePoints);
+    // ✅ خصم النقاط من المشتري (الخادم يتحقق من الرصيد)
+    const charged = removePoints ? await removePoints(plan.pricePoints) : false;
+    if (!charged) {
+      alert(language === 'ar' ? '⚠️ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى' : '⚠️ Could not charge points. Check your balance and try again');
+      return;
     }
-    const newPoints = userPoints - plan.pricePoints;
-    setUserPoints(newPoints);
-    localStorage.setItem(`user_points_${user.id}`, newPoints.toString());
+    setUserPoints(userPoints - plan.pricePoints);
 
     localStorage.setItem(`user_plan_${user.id}`, plan.id);
     setCurrentPlan(plan.id);
-
-    const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-    const userIndex = users.findIndex((u: any) => u.id === user.id);
-    if (userIndex !== -1) {
-      users[userIndex].points = newPoints;
-      users[userIndex].plan = plan.id;
-      localStorage.setItem('app_users', JSON.stringify(users));
-    }
 
     alert(language === 'ar' 
       ? `✅ تم شراء خطة "${plan.name}" بنجاح!` 
@@ -329,7 +322,7 @@ export default function PlansPage() {
   };
 
   // ✅ إهداء خطة لشخص آخر (يخصم من رصيد المرسل)
-  const giftPlan = (plan: Plan) => {
+  const giftPlan = async (plan: Plan) => {
     if (!user) {
       alert(language === 'ar' ? '⚠️ يرجى تسجيل الدخول أولاً' : '⚠️ Please login first');
       return;
@@ -369,25 +362,14 @@ export default function PlansPage() {
     setGiftLoading(true);
 
     try {
-      // ✅ خصم النقاط من المرسل
-      if (removePoints) {
-        removePoints(plan.pricePoints);
-      }
-      const newSenderPoints = userPoints - plan.pricePoints;
-      setUserPoints(newSenderPoints);
-      localStorage.setItem(`user_points_${user.id}`, newSenderPoints.toString());
-
-      // ✅ تحديث نقاط المرسل في localStorage
-      const senderIndex = users.findIndex((u: any) => u.id === user.id);
-      if (senderIndex !== -1) {
-        users[senderIndex].points = newSenderPoints;
-        users[senderIndex].plan = users[senderIndex].plan || "free";
-      }
-
-      // ✅ إضافة الخطة للمستلم
-      users[recipientIndex].plan = plan.id;
-      localStorage.setItem('app_users', JSON.stringify(users));
-      localStorage.setItem(`user_plan_${users[recipientIndex].id}`, plan.id);
+      // ✅ الخادم يخصم من المرسل ويوصل الهدية للمستلم
+      const r = await api<{ points: number }>("POST", "/api/gifts", {
+        toUsername: giftUsername.trim(),
+        kind: "plan",
+        value: plan.id,
+        cost: plan.pricePoints,
+      });
+      setUserPoints(r.points);
 
       alert(language === 'ar' 
         ? `✅ تم إهداء خطة "${plan.name}" لـ ${giftUsername} بنجاح!` 
@@ -395,7 +377,7 @@ export default function PlansPage() {
       );
       
     } catch (error) {
-      alert(language === 'ar' ? '❌ حدث خطأ أثناء الإهداء' : '❌ Error while gifting');
+      alert(language === 'ar' ? '❌ تعذر الإهداء. تحقق من رصيدك واسم المستخدم' : '❌ Could not send the gift. Check your balance and the username');
     }
 
     setGiftLoading(false);

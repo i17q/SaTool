@@ -1,3 +1,4 @@
+import { api } from './api';
 // ============= نظام إدارة المشاركات =============
 
 export interface Submission {
@@ -170,15 +171,14 @@ export const rateSubmission = (id: string, rating: number, points: number, admin
     submissions[index].adminNotes.push(adminNote);
   }
   
-  // إضافة النقاط للمستخدم
-  const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-  const userIndex = users.findIndex((u: any) => u.id === submissions[index].userId);
-  if (userIndex !== -1) {
-    users[userIndex].points = (users[userIndex].points || 0) + points;
-    localStorage.setItem('app_users', JSON.stringify(users));
-    localStorage.setItem(`user_points_${users[userIndex].id}`, String(users[userIndex].points));
+  // إضافة النقاط للمستخدم عبر الخادم (الفرق فقط إذا تم التقييم سابقاً)
+  const previouslyAwarded = (submissions[index] as any).pointsAwarded || 0;
+  const delta = points - previouslyAwarded;
+  if (delta !== 0) {
+    api("POST", `/api/admin/users/${submissions[index].userId}/points`, { delta, reason: "submission rating" }).catch(() => {});
+    (submissions[index] as any).pointsAwarded = points;
   }
-  
+
   saveSubmissions(submissions);
   return submissions[index];
 };

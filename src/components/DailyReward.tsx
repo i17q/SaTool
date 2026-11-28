@@ -1,51 +1,37 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { addPoints as addPointsToUser } from "@/lib/points";
+import { api } from "@/lib/api";
 
 export default function DailyReward() {
-  const { user, addPoints } = useAuth();
-  const [lastClaimed, setLastClaimed] = useState<string | null>(null);
+  const { user } = useAuth();
   const [streak, setStreak] = useState(0);
-  const [canClaim, setCanClaim] = useState(true);
+  const [canClaim, setCanClaim] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(`daily_reward_${user?.id}`);
-    if (saved) {
-      const { date, streak: savedStreak } = JSON.parse(saved);
-      setLastClaimed(date);
-      setStreak(savedStreak);
-      
-      const today = new Date().toDateString();
-      if (date === today) {
-        setCanClaim(false);
-      } else {
-        const yesterday = new Date(Date.now() - 86400000).toDateString();
-        if (date === yesterday) {
-          setStreak(savedStreak + 1);
-        } else {
-          setStreak(1);
-        }
-        setCanClaim(true);
-      }
-    }
-  }, [user]);
+    if (!user) return;
+    api<{ claims: Record<string, { claimedToday: boolean; streak: number }> }>("GET", "/api/claims")
+      .then(({ claims }) => {
+        const d = claims.daily;
+        setCanClaim(!d?.claimedToday);
+        setStreak(d?.streak ?? 0);
+      })
+      .catch(() => setCanClaim(false));
+  }, [user?.id]);
 
-  const claimReward = () => {
-    if (!user || !canClaim) return;
-    
-    const reward = Math.min(50 + streak * 10, 200);
-    if (addPoints) addPoints(reward);
-    if (addPointsToUser) addPointsToUser(reward, "مكافأة يومية");
-    
-    const today = new Date().toDateString();
-    localStorage.setItem(`daily_reward_${user.id}`, JSON.stringify({
-      date: today,
-      streak: streak
-    }));
-    
-    setLastClaimed(today);
-    setCanClaim(false);
-    alert(`🎁 حصلت على ${reward} نقطة! (${streak + 1} أيام متتالية)`);
+  const claimReward = async () => {
+    if (!user || !canClaim || busy) return;
+    setBusy(true);
+    try {
+      const r = await api<{ reward: number; streak: number }>("POST", "/api/claims/daily");
+      setStreak(r.streak);
+      setCanClaim(false);
+      alert(`🎁 حصلت على ${r.reward} نقطة! (${r.streak} أيام متتالية)`);
+    } catch {
+      setCanClaim(false);
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (!user) return null;
@@ -53,7 +39,7 @@ export default function DailyReward() {
   return (
     <button
       onClick={claimReward}
-      disabled={!canClaim}
+      disabled={!canClaim || busy}
       className={`px-4 py-2 rounded-lg font-medium transition ${
         canClaim
           ? "bg-gradient-to-r from-yellow-500 to-orange-500 text-white hover:opacity-90"

@@ -201,7 +201,7 @@ export default function ToolsPage() {
     setPurchasedTools(purchased ? JSON.parse(purchased) : []);
   };
 
-  const purchaseTool = (tool: any) => {
+  const purchaseTool = async (tool: any) => {
     if (!user) {
       alert(language === 'ar' ? 'يجب تسجيل الدخول أولاً' : 'Please login first');
       return;
@@ -221,7 +221,12 @@ export default function ToolsPage() {
     setPurchasing(true);
     
     if (tool.pointsCost > 0 && removePoints) {
-      removePoints(tool.pointsCost);
+      const charged = await removePoints(tool.pointsCost);
+      if (!charged) {
+        setPurchasing(false);
+        alert(language === 'ar' ? '⚠️ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى' : '⚠️ Could not charge points. Check your balance and try again');
+        return;
+      }
     }
     
     const newPurchased = [...purchasedTools, tool.id];
