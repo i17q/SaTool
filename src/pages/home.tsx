@@ -609,7 +609,7 @@ export default function Home() {
           <div className="flex items-center justify-center gap-4 flex-wrap">
             {/* واتساب */}
             <a
-              href="https://wa.me/9714282704288"
+              href="https://wa.me/584262704288"
               target="_blank"
               rel="noopener noreferrer"
               className="group flex items-center gap-2 px-4 py-2 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 hover:border-green-500/40 rounded-full transition-all duration-300"

@@ -732,7 +732,7 @@ export default function SupportPage() {
               <MessageCircle className="w-12 h-12 text-green-400 mx-auto mb-4" />
               <h3 className="font-bold mb-2">{tSupport.contactWhatsApp}</h3>
               <a
-                href="https://wa.me/9714282704288"
+                href="https://wa.me/584262704288"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-primary hover:underline"

@@ -229,7 +229,7 @@ export default function RechargePage() {
     if (!selectedPackage || !user) return;
 
     const totalPoints = selectedPackage.points + (selectedPackage.bonus || 0);
-    const whatsappLink = `https://wa.me/9714282704288?text=${encodeURIComponent(
+    const whatsappLink = `https://wa.me/584262704288?text=${encodeURIComponent(
       language === 'ar'
         ? `مرحباً، أريد شراء باقة ${selectedPackage.name} (${totalPoints} نقطة) - اسم المستخدم: ${user.username}`
         : `Hello, I want to purchase the ${selectedPackage.name} package (${totalPoints} points) - username: ${user.username}`
@@ -453,7 +453,7 @@ export default function RechargePage() {
                 : 'Contact us via WhatsApp to purchase packages and inquire about offers'}
             </p>
             <a
-              href="https://wa.me/9714282704288"
+              href="https://wa.me/584262704288"
               target="_blank"
               rel="noopener noreferrer"
               className="px-6 py-3 bg-green-500 text-white rounded-xl hover:bg-green-600 transition flex items-center gap-2 text-lg font-medium"
