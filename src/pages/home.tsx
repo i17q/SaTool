@@ -597,7 +597,7 @@ export default function Home() {
           src="/hero.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 h-full w-full md:w-[68%] object-cover object-left opacity-40 md:opacity-100 pointer-events-none select-none"
+          className="absolute inset-y-0 left-0 h-full w-full md:w-[75%] object-cover object-left opacity-40 md:opacity-100 pointer-events-none select-none"
           style={{ WebkitMaskImage: "linear-gradient(to right, #000 55%, transparent 100%)", maskImage: "linear-gradient(to right, #000 55%, transparent 100%)" }}
         />
         <div className="absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full bg-blue-600/20 blur-3xl pointer-events-none"></div>
@@ -647,10 +647,21 @@ export default function Home() {
 
       {/* ✅ أرقام حقيقية */}
       <section className="container mx-auto px-4 -mt-8 relative z-10">
-        <div className="bg-card border border-border rounded-2xl p-5 grid grid-cols-3 gap-4 text-center">
-          <div><div className="text-3xl font-black text-sky-300">{stats.totalTools}</div><div className="text-sm text-muted-foreground mt-1">{language === 'ar' ? 'أداة متاحة' : 'Tools'}</div></div>
-          <div><div className="text-3xl font-black text-emerald-300">{stats.totalMembers}</div><div className="text-sm text-muted-foreground mt-1">{language === 'ar' ? 'عضو' : 'Members'}</div></div>
-          <div><div className="text-3xl font-black text-violet-300">{stats.activeUsers}</div><div className="text-sm text-muted-foreground mt-1">{language === 'ar' ? 'نشط الآن' : 'Active now'}</div></div>
+        <div className="rounded-2xl border border-blue-400/30 bg-card/80 p-5 grid grid-cols-2 md:grid-cols-4 gap-5">
+          {[
+            { icon: Wrench, value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools', color: 'text-sky-300' },
+            { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-sky-300' },
+            { icon: Activity, value: stats.activeUsers, label: language === 'ar' ? 'نشط الآن' : 'Active now', color: 'text-emerald-300' },
+            { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-violet-300' },
+          ].map((x) => (
+            <div key={x.label} className="flex items-center justify-center gap-3">
+              <x.icon className={`w-9 h-9 ${x.color}`} />
+              <div className="text-right">
+                <div className="text-2xl font-black text-white">{x.value.toLocaleString('en-US')}</div>
+                <div className="text-sm text-muted-foreground">{x.label}</div>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
