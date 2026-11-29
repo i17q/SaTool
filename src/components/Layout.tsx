@@ -249,9 +249,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/tasks", icon: Target, label: t.tasks },
   ];
 
-  const MORE = ['/plans', '/recharge', '/community-tools', '/support', '/tasks'];
-  const primaryLinks = navLinks.filter((l) => !MORE.includes(l.href));
-  const moreLinks = navLinks.filter((l) => MORE.includes(l.href));
+  const PRIMARY = ['/', '/dashboard', '/tools', '/chat', '/roadmap', '/courses', '/cert-paths', '/contests'];
+  const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
+  const moreLinks = navLinks.filter((l) => !PRIMARY.includes(l.href));
 
   // ✅ التحقق من الصيانة
   const maintenanceSettings = getMaintenanceSettings();

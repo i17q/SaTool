@@ -601,8 +601,8 @@ export default function Home() {
           style={{ WebkitMaskImage: "linear-gradient(to right, #000 55%, transparent 100%)", maskImage: "linear-gradient(to right, #000 55%, transparent 100%)" }}
         />
         <div className="absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full bg-blue-600/20 blur-3xl pointer-events-none"></div>
-        <div className="container mx-auto px-4 relative z-10 flex justify-center md:justify-end py-12">
-          <div className="flex flex-col gap-4 text-center md:text-right items-center md:items-end w-full md:w-[46%]">
+        <div className="container mx-auto px-4 relative z-10 py-12">
+          <div className="flex flex-col gap-4 text-center items-center w-full md:w-[46%] md:ml-auto md:text-start md:items-start">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 text-violet-200 border border-violet-400/40 text-sm font-medium">
               <Sparkles className="w-4 h-4" />
               {language === 'ar' ? 'منصة متكاملة للمتعلمين' : 'A complete platform for learners'}
@@ -612,7 +612,7 @@ export default function Home() {
             <p className="text-base md:text-lg text-muted-foreground leading-8 max-w-xl">
               {language === 'ar' ? 'تعلّم، طبّق، وطوّر مهاراتك في الأمن السيبراني، البرمجة، الشبكات، والتقنيات الحديثة داخل بيئة تفاعلية واحدة.' : 'Learn, practice and grow your skills in cybersecurity, programming, networking and modern tech in one interactive place.'}
             </p>
-            <div className="flex flex-wrap gap-3 justify-center md:justify-end">
+            <div className="flex flex-wrap gap-3 justify-center md:justify-start">
               <Link href={user ? "/tools" : "/register"} className="sat-cta px-6 py-3 rounded-xl font-bold flex items-center gap-2">
                 <Rocket className="w-5 h-5" />{user ? (language === 'ar' ? 'تصفح الأدوات' : 'Browse tools') : (language === 'ar' ? 'ابدأ رحلتك الآن' : 'Start now')}
               </Link>
@@ -620,7 +620,7 @@ export default function Home() {
                 {language === 'ar' ? 'استكشف المنصة' : 'Explore'}<ChevronLeft className="w-5 h-5" />
               </Link>
             </div>
-            <div className="w-full max-w-xl relative mt-2">
+            <div className="w-full max-w-xl relative mt-2 mx-auto">
               <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
               <input type="text" className="sat-search w-full pl-4 pr-12 py-3 text-base rounded-full focus:outline-none text-white" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
             </div>
@@ -707,20 +707,20 @@ export default function Home() {
       {/* ✅ شريط المنصات */}
       <section className="container mx-auto px-4">
         <div className="bg-card border border-border rounded-2xl p-4">
-          <div className="flex items-center justify-center gap-4 flex-wrap">
+          <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
             {/* واتساب */}
             <a
               href="https://wa.me/584262704288"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-4 py-2 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 hover:border-green-500/40 rounded-full transition-all duration-300"
+              className="group flex items-center gap-2 px-5 py-2.5 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 hover:border-green-500/40 rounded-full transition-all duration-300"
             >
               <img 
                 src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
                 alt="WhatsApp"
-                className="w-5 h-5"
+                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
               />
-              <span className="text-sm text-green-400 group-hover:text-green-300 hidden sm:inline">واتساب</span>
+              <span className="text-base font-medium text-green-400 group-hover:text-green-300">واتساب</span>
             </a>
 
             {/* ديسكورد */}
@@ -728,14 +728,14 @@ export default function Home() {
               href="https://discord.gg/bRfjPtp8ST"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-4 py-2 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/40 rounded-full transition-all duration-300"
+              className="group flex items-center gap-2 px-5 py-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/40 rounded-full transition-all duration-300"
             >
               <img 
                 src="https://upload.wikimedia.org/wikipedia/fr/4/4f/Discord_Logo_sans_texte.svg"
                 alt="Discord"
-                className="w-5 h-5"
+                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
               />
-              <span className="text-sm text-indigo-400 group-hover:text-indigo-300 hidden sm:inline">ديسكورد</span>
+              <span className="text-base font-medium text-indigo-400 group-hover:text-indigo-300">ديسكورد</span>
             </a>
 
             {/* تيك توك */}
@@ -743,14 +743,14 @@ export default function Home() {
               href="https://www.tiktok.com/@satool.1?_r=1&_t=ZS-988yuimAFVZ"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-4 py-2 bg-black/50 hover:bg-black/70 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
+              className="group flex items-center gap-2 px-5 py-2.5 bg-black/50 hover:bg-black/70 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
             >
               <img 
                 src="https://upload.wikimedia.org/wikipedia/commons/a/a9/TikTok_logo.svg"
                 alt="TikTok"
-                className="w-5 h-5"
+                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
               />
-              <span className="text-sm text-white/70 group-hover:text-white hidden sm:inline">تيك توك</span>
+              <span className="text-base font-medium text-white/70 group-hover:text-white">تيك توك</span>
             </a>
 
             {/* إكس (تويتر سابقاً) */}
@@ -758,14 +758,14 @@ export default function Home() {
               href="https://twitter.com/satool"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
+              className="group flex items-center gap-2 px-5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
             >
               <img 
                 src="https://upload.wikimedia.org/wikipedia/commons/5/53/X_logo_2023_original.svg"
                 alt="X"
-                className="w-5 h-5"
+                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
               />
-              <span className="text-sm text-white/70 group-hover:text-white hidden sm:inline">إكس</span>
+              <span className="text-base font-medium text-white/70 group-hover:text-white">إكس</span>
             </a>
           </div>
         </div>
