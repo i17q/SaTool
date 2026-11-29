@@ -1,5 +1,7 @@
 // Thin client for the SaTool API (api/ directory). Base URL comes from VITE_API_URL.
-const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/$/, "");
+// Falls back to the production API when the build-time variable is missing, so a lost env var can't break login.
+const DEFAULT_API = typeof window !== "undefined" && window.location.hostname === "satool.onrender.com" ? "https://satool-api.onrender.com" : "";
+const BASE = ((import.meta.env.VITE_API_URL as string | undefined) || DEFAULT_API).replace(/\/$/, "");
 const TOKEN_KEY = "satool_token";
 
 export const getToken = (): string | null => {
@@ -50,7 +52,7 @@ export const errorMessage = (e: unknown): string => {
     already_exists: "اسم المستخدم أو البريد مستخدم بالفعل",
     rate_limited: "محاولات كثيرة، حاول لاحقاً",
     invalid_name: "الاسم مطلوب",
-    network_error: "تعذر الاتصال بالخادم، حاول مرة أخرى",
+    network_error: "تعذر الاتصال بالخادم. قد يكون يستيقظ الآن، انتظر دقيقة وحاول مرة أخرى",
   };
   return map[code] || "حدث خطأ، يرجى المحاولة مرة أخرى";
 };
