@@ -75,4 +75,17 @@ export const SCHEMA = [
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      expires_at TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS chat_messages (
+     id SERIAL PRIMARY KEY,
+     channel TEXT NOT NULL,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     user_name TEXT NOT NULL,
+     user_role TEXT NOT NULL DEFAULT 'user',
+     content TEXT NOT NULL,
+     reply_to INTEGER,
+     reactions TEXT NOT NULL DEFAULT '{}',
+     edited INTEGER NOT NULL DEFAULT 0,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS chat_messages_channel_idx ON chat_messages (channel, id)`,
 ];

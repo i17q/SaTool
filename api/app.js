@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomInt, randomBytes } from 'node:crypto';
 import { mountAuthExtras } from './auth-extra.js';
+import { mountChat } from './chat.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -136,6 +137,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ token: sign(rows[0].id), user: publicUser(rows[0]) });
   }));
 
+  mountChat(app, { db, auth, wrap });
   mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
   app.get('/api/auth/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));

@@ -2,7 +2,7 @@ import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 
-import { parseOr } from "@/lib/safe-storage";
+import { api, errorMessage } from "@/lib/api";
 interface Message {
   id: number;
   channelId: string;
@@ -38,104 +38,75 @@ export default function ChatPage() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const isPro = localStorage.getItem("pro_subscription") === "true" || user?.role === "admin";
+  const [online, setOnline] = useState<{ count: number; users: { id: number; name: string; role: string }[] }>({ count: 0, users: [] });
+  const [sending, setSending] = useState(false);
+
+  const flash = (text: string) => { setNotification(text); setTimeout(() => setNotification(""), 2500); };
+
+  const loadMessages = async () => {
+    if (!user) { setMessages([]); return; }
+    try {
+      const r = await api<{ messages: Message[] }>("GET", `/api/chat/${currentChannel}`);
+      setMessages(r.messages);
+    } catch { /* keep the last list on a network blip */ }
+  };
+
+  const loadOnline = async () => {
+    if (!user) return;
+    try { setOnline(await api("GET", "/api/chat/online")); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
+    setMessages([]);
     loadMessages();
-    const interval = setInterval(loadMessages, 3000);
+    const interval = setInterval(loadMessages, 4000);
     return () => clearInterval(interval);
-  }, [currentChannel]);
+  }, [currentChannel, user?.id]);
 
-  const loadMessages = () => {
-    const saved = localStorage.getItem(`chat_messages_${currentChannel}`);
-    if (saved) {
-      setMessages(parseOr<any>(saved, []));
-    } else {
-      setMessages([]);
-    }
-  };
+  useEffect(() => {
+    loadOnline();
+    const interval = setInterval(loadOnline, 20000);
+    return () => clearInterval(interval);
+  }, [user?.id]);
 
-  const saveMessages = (newMessages: Message[]) => {
-    localStorage.setItem(`chat_messages_${currentChannel}`, JSON.stringify(newMessages));
-    setMessages(newMessages);
-  };
-
-  const sendMessage = () => {
-    if (!user) {
-      alert("⚠️ يجب تسجيل الدخول أولاً");
-      return;
-    }
-
-    if (currentChannel === "vip" && !isPro && user?.role !== "admin") {
-      alert("⚠️ هذه القناة للأعضاء المميزين فقط!");
-      return;
-    }
-
-    if (!input.trim() && !editMessage) return;
-
-    if (editMessage) {
-      const updated = messages.map(m =>
-        m.id === editMessage.id
-          ? { ...m, content: input.trim(), edited: true, timestamp: new Date().toISOString() }
-          : m
-      );
-      saveMessages(updated);
-      setEditMessage(null);
-      setInput("");
-      setNotification("✏️ تم تعديل الرسالة");
-      setTimeout(() => setNotification(""), 2000);
-      return;
-    }
-
-    const newMessage: Message = {
-      id: Date.now(),
-      channelId: currentChannel,
-      userId: user.id,
-      userName: user.displayName || user.username,
-      userRole: user.role,
-      content: input.trim(),
-      timestamp: new Date().toISOString(),
-      replyTo: replyTo?.id,
-      reactions: {},
-      edited: false
-    };
-
-    const updated = [...messages, newMessage];
-    saveMessages(updated);
-    setInput("");
-    setReplyTo(null);
-    if (addPoints) addPoints(5);
-    logActivity(user?.id, "other", "أرسلت رسالة في الدردشة");
-    setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 100);
-  };
-
-  const deleteMessage = (message: Message) => {
-    if (message.userId !== user?.id && user?.role !== "admin") {
-      alert("⚠️ لا يمكنك حذف رسائل الآخرين");
-      return;
-    }
-    const updated = messages.filter(m => m.id !== message.id);
-    saveMessages(updated);
-    setNotification("🗑️ تم حذف الرسالة");
-    setTimeout(() => setNotification(""), 2000);
-  };
-
-  const addReaction = (messageId: number, emoji: string) => {
-    const updated = messages.map(m => {
-      if (m.id === messageId) {
-        const reactions = { ...m.reactions };
-        if (!reactions[emoji]) reactions[emoji] = [];
-        if (!reactions[emoji].includes(user?.id || 0)) {
-          reactions[emoji].push(user?.id || 0);
-        }
-        return { ...m, reactions };
+  const sendMessage = async () => {
+    if (!user) { alert("⚠️ يجب تسجيل الدخول أولاً"); return; }
+    const text = input.trim();
+    if (!text || sending) return;
+    setSending(true);
+    try {
+      if (editMessage) {
+        await api("PATCH", `/api/chat/messages/${editMessage.id}`, { content: text });
+        setEditMessage(null);
+        flash("✏️ تم تعديل الرسالة");
+      } else {
+        await api("POST", `/api/chat/${currentChannel}`, { content: text, replyTo: replyTo?.id });
+        setReplyTo(null);
+        logActivity(user.id, "other", "أرسلت رسالة في الدردشة");
       }
-      return m;
-    });
-    saveMessages(updated);
-    if (addPoints) addPoints(1);
+      setInput("");
+      await loadMessages();
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+    } catch (e) {
+      flash(errorMessage(e));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const deleteMessage = async (message: Message) => {
+    try {
+      await api("DELETE", `/api/chat/messages/${message.id}`);
+      flash("🗑️ تم حذف الرسالة");
+      await loadMessages();
+    } catch (e) { flash(errorMessage(e)); }
+  };
+
+  const addReaction = async (messageId: number, emoji: string) => {
+    try {
+      await api("POST", `/api/chat/messages/${messageId}/react`, { emoji });
+      await loadMessages();
+    } catch (e) { flash(errorMessage(e)); }
   };
 
   const formatTime = (timestamp: string) => {
@@ -161,9 +132,6 @@ export default function ChatPage() {
                 <span>{ch.icon}</span>
                 <div className="flex-1">
                   <span>{ch.name}</span>
-                  {ch.id === "vip" && !isPro && user?.role !== "admin" && (
-                    <span className="text-xs block text-muted-foreground">🔒 يتطلب اشتراك</span>
-                  )}
                 </div>
               </button>
             ))}
@@ -203,10 +171,10 @@ export default function ChatPage() {
                       ))}
                       <button className="text-xs text-muted-foreground hover:text-white" onClick={() => setReplyTo(msg)}>↩️</button>
                       {msg.userId === user?.id && (
-                        <>
-                          <button className="text-xs text-muted-foreground hover:text-white" onClick={() => { setEditMessage(msg); setInput(msg.content); }}>✏️</button>
-                          <button className="text-xs text-muted-foreground hover:text-white" onClick={() => deleteMessage(msg)}>🗑️</button>
-                        </>
+                        <button className="text-xs text-muted-foreground hover:text-white" onClick={() => { setEditMessage(msg); setInput(msg.content); }}>✏️</button>
+                      )}
+                      {(msg.userId === user?.id || user?.role === "admin") && (
+                        <button className="text-xs text-muted-foreground hover:text-white" onClick={() => deleteMessage(msg)}>🗑️</button>
                       )}
                     </div>
                   </div>
@@ -248,14 +216,36 @@ export default function ChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyPress={(e) => e.key === "Enter" && sendMessage()}
-              placeholder="اكتب رسالتك..."
+              placeholder={user ? "اكتب رسالتك..." : "سجّل الدخول للمشاركة في الدردشة"}
               className="flex-1 px-4 py-2 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary"
-              disabled={(currentChannel === "vip" && !isPro && user?.role !== "admin")}
+              disabled={!user}
             />
             <button onClick={sendMessage} className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90">
               إرسال
             </button>
           </div>
+        </div>
+        {/* المتصلون الآن (من الخادم) */}
+        <div className="md:w-60 bg-card border border-border rounded-xl p-4 h-fit">
+          <h2 className="font-bold mb-3 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+            المتصلون الآن ({online.count})
+          </h2>
+          {!user ? (
+            <p className="text-xs text-muted-foreground">سجّل الدخول لرؤية المتصلين</p>
+          ) : online.users.length === 0 ? (
+            <p className="text-xs text-muted-foreground">لا أحد متصل حالياً</p>
+          ) : (
+            <ul className="space-y-2">
+              {online.users.map((u) => (
+                <li key={u.id} className="flex items-center gap-2 text-sm">
+                  <span className="w-7 h-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">{(u.name || "?").slice(0, 1).toUpperCase()}</span>
+                  <span className="flex-1 truncate">{u.name}</span>
+                  {u.role === "admin" && <span className="text-[10px] bg-red-500/20 text-red-400 px-1 rounded">مدير</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 

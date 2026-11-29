@@ -206,3 +206,39 @@ test('password reset by email and provider discovery', async () => {
     void createHash;
   } finally { srv.close(); }
 });
+
+test('chat: shared messages, edit/delete permissions, reactions, presence', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (method, path, body, token) => {
+    const r = await fetch(b + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  try {
+    const a = (await call('POST', '/api/auth/register', { username: 'chatter1', password: 'password123' })).data.token;
+    const c = (await call('POST', '/api/auth/register', { username: 'chatter2', password: 'password123' })).data.token;
+    assert.equal((await call('GET', '/api/chat/general')).status, 401);
+    assert.equal((await call('GET', '/api/chat/nope', null, a)).status, 404);
+    assert.equal((await call('POST', '/api/chat/general', { content: '   ' }, a)).status, 400);
+    const sent = await call('POST', '/api/chat/general', { content: 'hello all' }, a);
+    assert.equal(sent.status, 201);
+    const id = sent.data.message.id;
+    const seen = await call('GET', '/api/chat/general', null, c);
+    assert.equal(seen.data.messages.at(-1).content, 'hello all');
+    assert.equal((await call('GET', '/api/chat/support', null, c)).data.messages.length, 0);
+    assert.equal((await call('PATCH', `/api/chat/messages/${id}`, { content: 'hacked' }, c)).status, 403);
+    assert.equal((await call('DELETE', `/api/chat/messages/${id}`, null, c)).status, 403);
+    assert.equal((await call('PATCH', `/api/chat/messages/${id}`, { content: 'edited' }, a)).status, 200);
+    const r1 = await call('POST', `/api/chat/messages/${id}/react`, { emoji: '👍' }, c);
+    assert.equal(r1.data.reactions['👍'].length, 1);
+    assert.equal((await call('POST', `/api/chat/messages/${id}/react`, { emoji: '👍' }, c)).data.reactions['👍'], undefined);
+    assert.equal((await call('POST', `/api/chat/messages/${id}/react`, { emoji: '💀' }, c)).status, 400);
+    const after = (await call('GET', '/api/chat/general', null, a)).data.messages.at(-1);
+    assert.equal(after.content, 'edited'); assert.equal(after.edited, true);
+    const online = await call('GET', '/api/chat/online', null, a);
+    assert.ok(online.data.count >= 2);
+    assert.equal((await call('DELETE', `/api/chat/messages/${id}`, null, a)).status, 200);
+    assert.equal((await call('GET', '/api/chat/general', null, a)).data.messages.length, 0);
+  } finally { srv.close(); }
+});
