@@ -592,31 +592,82 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-16 pb-16">
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-card border-b border-border py-24">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#00ff0015_1px,transparent_1px),linear-gradient(to_bottom,#00ff0015_1px,transparent_1px)] bg-[size:50px_50px] animate-[moveGrid_20s_linear_infinite]"></div>
-        <div className="absolute inset-0 bg-[linear-gradient(45deg,#00ff0010_1px,transparent_1px),linear-gradient(-45deg,#00ff0010_1px,transparent_1px)] bg-[size:60px_60px] animate-[moveGridReverse_25s_linear_infinite]"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,#00ff0015_1px,transparent_1px)] bg-[size:40px_40px] animate-[pulse_4s_ease-in-out_infinite]"></div>
-        <style>{`
-          @keyframes moveGrid { 0% { transform: translate(0, 0); } 100% { transform: translate(50px, 50px); } }
-          @keyframes moveGridReverse { 0% { transform: translate(0, 0); } 100% { transform: translate(-50px, -50px); } }
-          @keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
-        `}</style>
-        <div className="container mx-auto px-4 relative z-10 flex flex-col items-center text-center gap-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-sm font-medium mb-4">
-            <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-primary opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span>
-            {language === 'ar' ? 'منصة الأدوات العربية الأولى 🇦🇪 | صنع في الإمارات' : 'The first Arabic tools platform 🇦🇪 | Made in UAE'}
+      <section className="relative overflow-hidden border-b border-white/5 pt-12 pb-16">
+        <div className="absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full bg-blue-600/20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -bottom-32 -left-24 w-[460px] h-[460px] rounded-full bg-violet-600/20 blur-3xl pointer-events-none"></div>
+        <div className="container mx-auto px-4 relative z-10 grid md:grid-cols-2 gap-10 items-center">
+          <div className="flex flex-col gap-5 text-center md:text-right items-center md:items-start">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-400/30 text-sm font-medium">
+              <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-blue-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-blue-400"></span></span>
+              {language === 'ar' ? 'منصة الأدوات العربية 🇦🇪 | صنع في الإمارات' : 'Arabic tools platform 🇦🇪 | Made in UAE'}
+            </div>
+            <h1 className="text-5xl md:text-7xl font-black tracking-tight bg-gradient-to-l from-sky-300 via-blue-400 to-violet-400 bg-clip-text text-transparent pb-2">SaTool</h1>
+            <h2 className="text-2xl md:text-3xl font-bold text-white">{tHome.heroTitle}</h2>
+            <p className="text-lg text-muted-foreground max-w-xl leading-8">{tHome.heroDesc}</p>
+            <div className="flex flex-wrap gap-3 justify-center md:justify-start">
+              <Link href={user ? "/tools" : "/register"} className="sat-cta px-6 py-3 rounded-xl font-bold flex items-center gap-2">
+                <Zap className="w-5 h-5" />{user ? (language === 'ar' ? 'تصفح الأدوات' : 'Browse tools') : (language === 'ar' ? 'ابدأ رحلتك الآن' : 'Start now')}
+              </Link>
+              <Link href="/courses" className="px-6 py-3 rounded-xl font-bold border border-blue-400/40 text-white hover:bg-blue-500/10 transition flex items-center gap-2">
+                {language === 'ar' ? 'استكشف المنصة' : 'Explore'}<ChevronLeft className="w-5 h-5" />
+              </Link>
+            </div>
+            <div className="w-full max-w-xl relative mt-2">
+              <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
+              <input type="text" className="sat-search w-full pl-4 pr-12 py-4 text-base rounded-full focus:outline-none text-white" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
+            </div>
           </div>
-          <h1 className="text-5xl md:text-7xl font-black text-white tracking-tight">{tHome.heroTitle}</h1>
-          <p className="text-xl text-muted-foreground max-w-2xl">{tHome.heroDesc}</p>
-          <div className="w-full max-w-xl mt-8 relative">
-            <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
-            <input type="text" className="w-full pl-4 pr-12 py-6 text-lg bg-background border border-border rounded-xl shadow-2xl focus:outline-none focus:ring-2 focus:ring-primary text-white" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
+          <div className="hidden md:flex items-center justify-center" aria-hidden="true">
+            <div className="relative w-72 h-72">
+              <div className="absolute inset-0 rounded-full border border-blue-400/30"></div>
+              <div className="absolute inset-6 rounded-full border border-violet-400/30"></div>
+              <div className="absolute inset-12 rounded-full border border-sky-400/30"></div>
+              <div className="absolute inset-0 rounded-full bg-blue-500/10 blur-2xl"></div>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="w-36 h-36 rounded-3xl bg-gradient-to-br from-blue-600 to-cyan-400 flex items-center justify-center shadow-[0_0_60px_rgba(37,99,235,0.55)] rotate-6">
+                  <Shield className="w-20 h-20 text-white" strokeWidth={1.5} />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
+      {/* ✅ أرقام حقيقية */}
+      <section className="container mx-auto px-4 -mt-8 relative z-10">
+        <div className="bg-card border border-border rounded-2xl p-5 grid grid-cols-3 gap-4 text-center">
+          <div><div className="text-3xl font-black text-sky-300">{stats.totalTools}</div><div className="text-sm text-muted-foreground mt-1">{language === 'ar' ? 'أداة متاحة' : 'Tools'}</div></div>
+          <div><div className="text-3xl font-black text-emerald-300">{stats.totalMembers}</div><div className="text-sm text-muted-foreground mt-1">{language === 'ar' ? 'عضو' : 'Members'}</div></div>
+          <div><div className="text-3xl font-black text-violet-300">{stats.activeUsers}</div><div className="text-sm text-muted-foreground mt-1">{language === 'ar' ? 'نشط الآن' : 'Active now'}</div></div>
+        </div>
+      </section>
+
+      {/* ✅ ماذا تريد أن تفعل اليوم */}
+      <section className="container mx-auto px-4">
+        <h2 className="text-2xl font-bold text-white mb-5 flex items-center gap-2"><Star className="w-6 h-6 text-amber-400" />{language === 'ar' ? 'ماذا تريد أن تفعل اليوم؟' : 'What do you want to do today?'}</h2>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {[
+            { href: "/courses", icon: Star, title: language === 'ar' ? 'الأكاديمية' : 'Academy', desc: language === 'ar' ? 'دورات ومحتوى تعليمي' : 'Courses & lessons', tone: "from-blue-600/25 to-blue-900/10 border-blue-400/30 text-blue-300" },
+            { href: "/cert-paths", icon: Trophy, title: language === 'ar' ? 'مسارات الشهادات' : 'Certifications', desc: language === 'ar' ? 'استعد للشهادات العالمية' : 'Prepare for certs', tone: "from-violet-600/25 to-violet-900/10 border-violet-400/30 text-violet-300" },
+            { href: "/tools", icon: Wrench, title: language === 'ar' ? 'الأدوات' : 'Tools', desc: language === 'ar' ? 'أدوات جاهزة للاستخدام' : 'Ready-to-use tools', tone: "from-emerald-600/25 to-emerald-900/10 border-emerald-400/30 text-emerald-300" },
+            { href: "/community-tools", icon: Users, title: language === 'ar' ? 'المجتمع' : 'Community', desc: language === 'ar' ? 'تواصل وشارك المعرفة' : 'Share knowledge', tone: "from-amber-600/25 to-amber-900/10 border-amber-400/30 text-amber-300" },
+            { href: "/challenges", icon: Activity, title: language === 'ar' ? 'التحديات' : 'Challenges', desc: language === 'ar' ? 'اختبر مهاراتك' : 'Test your skills', tone: "from-rose-600/25 to-rose-900/10 border-rose-400/30 text-rose-300" },
+            { href: "/games", icon: Zap, title: language === 'ar' ? 'الألعاب' : 'Games', desc: language === 'ar' ? 'العب واكسب نقاطاً' : 'Play and earn', tone: "from-fuchsia-600/25 to-fuchsia-900/10 border-fuchsia-400/30 text-fuchsia-300" },
+          ].map((c) => (
+            <Link key={c.href} href={c.href} className={`group rounded-2xl border bg-gradient-to-br p-4 flex flex-col gap-3 hover:-translate-y-1 hover:shadow-[0_10px_30px_-12px_rgba(99,102,241,0.6)] transition ${c.tone}`}>
+              <c.icon className="w-7 h-7" />
+              <div>
+                <div className="font-bold text-white">{c.title}</div>
+                <div className="text-xs text-muted-foreground mt-1 leading-5">{c.desc}</div>
+              </div>
+              <ChevronLeft className="w-4 h-4 mt-auto opacity-60 group-hover:opacity-100" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* ✅ شريط المنصات */}
-      <section className="container mx-auto px-4 -mt-8">
+      <section className="container mx-auto px-4">
         <div className="bg-card border border-border rounded-2xl p-4">
           <div className="flex items-center justify-center gap-4 flex-wrap">
             {/* واتساب */}
