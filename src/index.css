@@ -230,3 +230,11 @@ html.dark .bg-secondary { background-color: rgba(30, 41, 80, 0.55); }
 .light .sat-pill { color: #4b5563; }
 .light .sat-pill:hover { color: #111827; background: #eef2ff; }
 .light .sat-pill.is-active { color: #1d4ed8; background: #dbeafe; box-shadow: none; }
+
+/* Unified card feel across pages (new design) */
+.bg-card.rounded-xl, .bg-card.rounded-lg { border-radius: 1rem; }
+a.bg-card.rounded-xl, a.bg-card.rounded-2xl { transition: border-color .2s, transform .2s; }
+a.bg-card.rounded-xl:hover, a.bg-card.rounded-2xl:hover { border-color: rgba(96, 140, 255, 0.45); transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) {
+  a.bg-card.rounded-xl:hover, a.bg-card.rounded-2xl:hover { transform: none; }
+}
