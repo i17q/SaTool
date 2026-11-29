@@ -14,6 +14,7 @@ const MAX_VALUE = 256 * 1024;
 const MAX_KEYS = 500;
 const MAX_AWARD = 500;          // max points a single client-initiated award may add
 const MAX_AWARD_PER_HOUR = 2000;
+const MAX_AWARD_PER_DAY = 5000;
 
 const publicUser = (r) => ({
   id: r.id,
@@ -45,6 +46,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // ---- simple in-memory throttles (single instance) ----
   const loginFails = new Map();
   const awardWindow = new Map();
+  const awardDay = new Map();
   const tooMany = (ip, name) => { const e = loginFails.get(`${ip}|${name}`); return e && e.count >= 8 && Date.now() - e.first < 15 * 60_000; };
   const noteFail = (ip, name) => {
     const k = `${ip}|${name}`; const e = loginFails.get(k);
@@ -197,6 +199,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (!w || now - w.start > 3_600_000) awardWindow.set(req.user.id, { start: now, total: delta });
       else if (w.total + delta > MAX_AWARD_PER_HOUR) return res.status(429).json({ error: 'award_rate_limited' });
       else w.total += delta;
+      const d = awardDay.get(req.user.id);
+      if (!d || now - d.start > 86_400_000) awardDay.set(req.user.id, { start: now, total: delta });
+      else if (d.total + delta > MAX_AWARD_PER_DAY) return res.status(429).json({ error: 'award_rate_limited' });
+      else d.total += delta;
     }
     const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, req.user.id]);
     if (!rows[0]) return res.status(400).json({ error: 'insufficient_points' });

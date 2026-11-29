@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { 
@@ -76,6 +76,7 @@ export default function AdminDashboardPage() {
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -411,11 +412,16 @@ export default function AdminDashboardPage() {
     setLocation("/");
   };
 
-  const handleChangePassword = () => {
+  const handleChangePassword = async () => {
     setPasswordError("");
 
-    if (!newPassword || newPassword.length < 6) {
-      setPasswordError(language === 'ar' ? "❌ كلمة المرور يجب أن تكون 6 أحرف على الأقل" : "❌ Password must be at least 6 characters");
+    if (!currentPassword) {
+      setPasswordError(language === 'ar' ? "❌ أدخل كلمة المرور الحالية" : "❌ Enter your current password");
+      return;
+    }
+
+    if (!newPassword || newPassword.length < 8) {
+      setPasswordError(language === 'ar' ? "❌ كلمة المرور يجب أن تكون 8 أحرف على الأقل" : "❌ Password must be at least 8 characters");
       return;
     }
 
@@ -427,32 +433,15 @@ export default function AdminDashboardPage() {
     setPasswordLoading(true);
 
     try {
-      const users = readJSON<any>('app_users', []);
-      const userIndex = users.findIndex((u: any) => u.id === user?.id);
-      
-      if (userIndex !== -1) {
-        users[userIndex].password = newPassword;
-        localStorage.setItem('app_users', JSON.stringify(users));
-        
-        const currentUser = readJSON<any>('app_user', {});
-        if (currentUser.id === user?.id) {
-          localStorage.setItem('app_user', JSON.stringify({
-            ...currentUser,
-            password: undefined
-          }));
-        }
-        
-        alert(language === 'ar' ? '✅ تم تغيير كلمة المرور بنجاح!' : '✅ Password changed successfully!');
-        setShowPasswordModal(false);
-        setNewPassword("");
-        setConfirmPassword("");
-        setPasswordError("");
-      } else {
-        setPasswordError(language === 'ar' ? "❌ لم يتم العثور على المستخدم" : "❌ User not found");
-      }
+      await api("POST", "/api/auth/change-password", { currentPassword, newPassword });
+      alert(language === 'ar' ? '✅ تم تغيير كلمة المرور بنجاح!' : '✅ Password changed successfully!');
+      setShowPasswordModal(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordError("");
     } catch (error) {
-      console.error("Error changing password:", error);
-      setPasswordError(language === 'ar' ? "❌ حدث خطأ أثناء تغيير كلمة المرور" : "❌ Error changing password");
+      setPasswordError("❌ " + errorMessage(error));
     }
 
     setPasswordLoading(false);
@@ -469,7 +458,7 @@ export default function AdminDashboardPage() {
     confirmPassword: language === 'ar' ? 'تأكيد كلمة المرور' : 'Confirm Password',
     cancel: language === 'ar' ? 'إلغاء' : 'Cancel',
     save: language === 'ar' ? 'تغيير كلمة المرور' : 'Change Password',
-    passwordMinLength: language === 'ar' ? 'يجب أن تكون 6 أحرف على الأقل' : 'Must be at least 6 characters',
+    passwordMinLength: language === 'ar' ? 'يجب أن تكون 8 أحرف على الأقل' : 'Must be at least 8 characters',
     languageLabel: language === 'ar' ? 'اللغة' : 'Language',
     themeLabel: language === 'ar' ? 'المظهر' : 'Theme',
     light: language === 'ar' ? 'فاتح' : 'Light',
@@ -1050,6 +1039,18 @@ export default function AdminDashboardPage() {
             <div className="space-y-4">
               <div>
                 <label className="text-sm text-muted-foreground block mb-1">
+                  {language === 'ar' ? 'كلمة المرور الحالية' : 'Current password'}
+                </label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-sm text-muted-foreground block mb-1">
                   {t.newPassword}
                 </label>
                 <div className="relative">
@@ -1059,7 +1060,7 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full px-4 py-2.5 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary pr-10"
                     placeholder={language === 'ar' ? 'أدخل كلمة المرور الجديدة' : 'Enter new password'}
-                    minLength={6}
+                    minLength={8}
                   />
                   <button
                     type="button"
