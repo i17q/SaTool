@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -241,6 +242,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
       const newPoints = totalPoints + cert.points;
       setTotalPoints(newPoints);
       localStorage.setItem(`cert_points_${user?.id}`, newPoints.toString());
+      logActivity(user?.id, "cert", `اجتزت اختبار شهادة "${cert.title || cert.name || cert.id}"`);
       api("POST", "/api/rewards/once", { ref: `cert:${cert.id}`, amount: Math.min(cert.points, 500) }).catch(() => {});
     }
   };

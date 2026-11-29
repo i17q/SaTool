@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -75,6 +76,7 @@ const courses = [
   { id: 31, title: "🌍 OSINT (جمع المعلومات)", duration: "3:00:00", level: "مبتدئ", description: "تعلم جمع المعلومات من المصادر المفتوحة", videoUrl: "https://www.youtube.com/embed/q0Sq4S7_tZg" },
   { id: 32, title: "📱 اختراق الأندرويد", duration: "4:00:00", level: "متقدم", description: "تعلم اختراق تطبيقات وأجهزة الأندرويد", videoUrl: "https://www.youtube.com/embed/9kOgQKujF7Q" }
 ];
+export const COURSES_COUNT = courses.length;
 
 const trainings = [
   {
@@ -206,6 +208,7 @@ function CourseDetail({
                 completedList.push(course.id);
                 localStorage.setItem(`completed_courses_${user.id}`, JSON.stringify(completedList));
                 
+                logActivity(user.id, "course", `أكملت دورة "${course.title}"`);
                 api("POST", "/api/rewards/once", { ref: `course:${course.id}`, amount: 50 }).catch(() => {});
                 setIsCompleted(true);
                 alert(`🎉 تهانينا! أكملت دورة "${course.title}" وحصلت على 50 نقطة!`);

@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import { useParams, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
@@ -159,6 +160,7 @@ export default function ToolRunner() {
     try {
       const list = readJSON<any>(`satool_purchased_tools_${user.id}`, []);
       if (!list.includes(tool.id)) localStorage.setItem(`satool_purchased_tools_${user.id}`, JSON.stringify([...list, tool.id]));
+      logActivity(user.id, "tool", `فتحت الأداة "${tool.name}"`);
     } catch { /* ignore */ }
     
     // زيادة عدد الاستخدامات

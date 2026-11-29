@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
@@ -448,6 +449,7 @@ export default function Home() {
     const newPurchased = [...purchasedTools, tool.id];
     setPurchasedTools(newPurchased);
     localStorage.setItem(`satool_purchased_tools_${user.id}`, JSON.stringify(newPurchased));
+    logActivity(user.id, "tool", `فتحت الأداة "${tool.name}"`);
     
     incrementToolPurchases(tool.id);
     window.dispatchEvent(new Event("toolsUpdated"));

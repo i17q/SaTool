@@ -3,6 +3,7 @@
 const DEFAULT_API = typeof window !== "undefined" && window.location.hostname === "satool.onrender.com" ? "https://satool-api.onrender.com" : "";
 const BASE = ((import.meta.env.VITE_API_URL as string | undefined) || DEFAULT_API).replace(/\/$/, "");
 export const API_BASE = BASE;
+import { logActivity, type ActivityKind } from "./activity";
 const TOKEN_KEY = "satool_token";
 
 export const getToken = (): string | null => {
@@ -37,7 +38,24 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
     if (res.status === 401 && token && !path.startsWith("/api/auth/login")) onUnauthorized?.();
     throw new ApiError(res.status, data?.error || "request_failed");
   }
+  if (method === "POST") trackActivity(path);
   return data as T;
+}
+
+// Successful server actions that count as something the user did.
+const TRACKED: Record<string, [ActivityKind, string]> = {
+  "/api/claims/daily": ["daily", "استلمت المكافأة اليومية"],
+  "/api/claims/quiz": ["quiz", "شاركت في الاختبار اليومي"],
+  "/api/games/roulette": ["game", "لعبت الروليت"],
+  "/api/games/guess/start": ["game", "بدأت لعبة تخمين الرقم"],
+  "/api/recharge/redeem": ["points", "استخدمت كود شحن"],
+  "/api/ai/ask": ["ai", "سألت المساعد الذكي"],
+  "/api/points/transfer": ["points", "حوّلت نقاطاً إلى مستخدم"],
+  "/api/gifts": ["gift", "أرسلت هدية"],
+};
+function trackActivity(path: string) {
+  const hit = TRACKED[path];
+  if (hit) logActivity(null, hit[0], hit[1]);
 }
 
 // Arabic messages for server error codes.

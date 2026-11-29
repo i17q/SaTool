@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useLanguage } from "@/components/Layout";
@@ -228,6 +229,7 @@ export default function ToolsPage() {
     const newPurchased = [...purchasedTools, tool.id];
     setPurchasedTools(newPurchased);
     localStorage.setItem(`satool_purchased_tools_${user.id}`, JSON.stringify(newPurchased));
+    logActivity(user.id, "tool", `فتحت الأداة "${tool.name}"`);
     
     setPurchasing(false);
     alert(`✅ ${language === 'ar' ? 'تم شراء' : 'Purchased'} "${tool.name}" ${language === 'ar' ? 'بنجاح!' : 'successfully!'}`);

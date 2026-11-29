@@ -90,6 +90,8 @@ import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { readJSON } from "@/lib/safe-storage";
+import { readActivity, activityDays, timeAgoAr } from "@/lib/activity";
+import { COURSES_COUNT } from "@/pages/courses";
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const { language, t } = useLanguage();
@@ -135,35 +137,25 @@ export default function Dashboard() {
         if (!user) return;
 
         // جلب بيانات المستخدم من localStorage
-        const users = readJSON<any>('app_users', []);
-        const currentUser = users.find((u: any) => u.id === user.id);
-        const userPoints = currentUser?.points || user.points || 0;
+        const userPoints = user.points || 0; // الرصيد يملكه الخادم
         
         // جلب الدورات المكتملة
         const completedCourses = readJSON<any>(`completed_courses_${user.id}`, []);
         
-        // جلب التحديات المكتملة
-        const completedChallenges = readJSON<any>(`completed_challenges_${user.id}`, []);
-        
         // جلب الأدوات المشتراة
         const purchasedTools = readJSON<any>(`satool_purchased_tools_${user.id}`, []);
         
-        // جلب الشهادات
-        const certificates = readJSON<any>(`certificates_${user.id}`, []);
-        
-        // جلب الألعاب
-        const gamesPlayed = readJSON<any>(`games_played_${user.id}`, []);
-        
-        // جلب الإنجازات
-        const achievements = readJSON<any>(`achievements_${user.id}`, []);
-        
-        // جلب المشاركات
-        const submissions = readJSON<any>(`submissions_${user.id}`, []);
-        const approvedSubmissions = submissions.filter((s: any) => s.status === 'approved');
-        
-        // جلب المهام
-        const tasks = readJSON<any>(`tasks_${user.id}`, []);
-        const completedTasks = tasks.filter((t: any) => t.completed);
+        // الإنجازات (من مخزن الإنجازات الفعلي)
+        const achievementList = readJSON<any>(`user_achievements_${user.id}`, []);
+        const achievements = achievementList.filter((a: any) => a && a.achieved);
+
+        // الشهادات المجتازة
+        const certificates = readJSON<any>(`completed_certs_${user.id}`, []);
+
+        // سجل النشاط الحقيقي
+        const log = readActivity(user.id);
+        const gamesPlayed = log.filter((a) => a.kind === 'game');
+        const { days: activeDays, streak } = activityDays(log);
 
         // حساب المستوى بدقة
         const level = Math.floor(userPoints / 100) + 1;
@@ -186,25 +178,12 @@ export default function Dashboard() {
           if (userPoints >= r.min) rank = r;
         }
 
-        // عدد الزيارات
-        const visits = parseInt(localStorage.getItem(`user_visits_${user.id}`) || '0');
-        
-        // أيام التواجد المتتالية
-        const streak = parseInt(localStorage.getItem(`user_streak_${user.id}`) || '0');
-
-        // النشاطات الأخيرة للمستخدم
-        const activities = [
-          { id: 1, action: "أكملت دورة", target: "أساسيات الشبكات", time: "منذ يومين", icon: BookOpen, color: "blue" },
-          { id: 2, action: "شاركت في تحدي", target: "تحدي الأسبوع", time: "منذ 3 أيام", icon: Target, color: "purple" },
-          { id: 3, action: "حصلت على شهادة", target: "الأمن السيبراني", time: "منذ أسبوع", icon: Award, color: "gold" },
-          { id: 4, action: "اشترت أداة", target: "مسح المنافذ", time: "منذ أسبوعين", icon: ShoppingCart, color: "green" },
-        ];
 
         setStats({
           completedCourses: completedCourses.length,
-          totalCourses: 32,
-          completedChallenges: completedChallenges.length,
-          totalChallenges: 50,
+          totalCourses: COURSES_COUNT,
+          completedChallenges: 0,
+          totalChallenges: 0,
           earnedPoints: userPoints,
           nextLevelPoints: (level) * 100,
           toolsPurchased: purchasedTools.length,
@@ -216,23 +195,26 @@ export default function Dashboard() {
           level: level,
           experience: experience,
           experienceToNext: experienceToNext,
-          daysActive: Math.floor(Math.random() * 30) + 5,
-          totalVisits: visits,
+          daysActive: activeDays,
+          totalVisits: 0,
           streakDays: streak,
           achievements: achievements.length,
-          totalAchievements: 20,
-          submissions: submissions.length,
-          approvedSubmissions: approvedSubmissions.length,
-          totalTasks: tasks.length,
-          completedTasks: completedTasks.length,
+          totalAchievements: achievementList.length,
+          submissions: 0,
+          approvedSubmissions: 0,
+          totalTasks: 0,
+          completedTasks: 0,
         });
 
-        setRecentActivity(activities);
+        setRecentActivity(log.slice(0, 15));
         setIsLoading(false);
       }, 500);
     };
     
     loadUserStats();
+    const onAct = () => loadUserStats();
+    window.addEventListener('satool-activity', onAct);
+    return () => window.removeEventListener('satool-activity', onAct);
   }, [user]);
 
   // ترجمات
@@ -419,21 +401,14 @@ export default function Dashboard() {
             value={`${stats.completedCourses}/${stats.totalCourses}`} 
             label={tDashboard.completedCourses}
             color="blue"
-            sub={`${Math.round((stats.completedCourses / stats.totalCourses) * 100)}%`}
-          />
-          <StatCard 
-            icon={Target} 
-            value={`${stats.completedChallenges}/${stats.totalChallenges}`} 
-            label={tDashboard.completedChallenges}
-            color="purple"
-            sub={`${Math.round((stats.completedChallenges / stats.totalChallenges) * 100)}%`}
+            sub={`${Math.round((stats.completedCourses / Math.max(stats.totalCourses, 1)) * 100)}%`}
           />
           <StatCard 
             icon={ShoppingCart} 
             value={stats.toolsPurchased} 
             label={tDashboard.toolsPurchased}
             color="green"
-            sub={`${stats.totalTools} متاحة`}
+            sub="مفتوحة"
           />
           <StatCard 
             icon={Award} 
@@ -458,31 +433,10 @@ export default function Dashboard() {
           />
           <StatCard 
             icon={Star} 
-            value={`${stats.achievements}/${stats.totalAchievements}`} 
+            value={stats.totalAchievements > 0 ? `${stats.achievements}/${stats.totalAchievements}` : stats.achievements} 
             label={tDashboard.achievements}
             color="yellow"
-            sub={`${Math.round((stats.achievements / stats.totalAchievements) * 100)}%`}
-          />
-          <StatCard 
-            icon={FileText} 
-            value={stats.submissions} 
-            label={tDashboard.submissions}
-            color="cyan"
-            sub={`${stats.approvedSubmissions} مقبولة`}
-          />
-          <StatCard 
-            icon={CheckCircle} 
-            value={`${stats.completedTasks}/${stats.totalTasks}`} 
-            label={tDashboard.completedTasks}
-            color="green"
-            sub={`${Math.round((stats.completedTasks / Math.max(stats.totalTasks, 1)) * 100)}%`}
-          />
-          <StatCard 
-            icon={Eye} 
-            value={stats.totalVisits} 
-            label={tDashboard.totalVisits}
-            color="purple"
-            sub="👀 زيارات"
+            sub={stats.totalAchievements > 0 ? `${Math.round((stats.achievements / stats.totalAchievements) * 100)}%` : "مكتسبة"}
           />
           <StatCard 
             icon={Calendar} 
@@ -514,18 +468,16 @@ export default function Dashboard() {
               </button>
             </div>
             <div className="space-y-3">
-              {recentActivity.map((activity) => {
-                const Icon = activity.icon;
+              {recentActivity.map((activity: any) => {
+                const iconMap: Record<string, any> = { course: BookOpen, cert: Award, tool: Wrench, game: Gamepad2, daily: Calendar, quiz: Target, ai: MessageCircle, points: Coins, gift: Star };
+                const Icon = iconMap[activity.kind] || Activity;
                 return (
                   <div key={activity.id} className="flex items-center gap-3 p-2 hover:bg-secondary/10 rounded-xl transition-all">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center bg-${activity.color}-500/20 text-${activity.color}-500`}>
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center bg-primary/15 text-primary">
                       <Icon className="w-4 h-4" />
                     </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{activity.user || user.displayName}</p>
-                      <p className="text-xs text-muted-foreground">{activity.action} <span className="text-primary">{activity.target}</span></p>
-                    </div>
-                    <span className="text-xs text-muted-foreground">{activity.time}</span>
+                    <p className="flex-1 text-sm">{activity.text}</p>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">{timeAgoAr(activity.ts)}</span>
                   </div>
                 );
               })}
@@ -547,30 +499,13 @@ export default function Dashboard() {
               <div>
                 <div className="flex justify-between text-sm mb-1">
                   <span className="text-muted-foreground">{tDashboard.courses}</span>
-                  <span className="text-primary">{Math.round((stats.completedCourses / stats.totalCourses) * 100)}%</span>
+                  <span className="text-primary">{Math.round((stats.completedCourses / Math.max(stats.totalCourses, 1)) * 100)}%</span>
                 </div>
                 <div className="w-full bg-secondary/20 rounded-full h-2 overflow-hidden">
-                  <div className="bg-gradient-to-r from-blue-500 to-cyan-500 h-full rounded-full transition-all" style={{ width: `${(stats.completedCourses / stats.totalCourses) * 100}%` }} />
+                  <div className="bg-gradient-to-r from-blue-500 to-cyan-500 h-full rounded-full transition-all" style={{ width: `${(stats.completedCourses / Math.max(stats.totalCourses, 1)) * 100}%` }} />
                 </div>
               </div>
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">{tDashboard.challenges}</span>
-                  <span className="text-primary">{Math.round((stats.completedChallenges / stats.totalChallenges) * 100)}%</span>
-                </div>
-                <div className="w-full bg-secondary/20 rounded-full h-2 overflow-hidden">
-                  <div className="bg-gradient-to-r from-purple-500 to-pink-500 h-full rounded-full transition-all" style={{ width: `${(stats.completedChallenges / stats.totalChallenges) * 100}%` }} />
-                </div>
-              </div>
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">{tDashboard.tools}</span>
-                  <span className="text-primary">{Math.round((stats.toolsPurchased / Math.min(stats.totalTools, 20)) * 100)}%</span>
-                </div>
-                <div className="w-full bg-secondary/20 rounded-full h-2 overflow-hidden">
-                  <div className="bg-gradient-to-r from-green-500 to-emerald-500 h-full rounded-full transition-all" style={{ width: `${Math.min((stats.toolsPurchased / 20) * 100, 100)}%` }} />
-                </div>
-              </div>
+              {stats.totalAchievements > 0 && (
               <div>
                 <div className="flex justify-between text-sm mb-1">
                   <span className="text-muted-foreground">{tDashboard.achievements}</span>
@@ -580,11 +515,12 @@ export default function Dashboard() {
                   <div className="bg-gradient-to-r from-yellow-500 to-orange-500 h-full rounded-full transition-all" style={{ width: `${(stats.achievements / stats.totalAchievements) * 100}%` }} />
                 </div>
               </div>
+              )}
             </div>
 
             <div className="mt-4 p-3 bg-primary/10 rounded-xl text-center">
               <p className="text-sm text-primary">
-                {stats.completedCourses + stats.completedChallenges + stats.achievements} {language === 'ar' ? 'إنجاز مكتمل' : 'achievements completed'}
+                {stats.completedCourses + stats.certificates + stats.achievements} {language === 'ar' ? 'إنجاز مكتمل' : 'achievements completed'}
               </p>
             </div>
           </div>

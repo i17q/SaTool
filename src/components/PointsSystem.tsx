@@ -77,9 +77,7 @@ export default function PointsSystem() {
     if (saved) {
       setRecentActivities(parseOr<any>(saved, []));
     } else {
-      const mockActivities = ["🎉 تم تسجيل الدخول لأول مرة", "📚 تم إكمال دورة أساسيات الشبكات"];
-      setRecentActivities(mockActivities);
-      localStorage.setItem(`recent_activities_${user?.id}`, JSON.stringify(mockActivities));
+      setRecentActivities([]);
     }
   };
 

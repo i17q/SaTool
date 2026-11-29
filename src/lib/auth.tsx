@@ -1,3 +1,4 @@
+import { setActivityUser } from "./activity";
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { api, ApiError, errorMessage, getToken, setToken, setUnauthorizedHandler } from './api';
 import { hydrate, refreshDirectory, setBalance, stopSync, applyGifts, startConfigSync } from './server-sync';
@@ -55,6 +56,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState<boolean>(!!getToken());
 
   const startSession = useCallback(async (u: User) => {
+    setActivityUser(u.id);
     await hydrate(u.id, (p) => setUser((cur) => (cur ? { ...cur, points: p } : cur)));
     cacheUser(u);
     setBalance(u.points);
@@ -65,6 +67,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const endSession = useCallback(() => {
     setToken(null);
+    setActivityUser(null);
     stopSync();
     setUser(null);
   }, []);
