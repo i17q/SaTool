@@ -17,10 +17,14 @@ interface Message {
 }
 
 const channels = [
-  { id: "general", name: "🌍 عام", description: "نقاشات عامة", role: "all", icon: "🌍" },
-  { id: "tech", name: "💻 تقنية", description: "نقاشات تقنية وبرمجية", role: "all", icon: "💻" },
-  { id: "vip", name: "🔒 VIP", description: "للأعضاء المميزين فقط", role: "pro", icon: "🔒" },
-  { id: "bot", name: "🤖 أوامر", description: "أوامر البوت", role: "all", icon: "🤖" }
+  { id: "general", name: "الدردشة العامة", description: "نقاشات عامة مع المجتمع", role: "all", icon: "👥" },
+  { id: "support", name: "الدعم والمساعدة", description: "اسأل واحصل على مساعدة من الأعضاء", role: "all", icon: "🎧" },
+  { id: "lessons", name: "مناقشة الدروس", description: "ناقش الدورات والدروس", role: "all", icon: "📖" },
+  { id: "security", name: "الأمن السيبراني", description: "نقاشات الأمن السيبراني", role: "all", icon: "🛡️" },
+  { id: "programming", name: "البرمجة", description: "أسئلة ونقاشات البرمجة", role: "all", icon: "💻" },
+  { id: "projects", name: "المشاريع", description: "شارك مشاريعك واحصل على آراء", role: "all", icon: "📚" },
+  { id: "games", name: "الألعاب", description: "ألعاب وتحديات المجتمع", role: "all", icon: "🎮" },
+  { id: "ideas", name: "أفكار واقتراحات", description: "اقترح تطويرات للمنصة", role: "all", icon: "💡" },
 ];
 
 export default function ChatPage() {
@@ -146,7 +150,7 @@ export default function ChatPage() {
       <div className="flex gap-6 flex-col md:flex-row">
         {/* القنوات */}
         <div className="md:w-64 bg-card border border-border rounded-xl p-4">
-          <h2 className="text-xl font-bold mb-4">💬 القنوات</h2>
+          <h2 className="text-xl font-bold mb-4">💬 الدردشات</h2>
           <div className="space-y-2">
             {channels.map(ch => (
               <button
