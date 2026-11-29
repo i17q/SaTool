@@ -14,6 +14,7 @@ import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { parseOr } from "@/lib/safe-storage";
+import { toolCategories, catalogTools, LEGACY_CATEGORY } from "@/data/tools-catalog";
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
     Terminal, Activity, Globe, Shield, Zap, Search, Lock, 
@@ -24,16 +25,6 @@ const getIcon = (name: string) => {
   return <Icon className="w-5 h-5" />;
 };
 
-// تصنيفات الأدوات
-const toolCategories = [
-  { id: "all", nameAr: "📋 الكل", nameEn: "📋 All", icon: "Globe" },
-  { id: "networks", nameAr: "🌐 الشبكات", nameEn: "🌐 Networks", icon: "Wifi" },
-  { id: "security", nameAr: "🔒 الأمان", nameEn: "🔒 Security", icon: "Shield" },
-  { id: "development", nameAr: "💻 التطوير", nameEn: "💻 Development", icon: "Code" },
-  { id: "database", nameAr: "🗄️ قواعد البيانات", nameEn: "🗄️ Databases", icon: "Database" },
-  { id: "encryption", nameAr: "🔐 التشفير", nameEn: "🔐 Encryption", icon: "Lock" },
-  { id: "premium", nameAr: "⭐ المميزة", nameEn: "⭐ Premium", icon: "TrendingUp" },
-];
 
 // الأدوات الافتراضية
 const defaultTools = [
@@ -159,10 +150,19 @@ const defaultTools = [
   },
 ];
 
+// Old category ids used by uploaded tools and earlier versions.
+const OLD_CAT: Record<string, string> = { networks: "network", security: "defense", development: "dev", encryption: "crypto", database: "dev" };
+const normCat = (c: string) => OLD_CAT[c] || c;
+
 const getAllTools = () => {
   const stored = localStorage.getItem("satool_uploaded_tools");
   const uploadedTools = stored ? parseOr<any>(stored, []) : [];
-  return [...defaultTools, ...uploadedTools];
+  const legacy = defaultTools.map((t: any) => {
+    const cat = LEGACY_CATEGORY[t.id];
+    const meta = toolCategories.find((c) => c.id === cat);
+    return cat && meta ? { ...t, category: cat, categoryName: meta.nameAr, categoryNameEn: meta.nameEn } : t;
+  });
+  return [...legacy, ...catalogTools, ...uploadedTools];
 };
 
 export default function ToolsPage() {
@@ -264,7 +264,7 @@ export default function ToolsPage() {
     const descMatch = tool.description.toLowerCase().includes(searchTerm) ||
                       (tool.descriptionEn && tool.descriptionEn.toLowerCase().includes(searchTerm));
     const matchesSearch = nameMatch || descMatch;
-    const matchesCategory = selectedCategory === "all" || tool.category === selectedCategory;
+    const matchesCategory = selectedCategory === "all" || (selectedCategory === "premium" ? tool.isPremium : normCat(tool.category) === selectedCategory);
     const matchesPremium = selectedCategory === "premium" ? tool.isPremium : true;
     return matchesSearch && matchesCategory && matchesPremium;
   });
@@ -408,43 +408,27 @@ export default function ToolsPage() {
                 className="w-full pr-12 pl-4 py-3 bg-background/50 border border-border rounded-xl text-foreground outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
-            <div className="relative md:w-64">
-              <button
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="w-full px-4 py-3 bg-background/50 border border-border rounded-xl text-foreground flex items-center justify-between hover:border-primary/50 transition"
-              >
-                <span className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-muted-foreground" />
-                  {getSelectedCategoryName()}
-                </span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {isDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
-                  {toolCategories.map((category) => (
-                    <button
-                      key={category.id}
-                      onClick={() => {
-                        setSelectedCategory(category.id);
-                        setIsDropdownOpen(false);
-                      }}
-                      className={`w-full px-4 py-2.5 text-right text-sm hover:bg-secondary/30 transition flex items-center gap-2 ${
-                        selectedCategory === category.id ? 'bg-primary/20 text-primary' : 'text-foreground'
-                      }`}
-                    >
-                      <span className="text-lg">{language === 'ar' ? category.nameAr : category.nameEn}</span>
-                      {selectedCategory === category.id && (
-                        <span className="mr-auto text-primary">✓</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
             <div className="flex items-center text-sm text-muted-foreground px-2">
               {filteredTools.length} {language === 'ar' ? 'أدوات' : 'tools'}
             </div>
+          </div>
+          <div className="flex flex-wrap gap-2 mt-4">
+            {toolCategories.map((category) => {
+              const count = category.id === "all" ? tools.length
+                : category.id === "premium" ? tools.filter((x: any) => x.isPremium).length
+                : tools.filter((x: any) => normCat(x.category) === category.id).length;
+              if (count === 0 && category.id !== "all") return null;
+              const active = selectedCategory === category.id;
+              return (
+                <button
+                  key={category.id}
+                  onClick={() => setSelectedCategory(category.id)}
+                  className={`px-3 py-1.5 rounded-full text-sm border transition ${active ? 'bg-primary/20 border-primary text-primary' : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'}`}
+                >
+                  {language === 'ar' ? category.nameAr : category.nameEn} <span className="opacity-60">({count})</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

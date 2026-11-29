@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { Copy, CheckCircle, Coins, ArrowRight, Download, Eye, Lock } from "lucide-react";
 
 import { readJSON, parseOr } from "@/lib/safe-storage";
+import { catalogTools } from "@/data/tools-catalog";
 // زيادة عدد الاستخدامات للأداة
 const incrementToolUses = (toolId: number) => {
   const currentUses = parseInt(localStorage.getItem(`tool_uses_${toolId}`) || "0");
@@ -114,7 +115,7 @@ export default function ToolRunner() {
     
     // 3. البحث في الأدوات الثابتة
     if (!foundTool) {
-      foundTool = staticTools[slug];
+      foundTool = staticTools[slug] || catalogTools.find((t) => t.slug === slug) || null;
       if (foundTool) {
         const uses = parseInt(localStorage.getItem(`tool_uses_${foundTool.id}`) || "0");
         foundTool.uses = uses;
