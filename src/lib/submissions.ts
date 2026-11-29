@@ -43,62 +43,7 @@ const getSubmissions = (): Submission[] => {
     console.error('Error loading submissions:', e);
   }
   // بيانات افتراضية
-  return generateMockSubmissions();
-};
-
-const generateMockSubmissions = (): Submission[] => {
-  const mockSubmissions: Submission[] = [
-    {
-      id: 'sub_001',
-      userId: 1,
-      username: 'admin',
-      displayName: 'Administrator',
-      title: '🚀 أداة فحص الثغرات المتقدمة',
-      description: 'أداة لفحص الثغرات الأمنية في تطبيقات الويب مع تقرير مفصل',
-      code: 'function scanVulnerabilities(url) {\n  // كود الفحص المتقدم\n  return results;\n}',
-      type: 'code',
-      status: 'pending',
-      rating: null,
-      pointsAwarded: 0,
-      adminNotes: [],
-      chatMessages: [],
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-      updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-    },
-    {
-      id: 'sub_002',
-      userId: 2,
-      username: 'user',
-      displayName: 'Regular User',
-      title: '🐍 سكربت بايثون لتحليل الشبكات',
-      description: 'سكربت لجمع معلومات الشبكة وتحليل الحزم',
-      code: 'import socket\nimport scapy\n\ndef analyze_network():\n    # كود التحليل\n    pass',
-      type: 'code',
-      status: 'reviewing',
-      rating: 4,
-      pointsAwarded: 50,
-      adminNotes: ['كود ممتاز لكن يحتاج تحسين في الأداء'],
-      chatMessages: [
-        {
-          id: 'msg_001',
-          sender: 'admin',
-          message: 'مرحباً، الكود جيد جداً. هل يمكنك تحسين جزء تحليل الحزم؟',
-          timestamp: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-        },
-        {
-          id: 'msg_002',
-          sender: 'user',
-          message: 'شكراً لك، سأقوم بتحسينه وإرساله مرة أخرى',
-          timestamp: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
-        }
-      ],
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
-      updatedAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
-      reviewedBy: 'admin',
-      reviewedAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-    },
-  ];
-  return mockSubmissions;
+  return [];
 };
 
 export const saveSubmissions = (submissions: Submission[]) => {

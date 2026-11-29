@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 
@@ -46,21 +47,7 @@ export default function ChatPage() {
     if (saved) {
       setMessages(parseOr<any>(saved, []));
     } else {
-      const demo: Message[] = [
-        {
-          id: 1,
-          channelId: "general",
-          userId: 1,
-          userName: "Admin",
-          userRole: "admin",
-          content: "مرحباً بكم في شات SaTool! 🎉",
-          timestamp: new Date().toISOString(),
-          reactions: {},
-          edited: false
-        }
-      ];
-      setMessages(demo);
-      localStorage.setItem(`chat_messages_${currentChannel}`, JSON.stringify(demo));
+      setMessages([]);
     }
   };
 
@@ -114,6 +101,7 @@ export default function ChatPage() {
     setInput("");
     setReplyTo(null);
     if (addPoints) addPoints(5);
+    logActivity(user?.id, "other", "أرسلت رسالة في الدردشة");
     setTimeout(() => {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, 100);
