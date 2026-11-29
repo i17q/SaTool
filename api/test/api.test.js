@@ -174,3 +174,35 @@ test('ensureAdmin reset replaces the admin password only when asked', async () =
   assert.equal((await call('POST', '/api/auth/login', { username: 'boss', password: 'BrandNewPass123' })).status, 200);
   assert.equal((await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).status, 401);
 });
+
+test('password reset by email and provider discovery', async () => {
+  const { createHash } = await import('node:crypto');
+  const sent = [];
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000,
+    authEnv: { BREVO_API_KEY: 'k', MAIL_FROM: 'no@x.io', GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 's' },
+    fetchImpl: async (u, o) => { sent.push([u, o]); return { ok: true, json: async () => ({}) }; } });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const post = (p, body) => fetch(b + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    assert.deepEqual(await (await fetch(b + '/api/auth/providers')).json(), { google: true, github: false, email: true });
+    await post('/api/auth/register', { username: 'resetme', password: 'oldpassword1', email: 'Reset@Example.com' });
+    assert.equal((await post('/api/auth/forgot', { email: 'nobody@example.com' })).status, 200);
+    assert.equal(sent.length, 0);
+    assert.equal((await post('/api/auth/forgot', { email: 'reset@example.com' })).status, 200);
+    assert.equal(sent.length, 1);
+    const token = /token=([a-f0-9]+)/.exec(JSON.parse(sent[0][1].body).htmlContent)[1];
+    assert.equal((await post('/api/auth/reset', { token: 'x'.repeat(64), password: 'newpassword1' })).status, 400);
+    assert.equal((await post('/api/auth/reset', { token, password: 'short' })).status, 400);
+    assert.equal((await post('/api/auth/reset', { token, password: 'newpassword1' })).status, 200);
+    assert.equal((await post('/api/auth/reset', { token, password: 'another-pass1' })).status, 400); // single use
+    assert.equal((await post('/api/auth/login', { username: 'resetme', password: 'oldpassword1' })).status, 401);
+    assert.equal((await post('/api/auth/login', { username: 'resetme', password: 'newpassword1' })).status, 200);
+    const start = await fetch(b + '/api/auth/oauth/google/start', { redirect: 'manual' });
+    assert.equal(start.status, 302);
+    assert.match(start.headers.get('location'), /accounts\.google\.com/);
+    const gh = await fetch(b + '/api/auth/oauth/github/start', { redirect: 'manual' });
+    assert.match(gh.headers.get('location'), /oauth_error=provider_disabled/);
+    void createHash;
+  } finally { srv.close(); }
+});

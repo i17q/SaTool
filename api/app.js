@@ -3,6 +3,7 @@ import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomInt, randomBytes } from 'node:crypto';
+import { mountAuthExtras } from './auth-extra.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,7 +31,7 @@ const listUser = (r) => ({ id: r.id, username: r.username, displayName: r.displa
 function safeJson(s, d) { try { return JSON.parse(s); } catch { return d; } }
 const isInt = (n) => Number.isInteger(n) && Math.abs(n) < 1e9;
 
-export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10, geminiKey = process.env.GEMINI_API_KEY, registerLimitPerHour = 5, fetchImpl = globalThis.fetch }) {
+export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10, geminiKey = process.env.GEMINI_API_KEY, registerLimitPerHour = 5, fetchImpl = globalThis.fetch, authEnv = process.env }) {
   if (!jwtSecret || jwtSecret.length < 16) throw new Error('JWT secret is missing or too short');
   const app = express();
   app.set('trust proxy', 1);
@@ -134,6 +135,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     loginFails.delete(`${req.ip}|${key}`);
     res.json({ token: sign(rows[0].id), user: publicUser(rows[0]) });
   }));
+
+  mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
   app.get('/api/auth/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));
 

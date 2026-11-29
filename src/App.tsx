@@ -13,6 +13,8 @@ const RegisterPage = lazy(() => import("@/pages/register"));
 const ToolsPage = lazy(() => import("@/pages/tools"));
 const ToolRunnerPage = lazy(() => import("@/pages/tool-runner"));
 const TasksPage = lazy(() => import("@/pages/tasks"));
+const ResetPasswordPage = lazy(() => import("@/pages/reset-password"));
+const AuthCallbackPage = lazy(() => import("@/pages/auth-callback"));
 const SupportPage = lazy(() => import("@/pages/support/index"));
 const TicketViewPage = lazy(() => import("@/pages/support/[id]"));
 const FileCreatorPage = lazy(() => import("@/pages/file-creator"));
@@ -96,6 +98,8 @@ function App() {
               <Route path="/chat" component={ChatPage} />
               
               {/* الدعم */}
+              <Route path="/reset-password" component={ResetPasswordPage} />
+              <Route path="/auth-callback" component={AuthCallbackPage} />
               <Route path="/support" component={SupportPage} />
               <Route path="/support/:id" component={TicketViewPage} />
               

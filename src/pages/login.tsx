@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth, getAuthError } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
+import { api, API_BASE } from "@/lib/api";
 import { 
   User, 
   Lock, 
@@ -34,6 +35,21 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [providers, setProviders] = useState({ google: false, github: false });
+  useEffect(() => {
+    api<{ google: boolean; github: boolean }>("GET", "/api/auth/providers")
+      .then((r) => setProviders({ google: !!r.google, github: !!r.github }))
+      .catch(() => {});
+    const err = new URLSearchParams(window.location.search).get("oauth_error");
+    if (err) {
+      const m: Record<string, string> = {
+        email_not_verified: "بريد الحساب غير مؤكد لدى المزود",
+        admin_use_password: "حساب الإدارة يدخل بكلمة المرور فقط",
+        cancelled: "تم إلغاء تسجيل الدخول",
+      };
+      setError(m[err] || "تعذر تسجيل الدخول عبر المزود، حاول مرة أخرى");
+    }
+  }, []);
   const [error, setError] = useState("");
   const [isRegistering, setIsRegistering] = useState(false);
   const [registerData, setRegisterData] = useState({
@@ -255,6 +271,22 @@ export default function LoginPage() {
                   </>
                 )}
               </button>
+
+              {(providers.google || providers.github) && (
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="flex-1 h-px bg-border" />أو<span className="flex-1 h-px bg-border" /></div>
+                  {providers.google && (
+                    <a href={`${API_BASE}/api/auth/oauth/google/start`} className="w-full py-3 rounded-xl border border-border bg-secondary/30 hover:bg-secondary/60 text-white font-medium flex items-center justify-center gap-2 transition">
+                      المتابعة عبر Google
+                    </a>
+                  )}
+                  {providers.github && (
+                    <a href={`${API_BASE}/api/auth/oauth/github/start`} className="w-full py-3 rounded-xl border border-border bg-secondary/30 hover:bg-secondary/60 text-white font-medium flex items-center justify-center gap-2 transition">
+                      المتابعة عبر GitHub
+                    </a>
+                  )}
+                </div>
+              )}
 
               <div className="text-center text-sm text-muted-foreground">
                 {tLogin.noAccount}{" "}

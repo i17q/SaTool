@@ -1,0 +1,144 @@
+// Email password reset (Brevo) and Google/GitHub sign-in. Every feature is switched on only
+// when its environment variables exist, so a missing key never breaks normal login.
+import { randomBytes, createHash } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+
+export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env = process.env }) {
+  const appUrl = (env.APP_URL || 'https://satool.onrender.com').replace(/\/$/, '');
+  const apiUrl = (env.API_URL || 'https://satool-api.onrender.com').replace(/\/$/, '');
+  const mailOn = Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
+  const providers = {
+    google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+    github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+  };
+
+  app.get('/api/auth/providers', (_req, res) => res.json({ ...providers, email: mailOn }));
+
+  // ---- password reset by email ----
+  const forgotHits = new Map();
+  app.post('/api/auth/forgot', wrap(async (req, res) => {
+    if (!mailOn) return res.status(503).json({ error: 'mail_unavailable' });
+    const now = Date.now();
+    const hits = (forgotHits.get(req.ip) || []).filter((t) => now - t < 3_600_000);
+    if (hits.length >= 5) return res.status(429).json({ error: 'rate_limited' });
+    hits.push(now); forgotHits.set(req.ip, hits);
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'invalid_email' });
+    const { rows } = await db.query('SELECT id, username FROM users WHERE LOWER(email) = $1', [email]);
+    if (rows[0]) {
+      const token = randomBytes(32).toString('hex');
+      await db.query('DELETE FROM password_resets WHERE user_id = $1', [rows[0].id]);
+      await db.query('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1,$2,$3)',
+        [sha(token), rows[0].id, new Date(now + 3_600_000).toISOString()]);
+      const link = `${appUrl}/reset-password?token=${token}`;
+      try {
+        const r = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            sender: { email: env.MAIL_FROM, name: 'SaTool' },
+            to: [{ email }],
+            subject: 'استعادة كلمة المرور - SaTool',
+            htmlContent: `<div dir="rtl" style="font-family:Arial,sans-serif"><p>مرحباً ${rows[0].username}،</p><p>اضغط الرابط التالي لتعيين كلمة مرور جديدة (صالح لمدة ساعة):</p><p><a href="${link}">${link}</a></p><p>إذا لم تطلب ذلك فتجاهل هذه الرسالة.</p></div>`,
+          }),
+        });
+        if (!r.ok) console.error('brevo send failed', r.status);
+      } catch (e) { console.error('brevo send error', e.message); }
+    }
+    // same answer whether or not the email exists
+    res.json({ ok: true });
+  }));
+
+  app.post('/api/auth/reset', wrap(async (req, res) => {
+    const { token, password } = req.body || {};
+    if (typeof token !== 'string' || token.length < 20) return res.status(400).json({ error: 'invalid_token' });
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) return res.status(400).json({ error: 'weak_password' });
+    const { rows } = await db.query('SELECT user_id, expires_at FROM password_resets WHERE token_hash = $1', [sha(token)]);
+    if (!rows[0] || new Date(rows[0].expires_at).getTime() < Date.now()) return res.status(400).json({ error: 'invalid_token' });
+    const hash = await bcrypt.hash(password, bcryptRounds);
+    await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, rows[0].user_id]);
+    await db.query('DELETE FROM password_resets WHERE user_id = $1', [rows[0].user_id]);
+    res.json({ ok: true });
+  }));
+
+  // ---- Google / GitHub ----
+  const fail = (res, code) => res.redirect(`${appUrl}/login?oauth_error=${encodeURIComponent(code)}`);
+  const form = (o) => new URLSearchParams(o).toString();
+  const json = async (r) => r.json().catch(() => ({}));
+
+  app.get('/api/auth/oauth/:provider/start', (req, res) => {
+    const p = req.params.provider;
+    if (!providers[p]) return fail(res, 'provider_disabled');
+    const state = jwt.sign({ p, n: randomBytes(8).toString('hex') }, jwtSecret, { expiresIn: '10m' });
+    const redirect_uri = `${apiUrl}/api/auth/oauth/${p}/callback`;
+    const url = p === 'google'
+      ? `https://accounts.google.com/o/oauth2/v2/auth?${form({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri, response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' })}`
+      : `https://github.com/login/oauth/authorize?${form({ client_id: env.GITHUB_CLIENT_ID, redirect_uri, scope: 'read:user user:email', state })}`;
+    res.redirect(url);
+  });
+
+  async function fetchProfile(p, code) {
+    const redirect_uri = `${apiUrl}/api/auth/oauth/${p}/callback`;
+    if (p === 'google') {
+      const t = await json(await fetchImpl('https://oauth2.googleapis.com/token', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri, grant_type: 'authorization_code' }),
+      }));
+      if (!t.access_token) return null;
+      const u = await json(await fetchImpl('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${t.access_token}` } }));
+      if (!u.email || u.email_verified !== true) return null;
+      return { email: u.email.toLowerCase(), name: u.name || u.email.split('@')[0], handle: u.email.split('@')[0] };
+    }
+    const t = await json(await fetchImpl('https://github.com/login/oauth/access_token', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ code, client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, redirect_uri }),
+    }));
+    if (!t.access_token) return null;
+    const h = { Authorization: `Bearer ${t.access_token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'satool' };
+    const u = await json(await fetchImpl('https://api.github.com/user', { headers: h }));
+    const emails = await json(await fetchImpl('https://api.github.com/user/emails', { headers: h }));
+    const best = Array.isArray(emails) ? (emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified)) : null;
+    if (!best) return null;
+    return { email: best.email.toLowerCase(), name: u.name || u.login || best.email.split('@')[0], handle: u.login || best.email.split('@')[0] };
+  }
+
+  app.get('/api/auth/oauth/:provider/callback', wrap(async (req, res) => {
+    const p = req.params.provider;
+    if (!providers[p]) return fail(res, 'provider_disabled');
+    const { code, state } = req.query;
+    try {
+      const s = jwt.verify(String(state || ''), jwtSecret, { algorithms: ['HS256'] });
+      if (s.p !== p) throw new Error('state');
+    } catch { return fail(res, 'bad_state'); }
+    if (typeof code !== 'string' || !code) return fail(res, 'cancelled');
+    let prof;
+    try { prof = await fetchProfile(p, code); } catch (e) { console.error('oauth error', e.message); return fail(res, 'oauth_failed'); }
+    if (!prof) return fail(res, 'email_not_verified');
+
+    let { rows } = await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [prof.email]);
+    let user = rows[0];
+    if (user && user.role === 'admin') return fail(res, 'admin_use_password');
+    if (!user) {
+      const base = (prof.handle.replace(/[^\p{L}\p{N}_.-]/gu, '').slice(0, 24) || 'user').padEnd(3, '0');
+      let name = base;
+      for (let i = 0; i < 6; i++) {
+        const taken = await db.query('SELECT 1 FROM users WHERE username_lower = $1', [name.toLowerCase()]);
+        if (!taken.rows[0]) break;
+        name = `${base}${randomBytes(2).toString('hex')}`;
+      }
+      const hash = await bcrypt.hash(randomBytes(24).toString('hex'), bcryptRounds);
+      try {
+        const ins = await db.query(
+          `INSERT INTO users (username, username_lower, email, display_name, password_hash, points, specializations)
+           VALUES ($1,$2,$3,$4,$5,100,'[]') RETURNING *`,
+          [name, name.toLowerCase(), prof.email, String(prof.name).slice(0, 60), hash]);
+        user = ins.rows[0];
+      } catch { return fail(res, 'already_exists'); }
+    }
+    res.redirect(`${appUrl}/auth-callback#token=${sign(user.id)}`);
+  }));
+}
