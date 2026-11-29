@@ -1059,17 +1059,6 @@ export default function Home() {
             </div>
           )}
 
-          {/* Stats Section */}
-          <section className="container mx-auto px-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-blue-400/10 text-blue-400"><Eye className="w-5 h-5" /></div><div className="text-2xl font-black text-blue-400">{stats.totalVisitors.toLocaleString("ar-EG")}</div><p className="text-sm text-muted-foreground">{tHome.visitors}</p></div>
-              <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-green-400/10 text-green-400"><Activity className="w-5 h-5" /></div><div className="text-2xl font-black text-green-400 flex items-center gap-1">{stats.activeUsers}<span className="inline-flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-green-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-400"></span></span></div><p className="text-sm text-muted-foreground">{tHome.activeNow}</p></div>
-              <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-primary/10 text-primary"><Users className="w-5 h-5" /></div><div className="text-2xl font-black text-primary">{stats.totalMembers}</div><p className="text-sm text-muted-foreground">{tHome.members}</p></div>
-              <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5"><div className="w-10 h-10 rounded-xl bg-amber-400/10 text-amber-400"><Zap className="w-5 h-5" /></div><div className="text-2xl font-black text-amber-400">{stats.totalTools}</div><p className="text-sm text-muted-foreground">{tHome.toolsAvailable}</p></div>
-            </div>
-          </section>
-
-      
           {/* أحدث 5 أدوات */}
           <section className="container mx-auto px-4">
             <div className="flex justify-between items-end mb-8">
