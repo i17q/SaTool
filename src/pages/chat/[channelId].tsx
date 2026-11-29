@@ -3,6 +3,7 @@ import { useParams, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { Send, Lock, Users, Heart, ThumbsUp, Crown, Shield, Plus, X, Upload, Eye } from "lucide-react";
 
+import { readJSON, parseOr } from "@/lib/safe-storage";
 interface Message {
   id: number;
   channelId: number;
@@ -42,7 +43,7 @@ export default function ChatRoom() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const channels = JSON.parse(localStorage.getItem("satool_channels") || "[]");
+    const channels = readJSON<any>("satool_channels", []);
     const found = channels.find((c: Channel) => c.id === parseInt(channelId || "0"));
     setChannel(found);
   }, [channelId]);
@@ -50,7 +51,7 @@ export default function ChatRoom() {
   useEffect(() => {
     const stored = localStorage.getItem(`satool_messages_${channelId}`);
     if (stored) {
-      setMessages(JSON.parse(stored));
+      setMessages(parseOr<any>(stored, []));
     }
   }, [channelId]);
 
@@ -99,7 +100,7 @@ export default function ChatRoom() {
       const planKey = `satool_user_plan_${user.id}`;
       const saved = localStorage.getItem(planKey);
       if (saved) {
-        const plan = JSON.parse(saved);
+        const plan = parseOr<any>(saved, {});
         return plan.planName === "pro" || plan.planName === "lifetime";
       }
       return false;
@@ -113,7 +114,7 @@ export default function ChatRoom() {
   const addAdmin = () => {
     if (!newAdminUsername.trim()) return;
     
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
+    const users = readJSON<any>("satool_users", []);
     const targetUser = users.find((u: any) => u.username === newAdminUsername);
     
     if (!targetUser) {
@@ -121,7 +122,7 @@ export default function ChatRoom() {
       return;
     }
     
-    const channels = JSON.parse(localStorage.getItem("satool_channels") || "[]");
+    const channels = readJSON<any>("satool_channels", []);
     const updatedChannels = channels.map((c: Channel) => {
       if (c.id === channel?.id) {
         return { ...c, admins: [...(c.admins || []), targetUser.id] };
@@ -184,10 +185,10 @@ export default function ChatRoom() {
     setImagePreview(null);
     setSelectedFile(null);
     
-    const users = JSON.parse(localStorage.getItem("satool_users") || "[]");
+    const users = readJSON<any>("satool_users", []);
     for (const member of users) {
       if (member.id !== user.id && canAccessForNotification(member.id)) {
-        let notifs = JSON.parse(localStorage.getItem(`satool_notifications_${member.id}`) || "[]");
+        let notifs = readJSON<any>(`satool_notifications_${member.id}`, []);
         notifs.push({
           id: Date.now(),
           title: `📢 ${channel?.name}`,
@@ -209,7 +210,7 @@ export default function ChatRoom() {
       const planKey = `satool_user_plan_${userId}`;
       const saved = localStorage.getItem(planKey);
       if (saved) {
-        const plan = JSON.parse(saved);
+        const plan = parseOr<any>(saved, {});
         return plan.planName === "pro" || plan.planName === "lifetime";
       }
       return false;

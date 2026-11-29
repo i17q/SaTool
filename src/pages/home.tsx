@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
 import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle, Calendar, Clock, AlertTriangle, Trophy, Star, Flame, Target, Rocket, Gamepad2, MessageSquare, ChevronRight, Sparkles, Gift, Award, BarChart3, Upload, FileCode, Send, Crown, X, FileText, User, Calendar as CalendarIcon, ChevronDown, Check, Plus, Minus, Wrench } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
     Terminal, Activity, Globe, Shield, Zap, Search, Lock, TrendingUp, Users, ShoppingCart, Copy, Download, FileText, User, CalendarIcon, ChevronDown, Check, Plus, Minus, Wrench
@@ -15,7 +16,7 @@ const getIcon = (name: string) => {
 // جلب جميع الأدوات الأساسية
 const safeParse = (key: string, fallback: any) => {
   try {
-    const v = JSON.parse(localStorage.getItem(key) || "null");
+    const v = readJSON<any>(key, null);
     return v ?? fallback;
   } catch {
     return fallback;

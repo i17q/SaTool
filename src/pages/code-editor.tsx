@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { Save, Eye, Download, Trash2, Copy, CheckCircle, X } from "lucide-react";
 
+import { parseOr } from "@/lib/safe-storage";
 interface SavedProject {
   id: number;
   name: string;
@@ -57,7 +58,7 @@ button:hover {
     if (!user) return;
     const stored = localStorage.getItem(`satool_projects_${user.id}`);
     if (stored) {
-      setSavedProjects(JSON.parse(stored));
+      setSavedProjects(parseOr<any>(stored, []));
     }
   }, [user]);
 

@@ -14,6 +14,7 @@ import {
   ChevronDown as ChevronDownIcon
 } from "lucide-react";
 
+import { parseOr } from "@/lib/safe-storage";
 // ============= دوال المساعدة (بدون تغيير) =============
 const durationToSeconds = (duration: string): number => {
   const parts = duration.split(':');
@@ -36,7 +37,7 @@ const getCourseProgress = (userId: number, courseId: number): number => {
 
 const getCompletedCourses = (userId: number): number[] => {
   const saved = localStorage.getItem(`completed_courses_${userId}`);
-  return saved ? JSON.parse(saved) : [];
+  return saved ? parseOr<any>(saved, []) : [];
 };
 
 // ============= بيانات الدورات والتدريبات (بدون تغيير) =============

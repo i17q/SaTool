@@ -66,6 +66,7 @@ import {
 import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
+import { readJSON } from "@/lib/safe-storage";
 // بيانات الشهادات
 interface Certificate {
   id: string;
@@ -216,11 +217,6 @@ export default function CertificatePage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('certificates'));
 
-  // ✅ إذا كانت الصيانة مفعلة على الشهادات
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="certificates" />;
-  }
-
   // تطبيق الثيم
   useEffect(() => {
     const applyTheme = () => {
@@ -260,7 +256,7 @@ export default function CertificatePage() {
     if (!user) return;
     
     const loadCertificates = () => {
-      const certs = JSON.parse(localStorage.getItem(`user_certificates_${user.id}`) || '[]');
+      const certs = readJSON<any>(`user_certificates_${user.id}`, []);
       setUserCertificates(certs);
     };
     
@@ -348,6 +344,11 @@ export default function CertificatePage() {
     system: language === 'ar' ? 'النظام' : 'System',
     noResults: language === 'ar' ? 'لا توجد نتائج' : 'No results found',
   };
+
+  // ✅ إذا كانت الصيانة مفعلة على الشهادات
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="certificates" />;
+  }
 
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">

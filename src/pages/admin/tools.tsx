@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { Trash2, Edit, Plus, Upload, Coins, Eye, Download } from "lucide-react";
 
+import { parseOr } from "@/lib/safe-storage";
 interface Tool {
   id: number;
   name: string;
@@ -48,7 +49,7 @@ export default function AdminTools() {
   useEffect(() => {
     const stored = localStorage.getItem("satool_tools");
     if (stored) {
-      setTools(JSON.parse(stored));
+      setTools(parseOr<any>(stored, []));
     } else {
       const defaultTools: Tool[] = [
         {

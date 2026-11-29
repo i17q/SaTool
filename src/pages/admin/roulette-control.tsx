@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useLocation, Link } from "wouter";
 
+import { readJSON } from "@/lib/safe-storage";
 interface Participant {
   userId: number;
   username: string;
@@ -29,7 +30,7 @@ export default function AdminRouletteControl() {
 
   const loadRouletteData = () => {
     let data: any = null;
-    try { data = JSON.parse(localStorage.getItem("satool_roulette_data") || "null"); } catch { /* ignore */ }
+    try { data = readJSON<any>("satool_roulette_data", null); } catch { /* ignore */ }
     if (data && typeof data === "object") {
       setIsActive(data.isActive || false);
       setStartTime(data.startTime || "");

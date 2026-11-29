@@ -3,6 +3,7 @@ import { useParams, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { Copy, CheckCircle, Coins, ArrowRight, Download, Eye, Lock } from "lucide-react";
 
+import { readJSON, parseOr } from "@/lib/safe-storage";
 // زيادة عدد الاستخدامات للأداة
 const incrementToolUses = (toolId: number) => {
   const currentUses = parseInt(localStorage.getItem(`tool_uses_${toolId}`) || "0");
@@ -79,7 +80,7 @@ export default function ToolRunner() {
     let foundTool = null;
     
     if (stored) {
-      const uploadedTools = JSON.parse(stored);
+      const uploadedTools = parseOr<any>(stored, []);
       foundTool = uploadedTools.find((t: any) => 
         t.slug === slug || 
         t.name === slug || 
@@ -95,7 +96,7 @@ export default function ToolRunner() {
     if (!foundTool) {
       const communityStored = localStorage.getItem("satool_user_tools");
       if (communityStored) {
-        const communityTools = JSON.parse(communityStored);
+        const communityTools = parseOr<any>(communityStored, []);
         foundTool = communityTools.find((t: any) => 
           t.slug === slug || 
           `community_${t.id}` === slug ||
@@ -125,7 +126,7 @@ export default function ToolRunner() {
     if (foundTool && user) {
       const purchased = localStorage.getItem(`tool_purchased_${user.id}_${foundTool.id}`);
       let inList = false;
-      try { inList = JSON.parse(localStorage.getItem(`satool_purchased_tools_${user.id}`) || "[]").includes(foundTool.id); } catch { /* ignore */ }
+      try { inList = readJSON<any>(`satool_purchased_tools_${user.id}`, []).includes(foundTool.id); } catch { /* ignore */ }
       setHasPurchased(purchased === "true" || inList);
     }
   }, [slug, user]);
@@ -156,7 +157,7 @@ export default function ToolRunner() {
     // تسجيل أن المستخدم اشترى هذه الأداة
     localStorage.setItem(`tool_purchased_${user.id}_${tool.id}`, "true");
     try {
-      const list = JSON.parse(localStorage.getItem(`satool_purchased_tools_${user.id}`) || "[]");
+      const list = readJSON<any>(`satool_purchased_tools_${user.id}`, []);
       if (!list.includes(tool.id)) localStorage.setItem(`satool_purchased_tools_${user.id}`, JSON.stringify([...list, tool.id]));
     } catch { /* ignore */ }
     

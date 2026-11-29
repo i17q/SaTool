@@ -3,9 +3,10 @@ import { useRoute, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { ChevronRight, Shield, User as UserIcon } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 const readList = (key: string): any[] => {
   try {
-    const v = JSON.parse(localStorage.getItem(key) || "[]");
+    const v = readJSON<any>(key, []);
     return Array.isArray(v) ? v : [];
   } catch { return []; }
 };

@@ -220,11 +220,6 @@ export default function GamesPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('games'));
 
-  // ✅ إذا كانت الصيانة مفعلة على الألعاب
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="games" />;
-  }
-
   // تطبيق الثيم
   useEffect(() => {
     const applyTheme = () => {
@@ -364,6 +359,11 @@ export default function GamesPage() {
     score: language === 'ar' ? 'النتيجة' : 'Score',
     yourScore: language === 'ar' ? 'نتيجتك' : 'Your Score',
   };
+
+  // ✅ إذا كانت الصيانة مفعلة على الألعاب
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="games" />;
+  }
 
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">

@@ -22,6 +22,7 @@ import {
   Send,
 } from "lucide-react";
 
+import { parseOr } from "@/lib/safe-storage";
 // ====== بيانات المهام ======
 // كل فريق 5 مهام: 3 فردي + 2 جماعي
 
@@ -341,20 +342,20 @@ export default function ChallengesPage() {
   // ====== حالة الفرق ======
   const [teamScores, setTeamScores] = useState<Record<string, number>>(() => {
     const saved = localStorage.getItem('team_scores');
-    return saved ? JSON.parse(saved) : { blue: 0, red: 0 };
+    return saved ? parseOr<any>(saved, { blue: 0, red: 0 }) : { blue: 0, red: 0 };
   });
   
   // ====== حالة اللاعبين ======
   const [players, setPlayers] = useState<any[]>(() => {
     const saved = localStorage.getItem('season_players');
-    return saved ? JSON.parse(saved) : [];
+    return saved ? parseOr<any>(saved, []) : [];
   });
   
   // ====== حالة المهام ======
   const [tasks, setTasks] = useState<any[]>(() => {
     const saved = localStorage.getItem('season_tasks');
     if (saved) {
-      const parsed = JSON.parse(saved);
+      const parsed = parseOr<any>(saved, []);
       if (parsed.length > 0) return parsed;
     }
     return [];
@@ -363,13 +364,13 @@ export default function ChallengesPage() {
   // ====== حالة طلبات المساعدة ======
   const [helpRequests, setHelpRequests] = useState<any[]>(() => {
     const saved = localStorage.getItem('help_requests');
-    return saved ? JSON.parse(saved) : [];
+    return saved ? parseOr<any>(saved, []) : [];
   });
   
   // ====== حالة الشات ======
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
     const saved = localStorage.getItem('team_chat_messages');
-    return saved ? JSON.parse(saved) : [];
+    return saved ? parseOr<any>(saved, []) : [];
   });
   const [chatInput, setChatInput] = useState('');
   const [showChat, setShowChat] = useState(false);

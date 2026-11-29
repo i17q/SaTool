@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 
+import { readJSON } from "@/lib/safe-storage";
 export default function AdminReportsPage() {
   const { user } = useAuth();
   const [reportType, setReportType] = useState<"users" | "tools" | "sales" | "points">("users");
@@ -16,7 +17,7 @@ export default function AdminReportsPage() {
   const generateReport = () => {
     const read = (key: string): any[] => {
       try {
-        const p = JSON.parse(localStorage.getItem(key) || "[]");
+        const p = readJSON<any>(key, []);
         return Array.isArray(p) ? p : [];
       } catch { return []; }
     };

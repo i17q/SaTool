@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { useLocation, Link } from "wouter";
 import { Coins, Send, History, ArrowRight, Search, Users, RefreshCw } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 interface Transaction {
   id: number;
   type: "earned" | "transferred" | "donated" | "spent";
@@ -56,7 +57,7 @@ export default function AdminPoints() {
       toast.error("تعذر تحميل المستخدمين");
     }
     try {
-      const storedTransactions = JSON.parse(localStorage.getItem("satool_transactions") || "[]");
+      const storedTransactions = readJSON<any>("satool_transactions", []);
       setTransactions(Array.isArray(storedTransactions) ? storedTransactions : []);
     } catch {
       setTransactions([]);

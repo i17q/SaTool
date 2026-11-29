@@ -32,6 +32,7 @@ import {
   Construction
 } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 export default function AdminSettingsPage() {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -717,11 +718,11 @@ export default function AdminSettingsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-center">
               <Users className="w-5 h-5 text-green-400 mx-auto mb-1" />
-              <p className="text-sm text-green-400">المستخدمين: {JSON.parse(localStorage.getItem('app_users') || '[]').length}</p>
+              <p className="text-sm text-green-400">المستخدمين: {readJSON<any>('app_users', []).length}</p>
             </div>
             <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-3 text-center">
               <MessageCircle className="w-5 h-5 text-blue-400 mx-auto mb-1" />
-              <p className="text-sm text-blue-400">الرسائل: {JSON.parse(localStorage.getItem('chat_messages') || '[]').length}</p>
+              <p className="text-sm text-blue-400">الرسائل: {readJSON<any>('chat_messages', []).length}</p>
             </div>
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-center">
               <Landmark className="w-5 h-5 text-amber-400 mx-auto mb-1" />

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 
+import { readJSON } from "@/lib/safe-storage";
 interface Post {
   id: number;
   title: string;
@@ -19,7 +20,7 @@ export default function BlogPage() {
   useEffect(() => {
     let saved: Post[] | null = null;
     try {
-      const parsed = JSON.parse(localStorage.getItem("blog_posts") || "null");
+      const parsed = readJSON<any>("blog_posts", null);
       if (Array.isArray(parsed)) saved = parsed;
     } catch { /* corrupted or unavailable storage */ }
     if (saved) {

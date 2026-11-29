@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
+import { parseOr } from "@/lib/safe-storage";
 interface Certification {
   id: string;
   name: string;
@@ -424,7 +425,7 @@ export default function CertPathsPage() {
   useEffect(() => {
     if (user) {
       const saved = localStorage.getItem(`completed_certs_${user.id}`);
-      if (saved) setCompletedCerts(JSON.parse(saved));
+      if (saved) setCompletedCerts(parseOr<any>(saved, []));
       const savedPoints = localStorage.getItem(`cert_points_${user.id}`);
       if (savedPoints) setTotalPoints(parseInt(savedPoints));
     }

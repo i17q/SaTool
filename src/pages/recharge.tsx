@@ -88,6 +88,7 @@ import {
 import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
+import { readJSON } from "@/lib/safe-storage";
 // بيانات باقات الشحن
 interface RechargePackage {
   id: string;
@@ -206,7 +207,7 @@ export default function RechargePage() {
       setUserPoints(points);
       
       try {
-        const history = JSON.parse(localStorage.getItem(`recharge_history_${user.id}`) || '[]');
+        const history = readJSON<any>(`recharge_history_${user.id}`, []);
         setRechargeHistory(Array.isArray(history) ? history : []);
       } catch {
         setRechargeHistory([]);
@@ -262,7 +263,7 @@ export default function RechargePage() {
       setRedeemMessage(language === 'ar' ? `✅ تمت إضافة ${r.added} نقطة` : `✅ ${r.added} points added`);
       let history: any[] = [];
       try {
-        const parsedHistory = JSON.parse(localStorage.getItem(`recharge_history_${user.id}`) || '[]');
+        const parsedHistory = readJSON<any>(`recharge_history_${user.id}`, []);
         if (Array.isArray(parsedHistory)) history = parsedHistory;
       } catch { /* ignore */ }
       history.unshift({ id: Date.now(), package: language === 'ar' ? 'كود شحن' : 'Recharge code', points: r.added, bonus: 0, total: r.added, price: 0, date: new Date().toISOString() });

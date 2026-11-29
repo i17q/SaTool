@@ -5,6 +5,7 @@ import { User, Calendar, Award, ShoppingBag, Plus, Edit2, Star, TrendingUp, Shie
 import { exportAllData, importAllData } from "@/lib/sync";
 import { api, errorMessage } from "@/lib/api";
 
+import { readJSON, parseOr } from "@/lib/safe-storage";
 // جلب جميع الأدوات من التخزين
 const getAllToolsFromStorage = () => {
   const defaultTools = [
@@ -17,7 +18,7 @@ const getAllToolsFromStorage = () => {
   ];
   
   const communityTools = localStorage.getItem("community_tools");
-  const tools = communityTools ? JSON.parse(communityTools) : [];
+  const tools = communityTools ? parseOr<any>(communityTools, []) : [];
   return [...defaultTools, ...tools];
 };
 
@@ -43,7 +44,7 @@ export default function ProfilePage() {
   const loadUserTools = () => {
     const communityTools = localStorage.getItem("community_tools");
     if (communityTools && user) {
-      let tools = JSON.parse(communityTools);
+      let tools = parseOr<any>(communityTools, []);
       tools = tools.filter((t: any) => t.sellerId === user.id);
       
       tools = tools.filter((t: any) => {
@@ -62,7 +63,7 @@ export default function ProfilePage() {
     if (!user) return;
     const purchased = localStorage.getItem(`satool_purchased_tools_${user.id}`);
     if (purchased) {
-      const purchasedIds = JSON.parse(purchased);
+      const purchasedIds = parseOr<any>(purchased, []);
       const allTools = getAllToolsFromStorage();
       const purchasedItems = allTools.filter((t: any) => purchasedIds.includes(t.id));
       setPurchasedTools(purchasedItems);
@@ -72,7 +73,7 @@ export default function ProfilePage() {
   const loadAchievements = () => {
     const saved = localStorage.getItem(`user_achievements_${user?.id}`);
     if (saved) {
-      setAchievements(JSON.parse(saved));
+      setAchievements(parseOr<any>(saved, []));
     } else {
       setAchievements([
         { id: "first_login", name: "🎉 البداية", description: "تسجيل الدخول لأول مرة", achieved: true, date: "2026-06-01" },
@@ -119,7 +120,7 @@ export default function ProfilePage() {
     if (user?.username === "admin" || user?.role === "admin") {
       return "2026/5/16";
     }
-    const users = JSON.parse(localStorage.getItem("app_users") || "[]");
+    const users = readJSON<any>("app_users", []);
     const found = users.find((u: any) => u.id === user?.id);
     if (found && found.createdAt) {
       const date = new Date(found.createdAt);
@@ -143,7 +144,7 @@ export default function ProfilePage() {
     const planKey = `satool_user_plan_${user.id}`;
     const saved = localStorage.getItem(planKey);
     if (saved) {
-      const plan = JSON.parse(saved);
+      const plan = parseOr<any>(saved, {});
       if (plan.planName === "pro") return "احترافي";
       if (plan.planName === "lifetime") return "مدى الحياة";
     }
@@ -278,7 +279,7 @@ export default function ProfilePage() {
                 
                 const deleteTool = () => {
                   if (confirm(`هل أنت متأكد من حذف "${tool.name}"؟`)) {
-                    const allTools = JSON.parse(localStorage.getItem("community_tools") || "[]");
+                    const allTools = readJSON<any>("community_tools", []);
                     const filtered = allTools.filter((t: any) => t.id !== tool.id);
                     localStorage.setItem("community_tools", JSON.stringify(filtered));
                     loadUserTools();

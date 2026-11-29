@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 
+import { parseOr } from "@/lib/safe-storage";
 // جميع سور القرآن الكريم (114 سورة)
 const surahs = [
   { id: 1, name: "الفاتحة", verses: 7, arabicName: "سُورَةُ ٱلْفَاتِحَةِ" },
@@ -134,7 +135,7 @@ export default function QuranReader() {
     if (user) {
       const saved = localStorage.getItem(`quran_read_${user.id}`);
       if (saved) {
-        setReadVerses(new Set(JSON.parse(saved)));
+        setReadVerses(new Set(parseOr<any>(saved, [])));
       }
       const savedPoints = localStorage.getItem(`quran_points_${user.id}`);
       if (savedPoints) {

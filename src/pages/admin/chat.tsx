@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { Trash2 } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 interface Message {
   id: number;
   userId: number;
@@ -25,7 +26,7 @@ export default function AdminChat() {
 
   useEffect(() => {
     try {
-      const p = JSON.parse(localStorage.getItem("satool_chat_messages") || "[]");
+      const p = readJSON<any>("satool_chat_messages", []);
       if (Array.isArray(p)) setMessages(p);
     } catch { /* ignore */ }
   }, []);

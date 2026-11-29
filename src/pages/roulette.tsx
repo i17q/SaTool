@@ -4,9 +4,10 @@ import { api } from "@/lib/api";
 import { Link } from "wouter";
 import { Trophy, Dice1 as Dice, RefreshCw, Gift, Coins, Users, Crown, Clock } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 // جلب ترتيب المتصدرين
 const getLeaderboard = () => {
-  const users = JSON.parse(localStorage.getItem("app_users") || "[]");
+  const users = readJSON<any>("app_users", []);
   const sorted = [...users].sort((a, b) => (b.points || 0) - (a.points || 0));
   return sorted.slice(0, 10).map((u, i) => ({
     rank: i + 1,

@@ -27,6 +27,7 @@ import {
   Gift
 } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 // never export/back up/restore secrets, server-owned balances, or the backups themselves
 const isExcludedKey = (key: string) => key === 'backups' || key === 'satool_token' || key.startsWith('user_points_');
 
@@ -59,12 +60,12 @@ export default function AdminDatabasePage() {
 
   const loadStats = () => {
     try {
-      const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-      const tools = JSON.parse(localStorage.getItem('satool_uploaded_tools') || '[]');
-      const messages = JSON.parse(localStorage.getItem('chat_messages') || '[]');
-      const tickets = JSON.parse(localStorage.getItem('support_tickets') || '[]');
-      const gifts = JSON.parse(localStorage.getItem('gifts') || '[]');
-      const backups = JSON.parse(localStorage.getItem('backups') || '[]');
+      const users = readJSON<any>('app_users', []);
+      const tools = readJSON<any>('satool_uploaded_tools', []);
+      const messages = readJSON<any>('chat_messages', []);
+      const tickets = readJSON<any>('support_tickets', []);
+      const gifts = readJSON<any>('gifts', []);
+      const backups = readJSON<any>('backups', []);
 
       let totalSize = 0;
       for (let i = 0; i < localStorage.length; i++) {
@@ -93,7 +94,7 @@ export default function AdminDatabasePage() {
 
   const loadBackups = () => {
     try {
-      const backups = JSON.parse(localStorage.getItem('backups') || '[]');
+      const backups = readJSON<any>('backups', []);
       setBackupList(backups);
     } catch (error) {
       console.error("Error loading backups:", error);
@@ -134,7 +135,7 @@ export default function AdminDatabasePage() {
       }
       backupData.data = fullData;
 
-      const backups = JSON.parse(localStorage.getItem('backups') || '[]');
+      const backups = readJSON<any>('backups', []);
       backups.push(backupData);
       localStorage.setItem('backups', JSON.stringify(backups));
 
@@ -164,7 +165,7 @@ export default function AdminDatabasePage() {
     if (!confirm('⚠️ هل أنت متأكد من استعادة هذه النسخة؟ سيتم استبدال جميع البيانات الحالية!')) return;
 
     try {
-      const backups = JSON.parse(localStorage.getItem('backups') || '[]');
+      const backups = readJSON<any>('backups', []);
       const backup = backups.find((b: any) => b.id === backupId);
       
       if (!backup) {
@@ -197,7 +198,7 @@ export default function AdminDatabasePage() {
     if (!confirm('⚠️ هل أنت متأكد من حذف هذه النسخة؟')) return;
 
     try {
-      const backups = JSON.parse(localStorage.getItem('backups') || '[]');
+      const backups = readJSON<any>('backups', []);
       const filtered = backups.filter((b: any) => b.id !== backupId);
       localStorage.setItem('backups', JSON.stringify(filtered));
       loadBackups();
@@ -215,19 +216,19 @@ export default function AdminDatabasePage() {
 
       switch (type) {
         case 'users':
-          data = JSON.parse(localStorage.getItem('app_users') || '[]');
+          data = readJSON<any>('app_users', []);
           filename = 'users_export.json';
           break;
         case 'tools':
-          data = JSON.parse(localStorage.getItem('satool_uploaded_tools') || '[]');
+          data = readJSON<any>('satool_uploaded_tools', []);
           filename = 'tools_export.json';
           break;
         case 'messages':
-          data = JSON.parse(localStorage.getItem('chat_messages') || '[]');
+          data = readJSON<any>('chat_messages', []);
           filename = 'messages_export.json';
           break;
         case 'tickets':
-          data = JSON.parse(localStorage.getItem('support_tickets') || '[]');
+          data = readJSON<any>('support_tickets', []);
           filename = 'tickets_export.json';
           break;
         case 'full':

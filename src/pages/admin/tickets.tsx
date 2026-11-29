@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { ExternalLink } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 interface Ticket {
   id: number;
   subject: string;
@@ -35,7 +36,7 @@ export default function AdminTickets() {
 
   useEffect(() => {
     try {
-      const p = JSON.parse(localStorage.getItem("satool_tickets") || "[]");
+      const p = readJSON<any>("satool_tickets", []);
       if (Array.isArray(p)) setTickets(p);
     } catch { /* ignore */ }
   }, [syncTick]);

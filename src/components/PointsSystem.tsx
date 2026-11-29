@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 
+import { readJSON, parseOr } from "@/lib/safe-storage";
 interface Achievement {
   id: string;
   name: string;
@@ -56,12 +57,12 @@ export default function PointsSystem() {
   const loadAchievements = () => {
     const saved = localStorage.getItem(`user_achievements_${user?.id}`);
     if (saved) {
-      setAchievements(JSON.parse(saved));
+      setAchievements(parseOr<any>(saved, []));
     }
   };
 
   const loadLeaderboard = () => {
-    const users = JSON.parse(localStorage.getItem('app_users') || '[]');
+    const users = readJSON<any>('app_users', []);
     const leaderboardData = users.map((u: any) => ({
       name: u.displayName || u.username,
       points: u.points || 0,
@@ -74,7 +75,7 @@ export default function PointsSystem() {
   const loadRecentActivities = () => {
     const saved = localStorage.getItem(`recent_activities_${user?.id}`);
     if (saved) {
-      setRecentActivities(JSON.parse(saved));
+      setRecentActivities(parseOr<any>(saved, []));
     } else {
       const mockActivities = ["🎉 تم تسجيل الدخول لأول مرة", "📚 تم إكمال دورة أساسيات الشبكات"];
       setRecentActivities(mockActivities);

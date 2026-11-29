@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 
+import { readJSON } from "@/lib/safe-storage";
 export default function AdminStatsPage() {
   const { user } = useAuth();
   const [stats, setStats] = useState<any>({});
@@ -14,7 +15,7 @@ export default function AdminStatsPage() {
   const loadStats = () => {
     const read = (key: string): any[] => {
       try {
-        const p = JSON.parse(localStorage.getItem(key) || "[]");
+        const p = readJSON<any>(key, []);
         return Array.isArray(p) ? p : [];
       } catch { return []; }
     };

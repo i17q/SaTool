@@ -12,6 +12,7 @@ import {
 import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
+import { parseOr } from "@/lib/safe-storage";
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
     Terminal, Activity, Globe, Shield, Zap, Search, Lock, 
@@ -159,7 +160,7 @@ const defaultTools = [
 
 const getAllTools = () => {
   const stored = localStorage.getItem("satool_uploaded_tools");
-  const uploadedTools = stored ? JSON.parse(stored) : [];
+  const uploadedTools = stored ? parseOr<any>(stored, []) : [];
   return [...defaultTools, ...uploadedTools];
 };
 
@@ -180,11 +181,6 @@ export default function ToolsPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('tools'));
 
-  // ✅ إذا كانت الصيانة مفعلة على الأدوات
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="tools" />;
-  }
-
   useEffect(() => {
     loadTools();
     loadPurchasedTools();
@@ -198,7 +194,7 @@ export default function ToolsPage() {
   const loadPurchasedTools = () => {
     if (!user) return;
     const purchased = localStorage.getItem(`satool_purchased_tools_${user.id}`);
-    setPurchasedTools(purchased ? JSON.parse(purchased) : []);
+    setPurchasedTools(purchased ? parseOr<any>(purchased, []) : []);
   };
 
   const purchaseTool = async (tool: any) => {
@@ -347,6 +343,11 @@ export default function ToolsPage() {
     if (!cat) return language === 'ar' ? '📋 الكل' : '📋 All';
     return language === 'ar' ? cat.nameAr : cat.nameEn;
   };
+
+  // ✅ إذا كانت الصيانة مفعلة على الأدوات
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="tools" />;
+  }
 
   return (
     <div className="relative overflow-hidden">

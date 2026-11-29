@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 
+import { parseOr } from "@/lib/safe-storage";
 interface Bot {
   id: string;
   name: string;
@@ -38,7 +39,7 @@ export default function BotMaker() {
   const loadMyBots = () => {
     const saved = localStorage.getItem(`user_bots_${user?.id}`);
     if (saved) {
-      setMyBots(JSON.parse(saved));
+      setMyBots(parseOr<any>(saved, []));
     }
   };
 

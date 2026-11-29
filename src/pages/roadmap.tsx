@@ -72,6 +72,7 @@ import {
 import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
+import { readJSON } from "@/lib/safe-storage";
 // بيانات خريطة التعلم
 interface RoadmapNode {
   id: string;
@@ -389,11 +390,6 @@ export default function RoadmapPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('roadmap'));
 
-  // ✅ إذا كانت الصيانة مفعلة على خريطة التعلم
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="roadmap" />;
-  }
-
   // تطبيق الثيم
   useEffect(() => {
     const applyTheme = () => {
@@ -433,7 +429,7 @@ export default function RoadmapPage() {
     if (!user) return;
     
     const loadProgress = () => {
-      const completed = JSON.parse(localStorage.getItem(`roadmap_completed_${user.id}`) || '[]');
+      const completed = readJSON<any>(`roadmap_completed_${user.id}`, []);
       const totalLessons = roadmapData.reduce((acc, node) => acc + (node.children?.length || 1), 0);
       const completedLessons = completed.length;
       
@@ -572,6 +568,11 @@ export default function RoadmapPage() {
     system: language === 'ar' ? 'النظام' : 'System',
     underDevelopment: language === 'ar' ? '🚧 قيد التطوير' : '🚧 Under Development',
   };
+
+  // ✅ إذا كانت الصيانة مفعلة على خريطة التعلم
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="roadmap" />;
+  }
 
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">

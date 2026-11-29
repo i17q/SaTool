@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 
+import { parseOr } from "@/lib/safe-storage";
 interface Message {
   id: number;
   channelId: string;
@@ -43,7 +44,7 @@ export default function ChatPage() {
   const loadMessages = () => {
     const saved = localStorage.getItem(`chat_messages_${currentChannel}`);
     if (saved) {
-      setMessages(JSON.parse(saved));
+      setMessages(parseOr<any>(saved, []));
     } else {
       const demo: Message[] = [
         {

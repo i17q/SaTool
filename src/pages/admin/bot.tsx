@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 
+import { readJSON } from "@/lib/safe-storage";
 export default function AdminBotSettings() {
   const { user } = useAuth();
   const [bannedWords, setBannedWords] = useState<string[]>([]);
@@ -16,7 +17,7 @@ export default function AdminBotSettings() {
   const loadBannedWords = () => {
     let saved: string[] | null = null;
     try {
-      const p = JSON.parse(localStorage.getItem("chat_banned_words") || "null");
+      const p = readJSON<any>("chat_banned_words", null);
       if (Array.isArray(p)) saved = p;
     } catch { /* ignore */ }
     if (saved) {

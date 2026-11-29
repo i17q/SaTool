@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { Trash2, Edit, Plus } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 interface Category {
   id: number;
   name: string;
@@ -32,7 +33,7 @@ export default function AdminCategories() {
   useEffect(() => {
     let stored: Category[] | null = null;
     try {
-      const p = JSON.parse(localStorage.getItem("satool_categories") || "null");
+      const p = readJSON<any>("satool_categories", null);
       if (Array.isArray(p)) stored = p;
     } catch { /* ignore */ }
     if (stored) {

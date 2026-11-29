@@ -101,11 +101,6 @@ export default function FileCreatorPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('file-creator'));
 
-  // ✅ إذا كانت الصيانة مفعلة على منشئ الملفات
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="file-creator" />;
-  }
-
   // تطبيق الثيم
   useEffect(() => {
     const applyTheme = () => {
@@ -304,6 +299,11 @@ print(greet("${language === 'ar' ? 'العالم' : 'World'}"))`
     setFileContent(examples[example] || "");
     setFileType(example as any);
   };
+
+  // ✅ إذا كانت الصيانة مفعلة على منشئ الملفات
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="file-creator" />;
+  }
 
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">

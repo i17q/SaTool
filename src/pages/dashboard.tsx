@@ -89,6 +89,7 @@ import {
 import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
+import { readJSON } from "@/lib/safe-storage";
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const { language, t } = useLanguage();
@@ -126,10 +127,6 @@ export default function Dashboard() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('dashboard'));
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="dashboard" />;
-  }
-
   // تحميل إحصائيات المستخدم
   useEffect(() => {
     const loadUserStats = () => {
@@ -138,34 +135,34 @@ export default function Dashboard() {
         if (!user) return;
 
         // جلب بيانات المستخدم من localStorage
-        const users = JSON.parse(localStorage.getItem('app_users') || '[]');
+        const users = readJSON<any>('app_users', []);
         const currentUser = users.find((u: any) => u.id === user.id);
         const userPoints = currentUser?.points || user.points || 0;
         
         // جلب الدورات المكتملة
-        const completedCourses = JSON.parse(localStorage.getItem(`completed_courses_${user.id}`) || '[]');
+        const completedCourses = readJSON<any>(`completed_courses_${user.id}`, []);
         
         // جلب التحديات المكتملة
-        const completedChallenges = JSON.parse(localStorage.getItem(`completed_challenges_${user.id}`) || '[]');
+        const completedChallenges = readJSON<any>(`completed_challenges_${user.id}`, []);
         
         // جلب الأدوات المشتراة
-        const purchasedTools = JSON.parse(localStorage.getItem(`satool_purchased_tools_${user.id}`) || '[]');
+        const purchasedTools = readJSON<any>(`satool_purchased_tools_${user.id}`, []);
         
         // جلب الشهادات
-        const certificates = JSON.parse(localStorage.getItem(`certificates_${user.id}`) || '[]');
+        const certificates = readJSON<any>(`certificates_${user.id}`, []);
         
         // جلب الألعاب
-        const gamesPlayed = JSON.parse(localStorage.getItem(`games_played_${user.id}`) || '[]');
+        const gamesPlayed = readJSON<any>(`games_played_${user.id}`, []);
         
         // جلب الإنجازات
-        const achievements = JSON.parse(localStorage.getItem(`achievements_${user.id}`) || '[]');
+        const achievements = readJSON<any>(`achievements_${user.id}`, []);
         
         // جلب المشاركات
-        const submissions = JSON.parse(localStorage.getItem(`submissions_${user.id}`) || '[]');
+        const submissions = readJSON<any>(`submissions_${user.id}`, []);
         const approvedSubmissions = submissions.filter((s: any) => s.status === 'approved');
         
         // جلب المهام
-        const tasks = JSON.parse(localStorage.getItem(`tasks_${user.id}`) || '[]');
+        const tasks = readJSON<any>(`tasks_${user.id}`, []);
         const completedTasks = tasks.filter((t: any) => t.completed);
 
         // حساب المستوى بدقة
@@ -299,6 +296,10 @@ export default function Dashboard() {
         </div>
       </div>
     );
+  }
+
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="dashboard" />;
   }
 
   return (

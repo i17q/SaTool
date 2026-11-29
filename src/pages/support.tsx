@@ -97,6 +97,7 @@ import {
 import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
+import { readJSON } from "@/lib/safe-storage";
 // بيانات التذاكر
 interface Ticket {
   id: string;
@@ -184,10 +185,6 @@ export default function SupportPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('support'));
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="support" />;
-  }
-
   // تطبيق الثيم
   useEffect(() => {
     const applyTheme = () => {
@@ -225,7 +222,7 @@ export default function SupportPage() {
   // تحميل التذاكر
   useEffect(() => {
     if (user) {
-      const savedTickets = JSON.parse(localStorage.getItem(`support_tickets_${user.id}`) || '[]');
+      const savedTickets = readJSON<any>(`support_tickets_${user.id}`, []);
       setTickets(savedTickets);
     }
   }, [user]);
@@ -386,6 +383,10 @@ export default function SupportPage() {
     createdAt: language === 'ar' ? 'تاريخ الإنشاء' : 'Created At',
     updatedAt: language === 'ar' ? 'آخر تحديث' : 'Last Updated',
   };
+
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="support" />;
+  }
 
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">

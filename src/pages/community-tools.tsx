@@ -237,10 +237,6 @@ export default function CommunityToolsPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('community-tools'));
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="community-tools" />;
-  }
-
   // تطبيق الثيم
   useEffect(() => {
     const applyTheme = () => {
@@ -367,6 +363,10 @@ export default function CommunityToolsPage() {
     };
     return names[level as keyof typeof names] || names.beginner;
   };
+
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="community-tools" />;
+  }
 
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">

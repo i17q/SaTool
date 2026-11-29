@@ -80,6 +80,7 @@ import {
 import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
+import { readJSON } from "@/lib/safe-storage";
 // بيانات الخطط
 interface Plan {
   id: string;
@@ -352,7 +353,7 @@ export default function PlansPage() {
     // ✅ التحقق من وجود المستخدم
     let users: any[] = [];
     try {
-      const parsedUsers = JSON.parse(localStorage.getItem('app_users') || '[]');
+      const parsedUsers = readJSON<any>('app_users', []);
       if (Array.isArray(parsedUsers)) users = parsedUsers;
     } catch { /* ignore */ }
     const recipientIndex = users.findIndex((u: any) => u.username === giftUsername.trim());

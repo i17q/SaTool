@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { Plus, Trash2, Edit, Copy, Eye, Coins } from "lucide-react";
 
+import { parseOr } from "@/lib/safe-storage";
 interface UserTool {
   id: number;
   name: string;
@@ -40,13 +41,13 @@ export default function MyTools() {
   const loadMyTools = () => {
     if (!user) return;
     const stored = localStorage.getItem("satool_user_tools");
-    const allTools = stored ? JSON.parse(stored) : [];
+    const allTools = stored ? parseOr<any>(stored, []) : [];
     setMyTools(allTools.filter((t: UserTool) => t.userId === user.id));
   };
 
   const saveTools = (tools: UserTool[]) => {
     const stored = localStorage.getItem("satool_user_tools");
-    const allTools = stored ? JSON.parse(stored) : [];
+    const allTools = stored ? parseOr<any>(stored, []) : [];
     const otherTools = allTools.filter((t: UserTool) => t.userId !== user?.id);
     localStorage.setItem("satool_user_tools", JSON.stringify([...otherTools, ...tools]));
     loadMyTools();

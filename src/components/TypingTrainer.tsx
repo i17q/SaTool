@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 
+import { parseOr } from "@/lib/safe-storage";
 // قائمة الدروس (الأحرف والرموز والنصوص)
 const lessons = {
   letters: [
@@ -70,7 +71,7 @@ export default function TypingTrainer() {
     if (savedTotalTime) setTotalPracticeTime(parseInt(savedTotalTime));
     if (savedTotalTexts) setTotalTextsCompleted(parseInt(savedTotalTexts));
     if (savedPoints) setEarnedPoints(parseInt(savedPoints));
-    if (savedProgress) setLessonProgress(JSON.parse(savedProgress));
+    if (savedProgress) setLessonProgress(parseOr<any>(savedProgress, {}));
     
     if (inputRef.current) inputRef.current.focus();
   }, []);

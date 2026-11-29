@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { Send, Trash2, Copy, Check, Bot, User, Loader2, History, Edit2 } from "lucide-react";
 
+import { parseOr } from "@/lib/safe-storage";
 interface Message {
   id: number;
   role: "user" | "assistant";
@@ -60,7 +61,7 @@ export default function AiBotPage() {
   const loadSessions = () => {
     const saved = localStorage.getItem("ai_chat_sessions");
     if (saved) {
-      const parsed = JSON.parse(saved);
+      const parsed = parseOr<any>(saved, []);
       const sessionsWithDates = parsed.map((s: any) => ({
         ...s,
         createdAt: new Date(s.createdAt),

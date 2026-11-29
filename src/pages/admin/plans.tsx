@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { Trash2, Edit, Plus, Coins } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 interface Plan {
   id: number;
   name: string;
@@ -68,7 +69,7 @@ export default function AdminPlans() {
   useEffect(() => {
     let stored: Plan[] | null = null;
     try {
-      const p = JSON.parse(localStorage.getItem("satool_plans") || "null");
+      const p = readJSON<any>("satool_plans", null);
       if (Array.isArray(p)) stored = p;
     } catch { /* ignore */ }
     if (stored) {

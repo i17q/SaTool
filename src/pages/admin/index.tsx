@@ -63,6 +63,7 @@ import {
   Filter
 } from "lucide-react";
 
+import { readJSON } from "@/lib/safe-storage";
 export default function AdminDashboardPage() {
   const { user, isLoading, logout } = useAuth();
   const [, setLocation] = useLocation();
@@ -127,13 +128,13 @@ export default function AdminDashboardPage() {
   }, []);
 
   const loadStats = () => {
-    const users = JSON.parse(localStorage.getItem('app_users') || '[]');
-    const tools = JSON.parse(localStorage.getItem('satool_uploaded_tools') || '[]');
+    const users = readJSON<any>('app_users', []);
+    const tools = readJSON<any>('satool_uploaded_tools', []);
     const categories = ['شبكات', 'تطوير', 'أمان', 'تشفير', 'قواعد بيانات'];
-    const tickets = JSON.parse(localStorage.getItem('support_tickets') || '[]');
-    const chats = JSON.parse(localStorage.getItem('chat_messages') || '[]');
-    const warnings = JSON.parse(localStorage.getItem('chat_warnings') || '[]');
-    const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
+    const tickets = readJSON<any>('support_tickets', []);
+    const chats = readJSON<any>('chat_messages', []);
+    const warnings = readJSON<any>('chat_warnings', []);
+    const submissions = readJSON<any>('event_submissions', []);
     
     let totalPoints = 0;
     users.forEach((u: any) => {
@@ -164,12 +165,12 @@ export default function AdminDashboardPage() {
   };
 
   const loadContests = () => {
-    const contests = JSON.parse(localStorage.getItem('contests') || '[]');
+    const contests = readJSON<any>('contests', []);
     // لا نحتاج لتخزينها حالياً
   };
 
   const loadSubmissions = () => {
-    const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
+    const submissions = readJSON<any>('event_submissions', []);
     setContestSubmissions(submissions);
   };
 
@@ -249,7 +250,7 @@ export default function AdminDashboardPage() {
 
   // ====== تقييم المشاركات ======
   const handleEvaluateSubmission = (submissionId: number, status: "approved" | "rejected", score?: number) => {
-    const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
+    const submissions = readJSON<any>('event_submissions', []);
     const index = submissions.findIndex((s: any) => s.id === submissionId || s.userId === submissionId);
     
     if (index !== -1) {
@@ -426,14 +427,14 @@ export default function AdminDashboardPage() {
     setPasswordLoading(true);
 
     try {
-      const users = JSON.parse(localStorage.getItem('app_users') || '[]');
+      const users = readJSON<any>('app_users', []);
       const userIndex = users.findIndex((u: any) => u.id === user?.id);
       
       if (userIndex !== -1) {
         users[userIndex].password = newPassword;
         localStorage.setItem('app_users', JSON.stringify(users));
         
-        const currentUser = JSON.parse(localStorage.getItem('app_user') || '{}');
+        const currentUser = readJSON<any>('app_user', {});
         if (currentUser.id === user?.id) {
           localStorage.setItem('app_user', JSON.stringify({
             ...currentUser,

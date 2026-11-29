@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
 import { Trash2, Edit, Plus, Coins } from "lucide-react";
 
+import { parseOr } from "@/lib/safe-storage";
 interface UploadedTool {
   id: number;
   name: string;
@@ -54,7 +55,7 @@ export default function AdminUploadTool() {
   useEffect(() => {
     const stored = localStorage.getItem("satool_uploaded_tools");
     if (stored) {
-      setUploadedTools(JSON.parse(stored));
+      setUploadedTools(parseOr<any>(stored, []));
     }
   }, []);
 
