@@ -545,9 +545,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 }
 
 // Create the first admin from env when no admin exists yet.
-export async function ensureAdmin(db, { username, password }, rounds = 10) {
+export async function ensureAdmin(db, { username, password, reset = false }, rounds = 10) {
   if (!username || !password) return 'skipped';
-  const has = await db.query(`SELECT 1 AS x FROM users WHERE role = 'admin' LIMIT 1`);
+  const has = await db.query(`SELECT id, username FROM users WHERE role = 'admin' ORDER BY id LIMIT 1`);
+  if (has.rows[0] && reset) {
+    // one-time recovery: set a new password for the first admin (turn ADMIN_RESET off afterwards)
+    await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await bcrypt.hash(password, rounds), has.rows[0].id]);
+    return `reset:${has.rows[0].username}`;
+  }
   if (has.rows[0]) return 'exists';
   const taken = await db.query('SELECT id FROM users WHERE username_lower = $1', [username.toLowerCase()]);
   if (taken.rows[0]) { await db.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [taken.rows[0].id]); return 'promoted'; }

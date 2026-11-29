@@ -168,3 +168,9 @@ test('site config: public read, admin-only write', async () => {
   assert.equal(pub.status, 200);
   assert.equal(pub.body.config.maintenance_settings.isActive, false);
 });
+
+test('ensureAdmin reset replaces the admin password only when asked', async () => {
+  assert.match(await ensureAdmin(db, { username: 'x', password: 'BrandNewPass123', reset: true }, 4), /^reset:boss$/);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'boss', password: 'BrandNewPass123' })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).status, 401);
+});

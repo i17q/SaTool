@@ -10,7 +10,7 @@ const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: /localhost|127\.
 const db = { query: (sql, params) => pool.query(sql, params) };
 
 for (const stmt of SCHEMA) await db.query(stmt);
-console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD }));
+console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD, reset: process.env.ADMIN_RESET === '1' }));
 
 const app = createApp({ db, jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) });
 app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));
