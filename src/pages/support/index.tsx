@@ -166,7 +166,22 @@ export default function Support() {
         </div>
       )}
 
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <div className="grid grid-cols-3 gap-3 mb-6">
+        {([
+          ["open", "مفتوحة", "text-blue-400"],
+          ["in_progress", "قيد المعالجة", "text-amber-400"],
+          ["closed", "مغلقة", "text-emerald-400"],
+        ] as const).map(([status, label, color]) => (
+          <div key={status} className="bg-card border border-border rounded-2xl p-4 text-center">
+            <div className={`text-2xl font-bold ${color}`}>
+              {userTickets.filter((t: Ticket) => t.status === status).length}
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">{label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
         {userTickets.length === 0 ? (
           <div className="p-8 text-center text-muted-foreground">
             <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-20" />
