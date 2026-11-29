@@ -592,21 +592,29 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-16 pb-16">
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-white/5 pt-12 pb-16">
+      <section className="relative overflow-hidden border-b border-white/5 min-h-[420px] md:min-h-[460px]">
+        <img
+          src="/hero.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 h-full w-full md:w-[68%] object-cover object-left opacity-40 md:opacity-100 pointer-events-none select-none"
+          style={{ WebkitMaskImage: "linear-gradient(to right, #000 55%, transparent 100%)", maskImage: "linear-gradient(to right, #000 55%, transparent 100%)" }}
+        />
         <div className="absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full bg-blue-600/20 blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-32 -left-24 w-[460px] h-[460px] rounded-full bg-violet-600/20 blur-3xl pointer-events-none"></div>
-        <div className="container mx-auto px-4 relative z-10 grid md:grid-cols-2 gap-10 items-center">
-          <div className="flex flex-col gap-5 text-center md:text-right items-center md:items-start">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-400/30 text-sm font-medium">
-              <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-blue-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-blue-400"></span></span>
-              {language === 'ar' ? 'منصة الأدوات العربية 🇦🇪 | صنع في الإمارات' : 'Arabic tools platform 🇦🇪 | Made in UAE'}
+        <div className="container mx-auto px-4 relative z-10 flex justify-center md:justify-end py-12">
+          <div className="flex flex-col gap-4 text-center md:text-right items-center md:items-end w-full md:w-[46%]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 text-violet-200 border border-violet-400/40 text-sm font-medium">
+              <Sparkles className="w-4 h-4" />
+              {language === 'ar' ? 'منصة متكاملة للمتعلمين' : 'A complete platform for learners'}
             </div>
-            <h1 className="text-5xl md:text-7xl font-black tracking-tight bg-gradient-to-l from-sky-300 via-blue-400 to-violet-400 bg-clip-text text-transparent pb-2">SaTool</h1>
-            <h2 className="text-2xl md:text-3xl font-bold text-white">{tHome.heroTitle}</h2>
-            <p className="text-lg text-muted-foreground max-w-xl leading-8">{tHome.heroDesc}</p>
-            <div className="flex flex-wrap gap-3 justify-center md:justify-start">
+            <h1 className="text-5xl md:text-7xl font-black tracking-tight text-white">Sa<span className="text-sky-400">Tool</span></h1>
+            <h2 className="text-xl md:text-3xl font-bold text-white">{language === 'ar' ? 'منصة التعلم والأدوات التقنية الشاملة' : 'Learning and technical tools platform'}</h2>
+            <p className="text-base md:text-lg text-muted-foreground leading-8 max-w-xl">
+              {language === 'ar' ? 'تعلّم، طبّق، وطوّر مهاراتك في الأمن السيبراني، البرمجة، الشبكات، والتقنيات الحديثة داخل بيئة تفاعلية واحدة.' : 'Learn, practice and grow your skills in cybersecurity, programming, networking and modern tech in one interactive place.'}
+            </p>
+            <div className="flex flex-wrap gap-3 justify-center md:justify-end">
               <Link href={user ? "/tools" : "/register"} className="sat-cta px-6 py-3 rounded-xl font-bold flex items-center gap-2">
-                <Zap className="w-5 h-5" />{user ? (language === 'ar' ? 'تصفح الأدوات' : 'Browse tools') : (language === 'ar' ? 'ابدأ رحلتك الآن' : 'Start now')}
+                <Rocket className="w-5 h-5" />{user ? (language === 'ar' ? 'تصفح الأدوات' : 'Browse tools') : (language === 'ar' ? 'ابدأ رحلتك الآن' : 'Start now')}
               </Link>
               <Link href="/courses" className="px-6 py-3 rounded-xl font-bold border border-blue-400/40 text-white hover:bg-blue-500/10 transition flex items-center gap-2">
                 {language === 'ar' ? 'استكشف المنصة' : 'Explore'}<ChevronLeft className="w-5 h-5" />
@@ -614,22 +622,26 @@ export default function Home() {
             </div>
             <div className="w-full max-w-xl relative mt-2">
               <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
-              <input type="text" className="sat-search w-full pl-4 pr-12 py-4 text-base rounded-full focus:outline-none text-white" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
+              <input type="text" className="sat-search w-full pl-4 pr-12 py-3 text-base rounded-full focus:outline-none text-white" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
             </div>
           </div>
-          <div className="hidden md:flex items-center justify-center" aria-hidden="true">
-            <div className="relative w-72 h-72">
-              <div className="absolute inset-0 rounded-full border border-blue-400/30"></div>
-              <div className="absolute inset-6 rounded-full border border-violet-400/30"></div>
-              <div className="absolute inset-12 rounded-full border border-sky-400/30"></div>
-              <div className="absolute inset-0 rounded-full bg-blue-500/10 blur-2xl"></div>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-36 h-36 rounded-3xl bg-gradient-to-br from-blue-600 to-cyan-400 flex items-center justify-center shadow-[0_0_60px_rgba(37,99,235,0.55)] rotate-6">
-                  <Shield className="w-20 h-20 text-white" strokeWidth={1.5} />
-                </div>
-              </div>
+        </div>
+      </section>
+
+      {/* شريط المميزات */}
+      <section className="container mx-auto px-4 -mt-10 relative z-10">
+        <div className="bg-card/80 border border-border rounded-2xl px-4 py-3 grid grid-cols-2 md:grid-cols-5 gap-3 text-sm text-white">
+          {[
+            { icon: Wrench, text: language === 'ar' ? 'أدوات احترافية' : 'Pro tools', color: 'text-sky-300' },
+            { icon: Target, text: language === 'ar' ? 'مختبرات عملية' : 'Hands-on labs', color: 'text-fuchsia-300' },
+            { icon: Award, text: language === 'ar' ? 'شهادات معتمدة' : 'Certificates', color: 'text-amber-300' },
+            { icon: Users, text: language === 'ar' ? 'مجتمع نشط' : 'Active community', color: 'text-sky-300' },
+            { icon: Star, text: language === 'ar' ? 'مسارات تعلم منظمة' : 'Structured paths', color: 'text-violet-300' },
+          ].map((f) => (
+            <div key={f.text} className="flex items-center justify-center gap-2 py-1">
+              <f.icon className={`w-5 h-5 ${f.color}`} />{f.text}
             </div>
-          </div>
+          ))}
         </div>
       </section>
 
@@ -663,6 +675,21 @@ export default function Home() {
               <ChevronLeft className="w-4 h-4 mt-auto opacity-60 group-hover:opacity-100" />
             </Link>
           ))}
+        </div>
+      </section>
+
+      {/* بانر المسارات */}
+      <section className="container mx-auto px-4">
+        <div className="rounded-2xl border border-blue-400/30 bg-gradient-to-l from-blue-600/20 via-indigo-600/10 to-violet-600/20 p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-5">
+          <div className="text-center md:text-right">
+            <h2 className="text-2xl md:text-3xl font-bold text-white">
+              {language === 'ar' ? 'ابدأ مسارك في ' : 'Start your path in '}<span className="text-sky-400">{language === 'ar' ? 'الأمن السيبراني' : 'cybersecurity'}</span>{language === 'ar' ? ' الآن' : ' now'}
+            </h2>
+            <p className="text-muted-foreground mt-2">{language === 'ar' ? 'من الأساسيات حتى الاحتراف مع مسارات ومختبرات منظمة.' : 'From the basics to mastery with structured paths and labs.'}</p>
+          </div>
+          <Link href="/cert-paths" className="sat-cta px-6 py-3 rounded-xl font-bold flex items-center gap-2 whitespace-nowrap">
+            <ChevronLeft className="w-5 h-5" />{language === 'ar' ? 'اكتشف المسارات' : 'Explore paths'}
+          </Link>
         </div>
       </section>
 
