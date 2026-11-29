@@ -88,4 +88,8 @@ export const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS chat_messages_channel_idx ON chat_messages (channel, id)`,
+  `CREATE TABLE IF NOT EXISTS visitors (
+     device_id TEXT PRIMARY KEY,
+     first_seen TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
 ];

@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { randomInt, randomBytes } from 'node:crypto';
 import { mountAuthExtras } from './auth-extra.js';
 import { mountChat } from './chat.js';
+import { mountStats } from './stats.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -138,6 +139,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   mountChat(app, { db, auth, wrap });
+  mountStats(app, { db, wrap });
   mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
   app.get('/api/auth/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));
@@ -319,6 +321,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     chat_messages:         { ownerField: 'userId', read: 'all',      add: 'self',   change: 'owner', max: 500 },
     satool_tickets:        { ownerField: 'userId', read: 'owner',    add: 'self',   change: 'admin', max: 3000 },
     satool_ticket_replies: { ownerField: 'userId', read: 'audience', add: 'ticket', change: 'owner', max: 10000 },
+    satool_user_tools:     { ownerField: 'userId', read: 'all',      add: 'self',   change: 'owner', max: 2000 },
+    event_submissions:     { ownerField: 'userId', read: 'owner',    add: 'self',   change: 'admin', max: 3000 },
+    help_requests:         { ownerField: 'userId', read: 'all',      add: 'self',   change: 'owner', max: 2000 },
   };
   const sharedAdds = new Map();
   const visibleItems = async (key, user) => {
@@ -385,7 +390,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // ---- site-wide config (maintenance mode, site settings): everyone reads, only admins write ----
-  const CONFIG_KEYS = ['maintenance_settings', 'site_settings'];
+  const CONFIG_KEYS = ['maintenance_settings', 'site_settings', 'satool_uploaded_tools', 'satool_plans', 'satool_categories', 'season_tasks'];
   app.get('/api/config', wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT item_id, data FROM shared_items WHERE key = $1', ['config']);
     const out = {};
@@ -396,9 +401,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const name = req.params.name;
     const value = req.body && req.body.value;
     if (!CONFIG_KEYS.includes(name)) return res.status(404).json({ error: 'unknown_key' });
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return res.status(400).json({ error: 'invalid_request' });
+    if (!value || typeof value !== 'object') return res.status(400).json({ error: 'invalid_request' });
     const data = JSON.stringify(value);
-    if (data.length > 50_000) return res.status(413).json({ error: 'too_large' });
+    if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
     const ex = (await db.query('SELECT seq FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0];
     if (ex) await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [data, 'config', name]);
     else await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['config', name, req.user.id, data]);

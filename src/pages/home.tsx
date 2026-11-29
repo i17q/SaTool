@@ -1,3 +1,4 @@
+import { api } from "@/lib/api";
 import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
@@ -71,22 +72,13 @@ const incrementToolPurchases = (toolId: number) => {
   }
 };
 
-// إحصائيات تلقائية
-const getRealStats = () => {
-  const usersRaw = safeParse("app_users", []);
-  const users = Array.isArray(usersRaw) ? usersRaw : [];
-  const totalMembers = users.length;
-  const allTools = getAllTools();
-  const totalTools = allTools.length;
-  
-  let totalVisitors = localStorage.getItem("satool_total_visitors");
-  if (!totalVisitors) totalVisitors = "0";
-  
-  let activeUsers = localStorage.getItem("satool_active_users");
-  if (!activeUsers) activeUsers = "0";
-  
-  return { totalVisitors: parseInt(totalVisitors), activeUsers: parseInt(activeUsers), totalMembers, totalTools };
-};
+// إحصائيات الموقع: الأعضاء والزوار والمتصلون من الخادم، والأدوات من الكتالوج
+const getRealStats = (server?: { members: number; visitors: number; online: number }) => ({
+  totalVisitors: server?.visitors ?? 0,
+  activeUsers: server?.online ?? 0,
+  totalMembers: server?.members ?? 0,
+  totalTools: getAllTools().length,
+});
 
 // ====== حدث الأسبوع ======
 interface WeeklyEvent {
@@ -375,39 +367,28 @@ export default function Home() {
   useEffect(() => {
     let deviceId = localStorage.getItem("satool_device_id");
     if (!deviceId) {
-      deviceId = Math.random().toString(36).substring(2) + Date.now().toString();
+      deviceId = Math.random().toString(36).substring(2) + Date.now().toString(36);
       localStorage.setItem("satool_device_id", deviceId);
-      let visitors = parseInt(localStorage.getItem("satool_total_visitors") || "0");
-      visitors++;
-      localStorage.setItem("satool_total_visitors", visitors.toString());
     }
-    
-    const now = Date.now();
-    let activeCount = 0;
-    const usersRaw = safeParse("app_users", []);
-    (Array.isArray(usersRaw) ? usersRaw : []).forEach((user: any) => {
-      const lastSeen = localStorage.getItem(`satool_last_seen_${user.id}`);
-      if (lastSeen && (now - parseInt(lastSeen)) < 300000) activeCount++;
-    });
-    const currentUser = user;
-    if (currentUser) {
-      localStorage.setItem(`satool_last_seen_${currentUser.id}`, now.toString());
-      activeCount = Math.max(activeCount, 1);
-    }
-    localStorage.setItem("satool_active_users", activeCount.toString());
-    
+    const refreshServerStats = async () => {
+      try {
+        await api("POST", "/api/stats/ping", { deviceId });
+        const sv = await api<{ members: number; visitors: number; online: number }>("GET", "/api/stats");
+        setStats(getRealStats(sv));
+      } catch { /* server asleep or offline: keep last numbers */ }
+    };
+    refreshServerStats();
+    const statsTimer = setInterval(refreshServerStats, 30000);
+
     loadTools();
     loadPurchasedTools();
-    setStats(getRealStats());
     
-    const interval = setInterval(() => {
-      setStats(getRealStats());
-    }, 5000);
+    const interval = statsTimer;
     
     const onToolsUpdated = () => {
       loadTools();
       loadPurchasedTools();
-      setStats(getRealStats());
+      setStats((prev: any) => ({ ...prev, totalTools: getAllTools().length }));
     };
     window.addEventListener("toolsUpdated", onToolsUpdated);
     

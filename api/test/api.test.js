@@ -242,3 +242,30 @@ test('chat: shared messages, edit/delete permissions, reactions, presence', asyn
     assert.equal((await call('GET', '/api/chat/general', null, a)).data.messages.length, 0);
   } finally { srv.close(); }
 });
+
+test('stats counters and new shared keys', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const post = (p, body, token) => fetch(b + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await post('/api/stats/ping', { deviceId: 'x' })).status, 400);
+    assert.equal((await post('/api/stats/ping', { deviceId: 'device-abc-123' })).status, 200);
+    assert.equal((await post('/api/stats/ping', { deviceId: 'device-abc-123' })).status, 200);
+    assert.equal((await post('/api/stats/ping', { deviceId: 'device-def-456' })).status, 200);
+    const st = await (await fetch(b + '/api/stats')).json();
+    assert.ok(st.visitors >= 2 && st.online >= 2 && st.members >= 1);
+    const t1 = (await (await post('/api/auth/register', { username: 'shareA', password: 'password123' })).json()).token;
+    const me = await (await fetch(b + '/api/auth/me', { headers: { Authorization: `Bearer ${t1}` } })).json();
+    const uid = me.user.id;
+    const ops = await post('/api/shared/satool_user_tools/ops', { add: [{ id: 'tool-1', userId: uid, name: 'x' }] }, t1);
+    assert.equal((await ops.json()).items.length, 1);
+    const t2 = (await (await post('/api/auth/register', { username: 'shareB', password: 'password123' })).json()).token;
+    const other = await (await fetch(b + '/api/shared/satool_user_tools', { headers: { Authorization: `Bearer ${t2}` } })).json();
+    assert.equal(other.items.length, 1); // community tools are visible to everyone
+    const sub = await post('/api/shared/event_submissions/ops', { add: [{ id: 's1', userId: uid }] }, t1);
+    assert.equal((await sub.json()).items.length, 1);
+    const hidden = await (await fetch(b + '/api/shared/event_submissions', { headers: { Authorization: `Bearer ${t2}` } })).json();
+    assert.equal(hidden.items.length, 0); // submissions are private to owner + admin
+  } finally { srv.close(); }
+});

@@ -3,9 +3,9 @@
 // Identity and the points balance are server-owned and never written through the generic store.
 import { api, getToken } from "./api";
 
-const SHARED_KEYS: Record<string, number> = { chat_messages: 4000, satool_tickets: 15000, satool_ticket_replies: 15000 }; // poll interval (ms)
-const CONFIG_KEYS = ["maintenance_settings", "site_settings"]; // site-wide, admin-written, public-read
-const LOCAL_ONLY = /^(maintenance_settings$|site_settings$|satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
+const SHARED_KEYS: Record<string, number> = { satool_tickets: 15000, satool_ticket_replies: 15000, satool_user_tools: 20000, event_submissions: 20000, help_requests: 15000 }; // poll interval (ms)
+const CONFIG_KEYS = ["maintenance_settings", "site_settings", "satool_uploaded_tools", "satool_plans", "satool_categories", "season_tasks"]; // site-wide, admin-written, public-read
+const LOCAL_ONLY = /^(maintenance_settings$|site_settings$|satool_uploaded_tools$|satool_plans$|satool_categories$|season_tasks$|satool_user_tools$|event_submissions$|help_requests$|satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
 const POINTS_KEY = /^user_points_(\d+)$/;
 const KEY_OK = /^[A-Za-z0-9_.:-]{1,100}$/;
 const MAX_VALUE = 256 * 1024;
@@ -73,9 +73,24 @@ function applySharedItems(key: string, items: any[]) {
 }
 
 const pollers = new Map<string, ReturnType<typeof setInterval>>();
+const migrated = new Set<string>();
 async function pullShared(key: string) {
   if (!enabled || !getToken()) return;
-  try { applySharedItems(key, (await api<{ items: any[] }>("GET", `/api/shared/${key}`)).items); } catch { /* offline */ }
+  try {
+    const { items } = await api<{ items: any[] }>("GET", `/api/shared/${key}`);
+    // One-time upload of this user's own items that only exist in this browser (data from before server sharing).
+    if (!migrated.has(key) && currentUserId != null) {
+      migrated.add(key);
+      const onServer = new Set(items.map((i) => String(i?.id)));
+      const mine = parseList(window.localStorage.getItem(key)).filter((i) => i && Number(i.userId) === currentUserId && !onServer.has(String(i.id)));
+      if (mine.length) {
+        const r = await api<{ items: any[] }>("POST", `/api/shared/${key}/ops`, { add: mine.slice(0, 200), update: [], remove: [] });
+        applySharedItems(key, r.items);
+        return;
+      }
+    }
+    applySharedItems(key, items);
+  } catch { /* offline */ }
 }
 function startSharedSync() {
   for (const [key, every] of Object.entries(SHARED_KEYS)) {
@@ -107,7 +122,12 @@ async function pullConfig() {
     for (const key of CONFIG_KEYS) {
       const next = config[key] == null ? null : JSON.stringify(config[key]);
       const cur = window.localStorage.getItem(key);
-      if (next === null || next === cur) continue;
+      if (next === null) {
+        // First run after this feature: an admin's existing local value becomes the site-wide one.
+        if (cur && isAdminNow()) pushConfig(key, cur);
+        continue;
+      }
+      if (next === cur) continue;
       raw.set.call(window.localStorage, key, next);
       try { window.dispatchEvent(new StorageEvent("storage", { key, newValue: next })); } catch { /* ignore */ }
     }
