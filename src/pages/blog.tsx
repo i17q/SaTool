@@ -17,9 +17,13 @@ export default function BlogPage() {
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("blog_posts");
+    let saved: Post[] | null = null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem("blog_posts") || "null");
+      if (Array.isArray(parsed)) saved = parsed;
+    } catch { /* corrupted or unavailable storage */ }
     if (saved) {
-      setPosts(JSON.parse(saved));
+      setPosts(saved);
     } else {
       const defaultPosts: Post[] = [
         {
@@ -40,7 +44,7 @@ export default function BlogPage() {
         }
       ];
       setPosts(defaultPosts);
-      localStorage.setItem("blog_posts", JSON.stringify(defaultPosts));
+      try { localStorage.setItem("blog_posts", JSON.stringify(defaultPosts)); } catch { /* ignore */ }
     }
   }, []);
 

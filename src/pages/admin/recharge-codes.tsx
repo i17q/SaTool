@@ -21,8 +21,8 @@ export default function AdminRechargeCodesPage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    loadCodes();
-  }, []);
+    if (user?.role === "admin") loadCodes();
+  }, [user]);
 
   const loadCodes = async () => {
     try {

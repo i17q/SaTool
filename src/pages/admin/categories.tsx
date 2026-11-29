@@ -30,9 +30,13 @@ export default function AdminCategories() {
   }, [user, isLoading, setLocation]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("satool_categories");
+    let stored: Category[] | null = null;
+    try {
+      const p = JSON.parse(localStorage.getItem("satool_categories") || "null");
+      if (Array.isArray(p)) stored = p;
+    } catch { /* ignore */ }
     if (stored) {
-      setCategories(JSON.parse(stored));
+      setCategories(stored);
     } else {
       const defaultCategories: Category[] = [
         { id: 1, name: "شبكات", description: "أدوات الشبكات", icon: "Globe" },
@@ -55,7 +59,7 @@ export default function AdminCategories() {
   };
 
   const handleSubmit = () => {
-    if (!formData.name) return;
+    if (!formData.name.trim()) return;
 
     if (editingId) {
       const updated = categories.map(cat =>

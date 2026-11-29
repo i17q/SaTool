@@ -209,7 +209,7 @@ export default function WebEditor() {
 
         <div className="border-t border-border">
           <div className="bg-secondary/20 px-4 py-2 text-sm font-medium">🖥️ معاينة فورية</div>
-          <iframe ref={iframeRef} className="w-full h-64 bg-white rounded-b-xl" title="preview" sandbox="allow-same-origin allow-scripts allow-popups allow-forms"></iframe>
+          <iframe ref={iframeRef} className="w-full h-64 bg-white rounded-b-xl" title="preview" sandbox="allow-scripts allow-popups allow-forms"></iframe>
         </div>
 
         <div className="bg-blue-500/10 border-t border-blue-500/20 p-3">

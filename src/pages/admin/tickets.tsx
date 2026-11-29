@@ -34,10 +34,10 @@ export default function AdminTickets() {
   }, []);
 
   useEffect(() => {
-    const stored = localStorage.getItem("satool_tickets");
-    if (stored) {
-      setTickets(JSON.parse(stored));
-    }
+    try {
+      const p = JSON.parse(localStorage.getItem("satool_tickets") || "[]");
+      if (Array.isArray(p)) setTickets(p);
+    } catch { /* ignore */ }
   }, [syncTick]);
 
   const updateStatus = (id: number, status: "open" | "in_progress" | "closed") => {

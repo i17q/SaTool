@@ -1,27 +1,7 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
-import { Link } from "wouter";
-import { 
-  ClipboardList, 
-  CheckCircle, 
-  Star, 
-  Trophy, 
-  Flame,
-  Target,
-  Rocket,
-  Eye,
-  Search,
-  Shield,
-  Code,
-  MessageCircle,
-  Network,
-  X,
-  Award
-} from "lucide-react";
+import { ClipboardList } from "lucide-react";
 
 export default function TasksPage() {
-  const { user, addPoints } = useAuth();
   const { language } = useLanguage();
 
   return (

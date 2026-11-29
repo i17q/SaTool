@@ -3,6 +3,13 @@ import { useRoute, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { ChevronRight, Shield, User as UserIcon } from "lucide-react";
 
+const readList = (key: string): any[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+};
+
 interface Reply {
   id: number;
   ticketId: number;
@@ -46,7 +53,7 @@ export default function TicketView() {
   useEffect(() => {
     if (!user) return;
     
-    const tickets = JSON.parse(localStorage.getItem("satool_tickets") || "[]");
+    const tickets = readList("satool_tickets");
     const found = tickets.find((t: Ticket) => t.id === ticketId);
     
     // التحقق من صلاحية الوصول
@@ -63,7 +70,7 @@ export default function TicketView() {
     
     setTicket(found);
 
-    const allReplies = JSON.parse(localStorage.getItem("satool_ticket_replies") || "[]");
+    const allReplies = readList("satool_ticket_replies");
     const ticketReplies = allReplies.filter((r: Reply) => r.ticketId === ticketId);
     setReplies(ticketReplies);
     setAccessDenied(false);
@@ -120,14 +127,14 @@ export default function TicketView() {
       createdAt: new Date().toISOString(),
     };
 
-    const allReplies = JSON.parse(localStorage.getItem("satool_ticket_replies") || "[]");
+    const allReplies = readList("satool_ticket_replies");
     const updated = [...allReplies, newReply];
     setReplies(prev => [...prev, newReply]);
     localStorage.setItem("satool_ticket_replies", JSON.stringify(updated));
     setContent("");
 
     if (isAdmin && ticket.status === "open") {
-      const tickets = JSON.parse(localStorage.getItem("satool_tickets") || "[]");
+      const tickets = readList("satool_tickets");
       const updatedTickets = tickets.map((t: Ticket) =>
         t.id === ticket.id ? { ...t, status: "in_progress" } : t
       );
@@ -138,7 +145,7 @@ export default function TicketView() {
 
   const closeTicket = () => {
     if (!isAdmin) return;
-    const tickets = JSON.parse(localStorage.getItem("satool_tickets") || "[]");
+    const tickets = readList("satool_tickets");
     const updatedTickets = tickets.map((t: Ticket) =>
       t.id === ticket.id ? { ...t, status: "closed" } : t
     );

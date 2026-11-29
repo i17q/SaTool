@@ -299,7 +299,7 @@ button:hover {
             srcDoc={output}
             title="preview"
             className="w-full h-full bg-white rounded-b-xl"
-            sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals"
+            sandbox="allow-scripts allow-popups allow-forms allow-modals"
           />
         </div>
       </div>

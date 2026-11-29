@@ -28,9 +28,9 @@ export default function AdminRouletteControl() {
   }, [user, isLoading]);
 
   const loadRouletteData = () => {
-    const saved = localStorage.getItem("satool_roulette_data");
-    if (saved) {
-      const data = JSON.parse(saved);
+    let data: any = null;
+    try { data = JSON.parse(localStorage.getItem("satool_roulette_data") || "null"); } catch { /* ignore */ }
+    if (data && typeof data === "object") {
       setIsActive(data.isActive || false);
       setStartTime(data.startTime || "");
       setEndTime(data.endTime || "");
@@ -61,7 +61,7 @@ export default function AdminRouletteControl() {
     alert("✅ تم بدء الروليت بنجاح");
   };
 
-  const endRoulette = () => {
+  const endRoulette = async () => {
     if (participants.length === 0) {
       alert("لا يوجد مشاركين للسحب");
       return;
@@ -69,10 +69,18 @@ export default function AdminRouletteControl() {
     const randomIndex = Math.floor(Math.random() * participants.length);
     const winner = participants[randomIndex];
     
-    // إضافة النقاط للفائز
-    api("POST", `/api/admin/users/${winner.userId}/points`, { delta: prizePoints, reason: "roulette winner" }).catch(() => {
-      alert("⚠️ تعذر إضافة نقاط الفائز");
-    });
+    if (!Number.isInteger(prizePoints) || prizePoints <= 0) {
+      alert("نقاط الجائزة غير صالحة");
+      return;
+    }
+
+    // إضافة النقاط للفائز (يجب أن تنجح قبل إنهاء الروليت)
+    try {
+      await api("POST", `/api/admin/users/${winner.userId}/points`, { delta: prizePoints, reason: "roulette winner" });
+    } catch {
+      alert("⚠️ تعذر إضافة نقاط الفائز، لم يتم إنهاء الروليت");
+      return;
+    }
 
     saveRouletteData({
       isActive: false,
@@ -134,7 +142,7 @@ export default function AdminRouletteControl() {
             <input
               type="number"
               value={prizePoints}
-              onChange={e => setPrizePoints(parseInt(e.target.value))}
+              onChange={e => setPrizePoints(parseInt(e.target.value) || 0)}
               className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
               disabled={isActive}
             />

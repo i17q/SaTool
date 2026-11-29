@@ -20,11 +20,13 @@ export default function SearchPage() {
   const [filterType, setFilterType] = useState("all");
 
   useEffect(() => {
-    const params = new URLSearchParams(location.split("?")[1]);
-    const q = params.get("q") || "";
+    // wouter's location has no query string; read it from window.location
+    const params = new URLSearchParams(window.location.search);
+    const q = (params.get("q") || "").trim();
     setQuery(q);
-    if (q) performSearch(q);
-  }, [location]);
+    if (!q) { setResults([]); setLoading(false); return; }
+    return performSearch(q);
+  }, [location, filterType]);
 
   const performSearch = (searchQuery: string) => {
     setLoading(true);
@@ -52,9 +54,10 @@ export default function SearchPage() {
     ];
 
     // تصفية النتائج
+    const needle = searchQuery.toLowerCase();
     const filtered = allResults.filter(item => 
-      item.title.includes(searchQuery) || 
-      item.description.includes(searchQuery)
+      item.title.toLowerCase().includes(needle) || 
+      item.description.toLowerCase().includes(needle)
     );
 
     // إذا كان هناك فلتر نوع
@@ -62,10 +65,11 @@ export default function SearchPage() {
       ? filtered 
       : filtered.filter(item => item.type === filterType);
 
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       setResults(finalResults);
       setLoading(false);
     }, 300);
+    return () => clearTimeout(timer);
   };
 
   const typeFilters = [

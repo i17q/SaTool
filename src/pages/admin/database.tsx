@@ -27,6 +27,9 @@ import {
   Gift
 } from "lucide-react";
 
+// never export/back up/restore secrets, server-owned balances, or the backups themselves
+const isExcludedKey = (key: string) => key === 'backups' || key === 'satool_token' || key.startsWith('user_points_');
+
 export default function AdminDatabasePage() {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -49,9 +52,10 @@ export default function AdminDatabasePage() {
   }, [user, isLoading]);
 
   useEffect(() => {
+    if (user?.role !== "admin") return;
     loadStats();
     loadBackups();
-  }, []);
+  }, [user]);
 
   const loadStats = () => {
     try {
@@ -117,7 +121,7 @@ export default function AdminDatabasePage() {
       const fullData: any = {};
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key) {
+        if (key && !isExcludedKey(key)) {
           try {
             const value = localStorage.getItem(key);
             if (value) {
@@ -172,7 +176,7 @@ export default function AdminDatabasePage() {
 
       const data = backup.data;
       for (const key in data) {
-        if (data.hasOwnProperty(key)) {
+        if (Object.prototype.hasOwnProperty.call(data, key) && !isExcludedKey(key)) {
           localStorage.setItem(key, JSON.stringify(data[key]));
         }
       }
@@ -230,7 +234,7 @@ export default function AdminDatabasePage() {
           const fullData: any = {};
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
-            if (key) {
+            if (key && !isExcludedKey(key)) {
               try {
                 fullData[key] = JSON.parse(localStorage.getItem(key) || '');
               } catch {
@@ -265,7 +269,7 @@ export default function AdminDatabasePage() {
 
   const clearAllData = () => {
     if (!confirm('⚠️ تحذير شديد! هل أنت متأكد من مسح جميع البيانات؟ هذا الإجراء لا يمكن التراجع عنه!')) return;
-    if (!confirm('⚠️ تأكيد نهائي: اكتب "نعم" للمتابعة')) return;
+    if (!confirm('⚠️ تأكيد نهائي: سيتم مسح كل البيانات المحلية وتسجيل الخروج. هل تريد المتابعة؟')) return;
 
     try {
       localStorage.clear();

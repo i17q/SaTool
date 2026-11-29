@@ -3,6 +3,13 @@ import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { MessageSquare, Plus, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 
+const readList = (key: string): any[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+};
+
 interface Ticket {
   id: number;
   subject: string;
@@ -30,9 +37,8 @@ export default function Support() {
   }, []);
 
   useEffect(() => {
-    const stored = localStorage.getItem("satool_tickets");
-    if (stored) {
-      const allTickets = JSON.parse(stored);
+    {
+      const allTickets = readList("satool_tickets");
       if (user) {
         if (user.role === "admin") {
           // الأدمن يشوف جميع التذاكر
@@ -60,10 +66,9 @@ export default function Support() {
       createdAt: new Date().toISOString(),
     };
 
-    const stored = localStorage.getItem("satool_tickets");
-    const allTickets = stored ? JSON.parse(stored) : [];
+    const allTickets = readList("satool_tickets");
     const updated = [...allTickets, newTicket];
-    setTickets(updated);
+    setTickets(user.role === "admin" ? updated : updated.filter((t: Ticket) => t.userId === user.id));
     localStorage.setItem("satool_tickets", JSON.stringify(updated));
     setShowForm(false);
     setSubject("");

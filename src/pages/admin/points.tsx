@@ -45,8 +45,8 @@ export default function AdminPoints() {
   }, [user, isLoading, setLocation]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (user?.role === "admin") loadData();
+  }, [user]);
 
   const loadData = async () => {
     try {
@@ -55,8 +55,12 @@ export default function AdminPoints() {
     } catch {
       toast.error("تعذر تحميل المستخدمين");
     }
-    const storedTransactions = JSON.parse(localStorage.getItem("satool_transactions") || "[]");
-    setTransactions(storedTransactions);
+    try {
+      const storedTransactions = JSON.parse(localStorage.getItem("satool_transactions") || "[]");
+      setTransactions(Array.isArray(storedTransactions) ? storedTransactions : []);
+    } catch {
+      setTransactions([]);
+    }
   };
 
   const handleSearch = () => {
@@ -84,6 +88,7 @@ export default function AdminPoints() {
     const amountNum = parseInt(amount);
     if (isNaN(amountNum) || amountNum <= 0) { toast.error("المبلغ يجب أن يكون أكبر من 0"); return; }
 
+    if (!confirm(`تحويل ${amountNum} نقطة إلى ${targetUser.displayName || targetUser.username}؟`)) return;
     setLoading(true);
     try {
       const r = await api<{ points: number }>("POST", `/api/admin/users/${targetUser.id}/points`, { delta: amountNum, reason: note || "admin transfer" });
@@ -216,14 +221,14 @@ export default function AdminPoints() {
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Users className="w-5 h-5" /> قائمة المستخدمين
             </h2>
-            <p className="text-sm text-muted-foreground">جميع المستخدمين المسجلين في المنصة (ما عدا الأدمن)</p>
+            <p className="text-sm text-muted-foreground">جميع المستخدمين المسجلين في المنصة</p>
           </div>
           <span className="text-sm text-primary">عدد المستخدمين: {users.length}</span>
         </div>
         <div className="divide-y divide-border max-h-64 overflow-y-auto">
           {users.length === 0 ? (
             <div className="px-6 py-8 text-center text-muted-foreground">
-              لا يوجد مستخدمين غير الأدمن
+              لا يوجد مستخدمين
               <p className="text-xs mt-2">سجل مستخدم جديد من صفحة التسجيل</p>
             </div>
           ) : (

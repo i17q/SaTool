@@ -12,16 +12,22 @@ export default function AdminStatsPage() {
   }, [user]);
 
   const loadStats = () => {
-    const users = JSON.parse(localStorage.getItem("app_users") || "[]");
-    const tools = JSON.parse(localStorage.getItem("community_tools") || "[]");
-    const tickets = JSON.parse(localStorage.getItem("support_tickets") || "[]");
+    const read = (key: string): any[] => {
+      try {
+        const p = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(p) ? p : [];
+      } catch { return []; }
+    };
+    const users = read("app_users");
+    const tools = read("community_tools");
+    const tickets = read("support_tickets");
     
     let totalPoints = 0;
     let proUsers = 0;
     users.forEach((u: any) => {
       totalPoints += u.points || 0;
       const plan = localStorage.getItem(`satool_user_plan_${u.id}`);
-      if (plan && JSON.parse(plan).isPro) proUsers++;
+      try { if (plan && JSON.parse(plan)?.isPro) proUsers++; } catch { /* ignore */ }
     });
     
     setStats({

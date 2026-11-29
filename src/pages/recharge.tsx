@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { setBalance } from "@/lib/server-sync";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
@@ -164,10 +165,6 @@ export default function RechargePage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('recharge'));
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="recharge" />;
-  }
-
   // تطبيق الثيم
   useEffect(() => {
     const applyTheme = () => {
@@ -208,10 +205,18 @@ export default function RechargePage() {
       const points = parseInt(localStorage.getItem(`user_points_${user.id}`) || user.points?.toString() || "0");
       setUserPoints(points);
       
-      const history = JSON.parse(localStorage.getItem(`recharge_history_${user.id}`) || '[]');
-      setRechargeHistory(history);
+      try {
+        const history = JSON.parse(localStorage.getItem(`recharge_history_${user.id}`) || '[]');
+        setRechargeHistory(Array.isArray(history) ? history : []);
+      } catch {
+        setRechargeHistory([]);
+      }
     }
   }, [user]);
+
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="recharge" />;
+  }
 
   // شحن النقاط
   const handleRecharge = (pkg: RechargePackage) => {
@@ -252,9 +257,14 @@ export default function RechargePage() {
     try {
       const r = await api<{ added: number; points: number }>("POST", "/api/recharge/redeem", { code: redeemInput });
       setUserPoints(r.points);
+      setBalance(r.points);
       setRedeemInput("");
       setRedeemMessage(language === 'ar' ? `✅ تمت إضافة ${r.added} نقطة` : `✅ ${r.added} points added`);
-      const history = JSON.parse(localStorage.getItem(`recharge_history_${user.id}`) || '[]');
+      let history: any[] = [];
+      try {
+        const parsedHistory = JSON.parse(localStorage.getItem(`recharge_history_${user.id}`) || '[]');
+        if (Array.isArray(parsedHistory)) history = parsedHistory;
+      } catch { /* ignore */ }
       history.unshift({ id: Date.now(), package: language === 'ar' ? 'كود شحن' : 'Recharge code', points: r.added, bonus: 0, total: r.added, price: 0, date: new Date().toISOString() });
       localStorage.setItem(`recharge_history_${user.id}`, JSON.stringify(history));
       setRechargeHistory(history);

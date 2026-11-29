@@ -28,7 +28,7 @@ const defaultPlans: Plan[] = [
     name: "احترافي",
     points: 500,
     period: "monthly",
-    features: ["أدوات غير محدودة", "دعم优先", "شات خاص", "إحصائيات متقدمة"],
+    features: ["أدوات غير محدودة", "دعم أولوية", "شات خاص", "إحصائيات متقدمة"],
     isActive: true,
     isPopular: true,
   },
@@ -66,9 +66,13 @@ export default function AdminPlans() {
   }, [user, isLoading, setLocation]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("satool_plans");
+    let stored: Plan[] | null = null;
+    try {
+      const p = JSON.parse(localStorage.getItem("satool_plans") || "null");
+      if (Array.isArray(p)) stored = p;
+    } catch { /* ignore */ }
     if (stored) {
-      setPlans(JSON.parse(stored));
+      setPlans(stored);
     } else {
       setPlans(defaultPlans);
       localStorage.setItem("satool_plans", JSON.stringify(defaultPlans));
@@ -83,7 +87,7 @@ export default function AdminPlans() {
   };
 
   const handleSubmit = () => {
-    if (!formData.name) return;
+    if (!formData.name.trim()) return;
 
     const features = featuresText.split("\n").filter(f => f.trim());
 
@@ -187,7 +191,7 @@ export default function AdminPlans() {
               <input
                 type="number"
                 value={formData.points}
-                onChange={e => setFormData({ ...formData, points: parseInt(e.target.value) })}
+                onChange={e => setFormData({ ...formData, points: parseInt(e.target.value) || 0 })}
                 className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
               />
             </div>

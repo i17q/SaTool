@@ -13,6 +13,15 @@ const getIcon = (name: string) => {
 };
 
 // جلب جميع الأدوات الأساسية
+const safeParse = (key: string, fallback: any) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "null");
+    return v ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 const getAllTools = () => {
   const defaultTools = [
     { id: 1, name: "بحث IP", description: "اعرف معلومات أي عنوان IP", icon: "Globe", categoryName: "شبكات", isPremium: false, slug: "ip-lookup", pointsCost: 0, code: `import requests\n\ndef get_ip_info(ip):\n    try:\n        response = requests.get(f'http://ip-api.com/json/{ip}')\n        data = response.json()\n        return {\n            "IP": ip,\n            "الدولة": data.get('country'),\n            "المدينة": data.get('city'),\n            "مزود الخدمة": data.get('isp')\n        }\n    except:\n        return {"error": "حدث خطأ"}\n\nif __name__ == "__main__":\n    ip = input("أدخل IP: ")\n    print(get_ip_info(ip))` },
@@ -24,9 +33,8 @@ const getAllTools = () => {
   ];
   
   const adminTools = (() => {
-    const stored = localStorage.getItem("satool_uploaded_tools");
-    if (stored) {
-      const uploaded = JSON.parse(stored);
+    const uploaded = safeParse("satool_uploaded_tools", []);
+    if (Array.isArray(uploaded)) {
       return uploaded.filter((t: any) => t.isActive === true).map((t: any) => ({
         id: t.id,
         name: t.name,
@@ -51,9 +59,8 @@ const incrementToolPurchases = (toolId: number) => {
   const newCount = (current ? parseInt(current) : 0) + 1;
   localStorage.setItem(`tool_purchases_${toolId}`, newCount.toString());
   
-  const adminTools = localStorage.getItem("satool_uploaded_tools");
-  if (adminTools) {
-    const tools = JSON.parse(adminTools);
+  const tools = safeParse("satool_uploaded_tools", []);
+  if (Array.isArray(tools)) {
     const index = tools.findIndex((t: any) => t.id === toolId);
     if (index !== -1) {
       tools[index].purchases = (tools[index].purchases || 0) + 1;
@@ -64,7 +71,8 @@ const incrementToolPurchases = (toolId: number) => {
 
 // إحصائيات تلقائية
 const getRealStats = () => {
-  const users = JSON.parse(localStorage.getItem("app_users") || "[]");
+  const usersRaw = safeParse("app_users", []);
+  const users = Array.isArray(usersRaw) ? usersRaw : [];
   const totalMembers = users.length;
   const allTools = getAllTools();
   const totalTools = allTools.length;
@@ -145,8 +153,8 @@ export default function Home() {
   // تحميل حالة المشاركة
   useEffect(() => {
     if (user && weeklyEvent) {
-      const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
-      const userSubmission = submissions.find((s: any) => s.userId === user.id && s.eventId === weeklyEvent.id);
+      const submissions = safeParse('event_submissions', []);
+      const userSubmission = (Array.isArray(submissions) ? submissions : []).find((s: any) => s.userId === user.id && s.eventId === weeklyEvent.id);
       if (userSubmission) {
         setHasParticipated(true);
       }
@@ -170,8 +178,8 @@ export default function Home() {
 
   const loadPurchasedTools = () => {
     if (!user) return;
-    const purchased = localStorage.getItem(`satool_purchased_tools_${user.id}`);
-    setPurchasedTools(purchased ? JSON.parse(purchased) : []);
+    const parsed = safeParse(`satool_purchased_tools_${user.id}`, []);
+    setPurchasedTools(Array.isArray(parsed) ? parsed : []);
   };
 
   // ====== إعداد حدث الأسبوع ======
@@ -249,17 +257,17 @@ export default function Home() {
     };
 
     setWeeklyEvent(event);
-    calculateTimeRemaining(event.endDate);
+    const stopTimer = calculateTimeRemaining(event.endDate);
     
-    const savedSubmissions = localStorage.getItem('event_submissions');
-    if (savedSubmissions) {
-      const parsed = JSON.parse(savedSubmissions);
+    const parsed = safeParse('event_submissions', []);
+    if (Array.isArray(parsed)) {
       const eventSubmissions = parsed.filter((s: any) => s.eventId === event.id);
       if (eventSubmissions.length > 0) {
         event.submissions = eventSubmissions;
         setWeeklyEvent(event);
       }
     }
+    return stopTimer;
   }, [language]);
 
   // ====== حساب الوقت المتبقي ======
@@ -332,7 +340,8 @@ export default function Home() {
       totalPoints: totalPoints
     };
 
-    const submissions = JSON.parse(localStorage.getItem('event_submissions') || '[]');
+    const prev = safeParse('event_submissions', []);
+    const submissions = Array.isArray(prev) ? prev : [];
     submissions.push(newSubmission);
     localStorage.setItem('event_submissions', JSON.stringify(submissions));
 
@@ -373,8 +382,8 @@ export default function Home() {
     
     const now = Date.now();
     let activeCount = 0;
-    const users = JSON.parse(localStorage.getItem("app_users") || "[]");
-    users.forEach((user: any) => {
+    const usersRaw = safeParse("app_users", []);
+    (Array.isArray(usersRaw) ? usersRaw : []).forEach((user: any) => {
       const lastSeen = localStorage.getItem(`satool_last_seen_${user.id}`);
       if (lastSeen && (now - parseInt(lastSeen)) < 300000) activeCount++;
     });
@@ -393,15 +402,16 @@ export default function Home() {
       setStats(getRealStats());
     }, 5000);
     
-    window.addEventListener("toolsUpdated", () => {
+    const onToolsUpdated = () => {
       loadTools();
       loadPurchasedTools();
       setStats(getRealStats());
-    });
+    };
+    window.addEventListener("toolsUpdated", onToolsUpdated);
     
     return () => {
       clearInterval(interval);
-      window.removeEventListener("toolsUpdated", () => {});
+      window.removeEventListener("toolsUpdated", onToolsUpdated);
     };
   }, [user]);
 
@@ -411,6 +421,7 @@ export default function Home() {
       return;
     }
     
+    if (purchasing) return;
     if (purchasedTools.includes(tool.id)) {
       setSelectedTool(tool);
       return;

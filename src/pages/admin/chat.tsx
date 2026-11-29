@@ -24,13 +24,14 @@ export default function AdminChat() {
   }, [user, isLoading, setLocation]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("satool_chat_messages");
-    if (stored) {
-      setMessages(JSON.parse(stored));
-    }
+    try {
+      const p = JSON.parse(localStorage.getItem("satool_chat_messages") || "[]");
+      if (Array.isArray(p)) setMessages(p);
+    } catch { /* ignore */ }
   }, []);
 
   const deleteMessage = (id: number) => {
+    if (!confirm("هل أنت متأكد من حذف هذه الرسالة؟")) return;
     const updated = messages.filter(msg => msg.id !== id);
     setMessages(updated);
     localStorage.setItem("satool_chat_messages", JSON.stringify(updated));

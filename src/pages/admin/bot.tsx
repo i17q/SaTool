@@ -14,9 +14,13 @@ export default function AdminBotSettings() {
   }, [user]);
 
   const loadBannedWords = () => {
-    const saved = localStorage.getItem("chat_banned_words");
+    let saved: string[] | null = null;
+    try {
+      const p = JSON.parse(localStorage.getItem("chat_banned_words") || "null");
+      if (Array.isArray(p)) saved = p;
+    } catch { /* ignore */ }
     if (saved) {
-      setBannedWords(JSON.parse(saved));
+      setBannedWords(saved);
     } else {
       const defaultWords = ["شتيمة1", "شتيمة2", "سب", "قذر", "وسخ", "عيب", "حرام", "كفر", "شرك"];
       setBannedWords(defaultWords);

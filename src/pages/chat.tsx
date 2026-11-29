@@ -133,10 +133,8 @@ export default function ChatPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('chat'));
 
-  // ✅ إذا كانت الصيانة مفعلة على الدردشة
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="chat" />;
-  }
+  const userRef = useRef(user);
+  userRef.current = user;
 
   // تطبيق الثيم
   useEffect(() => {
@@ -178,9 +176,10 @@ export default function ChatPage() {
     loadOnlineUsers();
     loadFavorites();
     
-    setTimeout(() => {
+    let welcomeTimer2: ReturnType<typeof setTimeout> | undefined;
+    const welcomeTimer1 = setTimeout(() => {
       sendBotMessage(language === 'ar' ? "👋 مرحباً بك في الدردشة!" : "👋 Welcome to the chat!");
-      setTimeout(() => sendBotMessage(language === 'ar' ? "📋 **قوانين الدردشة:**\n1️⃣ لا تشارك روابط\n2️⃣ احترم الأعضاء\n3️⃣ لا تستخدم ألفاظ غير لائقة" : "📋 **Chat Rules:**\n1️⃣ No sharing links\n2️⃣ Respect members\n3️⃣ No inappropriate language"), 1500);
+      welcomeTimer2 = setTimeout(() => sendBotMessage(language === 'ar' ? "📋 **قوانين الدردشة:**\n1️⃣ لا تشارك روابط\n2️⃣ احترم الأعضاء\n3️⃣ لا تستخدم ألفاظ غير لائقة" : "📋 **Chat Rules:**\n1️⃣ No sharing links\n2️⃣ Respect members\n3️⃣ No inappropriate language"), 1500);
     }, 1000);
     
     const interval = setInterval(() => {
@@ -195,6 +194,8 @@ export default function ChatPage() {
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      clearTimeout(welcomeTimer1);
+      if (welcomeTimer2) clearTimeout(welcomeTimer2);
       clearInterval(interval);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
@@ -204,7 +205,11 @@ export default function ChatPage() {
   // حفظ الرسائل عند التغيير
   useEffect(() => {
     if (messages.length > 0) {
-      localStorage.setItem('chat_messages', JSON.stringify(messages));
+      try {
+        localStorage.setItem('chat_messages', JSON.stringify(messages));
+      } catch (error) {
+        console.error("Error saving messages:", error);
+      }
     }
   }, [messages]);
 
@@ -259,9 +264,18 @@ export default function ChatPage() {
   };
 
   const updateOnlineStatus = () => {
+    const user = userRef.current;
     if (!user) return;
 
-    const updatedUsers = onlineUsers.map(u => {
+    let currentUsers: OnlineUser[] = onlineUsers;
+    try {
+      const saved = localStorage.getItem('online_users');
+      if (saved) currentUsers = JSON.parse(saved);
+    } catch {
+      currentUsers = onlineUsers;
+    }
+
+    const updatedUsers = currentUsers.map(u => {
       const timeDiff = Date.now() - new Date(u.lastActive).getTime();
       const isOnline = timeDiff < 300000;
       return { ...u, isOnline };
@@ -316,6 +330,11 @@ export default function ChatPage() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  // ✅ إذا كانت الصيانة مفعلة على الدردشة (بعد جميع الـ hooks)
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="chat" />;
+  }
 
   const loadMessages = () => {
     try {
@@ -389,10 +408,8 @@ export default function ChatPage() {
       messageId: `msg_${Date.now()}`
     };
     
-    const updatedMessages = [...messages, botMessage];
-    setMessages(updatedMessages);
-    localStorage.setItem('chat_messages', JSON.stringify(updatedMessages));
-    updateDateSeparators(updatedMessages);
+    setMessages(prev => [...prev, botMessage]);
+    updateDateSeparators([botMessage]);
   };
 
   const hasLinks = (text: string): boolean => {
@@ -442,9 +459,13 @@ export default function ChatPage() {
       };
 
       const updatedMessages = [...messages, newMessage];
-      setMessages(updatedMessages);
-      localStorage.setItem('chat_messages', JSON.stringify(updatedMessages));
-      updateDateSeparators(updatedMessages);
+      try {
+        localStorage.setItem('chat_messages', JSON.stringify(updatedMessages));
+        setMessages(updatedMessages);
+        updateDateSeparators(updatedMessages);
+      } catch {
+        alert(language === 'ar' ? '❌ الملف كبير جداً للحفظ' : '❌ File is too large to store');
+      }
       setIsUploading(false);
       setUploadProgress(100);
       setFileInput(null);
@@ -452,6 +473,12 @@ export default function ChatPage() {
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+    };
+
+    reader.onerror = () => {
+      setIsUploading(false);
+      setFileInput(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
     reader.onprogress = (event) => {
@@ -528,10 +555,7 @@ export default function ChatPage() {
           isSystem: true,
           messageId: `msg_${Date.now()}`
         };
-        const updated = [...messages, newMessage, mentionMessage];
-        setMessages(updated);
-        localStorage.setItem('chat_messages', JSON.stringify(updated));
-        updateDateSeparators(updated);
+        setMessages(prev => [...prev, mentionMessage]);
       }
     });
   };
@@ -674,7 +698,7 @@ export default function ChatPage() {
   const addReaction = (messageId: number, emoji: string) => {
     const updatedMessages = messages.map(msg => {
       if (msg.id === messageId) {
-        const reactions = msg.reactions || {};
+        const reactions = { ...(msg.reactions || {}) };
         const currentCount = reactions[emoji] || 0;
         reactions[emoji] = currentCount + 1;
         return { ...msg, reactions };
@@ -734,7 +758,10 @@ export default function ChatPage() {
     msg.userId === user?.id && !msg.isNote
   );
 
-  const activeMessages = messages.filter(msg => !msg.deleted);
+  const activeMessages = messages.filter(msg =>
+    !msg.deleted &&
+    (!msg.isPrivate || msg.userId === user?.id || msg.recipientId === user?.id)
+  );
 
   // عرض فاصل التاريخ
   const renderDateSeparator = (date: Date) => {

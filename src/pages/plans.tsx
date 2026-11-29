@@ -1,6 +1,7 @@
-﻿import { useState, useEffect } from "react";
+﻿import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { setBalance } from "@/lib/server-sync";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
@@ -221,9 +222,7 @@ export default function PlansPage() {
   const isUnderMaintenance = maintenanceSettings.isActive && 
     (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('plans'));
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="plans" />;
-  }
+  const purchasingRef = useRef(false);
 
   // تطبيق الثيم
   useEffect(() => {
@@ -271,6 +270,10 @@ export default function PlansPage() {
     }
   }, [user]);
 
+  if (isUnderMaintenance) {
+    return <MaintenanceScreen settings={maintenanceSettings} section="plans" />;
+  }
+
   // شراء الخطة بالنقاط
   const purchasePlan = async (plan: Plan) => {
     if (!user) {
@@ -303,7 +306,14 @@ export default function PlansPage() {
     )) return;
 
     // ✅ خصم النقاط من المشتري (الخادم يتحقق من الرصيد)
-    const charged = removePoints ? await removePoints(plan.pricePoints) : false;
+    if (purchasingRef.current) return;
+    purchasingRef.current = true;
+    let charged = false;
+    try {
+      charged = removePoints ? await removePoints(plan.pricePoints) : false;
+    } finally {
+      purchasingRef.current = false;
+    }
     if (!charged) {
       alert(language === 'ar' ? '⚠️ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى' : '⚠️ Could not charge points. Check your balance and try again');
       return;
@@ -340,7 +350,11 @@ export default function PlansPage() {
     }
 
     // ✅ التحقق من وجود المستخدم
-    const users = JSON.parse(localStorage.getItem('app_users') || '[]');
+    let users: any[] = [];
+    try {
+      const parsedUsers = JSON.parse(localStorage.getItem('app_users') || '[]');
+      if (Array.isArray(parsedUsers)) users = parsedUsers;
+    } catch { /* ignore */ }
     const recipientIndex = users.findIndex((u: any) => u.username === giftUsername.trim());
     
     if (recipientIndex === -1) {
@@ -359,6 +373,7 @@ export default function PlansPage() {
       : `Are you sure you want to gift "${plan.name}" to ${giftUsername} for ${plan.pricePoints} points?`
     )) return;
 
+    if (giftLoading) return;
     setGiftLoading(true);
 
     try {
@@ -370,6 +385,7 @@ export default function PlansPage() {
         cost: plan.pricePoints,
       });
       setUserPoints(r.points);
+      setBalance(r.points);
 
       alert(language === 'ar' 
         ? `✅ تم إهداء خطة "${plan.name}" لـ ${giftUsername} بنجاح!` 

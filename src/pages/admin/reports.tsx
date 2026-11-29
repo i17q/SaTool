@@ -9,12 +9,19 @@ export default function AdminReportsPage() {
   const [dateRange, setDateRange] = useState({ start: "", end: "" });
 
   useEffect(() => {
+    if (user?.role !== "admin") return;
     generateReport();
-  }, [reportType, dateRange]);
+  }, [reportType, dateRange, user]);
 
   const generateReport = () => {
-    const users = JSON.parse(localStorage.getItem("app_users") || "[]");
-    const tools = JSON.parse(localStorage.getItem("community_tools") || "[]");
+    const read = (key: string): any[] => {
+      try {
+        const p = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(p) ? p : [];
+      } catch { return []; }
+    };
+    const users = read("app_users");
+    const tools = read("community_tools");
     
     switch (reportType) {
       case "users":
