@@ -73,6 +73,15 @@ import { getMaintenanceSettings } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { readJSON } from "@/lib/safe-storage";
+import { api } from "@/lib/api";
+import { logActivity } from "@/lib/activity";
+import { LESSONS, hasLessons, lessonCount } from "@/data/roadmap-lessons";
+
+const LESSON_POINTS = 5;
+// A node counts as "under development" only when it has no lesson content yet.
+const nodeLessonIds = (n: RoadmapNode): string[] =>
+  n.children?.length ? n.children.flatMap((c) => (LESSONS[c.id] || []).map((l) => l.id)) : (LESSONS[n.id] || []).map((l) => l.id);
+const isNodeDev = (n: RoadmapNode) => nodeLessonIds(n).length === 0;
 // بيانات خريطة التعلم
 interface RoadmapNode {
   id: string;
@@ -378,6 +387,9 @@ export default function RoadmapPage() {
     rank: "مبتدئ"
   });
   const [expandedNodes, setExpandedNodes] = useState<string[]>([]);
+  const [doneLessons, setDoneLessons] = useState<string[]>([]);
+  const [lessonView, setLessonView] = useState<{ nodeId: string; index: number } | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
@@ -427,43 +439,64 @@ export default function RoadmapPage() {
   // تحميل تقدم المستخدم
   useEffect(() => {
     if (!user) return;
-    
-    const loadProgress = () => {
-      const completed = readJSON<any>(`roadmap_completed_${user.id}`, []);
-      const totalLessons = roadmapData.reduce((acc, node) => acc + (node.children?.length || 1), 0);
-      const completedLessons = completed.length;
-      
-      const totalCourses = roadmapData.length;
-      const completedCourses = roadmapData.filter(node => completed.includes(node.id)).length;
-      
-      const earnedPoints = completed.reduce((acc: number, id: string) => {
-        const node = roadmapData.find(n => n.id === id);
-        return acc + (node?.points || 0);
-      }, 0);
-      
-      const totalPoints = roadmapData.reduce((acc, node) => acc + node.points, 0);
-      
-      const streak = parseInt(localStorage.getItem(`roadmap_streak_${user.id}`) || '0');
-      
-      const level = Math.floor(completedLessons / 5) + 1;
-      const ranks = ["مبتدئ", "متعلم", "محترف", "خبير", "أسطورة"];
-      const rank = ranks[Math.min(level - 1, ranks.length - 1)];
-      
-      setProgress({
-        completedLessons,
-        totalLessons,
-        completedCourses,
-        totalCourses,
-        earnedPoints,
-        totalPoints,
-        streak,
-        level,
-        rank
-      });
-    };
-    
-    loadProgress();
+    setDoneLessons(readJSON<string[]>(`roadmap_lessons_${user.id}`, []));
   }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const allIds = roadmapData.flatMap(nodeLessonIds);
+    const doneSet = new Set(doneLessons);
+    const completedLessons = allIds.filter((id) => doneSet.has(id)).length;
+    const isDone = (n: RoadmapNode) => { const ids = nodeLessonIds(n); return ids.length > 0 && ids.every((id) => doneSet.has(id)); };
+    const roots = roadmapData.filter((n) => !isNodeDev(n));
+    const leaves = roots.flatMap((n) => n.children || [n]).filter((n) => !isNodeDev(n));
+    const earnedPoints = completedLessons * LESSON_POINTS + leaves.filter(isDone).reduce((a, n) => a + n.points, 0) + roots.filter(isDone).reduce((a, n) => a + n.points, 0);
+    const totalPoints = allIds.length * LESSON_POINTS + leaves.reduce((a, n) => a + n.points, 0) + roots.reduce((a, n) => a + n.points, 0);
+    const level = Math.floor(completedLessons / 5) + 1;
+    const ranks = ["مبتدئ", "متعلم", "محترف", "خبير", "أسطورة"];
+    setProgress({
+      completedLessons, totalLessons: allIds.length,
+      completedCourses: roots.filter(isDone).length, totalCourses: roots.length,
+      earnedPoints, totalPoints, streak: 0, level,
+      rank: ranks[Math.min(level - 1, ranks.length - 1)],
+    });
+  }, [user, doneLessons]);
+
+  const doneSetNow = new Set(doneLessons);
+  const nodeDone = (n: RoadmapNode) => { const ids = nodeLessonIds(n); return ids.length > 0 && ids.every((id) => doneSetNow.has(id)); };
+  const nodeDoneCount = (n: RoadmapNode) => nodeLessonIds(n).filter((id) => doneSetNow.has(id)).length;
+
+  // فتح أول درس لم يكتمل في الدورة (أو أول درس عند المراجعة)
+  const startNode = (n: RoadmapNode) => {
+    if (!user) { alert(language === 'ar' ? 'سجّل الدخول أولاً لحفظ تقدمك' : 'Log in to save your progress'); return; }
+    const leaf = (n.children?.length ? n.children : [n]).find((c) => (LESSONS[c.id] || []).some((l) => !doneSetNow.has(l.id)))
+      || (n.children?.length ? n.children : [n]).find((c) => hasLessons(c.id));
+    if (!leaf) return;
+    const list = LESSONS[leaf.id];
+    const idx = Math.max(0, list.findIndex((l) => !doneSetNow.has(l.id)));
+    setPicked(null); setShowNodeDetails(false); setLessonView({ nodeId: leaf.id, index: idx });
+  };
+
+  const completeLesson = (nodeId: string, lessonId: string) => {
+    if (!user || doneSetNow.has(lessonId)) return;
+    const next = [...doneLessons, lessonId];
+    setDoneLessons(next);
+    try { localStorage.setItem(`roadmap_lessons_${user.id}`, JSON.stringify(next)); } catch { /* storage unavailable */ }
+    const lesson = (LESSONS[nodeId] || []).find((l) => l.id === lessonId);
+    logActivity(user.id, "course", `أكملت درس "${lesson?.title}" في خريطة التعلم`);
+    api("POST", "/api/rewards/once", { ref: `lesson:${lessonId}`, amount: LESSON_POINTS }).catch(() => {});
+    // node / path completion bonuses
+    const nextSet = new Set(next);
+    const leaf = roadmapData.flatMap((r) => r.children || [r]).find((n) => n.id === nodeId);
+    if (leaf && (LESSONS[leaf.id] || []).every((l) => nextSet.has(l.id))) {
+      api("POST", "/api/rewards/once", { ref: `roadmap:${leaf.id}`, amount: leaf.points }).catch(() => {});
+      const root = roadmapData.find((r) => r.children?.some((c) => c.id === leaf.id));
+      if (root && nodeLessonIds(root).every((id) => nextSet.has(id))) {
+        api("POST", "/api/rewards/once", { ref: `roadmap:${root.id}`, amount: root.points }).catch(() => {});
+        logActivity(user.id, "course", `أكملت مسار "${root.title}"`);
+      }
+    }
+  };
 
   // الحصول على لون المستوى
   const getLevelColor = (level: string) => {
@@ -754,18 +787,13 @@ export default function RoadmapPage() {
             </div>
           ) : (
             filteredNodes.map((node, index) => {
-              const isCompleted = progress.completedLessons > 0 && 
-                node.children?.every(child => progress.completedLessons > 0) || false;
-              const isLocked = node.prerequisites?.some(pre => 
-                !progress.completedLessons || progress.completedLessons < 0
-              ) || false;
+              const isCompleted = nodeDone(node);
+              const isLocked = false;
               const Icon = node.icon;
               const isExpanded = expandedNodes.includes(node.id);
               const childCount = node.children?.length || 0;
-              const completedChildren = node.children?.filter(child => 
-                progress.completedLessons > 0 && progress.completedLessons > 0
-              ).length || 0;
-              const isUnderDevelopment = node.underDevelopment || false;
+              const completedChildren = node.children?.filter(nodeDone).length || 0;
+              const isUnderDevelopment = isNodeDev(node);
               
               return (
                 <div key={node.id} className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl overflow-hidden">
@@ -804,7 +832,7 @@ export default function RoadmapPage() {
                             </span>
                             <span>{getCategoryName(node.category)}</span>
                             <span>⏱️ {node.duration}</span>
-                            <span>📚 {node.lessons} {tRoadmap.lessons}</span>
+                            <span>📚 {nodeLessonIds(node).length || node.lessons} {tRoadmap.lessons}{nodeLessonIds(node).length > 0 && ` (${nodeDoneCount(node)}/${nodeLessonIds(node).length})`}</span>
                             <span>⭐ {node.points} {tRoadmap.points}</span>
                             {childCount > 0 && (
                               <span>📂 {completedChildren}/{childCount}</span>
@@ -821,7 +849,7 @@ export default function RoadmapPage() {
                         )}
                         {!isLocked && !isCompleted && !isUnderDevelopment && (
                           <button 
-                            onClick={(e) => { e.stopPropagation(); /* بدء الدورة */ }}
+                            onClick={(e) => { e.stopPropagation(); startNode(node); }}
                             className="px-3 py-1.5 bg-primary text-white rounded-lg text-xs hover:bg-primary/90 transition flex items-center gap-1"
                           >
                             <Play className="w-3 h-3" />
@@ -830,7 +858,7 @@ export default function RoadmapPage() {
                         )}
                         {isCompleted && (
                           <button 
-                            onClick={(e) => { e.stopPropagation(); /* مراجعة */ }}
+                            onClick={(e) => { e.stopPropagation(); startNode(node); }}
                             className="px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg text-xs hover:bg-green-500/30 transition flex items-center gap-1"
                           >
                             <RefreshCw className="w-3 h-3" />
@@ -850,9 +878,9 @@ export default function RoadmapPage() {
                   {isExpanded && node.children && node.children.length > 0 && (
                     <div className="border-t border-border/50 p-4 space-y-3 bg-secondary/5">
                       {node.children.map((child) => {
-                        const isChildCompleted = progress.completedLessons > 0 && progress.completedLessons > 0;
+                        const isChildCompleted = nodeDone(child);
                         const ChildIcon = child.icon;
-                        const isChildUnderDevelopment = child.underDevelopment || false;
+                        const isChildUnderDevelopment = isNodeDev(child);
                         return (
                           <div 
                             key={child.id}
@@ -884,7 +912,7 @@ export default function RoadmapPage() {
                               <span>⭐ {child.points}</span>
                               {!isChildCompleted && !isChildUnderDevelopment && (
                                 <button 
-                                  onClick={(e) => { e.stopPropagation(); /* بدء الدرس */ }}
+                                  onClick={(e) => { e.stopPropagation(); startNode(child); }}
                                   className="px-2 py-1 bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition"
                                 >
                                   <Play className="w-3 h-3" />
@@ -931,7 +959,7 @@ export default function RoadmapPage() {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-lg font-bold">{selectedNode.title}</h3>
-                    {selectedNode.underDevelopment && (
+                    {isNodeDev(selectedNode) && (
                       <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full flex items-center gap-1 animate-pulse">
                         <Construction className="w-3 h-3" /> {tRoadmap.underDevelopment}
                       </span>
@@ -952,7 +980,7 @@ export default function RoadmapPage() {
                 </div>
                 <div className="bg-secondary/10 rounded-xl p-3 text-center">
                   <p className="text-xs text-muted-foreground">{tRoadmap.lessonsCount}</p>
-                  <p className="font-bold">{selectedNode.lessons} {tRoadmap.lessons}</p>
+                  <p className="font-bold">{nodeLessonIds(selectedNode).length || selectedNode.lessons} {tRoadmap.lessons}</p>
                 </div>
                 <div className="bg-secondary/10 rounded-xl p-3 text-center">
                   <p className="text-xs text-muted-foreground">{tRoadmap.points}</p>
@@ -973,7 +1001,7 @@ export default function RoadmapPage() {
                 </div>
               )}
 
-              {selectedNode.underDevelopment && (
+              {isNodeDev(selectedNode) && (
                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-center">
                   <Construction className="w-8 h-8 text-amber-400 mx-auto mb-2" />
                   <p className="text-sm text-amber-400 font-medium">{tRoadmap.underDevelopment}</p>
@@ -988,8 +1016,9 @@ export default function RoadmapPage() {
                 >
                   {language === 'ar' ? 'إغلاق' : 'Close'}
                 </button>
-                {!selectedNode.underDevelopment ? (
+                {!isNodeDev(selectedNode) ? (
                   <button
+                    onClick={() => startNode(selectedNode)}
                     className="flex-1 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition flex items-center justify-center gap-2"
                   >
                     <Play className="w-4 h-4" />
@@ -1009,6 +1038,66 @@ export default function RoadmapPage() {
           </div>
         </div>
       )}
+
+      {/* نافذة الدرس */}
+      {lessonView && (() => {
+        const list = LESSONS[lessonView.nodeId] || [];
+        const lesson = list[lessonView.index];
+        if (!lesson) return null;
+        const done = doneSetNow.has(lesson.id);
+        const answered = picked !== null;
+        const correct = picked === lesson.quiz.answer;
+        const close = () => { setLessonView(null); setPicked(null); };
+        const go = (i: number) => { setPicked(null); setLessonView({ nodeId: lessonView.nodeId, index: i }); };
+        return (
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={close}>
+            <div className="bg-card border border-border rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="flex justify-between items-start mb-1">
+                <p className="text-xs text-muted-foreground">درس {lessonView.index + 1} من {list.length} · {lesson.minutes} دقائق</p>
+                <button onClick={close} className="text-muted-foreground hover:text-white transition"><X className="w-5 h-5" /></button>
+              </div>
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                {lesson.title}
+                {done && <CheckCircle className="w-5 h-5 text-green-400" />}
+              </h2>
+              <div className="space-y-3 text-sm leading-7 text-foreground/90">
+                {lesson.body.map((para, i) => <p key={i}>{para}</p>)}
+              </div>
+              <div className="mt-6 p-4 rounded-xl bg-secondary/10 border border-border/50">
+                <p className="font-bold mb-3 text-sm">اختبر نفسك: {lesson.quiz.q}</p>
+                <div className="space-y-2">
+                  {lesson.quiz.options.map((opt, i) => {
+                    const isRight = i === lesson.quiz.answer;
+                    const cls = answered
+                      ? isRight ? 'border-green-500 bg-green-500/10' : picked === i ? 'border-red-500 bg-red-500/10' : 'border-border/50 opacity-60'
+                      : 'border-border/50 hover:border-primary/50';
+                    return (
+                      <button key={i} disabled={answered && correct} onClick={() => setPicked(i)}
+                        className={`w-full text-right px-3 py-2 rounded-lg border text-sm transition ${cls}`}>{opt}</button>
+                    );
+                  })}
+                </div>
+                {answered && <p className={`text-xs mt-3 ${correct ? 'text-green-400' : 'text-red-400'}`}>{correct ? 'إجابة صحيحة. ' : 'إجابة خاطئة، جرّب مرة أخرى. '}{lesson.quiz.why}</p>}
+              </div>
+              <div className="flex gap-3 pt-5">
+                <button disabled={lessonView.index === 0} onClick={() => go(lessonView.index - 1)}
+                  className="px-4 py-2 bg-secondary/20 rounded-xl text-sm disabled:opacity-40">السابق</button>
+                {!done ? (
+                  <button disabled={!correct} onClick={() => completeLesson(lessonView.nodeId, lesson.id)}
+                    className="flex-1 py-2 bg-primary text-white rounded-xl text-sm disabled:opacity-40">
+                    أكملت الدرس (+{LESSON_POINTS} نقاط)
+                  </button>
+                ) : (
+                  <button disabled={lessonView.index >= list.length - 1} onClick={() => go(lessonView.index + 1)}
+                    className="flex-1 py-2 bg-green-500/20 text-green-400 rounded-xl text-sm disabled:opacity-40">
+                    {lessonView.index >= list.length - 1 ? 'اكتملت هذه الوحدة' : 'الدرس التالي'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* أنماط CSS */}
       <style>{`
