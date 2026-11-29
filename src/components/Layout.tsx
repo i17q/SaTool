@@ -32,7 +32,7 @@ import {
   Bell,
   UserCircle
 } from "lucide-react";
-import { useState, useEffect, createContext, useContext } from "react";
+import { useState, useEffect, useRef, createContext, useContext } from "react";
 
 // ✅ نظام الصيانة
 import { getMaintenanceSettings } from '@/lib/maintenance';
@@ -133,7 +133,9 @@ const translations = {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [language, setLanguage] = useState<"ar" | "en">(() => {
     return (localStorage.getItem('site_language') as "ar" | "en") || "ar";
@@ -158,6 +160,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   const t = translations[language];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchRef.current?.focus(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const changeLanguage = (lang: "ar" | "en") => {
     setLanguage(lang);
@@ -239,9 +249,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/tasks", icon: Target, label: t.tasks },
   ];
 
+  const MORE = ['/plans', '/recharge', '/community-tools', '/support', '/tasks'];
+  const primaryLinks = navLinks.filter((l) => !MORE.includes(l.href));
+  const moreLinks = navLinks.filter((l) => MORE.includes(l.href));
+
   // ✅ التحقق من الصيانة
   const maintenanceSettings = getMaintenanceSettings();
-  const section = currentPath.split('/')[1] || 'home';
+  const section = location.split('/')[1] || 'home';
   
   // إذا كانت الصيانة مفعلة
   if (maintenanceSettings.isActive) {
@@ -256,108 +270,112 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <LanguageContext.Provider value={{ language, setLanguage: changeLanguage, t }}>
       <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="min-h-screen bg-background text-foreground font-sans flex flex-col">
-        <header className="border-b border-border bg-card p-4 sticky top-0 z-50">
-          <div className="container mx-auto">
+        <header className="sat-header sticky top-0 z-50">
+          <div className="container mx-auto px-3 md:px-4 py-3">
             <div className="flex flex-col md:flex-row justify-between items-center gap-3">
-              <Link href="/" className="font-bold text-xl flex items-center gap-2 hover:opacity-80 transition-opacity flex-shrink-0">
-                <span className="bg-primary text-primary-foreground px-2 py-1 rounded text-sm font-black">TOOL</span>
-                <span className="text-white tracking-wider">{t.siteName}</span>
+              <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity flex-shrink-0">
+                <span className="sat-logo" aria-hidden="true">S</span>
+                <span className="leading-tight">
+                  <span className="flex items-center gap-2">
+                    <span className="text-white font-extrabold text-xl tracking-wide">{t.siteName}</span>
+                    <span className="sat-badge">TOOL</span>
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">{language === 'ar' ? 'منصة الأدوات والتعلم التقني' : 'Tools & tech learning platform'}</span>
+                </span>
               </Link>
 
-              <form onSubmit={handleSearch} className="relative flex-1 max-w-md w-full">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+              <form onSubmit={handleSearch} className="relative flex-1 max-w-xl w-full">
+                <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
                 <input
+                  ref={searchRef}
                   type="text"
                   placeholder={t.search}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pr-10 pl-4 py-2 bg-secondary/30 border border-border rounded-xl text-sm focus:ring-2 focus:ring-primary outline-none text-foreground"
+                  className="sat-search w-full pr-11 pl-16 py-2.5 rounded-full text-sm outline-none text-foreground"
                 />
+                <kbd className="hidden md:block absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground border border-white/10 rounded-md px-1.5 py-0.5 bg-white/5">Ctrl K</kbd>
               </form>
 
               <div className="flex gap-2 items-center flex-shrink-0">
                 {user ? (
                   <>
-                    <Link href="/points" className="flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-400 px-2.5 py-1.5 rounded-lg text-sm hover:bg-amber-500/20 transition-colors">
-                      <Trophy className="w-4 h-4" />
-                      <span className="font-bold">{user.points}</span>
-                    </Link>
                     <Notifications />
-                    <div className="relative">
-                      <button
-                        onClick={() => setIsLanguageOpen(!isLanguageOpen)}
-                        className="px-2.5 py-1.5 bg-secondary/20 text-muted-foreground rounded-lg text-sm hover:bg-secondary/30 transition flex items-center gap-1"
-                      >
-                        <GlobeIcon className="w-4 h-4" />
-                        <span className="hidden sm:inline">{language === 'ar' ? 'عربي' : 'EN'}</span>
-                        <ChevronDown className="w-3 h-3" />
-                      </button>
-                      {isLanguageOpen && (
-                        <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
-                          <button onClick={() => changeLanguage('ar')} className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${language === 'ar' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}>🇸🇦 العربية</button>
-                          <button onClick={() => changeLanguage('en')} className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${language === 'en' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}>🇬🇧 English</button>
-                        </div>
-                      )}
-                    </div>
-                    <div className="relative">
-                      <button
-                        onClick={() => setIsThemeOpen(!isThemeOpen)}
-                        className="px-2.5 py-1.5 bg-secondary/20 text-muted-foreground rounded-lg text-sm hover:bg-secondary/30 transition flex items-center gap-1"
-                      >
-                        {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
-                        <ChevronDown className="w-3 h-3" />
-                      </button>
-                      {isThemeOpen && (
-                        <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
-                          <button onClick={() => { setTheme('light'); setIsThemeOpen(false); }} className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}><Sun className="w-4 h-4" /> {t.light}</button>
-                          <button onClick={() => { setTheme('dark'); setIsThemeOpen(false); }} className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}><Moon className="w-4 h-4" /> {t.dark}</button>
-                          <button onClick={() => { setTheme('system'); setIsThemeOpen(false); }} className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}><Laptop className="w-4 h-4" /> {t.system}</button>
-                        </div>
-                      )}
-                    </div>
+                    <Link href="/points" className="sat-points flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm hover:brightness-110 transition">
+                      <Trophy className="w-4 h-4" />
+                      <span className="font-bold">{user.points.toLocaleString()}</span>
+                    </Link>
                     <div className="relative">
                       <button
                         onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                        className="px-2.5 py-1.5 bg-secondary/20 text-muted-foreground rounded-lg text-sm hover:bg-secondary/30 transition flex items-center gap-1"
+                        className="sat-chip flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full text-sm"
                       >
-                        <UserCircle className="w-4 h-4" />
-                        <span className="hidden sm:inline">{user.displayName || user.username}</span>
-                        <ChevronDown className="w-3 h-3" />
+                        <span className="sat-avatar">{(user.displayName || user.username || 'S').charAt(0).toUpperCase()}</span>
+                        <span className="hidden sm:inline text-foreground">{user.displayName || user.username}</span>
+                        <ChevronDown className="w-3 h-3 text-muted-foreground" />
                       </button>
                       {isUserMenuOpen && (
-                        <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[160px] overflow-hidden z-50">
-                          <Link href="/profile" className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary/30 transition text-foreground" onClick={() => setIsUserMenuOpen(false)}><UserIcon className="w-4 h-4" /> {t.profile}</Link>
-                          <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-red-500/20 text-red-400 transition w-full text-right"><LogOut className="w-4 h-4" /> {t.logout}</button>
+                        <div className="sat-menu absolute top-full left-0 mt-2 min-w-[190px] overflow-hidden z-50">
+                          <Link href="/profile" className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-white/5 transition text-foreground" onClick={() => setIsUserMenuOpen(false)}>
+                            <UserIcon className="w-4 h-4" />{t.profile}
+                          </Link>
+                          <div className="border-t border-white/10 px-4 py-2 flex items-center gap-2">
+                            <button onClick={() => changeLanguage(language === 'ar' ? 'en' : 'ar')} className="flex-1 text-xs px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center gap-1">
+                              <GlobeIcon className="w-3.5 h-3.5" />{language === 'ar' ? 'English' : 'عربي'}
+                            </button>
+                            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="flex-1 text-xs px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center gap-1">
+                              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}{theme === 'light' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'فاتح' : 'Light')}
+                            </button>
+                          </div>
+                          <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-red-500/15 text-red-400 transition w-full text-right border-t border-white/10">
+                            <LogOut className="w-4 h-4" />{t.logout}
+                          </button>
                         </div>
                       )}
                     </div>
                   </>
                 ) : (
                   <>
-                    <Link href="/login" className="px-3 py-1.5 bg-secondary text-secondary-foreground rounded-lg text-sm font-medium hover:bg-secondary/80 transition-colors">{t.login}</Link>
-                    <Link href="/register" className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors">{t.register}</Link>
+                    <Link href="/login" className="sat-chip px-4 py-2 rounded-full text-sm font-medium transition-colors">{t.login}</Link>
+                    <Link href="/register" className="sat-cta px-4 py-2 rounded-full text-sm font-medium">{t.register}</Link>
                   </>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1 mt-3 overflow-x-auto pb-1">
-              {navLinks.map((link) => {
-                if (link.isPrimary) {
-                  return <Link key={link.href} href={link.href} className="px-3 py-1.5 text-xs md:text-sm text-primary hover:text-primary/80 hover:bg-primary/10 rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 font-bold"><link.icon className="w-4 h-4" /> {link.label}</Link>;
-                }
-                if (link.isSpecial) {
-                  return <Link key={link.href} href={link.href} className="px-3 py-1.5 text-xs md:text-sm text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5"><link.icon className="w-4 h-4" /> {link.label}</Link>;
-                }
-                if (link.isChat) {
-                  return <Link key={link.href} href={link.href} className="px-3 py-1.5 text-xs md:text-sm text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10 rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5"><link.icon className="w-4 h-4" /> {link.label}</Link>;
-                }
-                return <Link key={link.href} href={link.href} className="px-3 py-1.5 text-xs md:text-sm text-muted-foreground hover:text-white hover:bg-secondary/30 rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5"><link.icon className="w-4 h-4" /> {link.label}</Link>;
+            <nav className="sat-nav flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label="main">
+              {primaryLinks.map((link) => {
+                const active = link.href === '/' ? location === '/' : location === link.href || location.startsWith(link.href + '/');
+                const tone = link.isSpecial ? 'sat-pill-special' : link.isChat ? 'sat-pill-chat' : '';
+                return (
+                  <Link key={link.href} href={link.href} className={`sat-pill ${tone} ${active ? 'is-active' : ''}`}>
+                    <link.icon className="w-4 h-4" />
+                    <span>{link.label}</span>
+                  </Link>
+                );
               })}
+              <div className="relative">
+                <button onClick={() => setIsMoreOpen(!isMoreOpen)} className="sat-pill">
+                  <span>{language === 'ar' ? 'المزيد' : 'More'}</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+                {isMoreOpen && (
+                  <div className="sat-menu absolute top-full right-0 mt-2 min-w-[190px] z-50" onClick={() => setIsMoreOpen(false)}>
+                    {moreLinks.map((link) => (
+                      <Link key={link.href} href={link.href} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-white/5 transition text-foreground">
+                        <link.icon className="w-4 h-4 text-muted-foreground" />{link.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
               {user?.role === 'admin' && (
-                <Link href="/admin" className="px-3 py-1.5 text-xs md:text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5"><Shield className="w-4 h-4" /> {t.admin}</Link>
+                <Link href="/admin" className={`sat-pill sat-pill-admin ${location.startsWith('/admin') ? 'is-active' : ''}`}>
+                  <Shield className="w-4 h-4" />
+                  <span>{t.admin}</span>
+                </Link>
               )}
-            </div>
+            </nav>
           </div>
         </header>
 

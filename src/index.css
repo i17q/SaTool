@@ -147,3 +147,86 @@ body {
 .animate-float {
   animation: float linear infinite;
 }
+/* ===== SaTool shell (new look) ===== */
+html.dark body {
+  background:
+    radial-gradient(900px 480px at 100% -10%, rgba(59, 130, 246, 0.18), transparent 60%),
+    radial-gradient(800px 520px at -10% 0%, rgba(139, 92, 246, 0.16), transparent 60%),
+    #060b1c;
+  background-attachment: fixed;
+}
+html.dark .bg-card { background-color: rgba(14, 22, 48, 0.72); border-color: rgba(96, 140, 255, 0.16); }
+html.dark .border-border { border-color: rgba(96, 140, 255, 0.16); }
+html.dark .bg-secondary { background-color: rgba(30, 41, 80, 0.55); }
+
+.sat-header {
+  background: rgba(6, 11, 28, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(96, 140, 255, 0.18);
+  box-shadow: 0 10px 30px -18px rgba(37, 99, 235, 0.5);
+}
+.light .sat-header { background: rgba(255, 255, 255, 0.9); border-bottom-color: #e5e7eb; box-shadow: none; }
+
+.sat-logo {
+  width: 40px; height: 40px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 22px; color: #fff;
+  background: linear-gradient(135deg, #2563eb, #22d3ee);
+  box-shadow: 0 0 18px rgba(37, 99, 235, 0.55);
+}
+.sat-badge {
+  font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: #7dd3fc;
+  border: 1px solid rgba(125, 211, 252, 0.4); background: rgba(56, 189, 248, 0.1);
+  padding: 1px 7px; border-radius: 999px;
+}
+.sat-search {
+  background: rgba(14, 22, 48, 0.7);
+  border: 1px solid rgba(96, 140, 255, 0.28);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.sat-search:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
+.light .sat-search { background: #f3f4f6; border-color: #d1d5db; }
+
+.sat-points {
+  color: #fbbf24; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.sat-chip {
+  background: rgba(30, 41, 80, 0.55); border: 1px solid rgba(96, 140, 255, 0.22); color: inherit;
+}
+.sat-chip:hover { background: rgba(37, 56, 110, 0.7); }
+.sat-avatar {
+  width: 28px; height: 28px; border-radius: 999px; font-weight: 800; font-size: 13px; color: #93c5fd;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(37, 99, 235, 0.25); border: 1px solid rgba(96, 165, 250, 0.5);
+}
+.sat-cta { background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; box-shadow: 0 6px 18px -8px rgba(99, 102, 241, 0.8); }
+.sat-cta:hover { filter: brightness(1.1); }
+
+.sat-menu {
+  background: rgba(10, 16, 38, 0.96); border: 1px solid rgba(96, 140, 255, 0.25);
+  border-radius: 14px; box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
+}
+.light .sat-menu { background: #fff; border-color: #e5e7eb; }
+
+.sat-nav { scrollbar-width: none; }
+.sat-nav::-webkit-scrollbar { display: none; }
+.sat-pill {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  padding: 7px 14px; border-radius: 12px; font-size: 13px; color: #9ca3af;
+  border: 1px solid transparent; transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.sat-pill:hover { color: #fff; background: rgba(59, 130, 246, 0.12); border-color: rgba(96, 140, 255, 0.25); }
+.sat-pill.is-active {
+  color: #fff; border-color: rgba(96, 165, 250, 0.7);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.55), rgba(14, 165, 233, 0.3));
+  box-shadow: 0 0 16px rgba(37, 99, 235, 0.4);
+}
+.sat-pill-special { color: #fbbf24; }
+.sat-pill-special.is-active { border-color: rgba(251, 191, 36, 0.6); background: rgba(251, 191, 36, 0.15); box-shadow: 0 0 16px rgba(251, 191, 36, 0.25); }
+.sat-pill-chat { color: #67e8f9; }
+.sat-pill-admin { color: #f87171; }
+.sat-pill-admin.is-active { border-color: rgba(248, 113, 113, 0.6); background: rgba(248, 113, 113, 0.15); box-shadow: none; }
+.light .sat-pill { color: #4b5563; }
+.light .sat-pill:hover { color: #111827; background: #eef2ff; }
+.light .sat-pill.is-active { color: #1d4ed8; background: #dbeafe; box-shadow: none; }
