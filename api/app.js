@@ -144,7 +144,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   const notify = makeNotifier(db);
   mountNotifications(app, { db, auth, wrap });
   mountChat(app, { db, auth, wrap, notify });
-  mountStats(app, { db, wrap });
+  mountStats(app, { db, wrap, auth, adminOnly });
   mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
   app.get('/api/auth/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));

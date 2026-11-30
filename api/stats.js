@@ -2,7 +2,21 @@
 const ONLINE_MS = 120_000;
 const DEVICE_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
-export function mountStats(app, { db, wrap }) {
+const pj = (t, fb) => { try { return JSON.parse(t); } catch { return fb; } };
+const day = (d) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? d : String(d).replace(' ', 'T') + 'Z').toISOString().slice(0, 10);
+
+export function mountStats(app, { db, wrap, auth, adminOnly }) {
+  // tool id -> number of users who opened/bought it (from every user's purchased list), cached for a minute
+  let purchasesCache = { at: 0, data: {} };
+  const purchases = async () => {
+    if (Date.now() - purchasesCache.at < 60_000) return purchasesCache.data;
+    const { rows } = await db.query("SELECT value FROM user_kv WHERE key LIKE 'satool_purchased_tools_%' LIMIT 20000");
+    const counts = {};
+    for (const r of rows) { const a = pj(r.value, []); if (Array.isArray(a)) for (const id of new Set(a)) if (typeof id === 'number' || typeof id === 'string') counts[id] = (counts[id] || 0) + 1; }
+    purchasesCache = { at: Date.now(), data: counts };
+    return counts;
+  };
+
   const seen = new Map(); // deviceId -> last ping
   const ipHits = new Map();
 
@@ -26,6 +40,33 @@ export function mountStats(app, { db, wrap }) {
     for (const [id, t] of seen) { if (now - t > ONLINE_MS) seen.delete(id); else online++; }
     const members = Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n);
     const visitors = Number((await db.query('SELECT COUNT(*) AS n FROM visitors')).rows[0].n);
-    res.json({ members, visitors, online });
+    res.json({ members, visitors, online, toolPurchases: await purchases() });
+  }));
+
+  // full admin overview, computed from the database (not from this browser)
+  app.get('/api/admin/stats', auth, adminOnly, wrap(async (_req, res) => {
+    const users = (await db.query('SELECT id, role, points, created_at FROM users LIMIT 20000')).rows;
+    const totalPoints = users.reduce((s, u) => s + (u.points || 0), 0);
+    const roles = {};
+    for (const u of users) roles[u.role] = (roles[u.role] || 0) + 1;
+    const today = new Date(); const daily = {};
+    for (let i = 13; i >= 0; i--) daily[new Date(today.getTime() - i * 86_400_000).toISOString().slice(0, 10)] = 0;
+    for (const u of users) { const d = day(u.created_at); if (d in daily) daily[d]++; }
+    const kv = async (like) => (await db.query('SELECT user_id, value FROM user_kv WHERE key LIKE $1 LIMIT 20000', [like])).rows;
+    let pro = 0;
+    for (const r of await kv('satool_user_plan_%')) { const p = pj(r.value, null); if (p && p.isPro && (!p.expiresAt || Date.parse(p.expiresAt) > Date.now())) pro++; }
+    const count = async (like) => (await kv(like)).reduce((s, r) => { const a = pj(r.value, []); return s + (Array.isArray(a) ? a.length : 0); }, 0);
+    const shared = async (key) => (await db.query('SELECT data FROM shared_items WHERE key = $1', [key])).rows.map((r) => pj(r.data, {}));
+    const tickets = await shared('satool_tickets');
+    const earned = Number((await db.query('SELECT COALESCE(SUM(delta),0) AS n FROM points_log WHERE delta > 0')).rows[0].n);
+    const entries = Number((await db.query('SELECT COUNT(*) AS n FROM event_entries')).rows[0].n);
+    res.json({
+      users: users.length, roles, totalPoints, avgPoints: users.length ? Math.floor(totalPoints / users.length) : 0, proUsers: pro,
+      newLast7: Object.values(daily).slice(-7).reduce((a, b) => a + b, 0), registrationsByDay: daily,
+      communityTools: (await shared('satool_user_tools')).length,
+      tickets: tickets.length, openTickets: tickets.filter((t) => t.status !== 'closed' && t.status !== 'resolved').length,
+      certificatesCompleted: await count('completed_certs_%'), coursesCompleted: await count('completed_courses_%'),
+      toolOpens: Object.values(await purchases()).reduce((a, b) => a + b, 0), pointsEarned: earned, eventEntries: entries,
+    });
   }));
 }

@@ -87,7 +87,8 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [allTools, setAllTools] = useState<any[]>([]);
   const [latestTools, setLatestTools] = useState<any[]>([]);
-  const [topTools, setTopTools] = useState<any[]>([]);
+  const [serverPurchases, setServerPurchases] = useState<Record<string, number>>({});
+  const topTools = [...allTools].sort((a, b) => (serverPurchases[String(b.id)] ?? 0) - (serverPurchases[String(a.id)] ?? 0)).slice(0, 5);
   const [stats, setStats] = useState({ totalVisitors: 0, activeUsers: 0, totalMembers: 0, totalTools: 0 });
   const [selectedTool, setSelectedTool] = useState<any>(null);
   const [purchasedTools, setPurchasedTools] = useState<number[]>([]);
@@ -102,12 +103,6 @@ export default function Home() {
     const sortedByDate = [...tools].sort((a, b) => b.id - a.id);
     setLatestTools(sortedByDate.slice(0, 5));
     
-    const sortedByPurchases = [...tools].sort((a, b) => {
-      const purchasesA = parseInt(localStorage.getItem(`tool_purchases_${a.id}`) || "0");
-      const purchasesB = parseInt(localStorage.getItem(`tool_purchases_${b.id}`) || "0");
-      return purchasesB - purchasesA;
-    });
-    setTopTools(sortedByPurchases.slice(0, 5));
   };
 
   const loadPurchasedTools = () => {
@@ -125,8 +120,9 @@ export default function Home() {
     const refreshServerStats = async () => {
       try {
         await api("POST", "/api/stats/ping", { deviceId });
-        const sv = await api<{ members: number; visitors: number; online: number }>("GET", "/api/stats");
+        const sv = await api<{ members: number; visitors: number; online: number; toolPurchases?: Record<string, number> }>("GET", "/api/stats");
         setStats(getRealStats(sv));
+        setServerPurchases(sv.toolPurchases || {});
       } catch { /* server asleep or offline: keep last numbers */ }
     };
     refreshServerStats();
@@ -637,7 +633,7 @@ export default function Home() {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
               {topTools.map((tool, index) => {
                 const isPurchased = purchasedTools.includes(tool.id);
-                const purchases = parseInt(localStorage.getItem(`tool_purchases_${tool.id}`) || "0");
+                const purchases = (serverPurchases[String(tool.id)] ?? 0);
                 
                 const rankColors = [
                   'from-yellow-400/30 to-yellow-500/20 border-yellow-400/50 shadow-yellow-500/20',
@@ -748,7 +744,7 @@ export default function Home() {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
               {topTools.slice(0, 5).map((tool, index) => {
                 const isPurchased = purchasedTools.includes(tool.id);
-                const purchases = parseInt(localStorage.getItem(`tool_purchases_${tool.id}`) || "0");
+                const purchases = (serverPurchases[String(tool.id)] ?? 0);
                 const rating = Math.min(5, Math.floor(purchases / 10) + 3);
                 
                 const colors = [

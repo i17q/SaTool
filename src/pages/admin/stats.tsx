@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 
-import { readJSON } from "@/lib/safe-storage";
+import { api } from "@/lib/api";
 export default function AdminStatsPage() {
   const { user } = useAuth();
   const [stats, setStats] = useState<any>({});
@@ -12,33 +12,8 @@ export default function AdminStatsPage() {
     loadStats();
   }, [user]);
 
-  const loadStats = () => {
-    const read = (key: string): any[] => {
-      try {
-        const p = readJSON<any>(key, []);
-        return Array.isArray(p) ? p : [];
-      } catch { return []; }
-    };
-    const users = read("app_users");
-    const tools = read("community_tools");
-    const tickets = read("support_tickets");
-    
-    let totalPoints = 0;
-    let proUsers = 0;
-    users.forEach((u: any) => {
-      totalPoints += u.points || 0;
-      const plan = localStorage.getItem(`satool_user_plan_${u.id}`);
-      try { if (plan && JSON.parse(plan)?.isPro) proUsers++; } catch { /* ignore */ }
-    });
-    
-    setStats({
-      users: users.length,
-      tools: tools.length,
-      tickets: tickets.length,
-      totalPoints,
-      proUsers,
-      avgPoints: users.length ? Math.floor(totalPoints / users.length) : 0
-    });
+  const loadStats = async () => {
+    try { setStats(await api("GET", "/api/admin/stats")); } catch { setStats({ error: true }); }
   };
 
   if (user?.role !== "admin") {
@@ -57,32 +32,38 @@ export default function AdminStatsPage() {
         <Link href="/admin" className="text-primary">← العودة للوحة</Link>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6 text-center">
-          <p className="text-3xl font-bold text-primary">{stats.users}</p>
-          <p className="text-sm text-muted-foreground">إجمالي المستخدمين</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-6 text-center">
-          <p className="text-3xl font-bold text-primary">{stats.proUsers}</p>
-          <p className="text-sm text-muted-foreground">مشتركين PRO</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-6 text-center">
-          <p className="text-3xl font-bold text-primary">{stats.totalPoints}</p>
-          <p className="text-sm text-muted-foreground">إجمالي النقاط</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-6 text-center">
-          <p className="text-3xl font-bold text-primary">{stats.avgPoints}</p>
-          <p className="text-sm text-muted-foreground">متوسط النقاط لكل مستخدم</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-6 text-center">
-          <p className="text-3xl font-bold text-primary">{stats.tools}</p>
-          <p className="text-sm text-muted-foreground">إجمالي الأدوات</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-6 text-center">
-          <p className="text-3xl font-bold text-primary">{stats.tickets}</p>
-          <p className="text-sm text-muted-foreground">تذاكر الدعم</p>
-        </div>
+      {stats.error && <p className="text-red-400 mb-4">تعذر جلب الإحصائيات من الخادم</p>}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {[
+          ["إجمالي المستخدمين", stats.users], ["انضموا آخر 7 أيام", stats.newLast7], ["مشتركين PRO", stats.proUsers],
+          ["إجمالي النقاط", stats.totalPoints], ["متوسط النقاط", stats.avgPoints], ["النقاط الممنوحة (تراكمي)", stats.pointsEarned],
+          ["أدوات المجتمع", stats.communityTools], ["تذاكر الدعم", stats.tickets], ["تذاكر مفتوحة", stats.openTickets],
+          ["اختبارات شهادات مكتملة", stats.certificatesCompleted], ["دورات مكتملة", stats.coursesCompleted], ["فتح الأدوات", stats.toolOpens],
+          ["مشاركات حدث الأسبوع", stats.eventEntries],
+        ].map(([label, v]) => (
+          <div key={String(label)} className="bg-card border border-border rounded-xl p-5 text-center">
+            <p className="text-3xl font-bold text-primary">{v ?? "—"}</p>
+            <p className="text-sm text-muted-foreground">{label}</p>
+          </div>
+        ))}
       </div>
+      {stats.registrationsByDay && (
+        <div className="bg-card border border-border rounded-xl p-5 mt-6">
+          <p className="font-bold mb-3">التسجيلات آخر 14 يوماً</p>
+          <div className="flex items-end gap-1.5 h-32" dir="ltr">
+            {Object.entries(stats.registrationsByDay as Record<string, number>).map(([d, n]) => {
+              const max = Math.max(1, ...Object.values(stats.registrationsByDay as Record<string, number>));
+              return (
+                <div key={d} className="flex-1 flex flex-col items-center justify-end h-full" title={`${d}: ${n}`}>
+                  <span className="text-[10px] text-muted-foreground">{n}</span>
+                  <div className="w-full bg-primary/70 rounded-t" style={{ height: `${(n / max) * 80 + 2}%` }} />
+                  <span className="text-[9px] text-muted-foreground mt-1">{d.slice(8)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 
 import { readJSON } from "@/lib/safe-storage";
+import { api } from "@/lib/api";
 export default function AdminReportsPage() {
   const { user } = useAuth();
   const [reportType, setReportType] = useState<"users" | "tools" | "sales" | "points">("users");
@@ -14,15 +15,16 @@ export default function AdminReportsPage() {
     generateReport();
   }, [reportType, dateRange, user]);
 
-  const generateReport = () => {
+  const generateReport = async () => {
     const read = (key: string): any[] => {
       try {
         const p = readJSON<any>(key, []);
         return Array.isArray(p) ? p : [];
       } catch { return []; }
     };
-    const users = read("app_users");
-    const tools = read("community_tools");
+    let users: any[] = [];
+    try { users = (await api<{ users: any[] }>("GET", "/api/admin/users")).users || []; } catch { users = read("app_users"); }
+    const tools = read("satool_user_tools");
     
     switch (reportType) {
       case "users":
@@ -31,7 +33,7 @@ export default function AdminReportsPage() {
           البريد: u.email || "-",
           النقاط: u.points || 0,
           الدور: u.role,
-          تاريخ_التسجيل: new Date(u.createdAt || Date.now()).toLocaleDateString()
+          تاريخ_التسجيل: u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "-"
         })));
         break;
       case "tools":

@@ -389,3 +389,28 @@ test('weekly event: file upload, admin download, reminders reach non-participant
     assert.equal(none.length, 0);
   } finally { srv.close(); }
 });
+
+test('stats: public counters carry tool opens, admin overview is server-computed and admin-only', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (method, path, body, token) => {
+    const r = await fetch(b + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  try {
+    const u = await call('POST', '/api/auth/register', { username: 'statuser', password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'statboss', password: 'password123' });
+    await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'statboss'`);
+    const admin = (await call('POST', '/api/auth/login', { username: 'statboss', password: 'password123' })).data.token;
+    await call('PUT', '/api/data/satool_purchased_tools_' + u.data.user.id, { value: JSON.stringify([7, 9]) }, u.data.token);
+    assert.equal((await call('GET', '/api/admin/stats', null, u.data.token)).status, 403);
+    const st = (await call('GET', '/api/admin/stats', null, admin)).data;
+    assert.ok(st.users >= 2);
+    assert.ok(st.toolOpens >= 2);
+    assert.equal(Object.keys(st.registrationsByDay).length, 14);
+    assert.ok(st.newLast7 >= 2);
+    const pub = (await call('GET', '/api/stats')).data;
+    assert.ok(pub.toolPurchases['7'] >= 1);
+  } finally { srv.close(); }
+});
