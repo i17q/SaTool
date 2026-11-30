@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { createApp, ensureAdmin } from './app.js';
-import { SCHEMA } from './schema.js';
+import { SCHEMA, MIGRATIONS } from './schema.js';
 
 const { DATABASE_URL, JWT_SECRET, ALLOWED_ORIGINS = '', ADMIN_USERNAME, ADMIN_PASSWORD, PORT = 3000 } = process.env;
 if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -10,7 +10,10 @@ const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: /localhost|127\.
 const db = { query: (sql, params) => pool.query(sql, params) };
 
 for (const stmt of SCHEMA) await db.query(stmt);
+for (const stmt of MIGRATIONS) await db.query(stmt);
 console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD, reset: process.env.ADMIN_RESET === '1' }));
 
 const app = createApp({ db, jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) });
+setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
+setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
 app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, API_BASE, getToken } from "@/lib/api";
 
 interface Step { title: string; description: string; conditions: string }
 interface Form {
@@ -9,8 +9,16 @@ interface Form {
 }
 interface Entry {
   id: number; userId: number; username: string; displayName: string; status: "pending" | "approved" | "rejected";
-  score: number | null; bonus: number; code: string; fileName: string; submittedAt: string;
+  score: number | null; bonus: number; code: string; fileName: string; hasFile?: boolean; submittedAt: string;
 }
+
+const downloadFile = async (en: { id: number; fileName: string }) => {
+  const r = await fetch(`${API_BASE}/api/admin/events/entries/${en.id}/file`, { headers: { Authorization: `Bearer ${getToken() || ""}` } });
+  if (!r.ok) return alert("تعذر تحميل الملف");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob()); a.download = en.fileName || "file"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
 
 const toLocalInput = (iso: string) => {
   const d = new Date(iso);
@@ -172,6 +180,7 @@ export default function AdminWeeklyEvent() {
                   {en.status === "approved" ? "مقبولة" : en.status === "rejected" ? "مرفوضة" : "قيد المراجعة"}
                 </span>
               </div>
+              {en.hasFile && <button onClick={() => downloadFile(en)} className="px-3 py-1.5 bg-sky-600/80 rounded-lg text-sm">تحميل الملف: {en.fileName}</button>}
               {en.code && <details><summary className="text-sm cursor-pointer text-primary">عرض الحل</summary><pre dir="ltr" className="mt-2 bg-black/30 rounded-lg p-3 text-xs overflow-x-auto max-h-72 whitespace-pre-wrap">{en.code}</pre></details>}
               <div className="flex items-end gap-3 flex-wrap">
                 <div className="w-28"><label className={label}>التقييم (0-100)</label><input type="number" min={0} max={100} className={input} value={ed.score} onChange={(e) => setEdits({ ...edits, [en.id]: { ...ed, score: e.target.value } })} /></div>

@@ -7,7 +7,10 @@ const toISO = (v) => {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(' ', 'T') + 'Z').toISOString();
 };
 
-export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson }) {
+const MAX_FILE_B64 = 2_000_000; // ~1.5 MB raw
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson, fetchImpl = globalThis.fetch, env = process.env }) {
   const loadEvent = async () => {
     const row = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', 'weekly_event'])).rows[0];
     const e = row ? safeJson(row.data, null) : null;
@@ -30,7 +33,7 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     };
   };
 
-  const entryOut = (r) => ({ id: r.id, status: r.status, score: r.score ?? null, bonus: r.bonus || 0, pointsAwarded: r.points_awarded || 0, hasCode: Boolean(r.code), fileName: r.file_name || '', submittedAt: toISO(r.created_at) });
+  const entryOut = (r) => ({ id: r.id, status: r.status, score: r.score ?? null, bonus: r.bonus || 0, pointsAwarded: r.points_awarded || 0, hasCode: Boolean(r.code), fileName: r.file_name || '', hasFile: Boolean(r.file_data), submittedAt: toISO(r.created_at) });
 
   app.get('/api/events/weekly', wrap(async (_req, res) => {
     const cur = await loadEvent();
@@ -55,10 +58,12 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     if (cur.status !== 'active') return res.status(409).json({ error: cur.status === 'upcoming' ? 'event_not_started' : 'event_ended' });
     const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, MAX_CODE) : '';
     const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName.slice(0, 120) : '';
-    if (!code.trim() && !fileName) return res.status(400).json({ error: 'empty_submission' });
+    const fileData = typeof req.body?.fileData === 'string' ? req.body.fileData : '';
+    if (fileData && (fileData.length > MAX_FILE_B64 || !B64.test(fileData) || !fileName)) return res.status(400).json({ error: 'invalid_file' });
+    if (!code.trim() && !fileData) return res.status(400).json({ error: 'empty_submission' });
     const ins = await db.query(
-      'INSERT INTO event_entries (event_id, user_id, code, file_name) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',
-      [cur.event.id, req.user.id, code, fileName]);
+      'INSERT INTO event_entries (event_id, user_id, code, file_name, file_data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id',
+      [cur.event.id, req.user.id, code, fileName, fileData]);
     if (!ins.rows[0]) return res.status(409).json({ error: 'already_submitted' });
     const pts = cur.event.participationPoints + cur.event.submissionPoints;
     let points = req.user.points;
@@ -78,6 +83,16 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     const { rows } = await db.query(
       `SELECT e.*, u.username, u.display_name FROM event_entries e JOIN users u ON u.id = e.user_id WHERE e.event_id = $1 ORDER BY e.id DESC LIMIT 500`, [eventId]);
     res.json({ entries: rows.map((r) => ({ ...entryOut(r), eventId: r.event_id, userId: r.user_id, username: r.username, displayName: r.display_name || r.username, code: r.code })) });
+  }));
+
+  app.get('/api/admin/events/entries/:id/file', auth, adminOnly, wrap(async (req, res) => {
+    const row = (await db.query('SELECT file_name, file_data FROM event_entries WHERE id = $1', [Number(req.params.id)])).rows[0];
+    if (!row || !row.file_data) return res.status(404).json({ error: 'not_found' });
+    const safe = (row.file_name || 'file').replace(/[^\w.\-]+/g, '_').slice(0, 100);
+    res.set('Content-Type', 'application/octet-stream');
+    res.set('Content-Disposition', `attachment; filename="${safe}"`);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.send(Buffer.from(row.file_data, 'base64'));
   }));
 
   app.post('/api/admin/events/entries/:id/review', auth, adminOnly, wrap(async (req, res) => {
@@ -103,4 +118,41 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     const out = (await db.query('SELECT * FROM event_entries WHERE id = $1', [id])).rows[0];
     res.json({ entry: entryOut(out) });
   }));
+
+  // ---- reminders: bell + email for users who have not joined (start of event, and last 24h) ----
+  const mailOn = Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
+  const appUrl = (env.APP_URL || 'https://satool.onrender.com').replace(/\/$/, '');
+  const sendMail = async (to, subject, html) => {
+    if (!mailOn) return;
+    try {
+      const r = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ sender: { email: env.MAIL_FROM, name: 'SaTool' }, to: [{ email: to }], subject, htmlContent: html }),
+      });
+      if (!r.ok) console.error('brevo reminder failed', r.status);
+    } catch (e) { console.error('brevo reminder error', e.message); }
+  };
+
+  async function runReminders() {
+    const cur = await loadEvent();
+    if (!cur || cur.status !== 'active') return { sent: 0 };
+    const left = Date.parse(cur.event.endsAt) - Date.now();
+    const kind = left <= 24 * 3_600_000 ? 'last_day' : 'start';
+    const { rows } = await db.query(
+      `SELECT u.id, u.email, u.display_name, u.username FROM users u
+        WHERE NOT EXISTS (SELECT 1 FROM event_entries e WHERE e.event_id = $1 AND e.user_id = u.id)
+          AND NOT EXISTS (SELECT 1 FROM event_reminders r WHERE r.event_id = $1 AND r.user_id = u.id AND r.kind = $2)
+        ORDER BY u.id LIMIT 200`, [cur.event.id, kind]);
+    const title = kind === 'last_day' ? 'آخر يوم للمشاركة في حدث الأسبوع' : 'حدث الأسبوع بدأ، شارك الآن';
+    for (const u of rows) {
+      await db.query('INSERT INTO event_reminders (event_id, user_id, kind) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cur.event.id, u.id, kind]);
+      await notify.toUser(u.id, { kind: 'info', title, body: cur.event.title, link: '/contests' });
+      if (u.email) await sendMail(u.email, `${title} - SaTool`,
+        `<div dir="rtl" style="font-family:Arial,sans-serif"><p>مرحباً ${u.display_name || u.username}،</p><p>${title}: <b>${cur.event.title}</b></p><p><a href="${appUrl}/contests">شارك الآن</a></p></div>`);
+    }
+    return { sent: rows.length };
+  }
+
+  return { runReminders };
 }

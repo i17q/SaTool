@@ -40,6 +40,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use('/api/events/weekly/submit', express.json({ limit: '3mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store'); next(); });
   app.use(cors({
@@ -298,7 +299,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     catch { return { ok: false }; }
   };
 
-  mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson });
+  app.locals.runReminders = mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson, fetchImpl, env: authEnv }).runReminders;
 
   // ---- daily-limited rewards (the server decides the amount) ----
   app.get('/api/claims', auth, wrap(async (req, res) => {

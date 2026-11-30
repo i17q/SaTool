@@ -139,9 +139,9 @@ export async function setDomLanguage(next: "ar" | "en") {
     return;
   }
   if (!dict) {
-    const mod = await import("@/i18n/en");
+    const [mod, extra] = await Promise.all([import("@/i18n/en"), import("@/i18n/en-extra")]);
     if (lang !== "en") return; // switched back while loading
-    dict = mod as unknown as Dict;
+    dict = { EXACT: { ...mod.EXACT, ...extra.EXTRA }, PATTERNS: mod.PATTERNS };
     buildPatterns(dict);
   }
   startObserver();

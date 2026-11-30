@@ -355,3 +355,37 @@ test('weekly event: admin publishes, users submit once, server pays, admin revie
     assert.ok(n.some((i) => /قبول مشاركتك/.test(i.title)));
   } finally { srv.close(); }
 });
+
+test('weekly event: file upload, admin download, reminders reach non-participants once', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (method, path, body, token) => {
+    const r = await fetch(b + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  try {
+    const up = await call('POST', '/api/auth/register', { username: 'fileuser', password: 'password123' });
+    const idle = await call('POST', '/api/auth/register', { username: 'idleuser', password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'fileboss', password: 'password123' });
+    await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'fileboss'`);
+    const admin = (await call('POST', '/api/auth/login', { username: 'fileboss', password: 'password123' })).data.token;
+    const day = 86_400_000;
+    await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'w-file', title: 'DB', startsAt: new Date(Date.now() - day).toISOString(), endsAt: new Date(Date.now() + 3 * day).toISOString(), participationPoints: 0, submissionPoints: 0 } }, admin);
+    assert.equal((await call('POST', '/api/events/weekly/submit', { fileName: 'a.sql', fileData: '!!notbase64!!' }, up.data.token)).data.error, 'invalid_file');
+    const content = 'CREATE TABLE t(id int);';
+    const s = await call('POST', '/api/events/weekly/submit', { fileName: 'db.sql', fileData: Buffer.from(content).toString('base64') }, up.data.token);
+    assert.equal(s.status, 201);
+    assert.equal(s.data.entry.hasFile, true);
+    const id = (await call('GET', '/api/admin/events/entries', null, admin)).data.entries.find((e) => e.username === 'fileuser').id;
+    const dl = await fetch(`${b}/api/admin/events/entries/${id}/file`, { headers: { Authorization: `Bearer ${admin}` } });
+    assert.equal(await dl.text(), content);
+    assert.equal((await fetch(`${b}/api/admin/events/entries/${id}/file`, { headers: { Authorization: `Bearer ${up.data.token}` } })).status, 403);
+    await app.locals.runReminders();
+    await app.locals.runReminders();
+    const mine = (await call('GET', '/api/notifications', null, idle.data.token)).data.items.filter((i) => /بدأ، شارك/.test(i.title));
+    assert.equal(mine.length, 1);
+    const none = (await call('GET', '/api/notifications', null, up.data.token)).data.items.filter((i) => /بدأ، شارك/.test(i.title));
+    assert.equal(none.length, 0);
+  } finally { srv.close(); }
+});

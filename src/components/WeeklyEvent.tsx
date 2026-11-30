@@ -19,7 +19,7 @@ interface EventData {
   submissionPoints: number;
   steps: { title: string; description: string; conditions: string[] }[];
 }
-interface Entry { id: number; status: "pending" | "approved" | "rejected"; score: number | null; bonus: number; pointsAwarded: number; submittedAt: string }
+interface Entry { hasFile?: boolean; fileName?: string; id: number; status: "pending" | "approved" | "rejected"; score: number | null; bonus: number; pointsAwarded: number; submittedAt: string }
 interface Payload { event: EventData | null; status?: "upcoming" | "active" | "ended"; participants?: number; leaderboard?: { name: string; score: number; bonus: number }[] }
 
 const TEXT_FILE = /\.(py|js|ts|java|c|cpp|txt|sql|json|md|sh|php)$/i;
@@ -96,7 +96,14 @@ export default function WeeklyEvent({ variant = "card" }: { variant?: "card" | "
     try {
       let body = code;
       if (file && TEXT_FILE.test(file.name) && file.size <= 100_000) body = `${body}\n\n// ---- ${file.name} ----\n${await file.text()}`;
-      const r = await api<{ entry: Entry; points: number; awarded: number }>("POST", "/api/events/weekly/submit", { code: body, fileName: file?.name || "" });
+      let fileData = "";
+      if (file) {
+        if (file.size > 1_500_000) { setError("حجم الملف أكبر من 1.5 ميغابايت"); setBusy(false); return; }
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        fileData = btoa(bin);
+      }
+      const r = await api<{ entry: Entry; points: number; awarded: number }>("POST", "/api/events/weekly/submit", { code: body, fileName: file?.name || "", fileData });
       setBalance(r.points);
       setEntry(r.entry);
       logActivity(user.id, "other", `شاركت في حدث الأسبوع: ${ev.title}`);
@@ -246,11 +253,10 @@ export default function WeeklyEvent({ variant = "card" }: { variant?: "card" | "
                     className="w-full px-4 py-3 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary resize-none font-mono text-sm" />
                 </div>
                 <div>
-                  <label className="text-sm text-muted-foreground block mb-1">أو ارفع ملفاً (ملفات الكود النصية تُرسل مع الحل)</label>
+                  <label className="text-sm text-muted-foreground block mb-1">أو ارفع ملفاً كاملاً (حتى 1.5 ميغابايت، يراه المشرف ويحمّله)</label>
                   <input type="file" accept=".py,.js,.ts,.java,.cpp,.c,.txt,.pdf,.zip,.sql,.json,.md,.sh,.php" onChange={(e) => setFile(e.target.files?.[0] || null)}
                     className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white" />
-                  {file && !TEXT_FILE.test(file.name) && <p className="text-xs text-amber-300 mt-1">هذا النوع يُسجَّل اسمه فقط. الصق الحل في الحقل أعلاه ليتمكن المراجع من قراءته.</p>}
-                </div>
+                                  </div>
                 {total > 0 && <p className="text-xs text-muted-foreground bg-white/5 rounded-xl p-3">تحصل فور التسليم على {total} نقطة ({ev.participationPoints} للمشاركة + {ev.submissionPoints} للتسليم)، وتُضاف مكافأة بعد المراجعة.</p>}
                 {error && <p className="text-sm text-red-400">{error}</p>}
               </div>

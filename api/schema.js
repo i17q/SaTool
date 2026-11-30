@@ -110,6 +110,7 @@ export const SCHEMA = [
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      code TEXT NOT NULL DEFAULT '',
      file_name TEXT NOT NULL DEFAULT '',
+     file_data TEXT NOT NULL DEFAULT '',
      status TEXT NOT NULL DEFAULT 'pending',
      score INTEGER,
      bonus INTEGER NOT NULL DEFAULT 0,
@@ -117,8 +118,19 @@ export const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      UNIQUE (event_id, user_id)
    )`,
+  `CREATE TABLE IF NOT EXISTS event_reminders (
+     event_id TEXT NOT NULL,
+     user_id INTEGER NOT NULL,
+     kind TEXT NOT NULL,
+     PRIMARY KEY (event_id, user_id, kind)
+   )`,
   `CREATE TABLE IF NOT EXISTS visitors (
      device_id TEXT PRIMARY KEY,
      first_seen TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+];
+
+// Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
+export const MIGRATIONS = [
+  `ALTER TABLE event_entries ADD COLUMN IF NOT EXISTS file_data TEXT NOT NULL DEFAULT ''`,
 ];
