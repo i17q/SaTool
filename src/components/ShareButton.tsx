@@ -36,6 +36,22 @@ export default function ShareButton({
     }
     return { x: window.innerWidth - 130, y: window.innerHeight - 180 };
   });
+  // keep the button on screen (rotation, resize, phone tab bar)
+  useEffect(() => {
+    const clamp = () => {
+      const phone = window.innerWidth < 768;
+      const maxX = Math.max(0, window.innerWidth - 72);
+      const maxY = Math.max(0, window.innerHeight - (phone ? 150 : 90));
+      setPosition((p: { x: number; y: number }) => {
+        const x = Math.min(Math.max(8, Number(p?.x) || 0), maxX), y = Math.min(Math.max(70, Number(p?.y) || 0), maxY);
+        return x === p?.x && y === p?.y ? p : { x, y };
+      });
+    };
+    clamp();
+    window.addEventListener('resize', clamp);
+    window.addEventListener('orientationchange', clamp);
+    return () => { window.removeEventListener('resize', clamp); window.removeEventListener('orientationchange', clamp); };
+  }, []);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [isClick, setIsClick] = useState(true);
@@ -234,7 +250,7 @@ export default function ShareButton({
   return (
     <div 
       ref={buttonRef}
-      className="fixed z-50 select-none"
+      className="fixed z-40 select-none"
       style={{ 
         left: `${position.x}px`, 
         top: `${position.y}px`,

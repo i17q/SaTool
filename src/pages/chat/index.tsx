@@ -121,7 +121,7 @@ export default function ChatPage() {
     <div className="container mx-auto px-4 py-8">
       <div className="flex gap-6 flex-col md:flex-row">
         {/* الشات */}
-        <div className="flex-1 bg-card border border-border rounded-xl overflow-hidden flex flex-col h-[70vh]">
+        <div className="flex-1 min-w-0 order-2 md:order-none bg-card border border-border rounded-xl overflow-hidden flex flex-col h-[calc(100dvh-16rem)] min-h-[380px] md:h-[70vh]">
           <div className="bg-secondary/20 px-4 py-3 border-b border-border">
             <h2 className="font-bold">{channels.find(c => c.id === currentChannel)?.name}</h2>
             <p className="text-xs text-muted-foreground">{channels.find(c => c.id === currentChannel)?.description}</p>
@@ -137,7 +137,7 @@ export default function ChatPage() {
                       ↳ رداً على {replyMsg.userName}: {replyMsg.content.substring(0, 50)}
                     </div>
                   )}
-                  <div className={`max-w-[70%] ${msg.userId === user?.id ? "bg-primary/20" : "bg-secondary/20"} rounded-2xl p-3`}>
+                  <div className={`max-w-[85%] md:max-w-[70%] ${msg.userId === user?.id ? "bg-primary/20" : "bg-secondary/20"} rounded-2xl p-3`}>
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-bold text-sm">{msg.userName}</span>
                       <span className="text-xs text-muted-foreground">{formatTime(msg.timestamp)}</span>
@@ -210,7 +210,7 @@ export default function ChatPage() {
           </div>
         </div>
         {/* الأشخاص والأدوار (يمين) */}
-        <div className="md:w-60 bg-card border border-border rounded-xl p-4 h-fit order-first">
+        <div className="md:w-60 bg-card border border-border rounded-xl p-4 h-fit order-3 md:order-first">
           <h2 className="font-bold mb-3 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
             الأشخاص ({online.count} متصل)
@@ -268,14 +268,14 @@ export default function ChatPage() {
           </div>
         </div>
         {/* القنوات */}
-        <div className="md:w-60 h-fit bg-card border border-border rounded-xl p-4">
-          <h2 className="text-xl font-bold mb-4">💬 الدردشات</h2>
-          <div className="space-y-2">
+        <div className="md:w-60 h-fit bg-card border border-border rounded-xl p-3 md:p-4 order-1 md:order-none">
+          <h2 className="text-xl font-bold mb-4 hidden md:block">💬 الدردشات</h2>
+          <div className="flex md:block gap-2 md:space-y-2 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
             {channels.map(ch => (
               <button
                 key={ch.id}
                 onClick={() => { setCurrentChannel(ch.id); setReplyTo(null); setEditMessage(null); }}
-                className={`w-full text-right px-4 py-2 rounded-lg transition flex items-center gap-2 ${currentChannel === ch.id ? "bg-primary text-white" : "hover:bg-secondary"}`}
+                className={`shrink-0 md:w-full text-right px-4 py-2 min-h-[44px] rounded-lg transition flex items-center gap-2 whitespace-nowrap md:whitespace-normal ${currentChannel === ch.id ? "bg-primary text-white" : "hover:bg-secondary"}`}
               >
                 <span>{ch.icon}</span>
                 <div className="flex-1">

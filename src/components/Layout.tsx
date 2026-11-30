@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useRef, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
+import { Grid2x2, X as CloseIcon } from "lucide-react";
 
 // ✅ نظام الصيانة
 import { getMaintenanceSettings } from '@/lib/maintenance';
@@ -137,6 +138,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const [location, setLocation] = useLocation();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const moreBtn = useRef<HTMLButtonElement>(null);
   const [morePos, setMorePos] = useState<{ top: number; left: number; width: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -297,19 +300,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="min-h-screen bg-background text-foreground font-sans flex flex-col">
         <header className="sat-header sticky top-0 z-50">
           <div className="container mx-auto px-3 md:px-4 py-3">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-3">
+            <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center gap-2 md:gap-3">
               <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity flex-shrink-0">
                 <span className="sat-logo" aria-hidden="true">S</span>
                 <span className="leading-tight">
                   <span className="flex items-center gap-2">
                     <span className="text-white font-extrabold text-xl tracking-wide">{t.siteName}</span>
-                    <span className="sat-badge">TOOL</span>
+                    <span className="sat-badge hidden sm:inline-block">TOOL</span>
                   </span>
-                  <span className="block text-[11px] text-muted-foreground">{language === 'ar' ? 'منصة الأدوات والتعلم التقني' : 'Tools & tech learning platform'}</span>
+                  <span className="hidden sm:block text-[11px] text-muted-foreground">{language === 'ar' ? 'منصة الأدوات والتعلم التقني' : 'Tools & tech learning platform'}</span>
                 </span>
               </Link>
 
-              <form onSubmit={handleSearch} className="relative flex-1 max-w-xl w-full">
+              <form onSubmit={handleSearch} className={`relative flex-1 max-w-xl w-full order-last md:order-none basis-full md:basis-auto ${searchOpen ? "" : "hidden md:block"}`}>
                 <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
                 <input
                   ref={searchRef}
@@ -319,10 +322,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="sat-search w-full pr-11 pl-16 py-2.5 rounded-full text-sm outline-none text-foreground"
                 />
-                <kbd className="hidden md:block absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground border border-white/10 rounded-md px-1.5 py-0.5 bg-white/5">Ctrl K</kbd>
+                <kbd className="hidden lg:block absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground border border-white/10 rounded-md px-1.5 py-0.5 bg-white/5">Ctrl K</kbd>
               </form>
 
-              <div className="flex gap-2 items-center flex-shrink-0">
+              <div className="flex gap-1.5 sm:gap-2 items-center flex-shrink-0">
+                <button type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => searchRef.current?.focus(), 50); }} className="md:hidden sat-chip w-10 h-10 rounded-full flex items-center justify-center" aria-label={t.search}>
+                  <Search className="w-4 h-4" />
+                </button>
                 {user ? (
                   <>
                     <Notifications />
@@ -340,7 +346,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         <ChevronDown className="w-3 h-3 text-muted-foreground" />
                       </button>
                       {isUserMenuOpen && (
-                        <div className="sat-menu absolute top-full left-0 mt-2 min-w-[190px] overflow-hidden z-50">
+                        <div className={`sat-menu absolute top-full mt-2 min-w-[190px] overflow-hidden z-50 ${language === 'ar' ? 'left-0' : 'right-0'}`}>
                           <Link href="/profile" className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-white/5 transition text-foreground" onClick={() => setIsUserMenuOpen(false)}>
                             <UserIcon className="w-4 h-4" />{t.profile}
                           </Link>
@@ -368,7 +374,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <nav className="sat-nav flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label="main">
+            <nav className="sat-nav hidden md:flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label="main">
               {primaryLinks.map((link) => {
                 const active = link.href === '/' ? location === '/' : location === link.href || location.startsWith(link.href + '/');
                 const tone = link.isSpecial ? 'sat-pill-special' : link.isChat ? 'sat-pill-chat' : '';
@@ -418,10 +424,55 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1">{children}</main>
 
-        <footer className="border-t border-border bg-card mt-auto py-8">
+        {/* شريط التنقل السفلي للهاتف */}
+        <nav className="sat-tabbar md:hidden" aria-label="mobile">
+          {[
+            { href: "/", icon: Home, label: t.home },
+            { href: "/tools", icon: Wrench, label: t.tools },
+            { href: "/roadmap", icon: Rocket, label: t.roadmap },
+            { href: "/chat", icon: MessageSquare, label: t.chat },
+          ].map((l) => {
+            const active = l.href === "/" ? location === "/" : location === l.href || location.startsWith(l.href + "/");
+            return (
+              <Link key={l.href} href={l.href} className={`sat-tab ${active ? "is-active" : ""}`}>
+                <l.icon className="w-5 h-5" /><span>{l.label}</span>
+              </Link>
+            );
+          })}
+          <button type="button" onClick={() => setSheetOpen(true)} className={`sat-tab ${sheetOpen ? "is-active" : ""}`} aria-haspopup="dialog">
+            <Grid2x2 className="w-5 h-5" /><span>{language === "ar" ? "المزيد" : "More"}</span>
+          </button>
+        </nav>
+
+        {sheetOpen && createPortal(
+          <div className="fixed inset-0 z-[70] md:hidden" dir={language === "ar" ? "rtl" : "ltr"}>
+            <div className="absolute inset-0 bg-black/60" onClick={() => setSheetOpen(false)} />
+            <div className="sat-menu sat-sheet absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-b-none p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]" role="dialog">
+              <div className="flex items-center justify-between mb-2 px-1">
+                <span className="font-bold">{language === "ar" ? "كل الأقسام" : "All sections"}</span>
+                <button onClick={() => setSheetOpen(false)} className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5" aria-label="close"><CloseIcon className="w-5 h-5" /></button>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {[...navLinks.filter((l) => !["/", "/tools", "/roadmap", "/chat"].includes(l.href)), ...(user?.role === "admin" ? [{ href: "/admin", icon: Shield, label: t.admin }] : [])].map((l: any) => (
+                  <Link key={l.href} href={l.href} onClick={() => setSheetOpen(false)}
+                    className={`flex flex-col items-center justify-center gap-1.5 text-center p-2 min-h-[76px] rounded-xl border text-xs ${location === l.href ? "border-primary/60 bg-primary/10 text-primary" : "border-white/10 bg-white/5"}`}>
+                    <l.icon className="w-5 h-5" /><span className="leading-tight">{l.label}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => changeLanguage(language === "ar" ? "en" : "ar")} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2"><GlobeIcon className="w-4 h-4" />{language === "ar" ? "English" : "عربي"}</button>
+                <button onClick={() => setTheme(theme === "light" ? "dark" : "light")} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2">{theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}{theme === "light" ? (language === "ar" ? "داكن" : "Dark") : (language === "ar" ? "فاتح" : "Light")}</button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+        <footer className="border-t border-border bg-card mt-auto pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8">
           <div className="container mx-auto text-center text-muted-foreground text-sm">
             {t.allRightsReserved} &copy; {new Date().getFullYear()} {t.siteName} | 🇦🇪 {t.madeIn}
-            <div className="flex justify-center gap-6 mt-3 text-xs">
+            <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 mt-3 text-xs px-4">
               <Link href="/" className="hover:text-white transition-colors">{t.home}</Link>
               <Link href="/about" className="hover:text-white transition-colors">{t.about}</Link>
               <Link href="/privacy" className="hover:text-white transition-colors">{t.privacy}</Link>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export interface MapNode { id: string; title: string; category: string; children?: MapNode[] }
 interface Props {
@@ -21,9 +21,51 @@ const wrap = (t: string, n = 16): string[] => {
 
 export default function RoadmapMindMap({ nodes, isDone, doneCount, total, isDev, onLeaf, onBranch }: Props) {
   const [open, setOpen] = useState<string[]>(nodes.map((n) => n.id));
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 700);
+  useEffect(() => {
+    const on = () => setNarrow(window.innerWidth < 700);
+    window.addEventListener("resize", on); window.addEventListener("orientationchange", on);
+    return () => { window.removeEventListener("resize", on); window.removeEventListener("orientationchange", on); };
+  }, []);
   const W = 1100, H = 860, cx = W / 2, cy = H / 2;
   const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
   const els: JSX.Element[] = [];
+
+  if (narrow) {
+    // phones: a vertical mind map (root -> branches -> boxes) that fits the screen
+    return (
+      <div className="force-dark rounded-2xl border border-border/50 bg-[#0b1220] p-3">
+        <div className="mx-auto w-28 h-28 rounded-full flex flex-col items-center justify-center text-white" style={{ background: "radial-gradient(circle,#38bdf8,#6366f1)" }}>
+          <b className="text-xl">SaTool</b><span className="text-[11px] opacity-90">مسار التعلم</span>
+        </div>
+        <div className="mt-3 space-y-3">
+          {nodes.map((b) => {
+            const col = COLORS[b.category] || "#64748b"; const isOpen = open.includes(b.id);
+            return (
+              <div key={b.id} className="border-s-4 ps-3" style={{ borderColor: col }}>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => toggle(b.id)} className="flex-1 min-h-[44px] rounded-xl px-3 text-start font-bold text-sm text-white" style={{ background: col + "30", border: `2px solid ${isDone(b) ? "#22c55e" : col}` }}>
+                    {b.title} <span className="text-[11px] opacity-70">{isOpen ? "▲" : "▼"}</span>
+                  </button>
+                  <button onClick={() => onBranch(b)} className="w-11 h-11 rounded-full text-white shrink-0" style={{ background: col }} aria-label="start">▶</button>
+                </div>
+                {isOpen && (
+                  <div className="mt-2 grid grid-cols-1 min-[480px]:grid-cols-2 gap-2">
+                    {(b.children || []).map((k) => (
+                      <button key={k.id} disabled={isDev(k)} onClick={() => onLeaf(k)} className="min-h-[52px] rounded-xl px-3 py-2 text-start text-xs text-slate-100 disabled:opacity-50" style={{ background: "#0f172a", border: `2px solid ${isDone(k) ? "#22c55e" : col}` }}>
+                        <span className="block font-semibold">{k.title}</span>
+                        <span style={{ color: isDone(k) ? "#22c55e" : col }}>{isDev(k) ? "قيد التطوير" : `${doneCount(k)}/${total(k)}`}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   nodes.forEach((b, i) => {
     const a = (-90 + (360 / nodes.length) * i) * (Math.PI / 180);

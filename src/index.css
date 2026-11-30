@@ -397,3 +397,46 @@ a.bg-card.rounded-xl:hover, a.bg-card.rounded-2xl:hover { border-color: rgba(96,
 .light .bg-black{background-color:#000}
 .light .force-dark{--foreground:210 40% 98%;--muted-foreground:215 20% 65%;--card:222 47% 11%;--border:217 33% 20%;color:#f8fafc}
 .light :is(.bg-black,.bg-gray-900,.bg-gray-800,.force-dark) input,.light :is(.bg-black,.bg-gray-900,.bg-gray-800,.force-dark) textarea{color:#f8fafc}
+
+
+/* ---- Responsive: phone / tablet / laptop ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+img, video, canvas, svg { max-width: 100%; }
+button, a, [role="button"], select, summary { touch-action: manipulation; }
+.sat-header { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+.sat-tabbar {
+  position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(6, 11, 28, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(96, 140, 255, 0.22);
+}
+.light .sat-tabbar { background: rgba(255, 255, 255, 0.96); border-top-color: #e5e7eb; }
+.sat-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 56px; font-size: 11px; color: #94a3b8; background: none; border: 0;
+}
+.sat-tab.is-active { color: #60a5fa; }
+.light .sat-tab.is-active { color: #2563eb; }
+.light .sat-sheet { background: #fff; }
+
+/* iOS zooms into inputs under 16px */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+}
+/* tablets: use the width, 2-3 column grids instead of a stretched phone layout */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .container { max-width: 100%; padding-left: 1.5rem; padding-right: 1.5rem; }
+}
+/* short landscape screens (phones sideways): don't let the header eat the screen */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sat-header { position: static; }
+  .sat-tab { min-height: 44px; flex-direction: row; gap: 6px; }
+  main { padding-bottom: calc(3rem + env(safe-area-inset-bottom)) !important; }
+}
+
+/* modal/dialog panels must be opaque (cards are translucent on the page background) */
+html.dark .fixed > .bg-card, html.dark .fixed > div > .bg-card { background-color: #0e1630; }
+.light .fixed > .bg-card, .light .fixed > div > .bg-card { background-color: #ffffff; }
