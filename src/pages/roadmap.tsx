@@ -76,6 +76,8 @@ import { readJSON } from "@/lib/safe-storage";
 import { api } from "@/lib/api";
 import { logActivity } from "@/lib/activity";
 import { LESSONS, hasLessons, lessonCount } from "@/data/roadmap-lessons";
+import { PRACTICE } from "@/data/roadmap-practice";
+import RoadmapMindMap from "@/components/RoadmapMindMap";
 
 const LESSON_POINTS = 5;
 // A node counts as "under development" only when it has no lesson content yet.
@@ -391,6 +393,8 @@ export default function RoadmapPage() {
   const [lessonView, setLessonView] = useState<{ nodeId: string; index: number } | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [filter, setFilter] = useState<string>("all");
+  const [viewMode, setViewMode] = useState<"map" | "list">("map");
+  const [practiceDone, setPracticeDone] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
     return (localStorage.getItem('roadmap_theme') as "light" | "dark" | "system") || "dark";
@@ -440,6 +444,7 @@ export default function RoadmapPage() {
   useEffect(() => {
     if (!user) return;
     setDoneLessons(readJSON<string[]>(`roadmap_lessons_${user.id}`, []));
+    setPracticeDone(readJSON<string[]>(`roadmap_practice_${user.id}`, []));
   }, [user]);
 
   useEffect(() => {
@@ -779,7 +784,22 @@ export default function RoadmapPage() {
         </div>
 
         {/* خريطة التعلم */}
-        <div className="space-y-4">
+        <div className="flex gap-2 mb-4">
+          <button onClick={() => setViewMode("map")} className={`px-4 py-2 rounded-full text-sm ${viewMode === "map" ? "bg-primary text-white" : "bg-secondary text-muted-foreground"}`}>🧠 خريطة ذهنية</button>
+          <button onClick={() => setViewMode("list")} className={`px-4 py-2 rounded-full text-sm ${viewMode === "list" ? "bg-primary text-white" : "bg-secondary text-muted-foreground"}`}>☰ قائمة</button>
+        </div>
+        {viewMode === "map" && (
+          <RoadmapMindMap
+            nodes={filteredNodes as any}
+            isDone={(n: any) => nodeDone(n)}
+            doneCount={(n: any) => nodeDoneCount(n)}
+            total={(n: any) => nodeLessonIds(n).length}
+            isDev={(n: any) => isNodeDev(n)}
+            onLeaf={(n: any) => startNode(n)}
+            onBranch={(n: any) => startNode(n)}
+          />
+        )}
+        <div className={`space-y-4 ${viewMode === "map" ? "hidden" : ""}`}>
           {filteredNodes.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
               <Map className="w-12 h-12 mx-auto mb-3 opacity-20" />
@@ -1063,6 +1083,25 @@ export default function RoadmapPage() {
               <div className="space-y-3 text-sm leading-7 text-foreground/90">
                 {lesson.body.map((para, i) => <p key={i}>{para}</p>)}
               </div>
+              {PRACTICE[lesson.id] && (() => {
+                const pr = PRACTICE[lesson.id]; const ok = practiceDone.includes(lesson.id);
+                const toggleP = () => {
+                  if (!user) return;
+                  const next = ok ? practiceDone.filter((x) => x !== lesson.id) : [...practiceDone, lesson.id];
+                  setPracticeDone(next);
+                  try { localStorage.setItem(`roadmap_practice_${user.id}`, JSON.stringify(next)); } catch { /* storage unavailable */ }
+                };
+                return (
+                  <div className="mt-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                    <p className="font-bold mb-2 text-sm text-amber-400">🛠️ نشاط عملي: {pr.title}</p>
+                    <ol className="list-decimal pr-5 space-y-1 text-sm">{pr.steps.map((st, i) => <li key={i}>{st}</li>)}</ol>
+                    <p className="text-xs text-muted-foreground mt-2">الناتج المطلوب: {pr.proof}</p>
+                    <label className="flex items-center gap-2 mt-3 text-sm cursor-pointer">
+                      <input type="checkbox" checked={ok} onChange={toggleP} disabled={!user} /> نفّذت النشاط
+                    </label>
+                  </div>
+                );
+              })()}
               <div className="mt-6 p-4 rounded-xl bg-secondary/10 border border-border/50">
                 <p className="font-bold mb-3 text-sm">اختبر نفسك: {lesson.quiz.q}</p>
                 <div className="space-y-2">
