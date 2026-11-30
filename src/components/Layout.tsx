@@ -1,3 +1,4 @@
+import { setDomLanguage } from "@/lib/i18n-dom";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import Notifications from "@/components/Notifications";
@@ -214,6 +215,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = language;
   }, []);
+
+  // Everything the page renders in Arabic is translated at runtime when English is selected.
+  useEffect(() => { setDomLanguage(language); }, [language]);
 
   const handleLogout = () => {
     logout();

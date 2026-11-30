@@ -327,7 +327,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-16 pb-16">
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-white/5 min-h-[420px] md:min-h-[460px]">
+      <section className="force-dark relative overflow-hidden border-b border-white/5 min-h-[420px] md:min-h-[460px]">
         <img
           src="/hero.jpg"
           alt=""

@@ -75,7 +75,7 @@ export default function MaintenanceScreen({ settings, section }: MaintenanceScre
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-950 via-red-900 to-red-800 p-4 relative overflow-hidden">
+    <div className="force-dark min-h-screen flex items-center justify-center bg-gradient-to-br from-red-950 via-red-900 to-red-800 p-4 relative overflow-hidden">
       
       {/* خلفية متحركة */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
