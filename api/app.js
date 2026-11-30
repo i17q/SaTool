@@ -230,7 +230,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!target) return res.status(404).json({ error: 'not_found' });
     const { role, displayName, points } = req.body || {};
     if (role !== undefined) {
-      if (!['user', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
+      if (!['user', 'moderator', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
       if (target.role === 'admin' && role !== 'admin') {
         const n = Number((await db.query(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`)).rows[0].n);
         if (n <= 1) return res.status(400).json({ error: 'last_admin' });

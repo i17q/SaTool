@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 
 import { api, errorMessage } from "@/lib/api";
+import { Shield } from "lucide-react";
 interface Message {
   id: number;
   channelId: string;
@@ -38,7 +39,7 @@ export default function ChatPage() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const [online, setOnline] = useState<{ count: number; users: { id: number; name: string; role: string }[] }>({ count: 0, users: [] });
+  const [online, setOnline] = useState<{ count: number; users: { id: number; name: string; role: string }[]; roles: Record<"admin" | "moderator" | "trainer", { id: number; name: string; online: boolean }[]>; members: { total: number; online: number } }>({ count: 0, users: [], roles: { admin: [], moderator: [], trainer: [] }, members: { total: 0, online: 0 } });
   const [sending, setSending] = useState(false);
 
   const flash = (text: string) => { setNotification(text); setTimeout(() => setNotification(""), 2500); };
@@ -119,25 +120,6 @@ export default function ChatPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="flex gap-6 flex-col md:flex-row">
-        {/* القنوات */}
-        <div className="md:w-64 bg-card border border-border rounded-xl p-4">
-          <h2 className="text-xl font-bold mb-4">💬 الدردشات</h2>
-          <div className="space-y-2">
-            {channels.map(ch => (
-              <button
-                key={ch.id}
-                onClick={() => { setCurrentChannel(ch.id); setReplyTo(null); setEditMessage(null); }}
-                className={`w-full text-right px-4 py-2 rounded-lg transition flex items-center gap-2 ${currentChannel === ch.id ? "bg-primary text-white" : "hover:bg-secondary"}`}
-              >
-                <span>{ch.icon}</span>
-                <div className="flex-1">
-                  <span>{ch.name}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* الشات */}
         <div className="flex-1 bg-card border border-border rounded-xl overflow-hidden flex flex-col h-[70vh]">
           <div className="bg-secondary/20 px-4 py-3 border-b border-border">
@@ -160,7 +142,9 @@ export default function ChatPage() {
                       <span className="font-bold text-sm">{msg.userName}</span>
                       <span className="text-xs text-muted-foreground">{formatTime(msg.timestamp)}</span>
                       {msg.edited && <span className="text-xs text-muted-foreground">(معدل)</span>}
-                      {msg.userRole === "admin" && <span className="text-xs bg-red-500/20 text-red-400 px-1 rounded">مدير</span>}
+                      {msg.userRole === "admin" && <span className="text-xs bg-red-500/20 text-red-400 px-1 rounded">الإدارة</span>}
+                      {msg.userRole === "moderator" && <span className="text-xs bg-amber-500/20 text-amber-400 px-1 rounded">مشرف</span>}
+                      {msg.userRole === "trainer" && <span className="text-xs bg-sky-500/20 text-sky-400 px-1 rounded">مدرب</span>}
                     </div>
                     <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                     <div className="flex gap-1 mt-2">
@@ -173,7 +157,7 @@ export default function ChatPage() {
                       {msg.userId === user?.id && (
                         <button className="text-xs text-muted-foreground hover:text-white" onClick={() => { setEditMessage(msg); setInput(msg.content); }}>✏️</button>
                       )}
-                      {(msg.userId === user?.id || user?.role === "admin") && (
+                      {(msg.userId === user?.id || user?.role === "admin" || user?.role === "moderator") && (
                         <button className="text-xs text-muted-foreground hover:text-white" onClick={() => deleteMessage(msg)}>🗑️</button>
                       )}
                     </div>
@@ -225,11 +209,11 @@ export default function ChatPage() {
             </button>
           </div>
         </div>
-        {/* المتصلون الآن (من الخادم) */}
-        <div className="md:w-60 bg-card border border-border rounded-xl p-4 h-fit">
+        {/* الأشخاص والأدوار (يمين) */}
+        <div className="md:w-60 bg-card border border-border rounded-xl p-4 h-fit order-first">
           <h2 className="font-bold mb-3 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
-            المتصلون الآن ({online.count})
+            الأشخاص ({online.count} متصل)
           </h2>
           {!user ? (
             <p className="text-xs text-muted-foreground">سجّل الدخول لرؤية المتصلين</p>
@@ -239,14 +223,69 @@ export default function ChatPage() {
             <ul className="space-y-2">
               {online.users.map((u) => (
                 <li key={u.id} className="flex items-center gap-2 text-sm">
-                  <span className="w-7 h-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">{(u.name || "?").slice(0, 1).toUpperCase()}</span>
+                  <span className="relative w-7 h-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">
+                    {(u.name || "?").slice(0, 1).toUpperCase()}
+                    <span className="absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-card" />
+                  </span>
                   <span className="flex-1 truncate">{u.name}</span>
-                  {u.role === "admin" && <span className="text-[10px] bg-red-500/20 text-red-400 px-1 rounded">مدير</span>}
+                  <span className="text-[10px] text-green-400">متصل</span>
                 </li>
               ))}
             </ul>
           )}
+          {online.count > online.users.length && (
+            <p className="text-xs text-muted-foreground mt-2">+{online.count - online.users.length} متصلين آخرين</p>
+          )}
+
+          <div className="border-t border-border my-4" />
+          <h2 className="font-bold mb-3 flex items-center gap-2"><Shield className="w-4 h-4 text-primary" /> الأدوار</h2>
+          <div className="space-y-3">
+            {([
+              ["admin", "الإدارة", "text-red-400"],
+              ["moderator", "المشرفون", "text-amber-400"],
+              ["trainer", "المدربون", "text-sky-400"],
+            ] as const).map(([key, label, color]) => (
+              <div key={key}>
+                <div className={`text-xs font-bold mb-1 ${color}`}>{label} ({online.roles[key].length})</div>
+                {online.roles[key].length === 0 ? (
+                  <p className="text-xs text-muted-foreground">—</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {online.roles[key].map((m) => (
+                      <li key={m.id} className="flex items-center gap-2 text-sm">
+                        <span className={`w-2 h-2 rounded-full ${m.online ? "bg-green-500" : "bg-muted-foreground/40"}`} />
+                        <span className="truncate">{m.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+            <div>
+              <div className="text-xs font-bold mb-1 text-primary">الأعضاء ({online.members.total})</div>
+              <p className="text-xs text-muted-foreground">{online.members.online} متصل الآن</p>
+            </div>
+          </div>
         </div>
+        {/* القنوات */}
+        <div className="md:w-60 h-fit bg-card border border-border rounded-xl p-4">
+          <h2 className="text-xl font-bold mb-4">💬 الدردشات</h2>
+          <div className="space-y-2">
+            {channels.map(ch => (
+              <button
+                key={ch.id}
+                onClick={() => { setCurrentChannel(ch.id); setReplyTo(null); setEditMessage(null); }}
+                className={`w-full text-right px-4 py-2 rounded-lg transition flex items-center gap-2 ${currentChannel === ch.id ? "bg-primary text-white" : "hover:bg-secondary"}`}
+              >
+                <span>{ch.icon}</span>
+                <div className="flex-1">
+                  <span>{ch.name}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
       </div>
 
       {notification && (

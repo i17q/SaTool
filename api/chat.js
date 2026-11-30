@@ -29,7 +29,19 @@ export function mountChat(app, { db, auth, wrap }) {
     for (const [id, p] of presence) {
       if (now - p.seen > ONLINE_MS) presence.delete(id); else users.push({ id, name: p.name, role: p.role });
     }
-    res.json({ count: users.length, users: users.slice(0, 50) });
+    const staff = (await db.query(`SELECT id, username, display_name, role FROM users WHERE role IN ('admin','moderator','trainer') ORDER BY id LIMIT 60`)).rows;
+    const onlineIds = new Set(users.map((u) => u.id));
+    const roles = { admin: [], moderator: [], trainer: [] };
+    for (const s of staff) roles[s.role]?.push({ id: s.id, name: s.display_name || s.username, online: onlineIds.has(s.id) });
+    const total = Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n);
+    const staffCount = staff.length;
+    const onlineStaff = staff.filter((s) => onlineIds.has(s.id)).length;
+    res.json({
+      count: users.length,
+      users: users.slice(0, 5), // first five online
+      roles,
+      members: { total: Math.max(0, total - staffCount), online: Math.max(0, users.length - onlineStaff) },
+    });
   }));
 
   app.get('/api/chat/:channel', auth, wrap(async (req, res) => {
@@ -69,7 +81,7 @@ export function mountChat(app, { db, auth, wrap }) {
     const { rows } = await db.query('SELECT * FROM chat_messages WHERE id = $1', [id]);
     const m = rows[0];
     if (!m) { res.status(404).json({ error: 'not_found' }); return null; }
-    if (m.user_id !== req.user.id && !(allowAdmin && req.user.role === 'admin')) { res.status(403).json({ error: 'forbidden' }); return null; }
+    if (m.user_id !== req.user.id && !(allowAdmin && ['admin', 'moderator'].includes(req.user.role))) { res.status(403).json({ error: 'forbidden' }); return null; }
     return m;
   };
 

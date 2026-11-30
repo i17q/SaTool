@@ -43,9 +43,9 @@ export default function AdminUsers() {
     loadUsers();
   };
 
-  const toggleRole = async (u: AdminUser) => {
+  const toggleRole = async (u: AdminUser, role: string) => {
     try {
-      await api("PATCH", `/api/admin/users/${u.id}`, { role: u.role === "admin" ? "user" : "admin" });
+      await api("PATCH", `/api/admin/users/${u.id}`, { role });
     } catch {
       setError("تعذر تغيير الدور (لا يمكن إزالة آخر أدمن)");
     }
@@ -78,7 +78,12 @@ export default function AdminUsers() {
               <td>{u.role}</td>
               <td>{u.points}</td>
               <td>
-                <button onClick={() => toggleRole(u)}>Role</button>{" "}
+                <select value={u.role} onChange={(e) => toggleRole(u, e.target.value)} className="bg-background border border-border rounded px-1">
+                  <option value="user">عضو</option>
+                  <option value="trainer">مدرب</option>
+                  <option value="moderator">مشرف</option>
+                  <option value="admin">إدارة</option>
+                </select>{" "}
                 <button onClick={() => deleteUser(u.id)} disabled={u.id === user.id}>Delete</button>
               </td>
             </tr>
