@@ -9,6 +9,7 @@ import PythonTrainer from "@/components/PythonTrainer";
 import PythonShell from "@/components/PythonShell";
 import WebEditor from "@/components/WebEditor";
 import CertPathsPage from "@/pages/cert-paths";
+import { courseLook, splitTitle } from "@/data/course-styles";
 import { 
   BookOpen, Clock, Users, Star, Play, ChevronRight, 
   Search, Filter, ChevronDown, Sun, Moon, Laptop,
@@ -518,17 +519,29 @@ export default function Courses() {
         </div>
       </div>
 
-      {/* تبويبات */}
-      <div className="flex gap-4 mb-8 border-b border-border justify-center">
-        <button onClick={() => setActiveTab("courses")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "courses" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
-          {tCourses.coursesTab} ({courses.length})
-        </button>
-        <button onClick={() => setActiveTab("trainings")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "trainings" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
-          {tCourses.trainingsTab} ({trainings.length})
-        </button>
-        <button onClick={() => setActiveTab("certifications")} className={`pb-3 px-6 font-medium transition-colors ${activeTab === "certifications" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-white"}`}>
-          {tCourses.certsTab}
-        </button>
+      {/* الأقسام الثلاثة */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8" role="tablist">
+        {([
+          { id: "courses", icon: "📚", title: language === 'ar' ? "دورات تعليمية" : "Courses", sub: language === 'ar' ? "فيديوهات وشرح خطوة بخطوة" : "Video lessons, step by step", count: courses.length, color: "#3b82f6" },
+          { id: "trainings", icon: "🛠️", title: language === 'ar' ? "تدريب عملي" : "Practical training", sub: language === 'ar' ? "محاكيات ومحررات تتدرب فيها مباشرة" : "Simulators and editors to practise in", count: trainings.length, color: "#10b981" },
+          { id: "certifications", icon: "🏅", title: language === 'ar' ? "مسارات الشهادات" : "Certification paths", sub: language === 'ar' ? "اختبار ثم شهادة باسمك" : "Take the exam, get your certificate", count: null, color: "#f59e0b" },
+        ] as const).map((t) => {
+          const on = activeTab === t.id;
+          return (
+            <button key={t.id} role="tab" aria-selected={on} onClick={() => setActiveTab(t.id)}
+              className="text-start rounded-2xl border p-4 transition-all hover:-translate-y-0.5"
+              style={{ borderColor: on ? t.color : undefined, background: on ? `linear-gradient(135deg, ${t.color}26, ${t.color}0d)` : undefined, boxShadow: on ? `0 8px 24px -12px ${t.color}` : undefined }}>
+              <div className="flex items-center gap-3">
+                <span className="text-3xl">{t.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold" style={{ color: on ? t.color : undefined }}>{t.title}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{t.sub}</div>
+                </div>
+                {t.count !== null && <span className="text-xs px-2 py-1 rounded-full bg-white/5 text-muted-foreground">{t.count}</span>}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {activeTab === "courses" && (
@@ -540,15 +553,31 @@ export default function Courses() {
             {courses.filter(course => course.title.toLowerCase().includes(searchTerm.toLowerCase()) || course.description.toLowerCase().includes(searchTerm.toLowerCase())).map(course => {
               const isCompleted = completedCourses.includes(course.id);
               const progress = courseProgress[course.id] || 0;
+              const look = courseLook(course.title, course.id);
+              const { emoji, name } = splitTitle(course.title);
               return (
-                <div key={course.id} onClick={() => setSelectedCourse(course)} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 hover:scale-[1.01] transition-all cursor-pointer relative">
-                  {isCompleted && <span className="absolute top-2 left-2 bg-green-500/20 text-green-400 text-xs px-2 py-0.5 rounded">✅ {tCourses.completed}</span>}
-                  {!isCompleted && progress > 0 && <span className="absolute top-2 left-2 bg-primary/20 text-primary text-xs px-2 py-0.5 rounded">{progress}%</span>}
-                  <h3 className="text-lg font-bold text-white mb-2">{course.title}</h3>
-                  <p className="text-muted-foreground text-sm mb-3">{course.description}</p>
-                  <div className="flex gap-2">
-                    <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">{course.duration}</span>
-                    <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">{course.level}</span>
+                <div key={course.id} onClick={() => setSelectedCourse(course)}
+                  className="group bg-card border rounded-2xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1 hover:shadow-xl flex flex-col"
+                  style={{ borderColor: `${look.a}55` }}>
+                  <div className="relative h-24 flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${look.a}, ${look.b})` }}>
+                    <span className="text-5xl drop-shadow-lg transition-transform group-hover:scale-110">{emoji}</span>
+                    <span className="absolute top-2 right-2 text-[11px] font-bold bg-black/30 text-white px-2 py-0.5 rounded-full">{look.kind}</span>
+                    {isCompleted && <span className="absolute top-2 left-2 bg-emerald-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">✅ {tCourses.completed}</span>}
+                    {!isCompleted && progress > 0 && <span className="absolute top-2 left-2 bg-black/40 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">{progress}%</span>}
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col">
+                    <h3 className="text-base font-bold mb-1">{name}</h3>
+                    <p className="text-muted-foreground text-sm mb-3 line-clamp-2">{course.description}</p>
+                    <div className="flex gap-2 mb-3 mt-auto">
+                      <span className="text-xs px-2 py-1 rounded" style={{ background: `${look.a}22`, color: look.a }}>{course.duration}</span>
+                      <span className="text-xs px-2 py-1 rounded" style={{ background: `${look.b}22`, color: look.b }}>{course.level}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
+                      <div className="h-full rounded-full" style={{ width: `${isCompleted ? 100 : progress}%`, background: `linear-gradient(90deg, ${look.a}, ${look.b})` }} />
+                    </div>
+                    <span className="text-sm font-bold text-center rounded-lg py-1.5 text-white" style={{ background: `linear-gradient(135deg, ${look.a}, ${look.b})` }}>
+                      {isCompleted ? "مراجعة" : progress > 0 ? "متابعة" : "ابدأ الدورة"}
+                    </span>
                   </div>
                 </div>
               );
@@ -562,6 +591,7 @@ export default function Courses() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {trainings.map(training => (
             <div key={training.id} onClick={() => setSelectedTraining(training)} className={`bg-gradient-to-r ${training.color} rounded-xl p-6 hover:scale-[1.02] transition-all cursor-pointer shadow-lg`}>
+              <span className="inline-block text-[11px] font-bold bg-black/30 text-white px-2 py-0.5 rounded-full mb-2">🛠️ تدريب عملي</span>
               <h2 className="text-xl font-bold text-white mb-2">{training.title}</h2>
               <p className="text-white/90 text-sm mb-3">{training.description.substring(0, 100)}...</p>
               <div className="flex gap-2 mb-3">

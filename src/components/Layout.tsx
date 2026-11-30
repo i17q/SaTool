@@ -34,6 +34,7 @@ import {
   UserCircle
 } from "lucide-react";
 import { useState, useEffect, useRef, createContext, useContext } from "react";
+import { createPortal } from "react-dom";
 
 // ✅ نظام الصيانة
 import { getMaintenanceSettings } from '@/lib/maintenance';
@@ -136,6 +137,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const [location, setLocation] = useLocation();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreBtn = useRef<HTMLButtonElement>(null);
+  const [morePos, setMorePos] = useState<{ top: number; left: number; width: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [language, setLanguage] = useState<"ar" | "en">(() => {
@@ -218,6 +221,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   // Everything the page renders in Arabic is translated at runtime when English is selected.
   useEffect(() => { setDomLanguage(language); }, [language]);
+
+  // The "More" panel is drawn on <body> so the scrolling nav bar can't clip it; it opens under its button.
+  useEffect(() => {
+    if (!isMoreOpen) return;
+    const place = () => {
+      const b = moreBtn.current?.getBoundingClientRect();
+      if (!b) return;
+      const width = Math.min(560, window.innerWidth - 24);
+      const left = Math.min(Math.max(12, b.left + b.width / 2 - width / 2), window.innerWidth - width - 12);
+      setMorePos({ top: b.bottom + 8, left, width });
+    };
+    place();
+    const close = () => setIsMoreOpen(false);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('resize', place);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('keydown', key); };
+  }, [isMoreOpen]);
 
   const handleLogout = () => {
     logout();
@@ -359,19 +380,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 );
               })}
               <div className="relative">
-                <button onClick={() => setIsMoreOpen(!isMoreOpen)} className="sat-pill">
+                <button ref={moreBtn} onClick={() => setIsMoreOpen(!isMoreOpen)} className={`sat-pill ${isMoreOpen ? 'is-active' : ''}`} aria-expanded={isMoreOpen} aria-haspopup="true">
                   <span>{language === 'ar' ? 'المزيد' : 'More'}</span>
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isMoreOpen ? 'rotate-180' : ''}`} />
                 </button>
-                {isMoreOpen && (
-                  <div className="sat-menu absolute top-full right-0 mt-2 min-w-[190px] z-50" onClick={() => setIsMoreOpen(false)}>
-                    {moreLinks.map((link) => (
-                      <Link key={link.href} href={link.href} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-white/5 transition text-foreground">
-                        <link.icon className="w-4 h-4 text-muted-foreground" />{link.label}
-                      </Link>
-                    ))}
-                  </div>
-                )}
               </div>
               {user?.role === 'admin' && (
                 <Link href="/admin" className={`sat-pill sat-pill-admin ${location.startsWith('/admin') ? 'is-active' : ''}`}>
@@ -382,6 +394,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
         </header>
+
+        {isMoreOpen && morePos && createPortal(
+          <>
+            <div className="fixed inset-0 z-[60]" onClick={() => setIsMoreOpen(false)} />
+            <div
+              className="sat-menu sat-more fixed z-[61] p-2 grid gap-1"
+              style={{ top: morePos.top, left: morePos.left, width: morePos.width, gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}
+              dir={language === 'ar' ? 'rtl' : 'ltr'}
+              role="menu"
+            >
+              {moreLinks.map((link) => (
+                <Link key={link.href} href={link.href} onClick={() => setIsMoreOpen(false)} role="menuitem"
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition hover:bg-primary/10 ${location === link.href ? 'bg-primary/10 text-primary' : 'text-foreground'}`}>
+                  <link.icon className="w-4 h-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{link.label}</span>
+                </Link>
+              ))}
+            </div>
+          </>,
+          document.body,
+        )}
 
         <main className="flex-1">{children}</main>
 

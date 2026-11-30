@@ -4,6 +4,10 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 import { parseOr } from "@/lib/safe-storage";
+import CertificateCard, { certNumber } from "@/components/CertificateCard";
+
+const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+const readDates = (uid: any): Record<string, string> => parseOr<any>(localStorage.getItem(`cert_dates_${uid}`) || "{}", {});
 interface Certification {
   id: string;
   name: string;
@@ -69,7 +73,7 @@ const certifications: Certification[] = [
     videoUrl: "https://www.youtube.com/embed/3Kq1MIfTWCE",
     questions: [
       { id: 1, text: "ما هو الأمن السيبراني (Cybersecurity)؟", type: "multiple", options: ["حماية الأنظمة والشبكات والبيانات من الهجمات", "تطوير البرامج", "إدارة الشبكات", "تحليل البيانات"], correctAnswer: "حماية الأنظمة والشبكات والبيانات من الهجمات" },
-      { id: 2, text: "أي من التالي يعتبر نوعاً من أنواع القراصنة؟", type: "multiple", options: ["القبعة البيضاء", "القبعة الزرقاء", "القبعة الخضراء", "القبعة الصفراء"], correctAnswer: "القبعة البيضاء" },
+      { id: 2, text: "من هو المخترق الذي يختبر الأنظمة بإذن مالكها لتحسين أمنها؟", type: "multiple", options: ["القبعة البيضاء", "القبعة السوداء", "المبتدئ الذي يستخدم أدوات جاهزة (Script Kiddie)", "مطوّر الفيروسات"], correctAnswer: "القبعة البيضاء" },
       { id: 3, text: "ما هو هجوم التصيد (Phishing)؟", type: "multiple", options: ["هجوم على الشبكة", "محاولة الحصول على معلومات حساسة عبر رسائل مزيفة", "اختراق الخوادم", "تشفير الملفات"], correctAnswer: "محاولة الحصول على معلومات حساسة عبر رسائل مزيفة" },
       { id: 4, text: "ما هي مبادئ CIA Triad؟", type: "multiple", options: ["السرية، التكامل، التوفر", "السرعة، الدقة، الأمان", "التشفير، المصادقة، التفويض", "المراقبة، التحليل، الاستجابة"], correctAnswer: "السرية، التكامل، التوفر" },
       { id: 5, text: "ما هو التشفير (Encryption)؟", type: "multiple", options: ["تحويل البيانات إلى شكل غير قابل للقراءة", "ضغط البيانات", "نسخ البيانات", "حذف البيانات"], correctAnswer: "تحويل البيانات إلى شكل غير قابل للقراءة" },
@@ -84,8 +88,8 @@ const certifications: Certification[] = [
       { id: 14, text: "ما هي الهندسة الاجتماعية (Social Engineering)؟", type: "multiple", options: ["التلاعب بالبشر للحصول على معلومات", "اختراق الشبكات", "برمجة المواقع", "تحليل البيانات"], correctAnswer: "التلاعب بالبشر للحصول على معلومات" },
       { id: 15, text: "ما هو الـ Malware؟", type: "multiple", options: ["برنامج ضار", "نظام حماية", "شهادة أمان", "بروتوكول شبكة"], correctAnswer: "برنامج ضار" },
       { id: 16, text: "ما هو الـ Ransomware؟", type: "multiple", options: ["برنامج فدية يقفل البيانات", "فيروس عادي", "برنامج تجسس", "حصان طروادة"], correctAnswer: "برنامج فدية يقفل البيانات" },
-      { id: 17, text: "ما هي أفضل الممارسات لحماية كلمات المرور؟", type: "multiple", options: ["استخدام كلمات طويلة وتغيير دوري", "استخدام كلمات قصيرة", "كتابة الكلمات على ورقة", "استخدام نفس الكلمة في كل مكان"], correctAnswer: "استخدام كلمات طويلة وتغيير دوري" },
-      { id: 18, text: "ما هي خطوة الاستجابة للحوادث الأمنية الأولى؟", type: "multiple", options: ["تحديد", "احتواء", "استئصال", "استرداد"], correctAnswer: "تحديد" },
+      { id: 17, text: "ما أفضل ممارسة لحماية الحسابات؟", type: "multiple", options: ["كلمة مرور طويلة وفريدة لكل حساب مع مصادقة ثنائية", "كلمة مرور قصيرة يسهل تذكرها", "كتابة الكلمات على ورقة بجانب الجهاز", "استخدام نفس الكلمة في كل المواقع"], correctAnswer: "كلمة مرور طويلة وفريدة لكل حساب مع مصادقة ثنائية" },
+      { id: 18, text: "في دورة الاستجابة للحوادث، ما الخطوة التي تأتي بعد الاكتشاف والتحليل مباشرة؟", type: "multiple", options: ["الاحتواء", "الاستعداد", "الدروس المستفادة", "تحديث السياسات"], correctAnswer: "الاحتواء" },
       { id: 19, text: "ما هو الـ Keylogger؟", type: "multiple", options: ["برنامج يسجل ضغطات المفاتيح", "برنامج تشفير", "جدار حماية", "مضاد فيروسات"], correctAnswer: "برنامج يسجل ضغطات المفاتيح" },
       { id: 20, text: "ما هو الـ Zero-Day Attack؟", type: "multiple", options: ["هجوم يستغل ثغرة غير معروفة", "هجوم قديم", "هجوم بطيء", "هجوم على الصفر"], correctAnswer: "هجوم يستغل ثغرة غير معروفة" }
     ],
@@ -155,6 +159,10 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
   const [timeLeft, setTimeLeft] = useState(90 * 60);
   const [examStarted, setExamStarted] = useState(false);
   const [canLeave, setCanLeave] = useState(false);
+  const [qs, setQs] = useState<any[]>(cert.questions);
+  const [strikes, setStrikes] = useState(0);
+  const [showCert, setShowCert] = useState(false);
+  const [certDate, setCertDate] = useState<string>(() => readDates(user?.id)[cert.id] || "");
   const isCompleted = completedCerts.includes(cert.id);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -194,6 +202,15 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     }
   }, [examStarted, examCompleted, canLeave]);
 
+  // مغادرة التبويب: بعد 3 مرات يُنهى الاختبار تلقائياً
+  useEffect(() => {
+    if (!examStarted || examCompleted) return;
+    const onHide = () => { if (document.hidden) setStrikes(n => n + 1); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [examStarted, examCompleted]);
+  useEffect(() => { if (strikes >= 3 && examStarted && !examCompleted) calculateScore(); }, [strikes]);
+
   // المؤقت
   useEffect(() => {
     if (examStarted && !examCompleted && timeLeft > 0) {
@@ -222,13 +239,13 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
 
   const calculateScore = () => {
     let correctCount = 0;
-    cert.questions.forEach((q: any) => {
+    qs.forEach((q: any) => {
       const userAnswer = answers[q.id];
       if (userAnswer === q.correctAnswer) {
         correctCount++;
       }
     });
-    const finalScore = Math.round((correctCount / cert.questions.length) * 100);
+    const finalScore = Math.round((correctCount / qs.length) * 100);
     setScore(finalScore);
     setExamCompleted(true);
     setCanLeave(true);
@@ -242,12 +259,19 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
       const newPoints = totalPoints + cert.points;
       setTotalPoints(newPoints);
       localStorage.setItem(`cert_points_${user?.id}`, newPoints.toString());
+      const nowIso = new Date().toISOString();
+      localStorage.setItem(`cert_dates_${user?.id}`, JSON.stringify({ ...readDates(user?.id), [cert.id]: nowIso }));
+      setCertDate(nowIso);
       logActivity(user?.id, "cert", `اجتزت اختبار شهادة "${cert.title || cert.name || cert.id}"`);
       api("POST", "/api/rewards/once", { ref: `cert:${cert.id}`, amount: Math.min(cert.points, 500) }).catch(() => {});
     }
   };
 
   const startExam = () => {
+    setQs(shuffle(cert.questions).map((q: any) => ({ ...q, options: shuffle(q.options) })));
+    setCurrentQuestion(0);
+    setAnswers({});
+    setStrikes(0);
     setExamStarted(true);
     setTimeLeft(90 * 60);
   };
@@ -271,7 +295,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
 
   const nextQuestion = () => {
     if (!examStarted) return;
-    if (currentQuestion + 1 < cert.questions.length) {
+    if (currentQuestion + 1 < qs.length) {
       setCurrentQuestion(currentQuestion + 1);
     } else {
       calculateScore();
@@ -306,6 +330,21 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
             <p className="text-xs text-muted-foreground mt-2">بعد مشاهدة الفيديو، سيظهر زر بدء الاختبار</p>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (isCompleted && !examStarted && !examCompleted) {
+    const d = certDate || new Date().toISOString();
+    return (
+      <div className="max-w-4xl mx-auto">
+        <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
+        <div className="bg-card border border-green-500/40 rounded-2xl p-6 text-center">
+          <h1 className="text-2xl font-bold mb-3">{cert.name}</h1>
+          <p className="text-green-400 mb-4">✅ اجتزت هذا الاختبار</p>
+          <button onClick={() => setShowCert(true)} className="px-6 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-lg font-bold">🎓 عرض الشهادة وتحميلها</button>
+        </div>
+        {showCert && <CertificateCard name={user?.displayName || user?.username || ""} cert={cert.name} date={d} no={certNumber(cert.id, user?.id ?? 0, d)} onClose={() => setShowCert(false)} />}
       </div>
     );
   }
@@ -353,19 +392,20 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
             <>
               <p className="text-green-400 mb-4">✅ تهانينا! اجتزت اختبار {cert.name}</p>
               <p className="text-primary mb-4">🎁 +{cert.points} نقطة</p>
-              <button className="px-6 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-lg font-bold">
-                🎓 تحميل شهادة الإتمام
+              <button onClick={() => setShowCert(true)} className="px-6 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-lg font-bold">
+                🎓 عرض الشهادة وتحميلها
               </button>
             </>
           ) : (
             <p className="text-yellow-400 mb-4">⚠️ تحتاج 70% للنجاح. حاول مرة أخرى</p>
           )}
+          {showCert && <CertificateCard name={user?.displayName || user?.username || ""} cert={cert.name} date={certDate || new Date().toISOString()} no={certNumber(cert.id, user?.id ?? 0, certDate || new Date().toISOString())} score={score} onClose={() => setShowCert(false)} />}
         </div>
       </div>
     );
   }
 
-  const question = cert.questions[currentQuestion];
+  const question = qs[currentQuestion];
   
   return (
     <div className="max-w-4xl mx-auto select-none">
@@ -375,7 +415,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
           <span className="text-red-400 font-mono text-xl font-bold">{formatTime(timeLeft)}</span>
         </div>
         <div className="text-sm text-muted-foreground">
-          السؤال {currentQuestion + 1} من {cert.questions.length}
+          السؤال {currentQuestion + 1} من {qs.length}
         </div>
       </div>
       
@@ -387,7 +427,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
           <div className="flex justify-between items-center mb-4">
             <span className="text-sm text-muted-foreground">السؤال {currentQuestion + 1}</span>
             <div className="w-32 bg-secondary rounded-full h-2">
-              <div className="bg-primary h-2 rounded-full" style={{ width: `${((currentQuestion + 1) / cert.questions.length) * 100}%` }}></div>
+              <div className="bg-primary h-2 rounded-full" style={{ width: `${((currentQuestion + 1) / qs.length) * 100}%` }}></div>
             </div>
           </div>
           
@@ -395,11 +435,12 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
           
           <div className="space-y-2">
             {question.options.map((opt: any, idx: number) => (
-              <label key={idx} className="flex items-center gap-3 p-3 bg-background rounded-lg cursor-pointer hover:bg-secondary/20">
+              <label key={question.id + "-" + idx} className="flex items-center gap-3 p-3 bg-background rounded-lg cursor-pointer hover:bg-secondary/20">
                 <input 
                   type="radio" 
                   name="answer" 
                   value={opt} 
+                  checked={answers[question.id] === opt}
                   onChange={(e) => handleAnswerChange(question.id, e.target.value)} 
                   className="w-4 h-4" 
                 />
@@ -409,7 +450,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
           </div>
           
           <button onClick={nextQuestion} className="w-full mt-6 py-2 bg-primary rounded-lg font-bold hover:bg-primary/90">
-            {currentQuestion + 1 === cert.questions.length ? "📝 إنهاء الاختبار" : "➡️ التالي"}
+            {currentQuestion + 1 === qs.length ? "📝 إنهاء الاختبار" : "➡️ التالي"}
           </button>
         </div>
       </div>
@@ -434,7 +475,7 @@ export default function CertPathsPage() {
   }, [user]);
 
   const categories = ["التأسيس", "العمليات والتحليل", "الهجوم والاختراق"];
-  const filteredCerts = certifications.filter(c => filter === "all" ? true : c.category === filter);
+  const filteredCerts = certifications.filter(c => filter === "all" ? true : c.category === filter).sort((a, b) => Number(b.available) - Number(a.available));
   const availableCerts = certifications.filter(c => c.available);
   const completedCount = completedCerts.length;
 
