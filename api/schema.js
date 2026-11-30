@@ -88,6 +88,22 @@ export const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS chat_messages_channel_idx ON chat_messages (channel, id)`,
+  `CREATE TABLE IF NOT EXISTS notifications (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER,
+     actor_id INTEGER,
+     kind TEXT NOT NULL DEFAULT 'info',
+     title TEXT NOT NULL,
+     body TEXT NOT NULL DEFAULT '',
+     link TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, id)`,
+  `CREATE TABLE IF NOT EXISTS notification_reads (
+     user_id INTEGER NOT NULL,
+     notif_id INTEGER NOT NULL,
+     PRIMARY KEY (user_id, notif_id)
+   )`,
   `CREATE TABLE IF NOT EXISTS visitors (
      device_id TEXT PRIMARY KEY,
      first_seen TIMESTAMPTZ NOT NULL DEFAULT now()

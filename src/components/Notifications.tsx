@@ -1,66 +1,120 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useLocation } from "wouter";
+import { Bell, CheckCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { getNotifications, markNotificationAsRead, getUnreadCount } from "@/lib/security";
+import { api } from "@/lib/api";
+import { timeAgoAr } from "@/lib/activity";
 
+interface Item {
+  id: number;
+  kind: "success" | "info" | "warning" | "error" | string;
+  title: string;
+  body: string;
+  link: string;
+  read: boolean;
+  timestamp: string;
+}
+
+const dot: Record<string, string> = {
+  success: "bg-emerald-400",
+  warning: "bg-amber-400",
+  error: "bg-red-400",
+  info: "bg-sky-400",
+};
+
+// Notifications come from the server, so every device and browser of the account shows the same list.
 export default function Notifications() {
   const { user } = useAuth();
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [show, setShow] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [, setLocation] = useLocation();
+  const [items, setItems] = useState<Item[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    try {
+      const r = await api<{ items: Item[]; unread: number }>("GET", "/api/notifications");
+      setItems(r.items);
+      setUnread(r.unread);
+    } catch { /* offline: keep what we have */ }
+  }, [user?.id]);
 
   useEffect(() => {
-    if (user) {
-      loadNotifications();
-      const interval = setInterval(loadNotifications, 5000);
-      return () => clearInterval(interval);
-    }
-  }, [user]);
+    setItems([]); setUnread(0);
+    if (!user) return;
+    load();
+    const t = setInterval(load, 20000);
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
+  }, [user?.id, load]);
 
-  const loadNotifications = () => {
-    const nots = getNotifications(user?.id || 0);
-    setNotifications(nots.slice(0, 20));
-    setUnreadCount(getUnreadCount(user?.id || 0));
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const markRead = async (ids: number[]) => {
+    setItems((prev) => prev.map((i) => (ids.includes(i.id) ? { ...i, read: true } : i)));
+    setUnread((u) => Math.max(0, u - ids.length));
+    try { await api("POST", "/api/notifications/read", { ids }); } catch { load(); }
   };
 
-  const markAsRead = (id: number) => {
-    markNotificationAsRead(user?.id || 0, id);
-    loadNotifications();
+  const markAll = async () => {
+    setItems((prev) => prev.map((i) => ({ ...i, read: true })));
+    setUnread(0);
+    try { await api("POST", "/api/notifications/read", { all: true }); } catch { load(); }
   };
 
-  const getTypeColor = (type: string) => {
-    switch (type) {
-      case "success": return "bg-green-500/20 border-green-500/50";
-      case "error": return "bg-red-500/20 border-red-500/50";
-      case "warning": return "bg-yellow-500/20 border-yellow-500/50";
-      default: return "bg-blue-500/20 border-blue-500/50";
-    }
+  const openItem = (n: Item) => {
+    if (!n.read) markRead([n.id]);
+    if (n.link) { setOpen(false); setLocation(n.link); }
   };
 
   return (
-    <div className="relative">
-      <button onClick={() => setShow(!show)} className="relative p-2 hover:bg-secondary rounded-lg transition">
-        <span className="text-xl">🔔</span>
-        {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
-            {unreadCount}
+    <div className="relative" ref={box}>
+      <button
+        onClick={() => { setOpen(!open); if (!open) load(); }}
+        className="relative p-2 hover:bg-white/5 rounded-lg transition"
+        aria-label="الإشعارات"
+      >
+        <Bell className="w-5 h-5" />
+        {unread > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+            {unread > 99 ? "99+" : unread}
           </span>
         )}
       </button>
 
-      {show && (
-        <div className="absolute left-0 top-full mt-2 w-80 bg-card border border-border rounded-xl shadow-xl z-50 max-h-96 overflow-y-auto">
-          <div className="sticky top-0 bg-card p-3 border-b border-border font-bold">📢 الإشعارات</div>
-          {notifications.length === 0 ? (
-            <div className="p-4 text-center text-muted-foreground">لا توجد إشعارات</div>
+      {open && (
+        <div className="absolute left-0 top-full mt-2 w-[min(22rem,90vw)] bg-card border border-border rounded-xl shadow-xl z-50 max-h-[26rem] overflow-y-auto">
+          <div className="sticky top-0 bg-card px-4 py-3 border-b border-border flex items-center justify-between">
+            <span className="font-bold text-sm">الإشعارات</span>
+            {unread > 0 && (
+              <button onClick={markAll} className="text-xs text-primary flex items-center gap-1 hover:underline">
+                <CheckCheck className="w-3.5 h-3.5" /> تحديد الكل كمقروء
+              </button>
+            )}
+          </div>
+          {items.length === 0 ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">لا توجد إشعارات بعد</div>
           ) : (
-            notifications.map(not => (
-              <div key={not.id} className={`p-3 border-b border-border cursor-pointer hover:bg-secondary/20 ${!not.read ? "bg-primary/5" : ""}`} onClick={() => markAsRead(not.id)}>
-                <div className={`p-2 rounded-lg border ${getTypeColor(not.type)}`}>
-                  <h4 className="font-bold text-sm">{not.title}</h4>
-                  <p className="text-xs text-muted-foreground mt-1">{not.message}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{new Date(not.timestamp).toLocaleTimeString()}</p>
-                </div>
-              </div>
+            items.map((n) => (
+              <button
+                key={n.id}
+                onClick={() => openItem(n)}
+                className={`w-full text-start px-4 py-3 border-b border-border/60 hover:bg-white/5 flex gap-3 ${n.read ? "" : "bg-primary/5"}`}
+              >
+                <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${n.read ? "bg-muted-foreground/30" : dot[n.kind] || dot.info}`} />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-bold">{n.title}</span>
+                  {n.body && <span className="block text-xs text-muted-foreground mt-0.5 break-words">{n.body}</span>}
+                  <span className="block text-[11px] text-muted-foreground mt-1">{timeAgoAr(new Date(n.timestamp).getTime())}</span>
+                </span>
+              </button>
             ))
           )}
         </div>

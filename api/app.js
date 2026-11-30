@@ -6,6 +6,7 @@ import { randomInt, randomBytes } from 'node:crypto';
 import { mountAuthExtras } from './auth-extra.js';
 import { mountChat } from './chat.js';
 import { mountStats } from './stats.js';
+import { makeNotifier, mountNotifications } from './notifications.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -138,7 +139,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ token: sign(rows[0].id), user: publicUser(rows[0]) });
   }));
 
-  mountChat(app, { db, auth, wrap });
+  const notify = makeNotifier(db);
+  mountNotifications(app, { db, auth, wrap });
+  mountChat(app, { db, auth, wrap, notify });
   mountStats(app, { db, wrap });
   mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
@@ -236,6 +239,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         if (n <= 1) return res.status(400).json({ error: 'last_admin' });
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
+      if (role !== target.role) {
+        const label = { admin: 'الإدارة', moderator: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
+        await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
+      }
     }
     if (displayName !== undefined) {
       if (typeof displayName !== 'string' || !displayName.trim()) return res.status(400).json({ error: 'invalid_name' });
@@ -257,6 +264,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, id]);
     if (!rows[0]) return res.status(400).json({ error: 'invalid_request' });
     await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [id, delta, String(reason || 'admin').slice(0, 120), req.user.id]);
+    await notify.toUser(id, { kind: delta > 0 ? 'success' : 'warning', title: delta > 0 ? `حصلت على ${delta} نقطة` : `تم خصم ${-delta} نقطة`, body: String(reason || '').slice(0, 120), link: '/points', actorId: req.user.id });
     res.json({ points: rows[0].points });
   }));
 
@@ -336,6 +344,26 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const { rows } = await db.query(sql, params);
     return rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
   };
+  async function notifyShared(op, key, item, old, me, owner, audience) {
+    const who = me.display_name || me.username;
+    if (op === 'add') {
+      if (key === 'satool_user_tools') await notify.broadcast({ kind: 'success', title: 'أداة جديدة من المجتمع', body: `${String(item.name || item.title || '').slice(0, 80)} — ${who}`, link: '/tools', actorId: me.id });
+      else if (key === 'satool_tickets') await notify.toAdmins({ kind: 'info', title: 'تذكرة دعم جديدة', body: String(item.subject || '').slice(0, 100), link: `/support/${item.id}`, actorId: me.id });
+      else if (key === 'satool_ticket_replies') {
+        if (me.id === audience) await notify.toAdmins({ kind: 'info', title: 'رد جديد على تذكرة', body: `${who}: ${String(item.message || item.content || '').slice(0, 100)}`, link: `/support/${item.ticketId}`, actorId: me.id });
+        else await notify.toUser(audience, { kind: 'info', title: 'رد جديد على تذكرتك', body: String(item.message || item.content || '').slice(0, 100), link: `/support/${item.ticketId}`, actorId: me.id });
+      }
+      else if (key === 'event_submissions') await notify.toAdmins({ kind: 'info', title: 'مشاركة جديدة في مسابقة', body: who, link: '/admin', actorId: me.id });
+      else if (key === 'help_requests') await notify.toAdmins({ kind: 'info', title: 'طلب مساعدة جديد', body: String(item.title || item.message || who).slice(0, 100), link: '/admin', actorId: me.id });
+    } else if (old) {
+      if (key === 'satool_tickets' && old.status !== item.status && owner !== me.id) {
+        const label = { open: 'مفتوحة', in_progress: 'قيد المعالجة', closed: 'مغلقة' }[item.status] || String(item.status || '');
+        await notify.toUser(owner, { kind: item.status === 'closed' ? 'success' : 'info', title: 'تحديث على تذكرتك', body: `الحالة الآن: ${label}`, link: `/support/${item.id}`, actorId: me.id });
+      } else if (key === 'event_submissions' && owner !== me.id && (old.status !== item.status || old.rating !== item.rating || old.points !== item.points)) {
+        await notify.toUser(owner, { kind: 'success', title: 'تم تقييم مشاركتك', body: item.status ? `الحالة: ${String(item.status).slice(0, 40)}` : 'راجع نتيجة مشاركتك', link: '/', actorId: me.id });
+      }
+    }
+  }
   const sharedKey = (req, res, next) => (SHARED[req.params.key] ? next() : res.status(404).json({ error: 'unknown_key' }));
 
   app.get('/api/shared/:key', auth, sharedKey, wrap(async (req, res) => {
@@ -365,16 +393,19 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         if (!t || (!isAdmin && t.owner_id !== me.id)) continue;
         audience = t.owner_id;
       }
-      await db.query(
-        `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO NOTHING`,
+      const ins = await db.query(
+        `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO NOTHING RETURNING item_id`,
         [key, String(item.id), owner, audience, JSON.stringify(item)]);
+      if (ins.rows && ins.rows.length === 0) continue; // already existed
+      await notifyShared('add', key, item, null, me, owner, audience);
     }
     const canChange = (row) => isAdmin || (cfg.change === 'owner' && row.owner_id === me.id);
     for (const item of update) {
       if (!valid(item)) continue;
-      const row = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(item.id)])).rows[0];
+      const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(item.id)])).rows[0];
       if (!row || !canChange(row)) continue;
       item[cfg.ownerField] = row.owner_id; // ownership can't be transferred
+      await notifyShared('update', key, item, safeJson(row.data, null), me, row.owner_id, row.owner_id);
       await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [JSON.stringify(item), key, String(item.id)]);
     }
     for (const id of remove) {
@@ -404,11 +435,34 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!value || typeof value !== 'object') return res.status(400).json({ error: 'invalid_request' });
     const data = JSON.stringify(value);
     if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
-    const ex = (await db.query('SELECT seq FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0];
+    const ex = (await db.query('SELECT seq, data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0];
+    const before = ex ? safeJson(ex.data, null) : null;
     if (ex) await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [data, 'config', name]);
     else await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['config', name, req.user.id, data]);
+    await announceConfigChange(name, before, value, req.user.id);
     res.json({ ok: true });
   }));
+
+  // New tools, contests/tasks and maintenance changes made by the admin are announced to everyone.
+  const itemTitle = (it) => String(it?.name || it?.title || it?.nameAr || it?.titleAr || '').slice(0, 80);
+  const newItems = (before, after) => {
+    if (!Array.isArray(after)) return [];
+    const seen = new Set((Array.isArray(before) ? before : []).map((i) => String(i?.id ?? itemTitle(i))));
+    return after.filter((i) => i && !seen.has(String(i.id ?? itemTitle(i))));
+  };
+  async function announceConfigChange(name, before, after, actorId) {
+    if (before === null && name !== 'maintenance_settings') return; // first save is the admin's initial import, not news
+    if (name === 'satool_uploaded_tools') {
+      for (const t of newItems(before, after).slice(0, 5)) await notify.broadcast({ kind: 'success', title: 'أداة جديدة', body: itemTitle(t) || 'تمت إضافة أداة جديدة', link: '/tools', actorId });
+    } else if (name === 'season_tasks') {
+      for (const t of newItems(before, after).slice(0, 5)) await notify.broadcast({ kind: 'info', title: 'مسابقة / مهمة جديدة', body: itemTitle(t) || 'تمت إضافة مهمة جديدة', link: '/challenges', actorId });
+    } else if (name === 'maintenance_settings') {
+      const on = (v) => Boolean(v && (v.enabled || v.isEnabled || v.maintenance));
+      if (on(after) !== on(before)) await notify.broadcast({ kind: on(after) ? 'warning' : 'success', title: on(after) ? 'وضع الصيانة مفعّل' : 'انتهت الصيانة', body: on(after) ? 'قد تتوقف بعض الخدمات مؤقتاً' : 'الموقع يعمل بشكل طبيعي', link: '/', actorId });
+    } else if (name === 'satool_plans') {
+      for (const t of newItems(before, after).slice(0, 3)) await notify.broadcast({ kind: 'info', title: 'خطة اشتراك جديدة', body: itemTitle(t), link: '/pricing', actorId });
+    }
+  }
 
   // ---- one-time rewards (courses, certificates, achievements): each ref pays once per user ----
   app.post('/api/rewards/once', auth, wrap(async (req, res) => {

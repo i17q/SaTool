@@ -17,7 +17,7 @@ const toMessage = (r) => ({
   edited: Boolean(r.edited), timestamp: toISO(r.created_at),
 });
 
-export function mountChat(app, { db, auth, wrap }) {
+export function mountChat(app, { db, auth, wrap, notify }) {
   const sendHits = new Map(); // userId -> timestamps
   const presence = new Map(); // userId -> { name, role, seen }
   const touch = (u) => presence.set(u.id, { name: u.display_name || u.username, role: u.role, seen: Date.now() });
@@ -62,8 +62,13 @@ export function mountChat(app, { db, auth, wrap }) {
     hits.push(now); sendHits.set(req.user.id, hits);
     let replyTo = null;
     if (Number.isInteger(req.body?.replyTo)) {
-      const r = await db.query('SELECT id FROM chat_messages WHERE id = $1 AND channel = $2', [req.body.replyTo, channel]);
-      if (r.rows[0]) replyTo = r.rows[0].id;
+      const r = await db.query('SELECT id, user_id FROM chat_messages WHERE id = $1 AND channel = $2', [req.body.replyTo, channel]);
+      if (r.rows[0]) {
+        replyTo = r.rows[0].id;
+        if (notify && r.rows[0].user_id !== req.user.id) {
+          await notify.toUser(r.rows[0].user_id, { kind: 'info', title: 'رد على رسالتك في الدردشة', body: `${req.user.display_name || req.user.username}: ${content.slice(0, 100)}`, link: '/chat', actorId: req.user.id });
+        }
+      }
     }
     const name = req.user.display_name || req.user.username;
     const ins = await db.query(

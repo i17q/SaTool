@@ -269,3 +269,42 @@ test('stats counters and new shared keys', async () => {
     assert.equal(hidden.items.length, 0); // submissions are private to owner + admin
   } finally { srv.close(); }
 });
+
+test('notifications: server events reach the right people and read state is per user', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (method, path, body, token) => {
+    const r = await fetch(b + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  try {
+    assert.equal((await call('GET', '/api/notifications')).status, 401);
+    const u1 = await call('POST', '/api/auth/register', { username: 'notif1', password: 'password123' });
+    const u2 = await call('POST', '/api/auth/register', { username: 'notif2', password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'notifboss', password: 'password123' });
+    await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'notifboss'`);
+    const admin = (await call('POST', '/api/auth/login', { username: 'notifboss', password: 'password123' })).data.token;
+    assert.ok(admin);
+    // community tool by u1 -> broadcast to others, not to u1
+    await call('POST', '/api/shared/satool_user_tools/ops', { add: [{ id: 'nt1', userId: u1.data.user.id, name: 'My tool' }], update: [], remove: [] }, u1.data.token);
+    const n2 = (await call('GET', '/api/notifications', null, u2.data.token)).data;
+    assert.ok(n2.items.some((i) => /My tool/.test(i.body)));
+    const n1 = (await call('GET', '/api/notifications', null, u1.data.token)).data;
+    assert.ok(!n1.items.some((i) => /My tool/.test(i.body)));
+    // admin points -> only the target
+    await call('POST', `/api/admin/users/${u2.data.user.id}/points`, { delta: 25, reason: 'test' }, admin);
+    const n2b = (await call('GET', '/api/notifications', null, u2.data.token)).data;
+    assert.ok(n2b.items.some((i) => /25/.test(i.title)));
+    assert.ok(n2b.unread >= 2);
+    // reading is per user
+    await call('POST', '/api/notifications/read', { all: true }, u2.data.token);
+    assert.equal((await call('GET', '/api/notifications', null, u2.data.token)).data.unread, 0);
+    assert.ok((await call('GET', '/api/notifications', null, u1.data.token)).data.items.length >= 0);
+    // admin-uploaded tool via config -> broadcast
+    await call('PUT', '/api/admin/config/satool_uploaded_tools', { value: [{ id: 1, name: 'A' }] }, admin);
+    await call('PUT', '/api/admin/config/satool_uploaded_tools', { value: [{ id: 1, name: 'A' }, { id: 2, name: 'Scanner X' }] }, admin);
+    const n2c = (await call('GET', '/api/notifications', null, u2.data.token)).data;
+    assert.ok(n2c.items.some((i) => i.title === 'أداة جديدة' && i.body === 'Scanner X' && !i.read));
+  } finally { srv.close(); }
+});
