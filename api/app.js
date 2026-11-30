@@ -7,6 +7,7 @@ import { mountAuthExtras } from './auth-extra.js';
 import { mountChat } from './chat.js';
 import { mountStats } from './stats.js';
 import { makeNotifier, mountNotifications } from './notifications.js';
+import { mountEvents } from './events.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -297,6 +298,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     catch { return { ok: false }; }
   };
 
+  mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson });
+
   // ---- daily-limited rewards (the server decides the amount) ----
   app.get('/api/claims', auth, wrap(async (req, res) => {
     const today = dubaiDay();
@@ -421,7 +424,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // ---- site-wide config (maintenance mode, site settings): everyone reads, only admins write ----
-  const CONFIG_KEYS = ['maintenance_settings', 'site_settings', 'satool_uploaded_tools', 'satool_plans', 'satool_categories', 'season_tasks'];
+  const CONFIG_KEYS = ['maintenance_settings', 'site_settings', 'satool_uploaded_tools', 'satool_plans', 'satool_categories', 'season_tasks', 'weekly_event'];
   app.get('/api/config', wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT item_id, data FROM shared_items WHERE key = $1', ['config']);
     const out = {};
@@ -451,6 +454,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     return after.filter((i) => i && !seen.has(String(i.id ?? itemTitle(i))));
   };
   async function announceConfigChange(name, before, after, actorId) {
+    if (name === 'weekly_event') {
+      if (after && after.id && after.published !== false && (!before || before.id !== after.id || before.published === false)) {
+        await notify.broadcast({ kind: 'info', title: 'حدث الأسبوع الجديد', body: String(after.title || '').slice(0, 100), link: '/contests', actorId });
+      }
+      return;
+    }
     if (before === null && name !== 'maintenance_settings') return; // first save is the admin's initial import, not news
     if (name === 'satool_uploaded_tools') {
       for (const t of newItems(before, after).slice(0, 5)) await notify.broadcast({ kind: 'success', title: 'أداة جديدة', body: itemTitle(t) || 'تمت إضافة أداة جديدة', link: '/tools', actorId });

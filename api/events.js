@@ -1,0 +1,106 @@
+// Weekly event: the admin publishes it (config key `weekly_event`), everyone reads it, entries/points/reviews live on the server.
+const MAX_CODE = 30_000;
+const num = (v, lo, hi, fb) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.trunc(n))) : fb; };
+const toISO = (v) => {
+  if (v instanceof Date) return v.toISOString();
+  const t = String(v);
+  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(' ', 'T') + 'Z').toISOString();
+};
+
+export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson }) {
+  const loadEvent = async () => {
+    const row = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', 'weekly_event'])).rows[0];
+    const e = row ? safeJson(row.data, null) : null;
+    if (!e || typeof e !== 'object' || !e.id || e.published === false) return null;
+    const start = Date.parse(e.startsAt), end = Date.parse(e.endsAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+    const now = Date.now();
+    return {
+      event: {
+        id: String(e.id).slice(0, 60), title: String(e.title || '').slice(0, 140), description: String(e.description || '').slice(0, 1000),
+        challenge: String(e.challenge || '').slice(0, 1000), startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(),
+        rewardPoints: num(e.rewardPoints, 0, 100000, 0), badge: String(e.badge || '').slice(0, 60),
+        participationPoints: num(e.participationPoints, 0, 5000, 0), submissionPoints: num(e.submissionPoints, 0, 5000, 0),
+        steps: (Array.isArray(e.steps) ? e.steps : []).slice(0, 6).map((s) => ({
+          title: String(s?.title || '').slice(0, 100), description: String(s?.description || '').slice(0, 400),
+          conditions: (Array.isArray(s?.conditions) ? s.conditions : []).slice(0, 12).map((c) => String(c).slice(0, 200)),
+        })),
+      },
+      status: now < start ? 'upcoming' : now > end ? 'ended' : 'active',
+    };
+  };
+
+  const entryOut = (r) => ({ id: r.id, status: r.status, score: r.score ?? null, bonus: r.bonus || 0, pointsAwarded: r.points_awarded || 0, hasCode: Boolean(r.code), fileName: r.file_name || '', submittedAt: toISO(r.created_at) });
+
+  app.get('/api/events/weekly', wrap(async (_req, res) => {
+    const cur = await loadEvent();
+    if (!cur) return res.json({ event: null });
+    const n = Number((await db.query('SELECT COUNT(*) AS n FROM event_entries WHERE event_id = $1', [cur.event.id])).rows[0].n);
+    const top = (await db.query(
+      `SELECT e.score, e.bonus, u.display_name, u.username FROM event_entries e JOIN users u ON u.id = e.user_id
+        WHERE e.event_id = $1 AND e.status = 'approved' ORDER BY COALESCE(e.score, 0) DESC, e.bonus DESC, e.id ASC LIMIT 5`, [cur.event.id])).rows;
+    res.json({ ...cur, participants: n, leaderboard: top.map((t) => ({ name: t.display_name || t.username, score: t.score ?? 0, bonus: t.bonus || 0 })) });
+  }));
+
+  app.get('/api/events/weekly/mine', auth, wrap(async (req, res) => {
+    const cur = await loadEvent();
+    if (!cur) return res.json({ entry: null });
+    const r = (await db.query('SELECT * FROM event_entries WHERE event_id = $1 AND user_id = $2', [cur.event.id, req.user.id])).rows[0];
+    res.json({ entry: r ? entryOut(r) : null });
+  }));
+
+  app.post('/api/events/weekly/submit', auth, wrap(async (req, res) => {
+    const cur = await loadEvent();
+    if (!cur) return res.status(404).json({ error: 'no_event' });
+    if (cur.status !== 'active') return res.status(409).json({ error: cur.status === 'upcoming' ? 'event_not_started' : 'event_ended' });
+    const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, MAX_CODE) : '';
+    const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName.slice(0, 120) : '';
+    if (!code.trim() && !fileName) return res.status(400).json({ error: 'empty_submission' });
+    const ins = await db.query(
+      'INSERT INTO event_entries (event_id, user_id, code, file_name) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',
+      [cur.event.id, req.user.id, code, fileName]);
+    if (!ins.rows[0]) return res.status(409).json({ error: 'already_submitted' });
+    const pts = cur.event.participationPoints + cur.event.submissionPoints;
+    let points = req.user.points;
+    if (pts > 0) {
+      points = await credit(req.user.id, pts, `weekly event ${cur.event.id}`) ?? points;
+      await db.query('UPDATE event_entries SET points_awarded = $1 WHERE id = $2', [pts, ins.rows[0].id]);
+    }
+    await notify.toAdmins({ kind: 'info', title: 'مشاركة جديدة في حدث الأسبوع', body: req.user.display_name || req.user.username, link: '/admin/submissions', actorId: req.user.id });
+    const r = (await db.query('SELECT * FROM event_entries WHERE id = $1', [ins.rows[0].id])).rows[0];
+    res.status(201).json({ entry: entryOut(r), points, awarded: pts });
+  }));
+
+  // ---- admin: review entries ----
+  app.get('/api/admin/events/entries', auth, adminOnly, wrap(async (req, res) => {
+    const eventId = typeof req.query.eventId === 'string' ? req.query.eventId : (await loadEvent())?.event.id;
+    if (!eventId) return res.json({ entries: [] });
+    const { rows } = await db.query(
+      `SELECT e.*, u.username, u.display_name FROM event_entries e JOIN users u ON u.id = e.user_id WHERE e.event_id = $1 ORDER BY e.id DESC LIMIT 500`, [eventId]);
+    res.json({ entries: rows.map((r) => ({ ...entryOut(r), eventId: r.event_id, userId: r.user_id, username: r.username, displayName: r.display_name || r.username, code: r.code })) });
+  }));
+
+  app.post('/api/admin/events/entries/:id/review', auth, adminOnly, wrap(async (req, res) => {
+    const id = Number(req.params.id);
+    const { status, score, bonus } = req.body || {};
+    if (!Number.isInteger(id) || !['approved', 'rejected', 'pending'].includes(status)) return res.status(400).json({ error: 'invalid_request' });
+    const row = (await db.query('SELECT * FROM event_entries WHERE id = $1', [id])).rows[0];
+    if (!row) return res.status(404).json({ error: 'not_found' });
+    const sc = score === undefined || score === null || score === '' ? null : num(score, 0, 100, null);
+    const newBonus = status === 'approved' ? num(bonus, 0, 100000, row.bonus || 0) : (row.bonus || 0);
+    if (newBonus < (row.bonus || 0)) return res.status(400).json({ error: 'bonus_cannot_decrease' });
+    const delta = newBonus - (row.bonus || 0);
+    if (delta > 0) await credit(row.user_id, delta, `weekly event bonus ${row.event_id}`, req.user.id);
+    await db.query('UPDATE event_entries SET status = $1, score = $2, bonus = $3 WHERE id = $4', [status, sc, newBonus, id]);
+    if (status !== row.status || delta > 0) {
+      await notify.toUser(row.user_id, {
+        kind: status === 'approved' ? 'success' : status === 'rejected' ? 'warning' : 'info',
+        title: status === 'approved' ? 'تم قبول مشاركتك في حدث الأسبوع' : status === 'rejected' ? 'لم يتم قبول مشاركتك في حدث الأسبوع' : 'مشاركتك قيد المراجعة',
+        body: [sc !== null ? `التقييم: ${sc}/100` : '', delta > 0 ? `مكافأة: ${delta} نقطة` : ''].filter(Boolean).join(' — '),
+        link: '/contests', actorId: req.user.id,
+      });
+    }
+    const out = (await db.query('SELECT * FROM event_entries WHERE id = $1', [id])).rows[0];
+    res.json({ entry: entryOut(out) });
+  }));
+}

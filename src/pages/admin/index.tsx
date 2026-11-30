@@ -582,6 +582,15 @@ export default function AdminDashboardPage() {
       borderColor: "border-indigo-500/30"
     },
     {
+      id: 99,
+      title: "🏆 " + (language === 'ar' ? "حدث الأسبوع" : "Weekly Event"),
+      description: language === 'ar' ? "نشر الحدث ومراجعة المشاركات" : "Publish the event and review entries",
+      icon: <Gift className="w-6 h-6" />,
+      href: "/admin/weekly-event",
+      color: "from-amber-500/20 to-amber-600/20",
+      borderColor: "border-amber-500/30"
+    },
+    {
       id: 10,
       title: "🎫 " + (language === 'ar' ? "أكواد الشحن" : "Recharge Codes"),
       description: language === 'ar' ? "إنشاء وإدارة أكواد الشحن" : "Create and manage recharge codes",

@@ -104,6 +104,19 @@ export const SCHEMA = [
      notif_id INTEGER NOT NULL,
      PRIMARY KEY (user_id, notif_id)
    )`,
+  `CREATE TABLE IF NOT EXISTS event_entries (
+     id SERIAL PRIMARY KEY,
+     event_id TEXT NOT NULL,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     code TEXT NOT NULL DEFAULT '',
+     file_name TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'pending',
+     score INTEGER,
+     bonus INTEGER NOT NULL DEFAULT 0,
+     points_awarded INTEGER NOT NULL DEFAULT 0,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     UNIQUE (event_id, user_id)
+   )`,
   `CREATE TABLE IF NOT EXISTS visitors (
      device_id TEXT PRIMARY KEY,
      first_seen TIMESTAMPTZ NOT NULL DEFAULT now()

@@ -308,3 +308,50 @@ test('notifications: server events reach the right people and read state is per 
     assert.ok(n2c.items.some((i) => i.title === 'أداة جديدة' && i.body === 'Scanner X' && !i.read));
   } finally { srv.close(); }
 });
+
+test('weekly event: admin publishes, users submit once, server pays, admin reviews', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (method, path, body, token) => {
+    const r = await fetch(b + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  try {
+    assert.equal((await call('GET', '/api/events/weekly')).data.event, null);
+    const u = await call('POST', '/api/auth/register', { username: 'evuser', password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'evboss', password: 'password123' });
+    await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'evboss'`);
+    const admin = (await call('POST', '/api/auth/login', { username: 'evboss', password: 'password123' })).data.token;
+    const day = 86_400_000;
+    const ev = (id, s, e) => ({ id, title: 'T', startsAt: new Date(Date.now() + s).toISOString(), endsAt: new Date(Date.now() + e).toISOString(), rewardPoints: 500, participationPoints: 150, submissionPoints: 100, steps: [] });
+    assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: ev('w-up', day, 2 * day) }, u.data.token)).status, 403);
+    await call('PUT', '/api/admin/config/weekly_event', { value: ev('w-up', day, 2 * day) }, admin);
+    const up = await call('GET', '/api/events/weekly');
+    assert.equal(up.data.status, 'upcoming');
+    assert.equal((await call('POST', '/api/events/weekly/submit', { code: 'x' }, u.data.token)).data.error, 'event_not_started');
+    await call('PUT', '/api/admin/config/weekly_event', { value: ev('w-1', -day, day) }, admin);
+    assert.equal((await call('GET', '/api/events/weekly')).data.status, 'active');
+    assert.equal((await call('POST', '/api/events/weekly/submit', {}, u.data.token)).status, 400);
+    const s1 = await call('POST', '/api/events/weekly/submit', { code: 'print(1)' }, u.data.token);
+    assert.equal(s1.status, 201);
+    assert.equal(s1.data.awarded, 250);
+    assert.equal(s1.data.points, 100 + 250);
+    assert.equal((await call('POST', '/api/events/weekly/submit', { code: 'again' }, u.data.token)).status, 409);
+    assert.equal((await call('GET', '/api/events/weekly')).data.participants, 1);
+    assert.equal((await call('GET', '/api/events/weekly/mine', null, u.data.token)).data.entry.status, 'pending');
+    assert.equal((await call('GET', '/api/admin/events/entries', null, u.data.token)).status, 403);
+    const list = (await call('GET', '/api/admin/events/entries', null, admin)).data.entries;
+    assert.equal(list.length, 1);
+    const rv = await call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 500 }, admin);
+    assert.equal(rv.data.entry.status, 'approved');
+    assert.equal((await call('GET', '/api/auth/me', null, u.data.token)).data.user.points, 850);
+    assert.equal((await call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 100 }, admin)).status, 400);
+    const top = (await call('GET', '/api/events/weekly')).data.leaderboard;
+    assert.equal(top[0].score, 90);
+    await call('PUT', '/api/admin/config/weekly_event', { value: ev('w-1', -3 * day, -day) }, admin);
+    assert.equal((await call('POST', '/api/events/weekly/submit', { code: 'late' }, (await call('POST', '/api/auth/register', { username: 'evlate', password: 'password123' })).data.token)).data.error, 'event_ended');
+    const n = (await call('GET', '/api/notifications', null, u.data.token)).data.items;
+    assert.ok(n.some((i) => /قبول مشاركتك/.test(i.title)));
+  } finally { srv.close(); }
+});

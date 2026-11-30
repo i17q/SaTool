@@ -66,6 +66,7 @@ const AiBotPage = lazy(() => import("@/pages/ai-bot"));
 const SubmitPage = lazy(() => import("@/pages/submit"));
 const AdminMaintenancePage = lazy(() => import("@/pages/admin/maintenance"));
 const AdminSubmissionsPage = lazy(() => import("@/pages/admin/submissions"));
+const AdminWeeklyEventPage = lazy(() => import("@/pages/admin/weekly-event"));
 
 function AdminOnly({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -161,6 +162,7 @@ function App() {
               <Route path="/submit" component={SubmitPage} />
               <Route path="/admin/maintenance">{() => <AdminOnly><AdminMaintenancePage /></AdminOnly>}</Route>
               <Route path="/admin/submissions" component={AdminSubmissionsPage} />
+              <Route path="/admin/weekly-event">{() => <AdminOnly><AdminWeeklyEventPage /></AdminOnly>}</Route>
               <Route component={NotFoundPage} />
             </Switch>
             </Suspense>
