@@ -232,6 +232,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson })
          seconds = learn_progress.seconds + EXCLUDED.seconds, lab_done = GREATEST(learn_progress.lab_done, EXCLUDED.lab_done),
          completed_at = COALESCE(learn_progress.completed_at, EXCLUDED.completed_at)`,
       [req.user.id, lesson.id, score, passed ? 1 : 0, seconds, req.body?.labDone ? 1 : 0, now, passed ? now : null]);
+    await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, `lesson:${lesson.id}`, score, passed ? 1 : 0, now]);
     let reward = 0; let points;
     if (passed && !prev?.done) {
       try { await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [req.user.id, `learn:lesson:${lesson.id}`]); reward = LESSON_POINTS; } catch { /* already paid */ }
@@ -296,6 +297,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson })
          attempts = learn_exams.attempts + 1, passed_at = COALESCE(learn_exams.passed_at, EXCLUDED.passed_at), cert_no = COALESCE(learn_exams.cert_no, EXCLUDED.cert_no),
          cert_data = COALESCE(learn_exams.cert_data, EXCLUDED.cert_data)`,
       [req.user.id, scope, score, passed ? 1 : 0, passed ? now : null, certNo, certData]);
+    await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, scope, score, passed ? 1 : 0, now]);
     let reward = 0; let points;
     if (passed && !was) {
       const amount = c.kind === 'unit' ? UNIT_EXAM_POINTS : (c.track.t.points || 150);

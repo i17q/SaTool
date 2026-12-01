@@ -90,6 +90,13 @@ export const SCHEMA = [
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      at TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS learn_attempts (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     scope TEXT NOT NULL,
+     score INTEGER NOT NULL,
+     passed INTEGER NOT NULL DEFAULT 0,
+     at TEXT NOT NULL
+   )`,
   `CREATE TABLE IF NOT EXISTS rewards_once (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      ref TEXT NOT NULL,

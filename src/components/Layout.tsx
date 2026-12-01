@@ -265,7 +265,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/courses", icon: BookOpen, label: t.courses },
     { href: "/cert-paths", icon: Award, label: t.certifications },
     { href: "/challenges", icon: Target, label: t.challenges },
-    { href: "/games", icon: Gamepad2, label: t.games },
     { href: "/roulette", icon: Dices, label: language === "ar" ? "الروليت" : "Roulette" },
     { href: "/contests", icon: Trophy, label: language === "ar" ? "المسابقات" : "Contests" },
     { href: "/ai-bot", icon: Bot, label: language === "ar" ? "المساعد الذكي" : "AI Assistant" },

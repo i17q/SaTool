@@ -26,7 +26,6 @@ const RechargePageMain = lazy(() => import("@/pages/recharge"));
 import NotFoundPage from "@/pages/not-found";
 const CoursesPage = lazy(() => import("@/pages/courses"));
 const PointsPage = lazy(() => import("@/pages/points"));
-const GamesPage = lazy(() => import("@/pages/games"));
 const CertificatePage = lazy(() => import("@/pages/certificate"));
 const BlogPage = lazy(() => import("@/pages/blog"));
 const ForgotPasswordPage = lazy(() => import("@/pages/forgot-password"));
@@ -116,7 +115,7 @@ function App() {
               <Route path="/blog" component={BlogPage} />
               
               {/* الألعاب والتحديات */}
-              <Route path="/games" component={GamesPage} />
+              <Route path="/games">{() => { window.location.replace("/roulette"); return null; }}</Route>
               <Route path="/challenges" component={ChallengesPage} />
               
               {/* الأدوات الشخصية والمجتمع */}

@@ -73,21 +73,6 @@ test('roulette: server draws once per day', async () => {
   assert.equal((await call('POST', '/api/games/roulette', {}, b.token)).status, 409);
 });
 
-test('guess game: secret stays on the server, one win per day', async () => {
-  assert.equal((await call('POST', '/api/games/guess', { number: 5 }, a.token)).status, 400); // no game yet
-  assert.equal((await call('POST', '/api/games/guess/start', {}, a.token)).status, 200);
-  let lo = 1, hi = 100, res;
-  for (let i = 0; i < 10; i++) {
-    const mid = Math.floor((lo + hi) / 2);
-    res = await call('POST', '/api/games/guess', { number: mid }, a.token);
-    if (res.body.result === 'won') break;
-    if (res.body.result === 'higher') lo = mid + 1; else if (res.body.result === 'lower') hi = mid - 1; else break;
-  }
-  assert.equal(res.body.result, 'won');
-  assert.equal(res.body.reward, Math.max(100 - res.body.attempts * 2, 10));
-  assert.equal((await call('POST', '/api/games/guess/start', {}, a.token)).status, 409);
-});
-
 test('transfer: 20% fee to treasury, checks balance, no self transfer', async () => {
   const sBefore = await me(a), rBefore = await me(b);
   assert.equal((await call('POST', '/api/points/transfer', { toUserId: a.user.id, amount: 10 }, a.token)).status, 400);

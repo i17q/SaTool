@@ -10,6 +10,7 @@ import { makeNotifier, mountNotifications } from './notifications.js';
 import { mountEvents } from './events.js';
 import { mountLearn } from './learn.js';
 import { mountEconomy } from './economy.js';
+import { mountMissions } from './missions.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -327,6 +328,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.locals.runReminders = mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson, fetchImpl, env: authEnv }).runReminders;
 
   app.locals.economy = mountEconomy(app, { db, auth, wrap, credit, safeJson });
+  mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson });
 
   // ---- daily-limited rewards (the server decides the amount) ----
@@ -522,39 +524,16 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // ---- games: draws happen on the server ----
-  const PRIZES = [10, 20, 30, 50, 0, 100, 5, 200, 0, 500, 1000];
+  const PRIZES = [5, 10, 15, 20, 0, 30, 5, 50, 0, 75, 100];
   app.post('/api/games/roulette', auth, wrap(async (req, res) => {
     const t = await takeDaily(req.user.id, 'roulette');
     if (!t.ok) return res.status(409).json({ error: 'already_played' });
-    const prize = PRIZES[randomInt(PRIZES.length)];
+    const index = randomInt(PRIZES.length);
+    const prize = PRIZES[index];
     const points = prize > 0 ? await credit(req.user.id, prize, 'roulette') : req.user.points;
-    res.json({ prize, points });
+    res.json({ prize, index, points });
   }));
-
-  const guessGames = new Map();
-  app.post('/api/games/guess/start', auth, wrap(async (req, res) => {
-    const row = (await db.query('SELECT day FROM claims WHERE user_id = $1 AND kind = $2', [req.user.id, 'guess'])).rows[0];
-    if (row && row.day === dubaiDay()) return res.status(409).json({ error: 'already_played' });
-    guessGames.set(req.user.id, { secret: randomInt(100) + 1, attempts: 0 });
-    res.json({ ok: true });
-  }));
-  app.post('/api/games/guess', auth, wrap(async (req, res) => {
-    const g = guessGames.get(req.user.id);
-    const n = Number(req.body?.number);
-    if (!g) return res.status(400).json({ error: 'no_game' });
-    if (!Number.isInteger(n) || n < 1 || n > 100) return res.status(400).json({ error: 'invalid_number' });
-    g.attempts++;
-    if (n !== g.secret) {
-      if (g.attempts >= 10) { guessGames.delete(req.user.id); return res.json({ result: 'lost', attempts: g.attempts }); }
-      return res.json({ result: n < g.secret ? 'higher' : 'lower', attempts: g.attempts });
-    }
-    guessGames.delete(req.user.id);
-    const t = await takeDaily(req.user.id, 'guess');
-    if (!t.ok) return res.status(409).json({ error: 'already_played' });
-    const reward = Math.max(100 - g.attempts * 2, 10);
-    const points = await credit(req.user.id, reward, 'guess game');
-    res.json({ result: 'won', reward, attempts: g.attempts, points });
-  }));
+  app.get('/api/games/roulette', auth, wrap(async (_req, res) => res.json({ prizes: PRIZES })));
 
   // ---- transfers / gifts (20% fee goes to the treasury) ----
   const GIFT_FEE_PERCENT = 20;

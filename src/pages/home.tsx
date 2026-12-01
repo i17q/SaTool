@@ -406,7 +406,7 @@ export default function Home() {
             { href: "/tools", icon: Wrench, title: language === 'ar' ? 'الأدوات' : 'Tools', desc: language === 'ar' ? 'أدوات جاهزة للاستخدام' : 'Ready-to-use tools', tone: "from-emerald-600/25 to-emerald-900/10 border-emerald-400/30 text-emerald-300" },
             { href: "/community-tools", icon: Users, title: language === 'ar' ? 'المجتمع' : 'Community', desc: language === 'ar' ? 'تواصل وشارك المعرفة' : 'Share knowledge', tone: "from-amber-600/25 to-amber-900/10 border-amber-400/30 text-amber-300" },
             { href: "/challenges", icon: Activity, title: language === 'ar' ? 'التحديات' : 'Challenges', desc: language === 'ar' ? 'اختبر مهاراتك' : 'Test your skills', tone: "from-rose-600/25 to-rose-900/10 border-rose-400/30 text-rose-300" },
-            { href: "/games", icon: Zap, title: language === 'ar' ? 'الألعاب' : 'Games', desc: language === 'ar' ? 'العب واكسب نقاطاً' : 'Play and earn', tone: "from-fuchsia-600/25 to-fuchsia-900/10 border-fuchsia-400/30 text-fuchsia-300" },
+            { href: "/roulette", icon: Zap, title: language === 'ar' ? 'عجلة الحظ' : 'Lucky wheel', desc: language === 'ar' ? 'دورة يومية بنقاط' : 'One spin a day', tone: "from-fuchsia-600/25 to-fuchsia-900/10 border-fuchsia-400/30 text-fuchsia-300" },
           ].map((c) => (
             <Link key={c.href} href={c.href} className={`group rounded-2xl border bg-gradient-to-br p-4 flex flex-col gap-3 hover:-translate-y-1 hover:shadow-[0_10px_30px_-12px_rgba(99,102,241,0.6)] transition ${c.tone}`}>
               <c.icon className="w-7 h-7" />
