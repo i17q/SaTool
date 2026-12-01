@@ -101,7 +101,7 @@ export default function ChatRoom() {
       const saved = localStorage.getItem(planKey);
       if (saved) {
         const plan = parseOr<any>(saved, {});
-        return plan.planName === "pro" || plan.planName === "lifetime";
+        return plan.planName === "pro" || plan.planName === "elite";
       }
       return false;
     }
@@ -211,7 +211,7 @@ export default function ChatRoom() {
       const saved = localStorage.getItem(planKey);
       if (saved) {
         const plan = parseOr<any>(saved, {});
-        return plan.planName === "pro" || plan.planName === "lifetime";
+        return plan.planName === "pro" || plan.planName === "elite";
       }
       return false;
     }

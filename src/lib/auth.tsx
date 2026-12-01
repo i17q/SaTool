@@ -62,7 +62,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     cacheUser(u);
     setBalance(u.points);
     await refreshDirectory();
-    await applyGifts(u.id);
+    await applyGifts(u.id); void import('./economy').then((m) => m.syncPlan(u.id));
     setUser(toLocalUser(u));
   }, []);
 
@@ -103,7 +103,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser((cur) => (cur ? { ...cur, ...u } : cur));
         cacheUser(u);
         await refreshDirectory();
-        await applyGifts(u.id);
+        await applyGifts(u.id); void import('./economy').then((m) => m.syncPlan(u.id));
       } catch { /* offline or logged out */ }
     }, 30000);
     return () => clearInterval(id);

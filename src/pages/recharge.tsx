@@ -102,46 +102,14 @@ interface RechargePackage {
   discount?: number;
 }
 
+// 1000 points = $6.99 is the undiscounted rate; the badge shows how much cheaper each bigger pack is.
+const BASE = 6.99 / 1000;
+const pct = (points: number, price: number) => Math.max(0, Math.round((1 - price / (points * BASE)) * 100));
 const rechargePackages: RechargePackage[] = [
-  {
-    id: "pkg-1",
-    name: "حزمة برونزية",
-    points: 1000,
-    price: 10,
-    icon: Coins,
-    color: "from-amber-600 to-amber-700",
-  },
-  {
-    id: "pkg-2",
-    name: "حزمة فضية",
-    points: 5000,
-    price: 45,
-    icon: Coins,
-    color: "from-gray-400 to-gray-500",
-    bonus: 500,
-    popular: true,
-  },
-  {
-    id: "pkg-3",
-    name: "حزمة ذهبية",
-    points: 10000,
-    price: 80,
-    icon: Coins,
-    color: "from-yellow-500 to-yellow-600",
-    bonus: 1500,
-    discount: 10,
-  },
-  {
-    id: "pkg-4",
-    name: "حزمة ألماسية",
-    points: 30000,
-    price: 220,
-    icon: Coins,
-    color: "from-cyan-500 to-blue-600",
-    bonus: 6000,
-    discount: 15,
-    popular: true,
-  },
+  { id: "pkg-1", name: "حزمة برونزية", points: 1000, price: 6.99, icon: Coins, color: "from-amber-600 to-amber-700" },
+  { id: "pkg-2", name: "حزمة فضية", points: 5500, price: 13.99, icon: Coins, color: "from-gray-400 to-gray-500", discount: pct(5500, 13.99), popular: true },
+  { id: "pkg-3", name: "حزمة ذهبية", points: 11500, price: 23.99, icon: Coins, color: "from-yellow-500 to-yellow-600", discount: pct(11500, 23.99) },
+  { id: "pkg-4", name: "حزمة ألماسية", points: 25000, price: 30, icon: Coins, color: "from-cyan-500 to-blue-600", discount: pct(25000, 30), popular: true },
 ];
 
 export default function RechargePage() {
@@ -424,12 +392,15 @@ export default function RechargePage() {
                       <div className="text-xs text-red-400">{discountText}</div>
                     )}
                     <div className="text-sm font-bold mt-1">${pkg.price}</div>
+                    {pkg.discount ? <div className="mt-1 inline-block rounded-full bg-red-500/20 text-red-400 text-xs px-2 py-0.5">خصم {pkg.discount}%</div> : null}
                   </div>
                 </div>
               );
             })}
           </div>
         </div>
+
+        <p className="mb-6 text-sm text-muted-foreground text-center">أقصى باقة شحن 25,000 نقطة. شحن النقاط لا تُخصم منه أي رسوم؛ الرسوم تُطبّق فقط عند شراء الأدوات بالنقاط (90% لصاحب الأداة، 5% للإدارة، 5% لخزنة المنصة).</p>
 
         {/* كود الشحن */}
         <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-6 mb-8">

@@ -1,0 +1,124 @@
+// Plans (time-limited), point packs, community-tool purchases with the 90/5/5 fee split, and the publish limit.
+export const PLANS = {
+  free:  { rank: 0, days: 0,  points: 0,     usd: 0 },
+  basic: { rank: 1, days: 30, points: 5000,  usd: 4.99 },
+  pro:   { rank: 2, days: 30, points: 15000, usd: 9.99 },
+  elite: { rank: 3, days: 60, points: 25000, usd: 19.99 },
+};
+const BASE_USD_PER_POINT = 6.99 / 1000; // the 1000-point pack sets the undiscounted rate
+export const PACKS = [
+  { id: 'p1000', points: 1000, usd: 6.99 },
+  { id: 'p5500', points: 5500, usd: 13.99 },
+  { id: 'p11500', points: 11500, usd: 23.99 },
+  { id: 'p25000', points: 25000, usd: 30 },
+].map((p) => ({ ...p, discountPercent: Math.max(0, Math.round((1 - p.usd / (p.points * BASE_USD_PER_POINT)) * 100)) }));
+export const AUTHOR_PERCENT = 90; // the rest: 5% admin, 5% treasury
+export const FREE_PUBLISH_DAYS = 3;
+const DAY = 86_400_000;
+
+export function mountEconomy(app, { db, auth, wrap, credit, safeJson }) {
+  const planOf = async (userId) => {
+    const row = (await db.query('SELECT plan, expires_at FROM user_plans WHERE user_id = $1', [userId])).rows[0];
+    if (!row || !PLANS[row.plan] || (row.expires_at && new Date(row.expires_at).getTime() < Date.now())) return { plan: 'free', expiresAt: null };
+    return { plan: row.plan, expiresAt: row.expires_at };
+  };
+  // buying the same plan extends it; a different plan starts now
+  const grantPlan = async (userId, plan) => {
+    const cur = await planOf(userId);
+    const base = cur.plan === plan && cur.expiresAt ? Math.max(Date.now(), new Date(cur.expiresAt).getTime()) : Date.now();
+    const expiresAt = new Date(base + PLANS[plan].days * DAY).toISOString();
+    await db.query(
+      `INSERT INTO user_plans (user_id, plan, expires_at) VALUES ($1,$2,$3)
+       ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, expires_at = EXCLUDED.expires_at`, [userId, plan, expiresAt]);
+    return expiresAt;
+  };
+
+  app.get('/api/economy/config', wrap(async (_req, res) => {
+    res.json({
+      plans: Object.entries(PLANS).map(([id, p]) => ({ id, days: p.days, points: p.points, usd: p.usd })),
+      packs: PACKS, authorPercent: AUTHOR_PERCENT, whatsapp: process.env.WHATSAPP_NUMBER || '584262704288',
+    });
+  }));
+  app.get('/api/plans/me', auth, wrap(async (req, res) => res.json(await planOf(req.user.id))));
+
+  app.post('/api/plans/buy', auth, wrap(async (req, res) => {
+    const plan = String(req.body?.plan);
+    if (!PLANS[plan] || plan === 'free') return res.status(400).json({ error: 'invalid_plan' });
+    const points = await credit(req.user.id, -PLANS[plan].points, `plan ${plan}`);
+    if (points === undefined) return res.status(400).json({ error: 'insufficient_points' });
+    const expiresAt = await grantPlan(req.user.id, plan);
+    res.json({ plan, expiresAt, points });
+  }));
+
+  // plan gift: the server decides the price and applies the plan to the recipient immediately
+  app.post('/api/plans/gift', auth, wrap(async (req, res) => {
+    const plan = String(req.body?.plan);
+    const name = String(req.body?.toUsername || '').toLowerCase();
+    if (!PLANS[plan] || plan === 'free' || !name) return res.status(400).json({ error: 'invalid_request' });
+    const target = (await db.query('SELECT id FROM users WHERE username_lower = $1', [name])).rows[0];
+    if (!target) return res.status(404).json({ error: 'not_found' });
+    if (target.id === req.user.id) return res.status(400).json({ error: 'self_transfer' });
+    const points = await credit(req.user.id, -PLANS[plan].points, `gift plan ${plan} to #${target.id}`);
+    if (points === undefined) return res.status(400).json({ error: 'insufficient_points' });
+    await grantPlan(target.id, plan);
+    res.json({ points });
+  }));
+
+  // Community tool purchase: price comes from the stored tool, never from the browser.
+  app.post('/api/tools/purchase', auth, wrap(async (req, res) => {
+    const toolId = String(req.body?.toolId || '');
+    const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', toolId])).rows[0];
+    if (!row) return res.status(404).json({ error: 'not_found' });
+    const tool = safeJson(row.data, {});
+    const price = Math.max(0, Math.floor(Number(tool.price ?? tool.pointsCost ?? tool.points ?? 0)) || 0);
+    const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, toolId])).rows[0];
+    if (owned) return res.json({ ok: true, already: true, points: req.user.points });
+    let points = req.user.points; let author = 0; let admin = 0; let treasury = 0;
+    if (price > 0) {
+      points = await credit(req.user.id, -price, `tool ${toolId}`);
+      if (points === undefined) return res.status(400).json({ error: 'insufficient_points' });
+      author = Math.floor((price * AUTHOR_PERCENT) / 100);
+      admin = Math.floor(price * 0.05);
+      treasury = price - author - admin;
+      if (row.owner_id !== req.user.id) await credit(row.owner_id, author, `tool sale ${toolId}`, req.user.id);
+      else treasury += author; // buying your own tool: the author share is not paid out
+      const boss = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).rows[0];
+      if (boss) await credit(boss.id, admin, `tool fee ${toolId}`, req.user.id); else treasury += admin;
+      await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [treasury]);
+    }
+    await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
+      [req.user.id, toolId, String(tool.name || tool.title || toolId).slice(0, 120), price, 'community', new Date().toISOString()]);
+    res.json({ ok: true, points, split: { author, admin, treasury } });
+  }));
+  app.get('/api/tools/code/:id', auth, wrap(async (req, res) => {
+    const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', req.params.id])).rows[0];
+    if (!row) return res.status(404).json({ error: 'not_found' });
+    const tool = safeJson(row.data, {});
+    const price = Number(tool.price ?? tool.pointsCost ?? 0) || 0;
+    const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, req.params.id])).rows[0];
+    if (price > 0 && !owned && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(403).json({ error: 'not_purchased' });
+    res.json({ code: String(tool.code || '') });
+  }));
+  app.get('/api/economy/publish-status', auth, wrap(async (req, res) => {
+    const allowed = await api_publishAllowed(req.user.id);
+    const last = (await db.query('SELECT at FROM publish_log WHERE user_id = $1 ORDER BY at DESC LIMIT 1', [req.user.id])).rows[0];
+    res.json({ allowed, nextAt: allowed || !last ? null : new Date(new Date(last.at).getTime() + FREE_PUBLISH_DAYS * DAY).toISOString() });
+  }));
+  app.get('/api/tools/purchases', auth, wrap(async (req, res) => {
+    const { rows } = await db.query('SELECT tool_id, tool_name, price, source, created_at FROM tool_purchases WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [req.user.id]);
+    res.json({ purchases: rows });
+  }));
+
+  const api_publishAllowed = (id) => publishAllowed(id);
+  async function publishAllowed(userId) {
+    if ((PLANS[(await planOf(userId)).plan]?.rank || 0) >= PLANS.pro.rank) return true;
+    const last = (await db.query('SELECT at FROM publish_log WHERE user_id = $1 ORDER BY at DESC LIMIT 1', [userId])).rows[0];
+    return !last || Date.now() - new Date(last.at).getTime() >= FREE_PUBLISH_DAYS * DAY;
+  }
+  return {
+    planOf,
+    publishAllowed,
+    // free and basic users may publish one community tool every 3 days; pro and above are unlimited
+    async recordPublish(userId) { await db.query('INSERT INTO publish_log (user_id, at) VALUES ($1,$2)', [userId, new Date().toISOString()]); },
+  };
+}

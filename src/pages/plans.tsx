@@ -2,6 +2,7 @@
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { setBalance } from "@/lib/server-sync";
+import { loadEconomy, syncPlan, whatsappLink, type EconomyConfig } from "@/lib/economy";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
@@ -117,7 +118,9 @@ const plansData: Plan[] = [
     courses: 3,
     support: "أساسي",
     features: [
+      "تبقى معك دائماً",
       "100 نقطة مجانية",
+      "نشر أداة مجتمع واحدة كل 3 أيام",
       "5 أدوات أساسية",
       "3 دورات تدريبية",
       "دعم أساسي"
@@ -128,7 +131,7 @@ const plansData: Plan[] = [
     name: "أساسي",
     description: "للمتعلمين الجادين",
     icon: Shield,
-    price: 49,
+    price: 4.99,
     pricePoints: 5000,
     period: "monthly",
     color: "from-blue-500 to-blue-600",
@@ -139,7 +142,9 @@ const plansData: Plan[] = [
     support: "عادي",
     canGift: true,
     features: [
+      "مدة الاشتراك 30 يوماً",
       "500 نقطة إضافية",
+      "نشر أداة مجتمع واحدة كل 3 أيام",
       "20 أداة متقدمة",
       "10 دورات تدريبية",
       "دعم عادي",
@@ -152,7 +157,7 @@ const plansData: Plan[] = [
     name: "احترافي",
     description: "للمحترفين والخبراء",
     icon: Crown,
-    price: 99,
+    price: 9.99,
     pricePoints: 15000,
     period: "monthly",
     color: "from-purple-500 to-purple-600",
@@ -163,7 +168,10 @@ const plansData: Plan[] = [
     support: "أولوية",
     canGift: true,
     features: [
+      "مدة الاشتراك 30 يوماً",
       "1500 نقطة إضافية",
+      "نشر أدوات المجتمع بلا انتظار",
+      "قناة VIP في الدردشة",
       "50 أداة متقدمة",
       "25 دورة تدريبية",
       "دعم أولوية",
@@ -174,30 +182,30 @@ const plansData: Plan[] = [
     ]
   },
   {
-    id: "lifetime",
-    name: "مدى الحياة",
-    description: "وصول دائم لجميع الميزات",
+    id: "elite",
+    name: "النخبة",
+    description: "كل المزايا لشهرين كاملين",
     icon: Gem,
-    price: 499,
-    pricePoints: 30000,
-    period: "lifetime",
+    price: 19.99,
+    pricePoints: 25000,
+    period: "monthly",
     color: "from-amber-500 to-orange-600",
-    points: 9999,
+    points: 4000,
     tools: 999,
     courses: 50,
     support: "مخصص",
     canGift: true,
     features: [
-      "9999 نقطة إضافية",
-      "جميع الأدوات",
-      "جميع الدورات",
-      "دعم مخصص مدى الحياة",
-      "شهادات معتمدة",
-      "تحديثات مجانية",
-      "مجتمع خاص",
-      "تقييمات دورية",
-      "مدير حساب مخصص",
-      "تقارير مفصلة"
+      "مدة الاشتراك شهران",
+      "4000 نقطة إضافية",
+      "جميع الأدوات بلا حد",
+      "جميع الدورات والمسارات",
+      "نشر أدوات المجتمع بلا انتظار",
+      "قناة VIP في الدردشة",
+      "دعم فني مخصص وأولوية قصوى",
+      "شهادات معتمدة برمز تحقق",
+      "تحديات وتقييمات دورية",
+      "تقارير تقدم مفصلة"
     ]
   }
 ];
@@ -216,6 +224,7 @@ export default function PlansPage() {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [period, setPeriod] = useState<"monthly" | "yearly" | "lifetime">("monthly");
   const [currentPlan, setCurrentPlan] = useState<string | null>(null);
+  const [eco, setEco] = useState<EconomyConfig | null>(null);
   const [userPoints, setUserPoints] = useState(0);
 
   // ✅ التحقق من الصيانة
@@ -263,9 +272,9 @@ export default function PlansPage() {
   useEffect(() => {
     if (user) {
       const saved = localStorage.getItem(`user_plan_${user.id}`);
-      if (saved) {
-        setCurrentPlan(saved);
-      }
+      if (saved) setCurrentPlan(saved);
+      syncPlan(user.id).then((r) => { if (r) setCurrentPlan(r.plan); });
+      loadEconomy().then(setEco).catch(() => {});
       const points = parseInt(localStorage.getItem(`user_points_${user.id}`) || user.points?.toString() || "0");
       setUserPoints(points);
     }
@@ -288,11 +297,7 @@ export default function PlansPage() {
     }
 
     if (plan.pricePoints === 0) {
-      localStorage.setItem(`user_plan_${user.id}`, plan.id);
-      setCurrentPlan(plan.id);
-      alert(language === 'ar' ? '✅ تم التبديل إلى الخطة المجانية' : '✅ Switched to free plan');
-      setShowPlanDetails(false);
-      setSelectedPlan(null);
+      alert(language === 'ar' ? 'الخطة المجانية تبقى معك دائماً، وتعود إليها تلقائياً عند انتهاء اشتراكك.' : 'The free plan is always yours and applies automatically when a subscription ends.');
       return;
     }
 
@@ -306,23 +311,19 @@ export default function PlansPage() {
       : `Are you sure you want to purchase "${plan.name}" for ${plan.pricePoints} points?`
     )) return;
 
-    // ✅ خصم النقاط من المشتري (الخادم يتحقق من الرصيد)
     if (purchasingRef.current) return;
     purchasingRef.current = true;
-    let charged = false;
     try {
-      charged = removePoints ? await removePoints(plan.pricePoints) : false;
+      const r = await api<{ plan: string; points: number }>("POST", "/api/plans/buy", { plan: plan.id });
+      setUserPoints(r.points); setBalance(r.points);
+      await syncPlan(user.id);
+      setCurrentPlan(plan.id);
+    } catch {
+      alert(language === 'ar' ? '⚠️ تعذر الشراء. تحقق من رصيدك وحاول مرة أخرى' : '⚠️ Could not purchase. Check your balance and try again');
+      return;
     } finally {
       purchasingRef.current = false;
     }
-    if (!charged) {
-      alert(language === 'ar' ? '⚠️ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى' : '⚠️ Could not charge points. Check your balance and try again');
-      return;
-    }
-    setUserPoints(userPoints - plan.pricePoints);
-
-    localStorage.setItem(`user_plan_${user.id}`, plan.id);
-    setCurrentPlan(plan.id);
 
     alert(language === 'ar' 
       ? `✅ تم شراء خطة "${plan.name}" بنجاح!` 
@@ -350,19 +351,6 @@ export default function PlansPage() {
       return;
     }
 
-    // ✅ التحقق من وجود المستخدم
-    let users: any[] = [];
-    try {
-      const parsedUsers = readJSON<any>('app_users', []);
-      if (Array.isArray(parsedUsers)) users = parsedUsers;
-    } catch { /* ignore */ }
-    const recipientIndex = users.findIndex((u: any) => u.username === giftUsername.trim());
-    
-    if (recipientIndex === -1) {
-      alert(language === 'ar' ? '❌ لم يتم العثور على المستخدم' : '❌ User not found');
-      return;
-    }
-
     // ✅ التحقق من أن المستخدم لديه نقاط كافية للإهداء
     if (userPoints < plan.pricePoints) {
       alert(language === 'ar' ? `⚠️ رصيدك غير كافٍ للإهداء. تحتاج ${plan.pricePoints} نقطة` : `⚠️ Insufficient balance to gift. You need ${plan.pricePoints} points`);
@@ -379,12 +367,7 @@ export default function PlansPage() {
 
     try {
       // ✅ الخادم يخصم من المرسل ويوصل الهدية للمستلم
-      const r = await api<{ points: number }>("POST", "/api/gifts", {
-        toUsername: giftUsername.trim(),
-        kind: "plan",
-        value: plan.id,
-        cost: plan.pricePoints,
-      });
+      const r = await api<{ points: number }>("POST", "/api/plans/gift", { toUsername: giftUsername.trim(), plan: plan.id });
       setUserPoints(r.points);
       setBalance(r.points);
 
@@ -626,6 +609,13 @@ export default function PlansPage() {
                       )}
                     </button>
                     
+                    {eco?.whatsapp && plan.price > 0 && (
+                      <a href={whatsappLink(eco.whatsapp, `مرحباً، أريد شراء خطة ${plan.name} بالدولار ($${plan.price}). اسم المستخدم: ${user?.username ?? ""}`)} target="_blank" rel="noreferrer"
+                        className="mt-2 w-full py-2.5 rounded-xl text-sm font-medium border border-green-500/50 text-green-400 hover:bg-green-500/10 flex items-center justify-center gap-2">
+                        {language === 'ar' ? `شراء بالدولار ($${plan.price}) عبر واتساب` : `Buy with USD ($${plan.price}) via WhatsApp`}
+                      </a>
+                    )}
+
                     {isGiftable && !isCurrent && canAfford && (
                       <button
                         onClick={() => {
@@ -653,9 +643,7 @@ export default function PlansPage() {
                 alert(language === 'ar' ? '⚠️ يرجى تسجيل الدخول أولاً' : '⚠️ Please login first');
                 return;
               }
-              localStorage.setItem(`user_plan_${user.id}`, "free");
-              setCurrentPlan("free");
-              alert(language === 'ar' ? '✅ تم التبديل إلى الخطة المجانية' : '✅ Switched to free plan');
+              alert(language === 'ar' ? 'الخطة المجانية تبقى معك دائماً وتعود إليها تلقائياً عند انتهاء اشتراكك.' : 'The free plan applies automatically when a subscription ends.');
             }}
             className={`mt-3 px-6 py-2 rounded-xl text-sm font-medium transition ${
               currentPlan === "free"

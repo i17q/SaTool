@@ -1,6 +1,7 @@
 import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import { useParams, Link } from "wouter";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Copy, CheckCircle, Coins, ArrowRight, Download, Eye, Lock } from "lucide-react";
 
@@ -70,7 +71,7 @@ const staticTools: Record<string, any> = {
 export default function ToolRunner() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug || "";
-  const { user, removePoints } = useAuth();
+  const { user, removePoints, refreshUser } = useAuth() as any;
   const [copied, setCopied] = useState(false);
   const [tool, setTool] = useState<any>(null);
   const [hasPurchased, setHasPurchased] = useState(false);
@@ -109,6 +110,7 @@ export default function ToolRunner() {
           foundTool.uses = uses;
           foundTool.isPremium = foundTool.price > 0;
           foundTool.pointsCost = foundTool.price;
+          foundTool.community = true;
         }
       }
     }
@@ -123,6 +125,14 @@ export default function ToolRunner() {
     }
     
     setTool(foundTool || null);
+    if (foundTool?.community && user) {
+      api<{ purchases: { tool_id: string }[] }>("GET", "/api/tools/purchases").then(async (r) => {
+        const mine = foundTool.userId === user.id || r.purchases.some((p) => p.tool_id === String(foundTool.id));
+        if (!mine) return;
+        setHasPurchased(true);
+        if (!foundTool.code) { try { const c = await api<{ code: string }>("GET", `/api/tools/code/${foundTool.id}`); setTool((x: any) => ({ ...x, code: c.code })); } catch { /* ignore */ } }
+      }).catch(() => {});
+    }
     
     // التحقق إذا كان المستخدم قد اشترى هذه الأداة من قبل
     if (foundTool && user) {
@@ -146,6 +156,17 @@ export default function ToolRunner() {
     
     setPurchasing(true);
     
+    if (tool.community) {
+      // community tools are bought on the server: price from the stored tool, 90% author / 5% admin / 5% treasury
+      try {
+        await api("POST", "/api/tools/purchase", { toolId: String(tool.id) });
+        const c = await api<{ code: string }>("GET", `/api/tools/code/${tool.id}`);
+        setTool((x: any) => ({ ...x, code: c.code }));
+        setHasPurchased(true); setPurchasing(false); refreshUser?.();
+        alert(`✅ تم شراء الأداة. خُصم ${tool.pointsCost} نقطة، منها 90% لصاحب الأداة و5% للإدارة و5% لخزنة المنصة.`);
+      } catch { setPurchasing(false); alert("❌ تعذر الشراء. تحقق من رصيدك وحاول مرة أخرى"); }
+      return;
+    }
     // خصم النقاط (يتأكد منه الخادم)
     if (tool.pointsCost > 0) {
       const charged = await removePoints(tool.pointsCost);

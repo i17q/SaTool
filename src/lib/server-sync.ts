@@ -5,7 +5,7 @@ import { api, getToken } from "./api";
 
 const SHARED_KEYS: Record<string, number> = { satool_tickets: 15000, satool_ticket_replies: 15000, satool_user_tools: 20000, event_submissions: 20000, help_requests: 15000 }; // poll interval (ms)
 const CONFIG_KEYS = ["maintenance_settings", "site_settings", "satool_uploaded_tools", "satool_plans", "satool_categories", "season_tasks"]; // site-wide, admin-written, public-read
-const LOCAL_ONLY = /^(maintenance_settings$|site_settings$|satool_uploaded_tools$|satool_plans$|satool_categories$|season_tasks$|satool_user_tools$|event_submissions$|help_requests$|satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
+const LOCAL_ONLY = /^(user_plan_|satool_user_plan_|maintenance_settings$|site_settings$|satool_uploaded_tools$|satool_plans$|satool_categories$|season_tasks$|satool_user_tools$|event_submissions$|help_requests$|satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
 const POINTS_KEY = /^user_points_(\d+)$/;
 const KEY_OK = /^[A-Za-z0-9_.:-]{1,100}$/;
 const MAX_VALUE = 256 * 1024;
@@ -239,9 +239,9 @@ export async function applyGifts(userId: number) {
   try {
     const { gifts } = await api<{ gifts: { id: number; kind: string; value: string }[] }>("GET", "/api/gifts/inbox");
     for (const g of gifts) {
-      if (g.kind === "plan") window.localStorage.setItem(`user_plan_${userId}`, g.value);
       await api("POST", `/api/gifts/${g.id}/ack`);
     }
+    if (gifts.length) { const { syncPlan } = await import("./economy"); await syncPlan(userId); }
     return gifts.length;
   } catch {
     return 0;

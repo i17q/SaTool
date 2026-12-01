@@ -9,13 +9,14 @@ import { mountStats } from './stats.js';
 import { makeNotifier, mountNotifications } from './notifications.js';
 import { mountEvents } from './events.js';
 import { mountLearn } from './learn.js';
+import { mountEconomy } from './economy.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
 const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
 // Keys the client may never write through the generic store: identity and balance live on the server.
-const PROTECTED_KEY = /^(user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last)/;
+const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last)/;
 const MAX_VALUE = 256 * 1024;
 const MAX_KEYS = 500;
 const MAX_AWARD = 500;          // max points a single client-initiated award may add
@@ -325,6 +326,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   app.locals.runReminders = mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson, fetchImpl, env: authEnv }).runReminders;
 
+  app.locals.economy = mountEconomy(app, { db, auth, wrap, credit, safeJson });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson });
 
   // ---- daily-limited rewards (the server decides the amount) ----
@@ -372,7 +374,13 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (user.role !== 'admin' && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
     sql += ` ORDER BY seq DESC LIMIT ${cfg.max}`;
     const { rows } = await db.query(sql, params);
-    return rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
+    let items = rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
+    if (key === 'satool_user_tools' && user.role !== 'admin') {
+      // paid tools keep their code private until bought
+      const bought = new Set((await db.query('SELECT tool_id FROM tool_purchases WHERE user_id = $1', [user.id])).rows.map((r) => r.tool_id));
+      items = items.map((t) => ((Number(t.price ?? t.pointsCost ?? 0) > 0 && t.userId !== user.id && !bought.has(String(t.id))) ? { ...t, code: undefined, locked: true } : t));
+    }
+    return items;
   };
   async function notifyShared(op, key, item, old, me, owner, audience) {
     const who = me.display_name || me.username;
@@ -423,10 +431,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         if (!t || (!isAdmin && t.owner_id !== me.id)) continue;
         audience = t.owner_id;
       }
+      if (key === 'satool_user_tools' && !isAdmin) {
+        if (!(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
+      }
       const ins = await db.query(
         `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO NOTHING RETURNING item_id`,
         [key, String(item.id), owner, audience, JSON.stringify(item)]);
       if (ins.rows && ins.rows.length === 0) continue; // already existed
+      if (key === 'satool_user_tools') await app.locals.economy.recordPublish(owner);
       await notifyShared('add', key, item, null, me, owner, audience);
     }
     const canChange = (row) => isAdmin || (cfg.change === 'owner' && row.owner_id === me.id);

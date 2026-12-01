@@ -106,7 +106,7 @@ export default function ProfilePage() {
 
   const totalLessons = Math.max(learnDone.total, 1);
   const isPro = Boolean(d.plan?.isPro);
-  const planName = d.plan?.planName === "lifetime" ? "مدى الحياة" : isPro ? "احترافي" : "مجاني";
+  const planName = d.plan?.planName === "elite" ? "النخبة" : d.plan?.planName === "pro" ? "احترافي" : d.plan?.planName === "basic" ? "أساسي" : "مجاني";
   const avatar = localStorage.getItem("profile_avatar") || "";
   const [roleName, roleCls] = ROLE[user.role] || ROLE.user;
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString("ar-AE", { year: "numeric", month: "long", day: "numeric" }) : "";

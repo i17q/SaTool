@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { Plus, Trash2, Edit, Copy, Eye, Coins } from "lucide-react";
@@ -53,7 +54,7 @@ export default function MyTools() {
     loadMyTools();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!user) return;
     if (!formData.name || !formData.code) {
       alert("يرجى إدخال اسم الأداة والكود");
@@ -66,6 +67,11 @@ export default function MyTools() {
       );
       saveTools(updated);
     } else {
+      // free and basic plans publish one tool every 3 days (checked again by the server)
+      try {
+        const st = await api<{ allowed: boolean; nextAt: string | null }>("GET", "/api/economy/publish-status");
+        if (!st.allowed) { alert(`لا يمكنك نشر أداة جديدة الآن. النشر متاح مرة كل 3 أيام للخطة المجانية والأساسية، والمتاح التالي: ${st.nextAt ? new Date(st.nextAt).toLocaleString("ar-AE") : ""}. اشترك في الخطة الاحترافية أو النخبة للنشر بلا انتظار.`); return; }
+      } catch { /* offline: the server still enforces it */ }
       const newTool: UserTool = {
         id: Date.now(),
         ...formData,
@@ -158,6 +164,7 @@ export default function MyTools() {
               <option value="bash">Bash</option>
             </select>
             <input type="number" placeholder="سعر الاستخدام (نقاط)" value={formData.price} onChange={e => setFormData({...formData, price: parseInt(e.target.value)})} className="px-3 py-2 bg-background border border-border rounded-lg text-white" />
+          <p className="text-xs text-muted-foreground mt-1">رسوم المنصة على كل عملية شراء بالنقاط: تحصل أنت على 90%، و5% للإدارة، و5% لخزنة المنصة. لا رسوم على شحن النقاط.</p>
           </div>
           <div className="flex gap-4 mb-4">
             <label className="flex items-center gap-2"><input type="checkbox" checked={formData.isPublic} onChange={e => setFormData({...formData, isPublic: e.target.checked})} className="w-4 h-4" /><span>عامة (يشوفها الجميع)</span></label>
