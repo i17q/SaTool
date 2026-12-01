@@ -71,6 +71,7 @@ export const errorMessage = (e: unknown): string => {
     already_exists: "اسم المستخدم أو البريد مستخدم بالفعل",
     rate_limited: "محاولات كثيرة، حاول لاحقاً",
     invalid_name: "الاسم مطلوب",
+    email_taken: "هذا البريد مستخدم في حساب آخر",
     invalid_token: "الرابط غير صالح أو منتهي، اطلب رابطاً جديداً",
     mail_unavailable: "خدمة البريد غير مفعلة حالياً، افتح تذكرة دعم",
     network_error: "تعذر الاتصال بالخادم. قد يكون يستيقظ الآن، انتظر دقيقة وحاول مرة أخرى",

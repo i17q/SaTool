@@ -20,6 +20,7 @@ interface AuthContextType {
   logout: () => void;
   addPoints: (amount: number) => Promise<boolean>;
   removePoints: (amount: number) => Promise<boolean>;
+  refreshUser: () => Promise<void>;
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -163,6 +164,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         login,
         register,
         logout: endSession,
+        refreshUser: async () => {
+          try {
+            const { user: u } = await api<{ user: User }>('GET', '/api/auth/me');
+            setUser((cur) => (cur ? { ...cur, ...u } : cur));
+            cacheUser(u);
+          } catch { /* offline */ }
+        },
         addPoints: (amount: number) => changePoints(Math.abs(amount)),
         removePoints: (amount: number) => changePoints(-Math.abs(amount)),
         user,

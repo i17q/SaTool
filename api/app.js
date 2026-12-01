@@ -158,11 +158,32 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   app.patch('/api/auth/profile', auth, wrap(async (req, res) => {
-    const { displayName } = req.body || {};
-    if (typeof displayName !== 'string' || !displayName.trim()) return res.status(400).json({ error: 'invalid_name' });
-    const name = displayName.trim().slice(0, 60);
-    await db.query('UPDATE users SET display_name = $1 WHERE id = $2', [name, req.user.id]);
-    res.json({ ok: true, displayName: name });
+    const { displayName, email } = req.body || {};
+    const out = {};
+    if (displayName !== undefined) {
+      if (typeof displayName !== 'string' || !displayName.trim()) return res.status(400).json({ error: 'invalid_name' });
+      out.displayName = displayName.trim().slice(0, 60);
+    }
+    if (email !== undefined) {
+      if (typeof email !== 'string') return res.status(400).json({ error: 'invalid_email' });
+      const e = email.trim().toLowerCase();
+      if (e && (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e))) return res.status(400).json({ error: 'invalid_email' });
+      if (e) {
+        const taken = (await db.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [e, req.user.id])).rows[0];
+        if (taken) return res.status(409).json({ error: 'email_taken' });
+      }
+      out.email = e;
+    }
+    if (!Object.keys(out).length) return res.status(400).json({ error: 'invalid_request' });
+    if (out.displayName !== undefined) await db.query('UPDATE users SET display_name = $1 WHERE id = $2', [out.displayName, req.user.id]);
+    if (out.email !== undefined) await db.query('UPDATE users SET email = $1 WHERE id = $2', [out.email || null, req.user.id]);
+    res.json({ ok: true, ...out });
+  }));
+
+  // my recent points movements (what I earned / spent, and why)
+  app.get('/api/points/log', auth, wrap(async (req, res) => {
+    const { rows } = await db.query('SELECT delta, reason, created_at FROM points_log WHERE user_id = $1 ORDER BY id DESC LIMIT 60', [req.user.id]);
+    res.json({ items: rows.map((r) => ({ delta: r.delta, reason: r.reason || '', at: new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(r.created_at)) ? r.created_at : String(r.created_at).replace(' ', 'T') + 'Z').toISOString() })) });
   }));
 
   // ---- public directory (no emails) ----

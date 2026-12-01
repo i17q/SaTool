@@ -414,3 +414,30 @@ test('stats: public counters carry tool opens, admin overview is server-computed
     assert.ok(pub.toolPurchases['7'] >= 1);
   } finally { srv.close(); }
 });
+
+test('profile: email can be changed (validated, unique) and points log lists movements', async () => {
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (method, path, body, token) => {
+    const r = await fetch(b + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  try {
+    const a = await call('POST', '/api/auth/register', { username: 'profa', password: 'password123' });
+    const c = await call('POST', '/api/auth/register', { username: 'profc', password: 'password123' });
+    assert.equal((await call('PATCH', '/api/auth/profile', {}, a.data.token)).status, 400);
+    assert.equal((await call('PATCH', '/api/auth/profile', { email: 'bad' }, a.data.token)).data.error, 'invalid_email');
+    assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com' }, a.data.token)).data.email, 'prof@example.com');
+    assert.equal((await call('GET', '/api/auth/me', null, a.data.token)).data.user.email, 'prof@example.com');
+    const dup = await call('PATCH', '/api/auth/profile', { email: 'prof@example.com' }, c.data.token);
+    assert.equal(dup.status, 409);
+    assert.equal(dup.data.error, 'email_taken');
+    assert.equal((await call('PATCH', '/api/auth/profile', { email: '' }, a.data.token)).status, 200);
+    await call('POST', '/api/points/delta', { delta: 5, reason: 'x' }, a.data.token);
+    const log = await call('GET', '/api/points/log', null, a.data.token);
+    assert.equal(log.status, 200);
+    assert.ok(Array.isArray(log.data.items));
+    assert.equal((await call('GET', '/api/points/log')).status, 401);
+  } finally { srv.close(); }
+});

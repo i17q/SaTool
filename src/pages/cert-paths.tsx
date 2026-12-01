@@ -22,7 +22,7 @@ interface Certification {
   available: boolean;
 }
 
-const certifications: Certification[] = [
+export const certifications: Certification[] = [
   {
     id: "itf",
     name: "ITF+ (أساسيات تقنية المعلومات)",

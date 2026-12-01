@@ -1,359 +1,352 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/lib/auth";
-import { Link } from "wouter";
-import { User, Calendar, Award, ShoppingBag, Plus, Edit2, Star, TrendingUp, Shield, Crown, Coins } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { Calendar, Award, ShoppingBag, Plus, Edit2, Shield, Crown, Coins, Flame, Camera, Trash2, Eye, EyeOff, LogOut, BookOpen, Trophy, Wrench, Rocket, Check, Lock } from "lucide-react";
 import { exportAllData, importAllData } from "@/lib/sync";
 import { api, errorMessage } from "@/lib/api";
+import { readJSON } from "@/lib/safe-storage";
+import { readActivity, activityDays } from "@/lib/activity";
+import { certifications } from "@/pages/cert-paths";
+import { PRACTICE } from "@/data/roadmap-practice";
+import CertificateCard, { certNumber } from "@/components/CertificateCard";
 
-import { readJSON, parseOr } from "@/lib/safe-storage";
-// جلب جميع الأدوات من التخزين
-const getAllToolsFromStorage = () => {
-  const defaultTools = [
-    { id: 1, name: "بحث IP", pointsCost: 0, icon: "🌐", category: "شبكات" },
-    { id: 2, name: "فحص DNS", pointsCost: 0, icon: "🔍", category: "شبكات" },
-    { id: 3, name: "اختبار Ping", pointsCost: 0, icon: "📡", category: "شبكات" },
-    { id: 4, name: "HTTP Headers", pointsCost: 0, icon: "🌍", category: "تطوير" },
-    { id: 5, name: "مولد كلمة مرور", pointsCost: 0, icon: "🔐", category: "أمان" },
-    { id: 6, name: "محرر JSON", pointsCost: 0, icon: "📝", category: "تطوير" }
-  ];
-  
-  const communityTools = localStorage.getItem("community_tools");
-  const tools = communityTools ? parseOr<any>(communityTools, []) : [];
-  return [...defaultTools, ...tools];
+type Tab = "overview" | "purchases" | "tools" | "certs" | "achievements" | "points" | "settings";
+const TABS: [Tab, string][] = [["overview", "نظرة عامة"], ["purchases", "المشتريات"], ["tools", "أدواتي"], ["certs", "الشهادات"], ["achievements", "الإنجازات"], ["points", "سجل النقاط"], ["settings", "الإعدادات"]];
+const ROLE: Record<string, [string, string]> = {
+  admin: ["الإدارة", "bg-red-500/20 text-red-400"], moderator: ["مشرف", "bg-amber-500/20 text-amber-400"],
+  trainer: ["مدرب", "bg-sky-500/20 text-sky-400"], user: ["عضو", "bg-slate-500/20 text-slate-300"],
+};
+const DEFAULT_TOOLS = [
+  { id: 1, name: "بحث IP", icon: "🌐", pointsCost: 0 }, { id: 2, name: "فحص DNS", icon: "🔍", pointsCost: 0 }, { id: 3, name: "اختبار Ping", icon: "📡", pointsCost: 0 },
+  { id: 4, name: "HTTP Headers", icon: "🌍", pointsCost: 0 }, { id: 5, name: "مولد كلمة مرور", icon: "🔐", pointsCost: 0 }, { id: 6, name: "محرر JSON", icon: "📝", pointsCost: 0 },
+];
+const ACT_ICON: Record<string, string> = { course: "📚", cert: "🎓", tool: "🛠️", game: "🎮", daily: "🎁", quiz: "❓", ai: "🤖", points: "🪙", gift: "💝", other: "•" };
+const arr = (k: string): any[] => { const v = readJSON<any>(k, []); return Array.isArray(v) ? v : []; };
+const ago = (ts: number) => {
+  const m = Math.floor((Date.now() - ts) / 60000);
+  if (m < 1) return "الآن"; if (m < 60) return `قبل ${m} دقيقة`;
+  const h = Math.floor(m / 60); if (h < 24) return `قبل ${h} ساعة`;
+  return new Date(ts).toLocaleDateString("ar-AE");
+};
+const reasonLabel = (r: string) => {
+  if (r.startsWith("weekly event bonus")) return "مكافأة حدث الأسبوع";
+  if (r.startsWith("weekly event")) return "المشاركة في حدث الأسبوع";
+  if (r.startsWith("reward cert:")) return "اجتياز اختبار شهادة";
+  if (r.startsWith("reward")) return "مكافأة";
+  if (r.startsWith("gift from")) return "هدية نقاط وصلتك";
+  if (r.startsWith("gift")) return "هدية أرسلتها";
+  if (r.startsWith("code")) return "شحن بكود";
+  return ({ "daily reward": "المكافأة اليومية", quiz: "اختبار", roulette: "العجلة", "guess game": "لعبة التخمين", "to treasury": "إيداع في الخزينة", "from treasury": "سحب من الخزينة", app: "عملية داخل الموقع", client: "عملية داخل الموقع" } as Record<string, string>)[r] || r || "عملية";
 };
 
 export default function ProfilePage() {
-  const { user, addPoints } = useAuth();
-  const [userTools, setUserTools] = useState<any[]>([]);
-  const [purchasedTools, setPurchasedTools] = useState<any[]>([]);
-  const [achievements, setAchievements] = useState<any[]>([]);
-  const [editing, setEditing] = useState(false);
-  const [displayName, setDisplayName] = useState("");
-  const [message, setMessage] = useState("");
-  const [activeTab, setActiveTab] = useState<"tools" | "purchased" | "achievements">("tools");
+  const { user, logout, refreshUser } = useAuth();
+  const [, setLocation] = useLocation();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [tick, setTick] = useState(0);
+  const [certView, setCertView] = useState<{ id: string; name: string; date: string } | null>(null);
+  const [form, setForm] = useState({ displayName: "", bio: "", email: "" });
+  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
+  const [showPw, setShowPw] = useState(false);
+  const [entry, setEntry] = useState<any>(null);
+  const [plog, setPlog] = useState<{ delta: number; reason: string; at: string }[] | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 3500); };
+  const refresh = () => setTick((t) => t + 1);
 
   useEffect(() => {
-    if (user) {
-      setDisplayName(user.displayName || user.username);
-      loadUserTools();
-      loadPurchasedTools();
-      loadAchievements();
-    }
-  }, [user]);
-
-  const loadUserTools = () => {
-    const communityTools = localStorage.getItem("community_tools");
-    if (communityTools && user) {
-      let tools = parseOr<any>(communityTools, []);
-      tools = tools.filter((t: any) => t.sellerId === user.id);
-      
-      tools = tools.filter((t: any) => {
-        const isPrivate = localStorage.getItem(`tool_private_${t.id}`) === "true";
-        if (isPrivate && user?.role !== "admin") {
-          return false;
-        }
-        return true;
-      });
-      
-      setUserTools(tools);
-    }
-  };
-
-  const loadPurchasedTools = () => {
     if (!user) return;
-    const purchased = localStorage.getItem(`satool_purchased_tools_${user.id}`);
-    if (purchased) {
-      const purchasedIds = parseOr<any>(purchased, []);
-      const allTools = getAllToolsFromStorage();
-      const purchasedItems = allTools.filter((t: any) => purchasedIds.includes(t.id));
-      setPurchasedTools(purchasedItems);
-    }
-  };
+    setForm({ displayName: user.displayName || user.username, bio: localStorage.getItem("profile_bio") || "", email: user.email || "" });
+    api<{ entry: any }>("GET", "/api/events/weekly/mine").then((r) => setEntry(r.entry)).catch(() => {});
+  }, [user?.id]);
+  useEffect(() => {
+    if (tab === "points" && plog === null) api<{ items: any[] }>("GET", "/api/points/log").then((r) => setPlog(r.items)).catch(() => setPlog([]));
+  }, [tab]);
 
-  const loadAchievements = () => {
-    const saved = localStorage.getItem(`user_achievements_${user?.id}`);
-    if (saved) {
-      setAchievements(parseOr<any>(saved, []));
-    } else {
-      setAchievements([
-        { id: "first_login", name: "🎉 البداية", description: "تسجيل الدخول لأول مرة", achieved: true, date: "2026-06-01" },
-        { id: "first_purchase", name: "💰 أول شراء", description: "شراء أول أداة", achieved: purchasedTools.length > 0, date: purchasedTools.length > 0 ? new Date().toLocaleDateString() : null },
-        { id: "first_tool", name: "🛠️ أول أداة", description: "نشر أول أداة في المجتمع", achieved: userTools.length > 0, date: userTools.length > 0 ? new Date().toLocaleDateString() : null },
-        { id: "pro_subscriber", name: "👑 مشترك محترف", description: "الاشتراك في الخطة الاحترافية", achieved: localStorage.getItem("pro_subscription") === "true", date: null }
-      ]);
-    }
-  };
+  const d = useMemo(() => {
+    if (!user) return null;
+    const id = user.id;
+    const purchasedIds: any[] = arr(`satool_purchased_tools_${id}`);
+    const uploaded = arr("satool_uploaded_tools");
+    const community = arr("satool_user_tools");
+    const catalog = [...DEFAULT_TOOLS, ...uploaded.map((t) => ({ id: t.id, name: t.name, icon: "🧰", pointsCost: t.pointsCost ?? 5 })), ...community.map((t) => ({ id: t.id, name: t.name, icon: "🧩", pointsCost: t.price ?? 0 }))];
+    const purchased = purchasedIds.map((pid) => catalog.find((t) => t.id === pid) || { id: pid, name: `أداة #${pid}`, icon: "🧰", pointsCost: 0 });
+    const myTools = community.filter((t) => t.userId === id);
+    const doneCerts: string[] = arr(`completed_certs_${id}`);
+    let dates: Record<string, string> = {}; try { dates = JSON.parse(localStorage.getItem(`cert_dates_${id}`) || "{}"); } catch { /* ignore */ }
+    const certs = doneCerts.map((cid) => ({ id: cid, name: certifications.find((c) => c.id === cid)?.name || cid, date: dates[cid] || "" }));
+    const lessons = arr(`roadmap_lessons_${id}`).length;
+    const practice = arr(`roadmap_practice_${id}`).length;
+    const courses = arr(`completed_courses_${id}`).length;
+    const acts = readActivity(id);
+    const { streak } = activityDays(acts);
+    let plan: any = {}; try { plan = JSON.parse(localStorage.getItem(`satool_user_plan_${id}`) || "{}"); } catch { /* ignore */ }
+    return { purchased, myTools, certs, lessons, practice, courses, acts, streak, plan };
+  }, [user?.id, tick]);
 
-  const updateProfile = async () => {
-    if (!user) return;
-    const name = displayName.trim();
-    if (!name) { setMessage("❌ الاسم مطلوب"); setTimeout(() => setMessage(""), 3000); return; }
-    try {
-      await api("PATCH", "/api/auth/profile", { displayName: name });
-      const updatedUser = { ...user, displayName: name };
-      localStorage.setItem("app_user", JSON.stringify(updatedUser));
-      setEditing(false);
-      setMessage("✅ تم تحديث الملف الشخصي");
-    } catch (e) {
-      setMessage("❌ " + errorMessage(e));
-    }
-    setTimeout(() => setMessage(""), 3000);
-  };
-
-  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
-  const changePassword = async () => {
-    if (pw.next.length < 8) { setMessage("❌ كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل"); }
-    else if (pw.next !== pw.confirm) { setMessage("❌ تأكيد كلمة المرور غير مطابق"); }
-    else {
-      try {
-        await api("POST", "/api/auth/change-password", { currentPassword: pw.current, newPassword: pw.next });
-        setPw({ current: "", next: "", confirm: "" });
-        setMessage("✅ تم تغيير كلمة المرور");
-      } catch (e) {
-        setMessage("❌ " + errorMessage(e));
-      }
-    }
-    setTimeout(() => setMessage(""), 3000);
-  };
-
-  const getMemberSince = () => {
-    if (user?.username === "admin" || user?.role === "admin") {
-      return "2026/5/16";
-    }
-    const users = readJSON<any>("app_users", []);
-    const found = users.find((u: any) => u.id === user?.id);
-    if (found && found.createdAt) {
-      const date = new Date(found.createdAt);
-      return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
-    }
-    const now = new Date();
-    return `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
-  };
-
-  if (!user) {
+  if (!user || !d) {
     return (
       <div className="container mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-red-500">⚠️ غير مسجل دخول</h1>
-        <p className="text-muted-foreground mt-2">يجب تسجيل الدخول لعرض الملف الشخصي</p>
-        <Link href="/login" className="mt-4 inline-block px-6 py-2 bg-primary text-white rounded-lg">تسجيل الدخول</Link>
+        <h1 className="text-2xl font-bold">سجّل الدخول لعرض ملفك الشخصي</h1>
+        <Link href="/login" className="mt-4 inline-block px-6 py-2.5 bg-primary text-white rounded-lg font-bold">تسجيل الدخول</Link>
       </div>
     );
   }
 
-  const getPlanName = () => {
-    const planKey = `satool_user_plan_${user.id}`;
-    const saved = localStorage.getItem(planKey);
-    if (saved) {
-      const plan = parseOr<any>(saved, {});
-      if (plan.planName === "pro") return "احترافي";
-      if (plan.planName === "lifetime") return "مدى الحياة";
-    }
-    return "مجاني";
+  const totalLessons = Object.keys(PRACTICE).length;
+  const isPro = Boolean(d.plan?.isPro);
+  const planName = d.plan?.planName === "lifetime" ? "مدى الحياة" : isPro ? "احترافي" : "مجاني";
+  const avatar = localStorage.getItem("profile_avatar") || "";
+  const [roleName, roleCls] = ROLE[user.role] || ROLE.user;
+  const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString("ar-AE", { year: "numeric", month: "long", day: "numeric" }) : "";
+
+  const ach = [
+    { id: "start", icon: "🎉", name: "البداية", desc: "أنشأت حسابك", done: true, prog: "" },
+    { id: "tool1", icon: "🛠️", name: "أول أداة", desc: "استخدم أداة واحدة", done: d.purchased.length >= 1, prog: `${Math.min(d.purchased.length, 1)}/1` },
+    { id: "tool5", icon: "🧰", name: "صندوق الأدوات", desc: "استخدم 5 أدوات", done: d.purchased.length >= 5, prog: `${Math.min(d.purchased.length, 5)}/5` },
+    { id: "lesson1", icon: "📖", name: "أول درس", desc: "أكمل درساً في خريطة التعلم", done: d.lessons >= 1, prog: `${Math.min(d.lessons, 1)}/1` },
+    { id: "lesson10", icon: "🧠", name: "متعلّم مجتهد", desc: "أكمل 10 دروس", done: d.lessons >= 10, prog: `${Math.min(d.lessons, 10)}/10` },
+    { id: "lessonAll", icon: "🗺️", name: "أنهيت الخريطة", desc: `أكمل كل الدروس (${totalLessons})`, done: d.lessons >= totalLessons, prog: `${Math.min(d.lessons, totalLessons)}/${totalLessons}` },
+    { id: "practice5", icon: "🔬", name: "يد عملية", desc: "نفّذ 5 أنشطة عملية", done: d.practice >= 5, prog: `${Math.min(d.practice, 5)}/5` },
+    { id: "course1", icon: "📚", name: "أول دورة", desc: "أكمل دورة تعليمية", done: d.courses >= 1, prog: `${Math.min(d.courses, 1)}/1` },
+    { id: "cert1", icon: "🎓", name: "أول شهادة", desc: "اجتز اختبار شهادة", done: d.certs.length >= 1, prog: `${Math.min(d.certs.length, 1)}/1` },
+    { id: "event", icon: "🏁", name: "مشارك في المسابقة", desc: "شارك في حدث الأسبوع", done: Boolean(entry), prog: entry ? "1/1" : "0/1" },
+    { id: "eventwin", icon: "🥇", name: "حل مقبول", desc: "قُبلت مشاركتك في حدث الأسبوع", done: entry?.status === "approved", prog: entry?.status === "approved" ? "1/1" : "0/1" },
+    { id: "streak7", icon: "🔥", name: "أسبوع متواصل", desc: "نشاط 7 أيام متتالية", done: d.streak >= 7, prog: `${Math.min(d.streak, 7)}/7` },
+    { id: "pub", icon: "🧩", name: "مساهم", desc: "انشر أداة للمجتمع", done: d.myTools.length >= 1, prog: `${Math.min(d.myTools.length, 1)}/1` },
+    { id: "pro", icon: "👑", name: "عضو محترف", desc: "اشترك في الخطة الاحترافية", done: isPro, prog: isPro ? "1/1" : "0/1" },
+    { id: "p100", icon: "🪙", name: "100 نقطة", desc: "اجمع 100 نقطة", done: user.points >= 100, prog: `${Math.min(user.points, 100)}/100` },
+    { id: "p1000", icon: "💎", name: "1000 نقطة", desc: "اجمع 1000 نقطة", done: user.points >= 1000, prog: `${Math.min(user.points, 1000)}/1000` },
+  ];
+  const achDone = ach.filter((a) => a.done).length;
+
+  const saveName = async () => {
+    const name = form.displayName.trim();
+    if (!name) return flash(false, "الاسم مطلوب");
+    try { await api("PATCH", "/api/auth/profile", { displayName: name }); await refreshUser(); flash(true, "تم حفظ الاسم"); } catch (e) { flash(false, errorMessage(e)); }
+  };
+  const saveBio = () => { try { localStorage.setItem("profile_bio", form.bio.trim().slice(0, 160)); flash(true, "تم حفظ النبذة"); } catch { flash(false, "تعذر الحفظ"); } };
+  const saveEmail = async () => {
+    try { await api("PATCH", "/api/auth/profile", { email: form.email.trim() }); await refreshUser(); flash(true, "تم حفظ البريد"); } catch (e) { flash(false, errorMessage(e)); }
+  };
+  const changePassword = async () => {
+    if (pw.next.length < 8) return flash(false, "كلمة المرور الجديدة 8 أحرف على الأقل");
+    if (pw.next !== pw.confirm) return flash(false, "تأكيد كلمة المرور غير مطابق");
+    try { await api("POST", "/api/auth/change-password", { currentPassword: pw.current, newPassword: pw.next }); setPw({ current: "", next: "", confirm: "" }); flash(true, "تم تغيير كلمة المرور"); }
+    catch (e) { flash(false, errorMessage(e)); }
+  };
+  const pickAvatar = (file?: File) => {
+    if (!file || !file.type.startsWith("image/")) return flash(false, "اختر صورة");
+    if (file.size > 8_000_000) return flash(false, "الصورة كبيرة جداً");
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const S = 160, c = document.createElement("canvas"); c.width = c.height = S;
+      const g = c.getContext("2d")!; const m = Math.min(img.width, img.height);
+      g.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
+      URL.revokeObjectURL(url);
+      try { localStorage.setItem("profile_avatar", c.toDataURL("image/jpeg", 0.82)); refresh(); flash(true, "تم تحديث الصورة"); } catch { flash(false, "تعذر حفظ الصورة"); }
+    };
+    img.onerror = () => flash(false, "تعذر قراءة الصورة");
+    img.src = url;
+  };
+  const removeAvatar = () => { localStorage.removeItem("profile_avatar"); refresh(); };
+
+  const toggleToolPublic = (tid: any) => {
+    const all = arr("satool_user_tools").map((t) => (t.id === tid && t.userId === user.id ? { ...t, isPublic: !t.isPublic } : t));
+    localStorage.setItem("satool_user_tools", JSON.stringify(all)); refresh();
+  };
+  const deleteTool = (t: any) => {
+    if (!confirm(`حذف "${t.name}" نهائياً؟`)) return;
+    localStorage.setItem("satool_user_tools", JSON.stringify(arr("satool_user_tools").filter((x) => !(x.id === t.id && x.userId === user.id)))); refresh(); flash(true, "تم حذف الأداة");
+  };
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify(exportAllData(user.id), null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `satool_backup_${user.username}_${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  };
+  const importData = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = (ev) => {
+      try { importAllData(user.id, JSON.parse(String(ev.target?.result))); flash(true, "تم الاستيراد، جارٍ تحديث الصفحة"); setTimeout(() => window.location.reload(), 1500); }
+      catch { flash(false, "الملف غير صالح"); }
+    };
+    r.readAsText(f);
   };
 
-  const handleExport = () => {
-    const data = exportAllData(user.id);
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `satool_backup_${user.username}_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setMessage('✅ تم تصدير بياناتك بنجاح!');
-    setTimeout(() => setMessage(''), 2000);
-  };
-
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        try {
-          const data = JSON.parse(event.target?.result as string);
-          importAllData(user.id, data);
-          setMessage('✅ تم استيراد البيانات بنجاح! سيتم تحديث الصفحة...');
-          setTimeout(() => {
-            window.location.reload();
-          }, 2000);
-        } catch (err) {
-          setMessage('❌ خطأ في الملف! تأكد من أنه ملف نسخ احتياطي صالح');
-          setTimeout(() => setMessage(''), 3000);
-        }
-      };
-      reader.readAsText(file);
-    }
-  };
+  const card = "bg-card border border-border rounded-xl";
+  const input = "w-full px-3 py-2.5 rounded-lg bg-background border border-border text-sm outline-none focus:border-primary";
+  const stats: [any, string, any][] = [
+    [user.points || 0, "رصيد النقاط", Coins], [d.certs.length, "شهادات", Award], [`${d.lessons}/${totalLessons}`, "دروس مكتملة", BookOpen],
+    [d.purchased.length, "أدوات مستخدمة", ShoppingBag], [d.streak, "أيام متواصلة", Flame], [`${achDone}/${ach.length}`, "إنجازات", Trophy],
+  ];
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      {message && (
-        <div className="fixed top-24 left-1/2 transform -translate-x-1/2 bg-green-500/90 text-white rounded-lg px-6 py-3 z-50 animate-bounce">
-          {message}
+    <div className="container mx-auto px-4 py-6 md:py-8 max-w-5xl">
+      {msg && <div role="status" className={`fixed top-20 left-1/2 -translate-x-1/2 z-[90] px-5 py-3 rounded-xl text-white shadow-lg ${msg.ok ? "bg-green-600" : "bg-red-600"}`}>{msg.text}</div>}
+      {certView && <CertificateCard name={user.displayName || user.username} cert={certView.name} date={certView.date || new Date().toISOString()} no={certNumber(certView.id, user.id, certView.date || new Date().toISOString())} onClose={() => setCertView(null)} />}
+
+      {/* header */}
+      <section className="rounded-2xl p-5 md:p-7 mb-6 border border-border" style={{ background: "linear-gradient(135deg, rgba(59,130,246,.18), rgba(139,92,246,.14))" }}>
+        <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+          <div className="relative shrink-0">
+            {avatar ? <img src={avatar} alt="" className="w-24 h-24 md:w-28 md:h-28 rounded-full object-cover border-2 border-primary/50" />
+              : <div className="w-24 h-24 md:w-28 md:h-28 rounded-full flex items-center justify-center text-4xl font-extrabold text-white" style={{ background: "linear-gradient(135deg,#3b82f6,#8b5cf6)" }}>{(user.displayName || user.username).slice(0, 1).toUpperCase()}</div>}
+            <button onClick={() => fileRef.current?.click()} className="absolute -bottom-1 -end-1 w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shadow" aria-label="تغيير الصورة"><Camera className="w-4 h-4" /></button>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pickAvatar(e.target.files?.[0]); e.target.value = ""; }} />
+          </div>
+          <div className="flex-1 min-w-0 text-center sm:text-start">
+            <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start">
+              <h1 className="text-2xl font-extrabold break-words">{user.displayName || user.username}</h1>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs flex items-center gap-1 ${roleCls}`}><Shield className="w-3 h-3" />{roleName}</span>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs flex items-center gap-1 ${isPro ? "bg-amber-500/20 text-amber-400" : "bg-green-500/15 text-green-400"}`}><Crown className="w-3 h-3" />{planName}</span>
+            </div>
+            <p className="text-sm text-muted-foreground mt-1"><bdi>@{user.username}</bdi></p>
+            {localStorage.getItem("profile_bio") && <p className="text-sm mt-2 max-w-xl">{localStorage.getItem("profile_bio")}</p>}
+            <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-muted-foreground justify-center sm:justify-start">
+              <span className="flex items-center gap-1.5"><Coins className="w-4 h-4 text-amber-400" />{user.points || 0} نقطة</span>
+              {since && <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" />عضو منذ {since}</span>}
+              {d.streak > 0 && <span className="flex items-center gap-1.5"><Flame className="w-4 h-4 text-orange-400" />{d.streak} يوم متواصل</span>}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+        {stats.map(([v, l, Icon]) => (
+          <div key={l} className={`${card} p-4 text-center`}><Icon className="w-5 h-5 mx-auto text-primary mb-1" /><p className="text-xl font-extrabold">{v}</p><p className="text-xs text-muted-foreground">{l}</p></div>
+        ))}
+      </section>
+
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border mb-5">
+        {TABS.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`shrink-0 px-4 min-h-[44px] text-sm font-medium border-b-2 transition ${tab === k ? "text-primary border-primary" : "text-muted-foreground border-transparent hover:text-foreground"}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === "overview" && (
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className={`${card} p-5`}>
+            <h2 className="font-bold mb-3">آخر نشاط</h2>
+            {d.acts.length === 0 ? <p className="text-sm text-muted-foreground">لا يوجد نشاط بعد. جرّب أداة أو أكمل درساً.</p> : (
+              <ul className="space-y-2.5">{d.acts.slice(0, 10).map((a) => (
+                <li key={a.id} className="flex items-start gap-3 text-sm"><span className="w-8 h-8 rounded-lg bg-secondary/50 flex items-center justify-center shrink-0">{ACT_ICON[a.kind] || "•"}</span><span className="flex-1">{a.text}<span className="block text-xs text-muted-foreground">{ago(a.ts)}</span></span></li>
+              ))}</ul>
+            )}
+          </div>
+          <div className="space-y-4">
+            <div className={`${card} p-5`}>
+              <h2 className="font-bold mb-3">تقدمك في خريطة التعلم</h2>
+              <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${(d.lessons / totalLessons) * 100}%` }} /></div>
+              <p className="text-xs text-muted-foreground mt-2">{d.lessons} من {totalLessons} درساً، و{d.practice} نشاطاً عملياً منفّذاً</p>
+              <Link href="/roadmap" className="inline-flex items-center gap-1.5 mt-3 text-sm text-primary"><Rocket className="w-4 h-4" />تابع التعلم</Link>
+            </div>
+            <div className={`${card} p-5`}>
+              <h2 className="font-bold mb-2">حدث الأسبوع</h2>
+              {entry ? <p className="text-sm">مشاركتك: <b>{entry.status === "approved" ? "مقبولة" : entry.status === "rejected" ? "غير مقبولة" : "قيد المراجعة"}</b>{entry.score != null && <> — التقييم {entry.score}/100</>}</p>
+                : <p className="text-sm text-muted-foreground">لم تشارك بعد.</p>}
+              <Link href="/contests" className="inline-block mt-2 text-sm text-primary">افتح المسابقة</Link>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-2xl p-6 mb-8">
-        <div className="flex flex-col md:flex-row gap-6 items-center md:items-start">
-          <div className="w-24 h-24 bg-primary/30 rounded-full flex items-center justify-center text-4xl">
-            {user.role === "admin" ? "👑" : "👤"}
-          </div>
-          <div className="flex-1 text-center md:text-right">
-            <div className="flex flex-wrap items-center gap-2 justify-center md:justify-start">
-              {editing ? (
-                <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="px-3 py-1 bg-background border border-border rounded-lg text-white" />
-              ) : (
-                <h1 className="text-2xl font-bold text-white">{displayName}</h1>
-              )}
-              {user.role === "admin" && <span className="px-2 py-0.5 bg-red-500/20 text-red-400 rounded-full text-xs flex items-center gap-1"><Shield className="w-3 h-3" /> مدير</span>}
-              <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 rounded-full text-xs">@{user.username}</span>
-              <span className="px-2 py-0.5 bg-green-500/20 text-green-400 rounded-full text-xs flex items-center gap-1"><Crown className="w-3 h-3" /> {getPlanName()}</span>
-            </div>
-            <div className="flex flex-wrap gap-4 mt-3 justify-center md:justify-start">
-              <div className="flex items-center gap-1 text-sm text-muted-foreground"><Coins className="w-4 h-4 text-amber-400" /><span>{user.points || 0} نقطة</span></div>
-              <div className="flex items-center gap-1 text-sm text-muted-foreground"><Calendar className="w-4 h-4" /><span>عضو منذ {getMemberSince()}</span></div>
-              <div className="flex items-center gap-1 text-sm text-muted-foreground"><User className="w-4 h-4" /><span>🆔 المعرف: {user.id}</span></div>
-            </div>
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex gap-2">
-              {!editing ? (
-                <button onClick={() => setEditing(true)} className="px-4 py-2 bg-secondary rounded-lg text-sm hover:bg-secondary/80 flex items-center gap-2"><Edit2 className="w-4 h-4" /> تعديل الملف</button>
-              ) : (
-                <>
-                  <button onClick={updateProfile} className="px-4 py-2 bg-primary rounded-lg text-sm">حفظ</button>
-                  <button onClick={() => setEditing(false)} className="px-4 py-2 bg-secondary rounded-lg text-sm">إلغاء</button>
-                </>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <button onClick={handleExport} className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-lg text-sm hover:bg-blue-500/30">
-                📥 تصدير النسخة الاحتياطية
-              </button>
-              <label className="px-3 py-1 bg-green-500/20 text-green-400 rounded-lg text-sm hover:bg-green-500/30 cursor-pointer">
-                📤 استيراد نسخة احتياطية
-                <input type="file" accept=".json" className="hidden" onChange={handleImport} />
-              </label>
-            </div>
+      {tab === "purchases" && (
+        <div className={`${card} p-5`}>
+          <div className="flex items-center justify-between mb-4"><h2 className="font-bold">الأدوات التي استخدمتها</h2><Link href="/tools" className="text-sm text-primary">تصفح الأدوات</Link></div>
+          {d.purchased.length === 0 ? <p className="text-sm text-muted-foreground py-6 text-center">لم تستخدم أي أداة بعد.</p> : (
+            <ul className="divide-y divide-border">{d.purchased.map((t: any) => (
+              <li key={t.id} className="flex items-center gap-3 py-3"><span className="text-2xl">{t.icon}</span><span className="flex-1 font-medium">{t.name}</span><span className="text-xs text-muted-foreground">{t.pointsCost > 0 ? `${t.pointsCost} نقطة` : "مجانية"}</span></li>
+            ))}</ul>
+          )}
+          <div className="mt-5 p-4 rounded-lg bg-secondary/30 flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-sm">الخطة الحالية: <b>{planName}</b>{d.plan?.expiresAt && <span className="text-muted-foreground"> — تنتهي {new Date(d.plan.expiresAt).toLocaleDateString("ar-AE")}</span>}</span>
+            <Link href="/plans" className="text-sm text-primary">{isPro ? "إدارة الخطة" : "الترقية"}</Link>
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-        <div className="bg-card border border-border rounded-xl p-4 text-center"><p className="text-2xl font-bold text-primary">{userTools.length}</p><p className="text-xs text-muted-foreground">أدواتي المنشورة</p></div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center"><p className="text-2xl font-bold text-primary">{purchasedTools.length}</p><p className="text-xs text-muted-foreground">الأدوات المشتراة</p></div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center"><p className="text-2xl font-bold text-primary">{achievements.filter(a => a.achieved).length}</p><p className="text-xs text-muted-foreground">الإنجازات المحققة</p></div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center"><p className="text-2xl font-bold text-primary">{user.points || 0}</p><p className="text-xs text-muted-foreground">رصيد النقاط</p></div>
-      </div>
-
-      <div className="bg-card border border-border rounded-xl p-4 mb-8">
-        <h3 className="font-bold mb-3">🔐 تغيير كلمة المرور</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
-          <input type="password" autoComplete="current-password" placeholder="كلمة المرور الحالية" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className="px-3 py-2 bg-secondary rounded-lg text-sm" />
-          <input type="password" autoComplete="new-password" placeholder="كلمة المرور الجديدة" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className="px-3 py-2 bg-secondary rounded-lg text-sm" />
-          <input type="password" autoComplete="new-password" placeholder="تأكيد كلمة المرور" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} className="px-3 py-2 bg-secondary rounded-lg text-sm" />
-        </div>
-        <button onClick={changePassword} className="px-4 py-2 bg-primary rounded-lg text-sm">تغيير</button>
-      </div>
-
-      <div className="flex gap-4 mb-6 border-b border-border">
-        <button onClick={() => setActiveTab("tools")} className={`pb-2 px-4 font-medium transition-colors ${activeTab === "tools" ? "text-primary border-b-2 border-primary" : "text-muted-foreground"}`}>📦 أدواتي ({userTools.length})</button>
-        <button onClick={() => setActiveTab("purchased")} className={`pb-2 px-4 font-medium transition-colors ${activeTab === "purchased" ? "text-primary border-b-2 border-primary" : "text-muted-foreground"}`}>🛒 مشترياتي ({purchasedTools.length})</button>
-        <button onClick={() => setActiveTab("achievements")} className={`pb-2 px-4 font-medium transition-colors ${activeTab === "achievements" ? "text-primary border-b-2 border-primary" : "text-muted-foreground"}`}>🏆 جوائزي ({achievements.filter(a => a.achieved).length})</button>
-      </div>
-
-      {activeTab === "tools" && (
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-bold">📦 أدواتي</h2>
-            <Link href="/community-tools" className="px-3 py-1 bg-primary text-white rounded-lg text-sm flex items-center gap-1"><Plus className="w-4 h-4" /> إضافة أداة جديدة</Link>
-          </div>
-          {userTools.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground"><p className="text-6xl mb-3">📭</p><p>لم تقم بإضافة أي أدوات بعد</p><Link href="/community-tools" className="mt-3 inline-block text-primary text-sm">➕ انشر أول أداة لك</Link></div>
-          ) : (
-            <div className="space-y-3">
-              {userTools.map(tool => {
-                const isPrivate = localStorage.getItem(`tool_private_${tool.id}`) === "true";
-                const canDelete = user?.role === "admin" || tool.sellerId === user?.id;
-                const canTogglePrivacy = user?.role === "admin" || tool.sellerId === user?.id;
-                
-                const deleteTool = () => {
-                  if (confirm(`هل أنت متأكد من حذف "${tool.name}"؟`)) {
-                    const allTools = readJSON<any>("community_tools", []);
-                    const filtered = allTools.filter((t: any) => t.id !== tool.id);
-                    localStorage.setItem("community_tools", JSON.stringify(filtered));
-                    loadUserTools();
-                    setMessage(`🗑️ تم حذف "${tool.name}" بنجاح`);
-                    setTimeout(() => setMessage(""), 2000);
-                  }
-                };
-                
-                const togglePrivacy = () => {
-                  const newStatus = !isPrivate;
-                  localStorage.setItem(`tool_private_${tool.id}`, newStatus.toString());
-                  loadUserTools();
-                  setMessage(newStatus ? `🔒 "${tool.name}" أصبح خاصاً (تظهر لك فقط)` : `🌍 "${tool.name}" أصبح عاماً (تظهر للجميع)`);
-                  setTimeout(() => setMessage(""), 3000);
-                };
-                
-                return (
-                  <div key={tool.id} className="flex justify-between items-center p-3 bg-secondary/20 rounded-lg">
-                    <div>
-                      <h3 className="font-bold">{tool.name}</h3>
-                      <p className="text-xs text-muted-foreground">{tool.description}</p>
-                      <p className="text-xs text-primary mt-1">💰 {tool.price} نقطة | 👥 {tool.purchasedBy?.length || 0} مشتري</p>
-                      {isPrivate && <span className="text-xs text-purple-400 mt-1 inline-block">🔒 خاص (تظهر لك فقط)</span>}
-                    </div>
-                    <div className="flex gap-2">
-                      {canTogglePrivacy && (
-                        <button onClick={togglePrivacy} className="px-3 py-1 bg-purple-500/20 text-purple-400 rounded-lg text-sm hover:bg-purple-500/30">
-                          {isPrivate ? "🌍 جعل عام" : "🔒 جعل خاص"}
-                        </button>
-                      )}
-                      {canDelete && (
-                        <button onClick={deleteTool} className="px-3 py-1 bg-red-500/20 text-red-400 rounded-lg text-sm hover:bg-red-500/30">
-                          🗑️ حذف
-                        </button>
-                      )}
-                      <Link href={`/tool/community_${tool.id}`} className="px-3 py-1 bg-primary/20 text-primary rounded-lg text-sm">عرض</Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+      {tab === "tools" && (
+        <div className={`${card} p-5`}>
+          <div className="flex items-center justify-between mb-4 gap-2 flex-wrap"><h2 className="font-bold">أدواتي المنشورة</h2><Link href="/my-tools" className="px-3 py-1.5 bg-primary text-white rounded-lg text-sm flex items-center gap-1"><Plus className="w-4 h-4" />أداة جديدة</Link></div>
+          {d.myTools.length === 0 ? <p className="text-sm text-muted-foreground py-6 text-center">لم تنشر أي أداة بعد.</p> : (
+            <ul className="space-y-2">{d.myTools.map((t: any) => (
+              <li key={t.id} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/20">
+                <Wrench className="w-5 h-5 text-primary shrink-0" />
+                <span className="flex-1 min-w-0"><b className="block truncate">{t.name}</b><span className="text-xs text-muted-foreground">{t.isPublic ? "عامة" : "خاصة بك"}</span></span>
+                <button onClick={() => toggleToolPublic(t.id)} className="p-2 rounded-lg hover:bg-secondary/50" aria-label="تغيير الظهور">{t.isPublic ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</button>
+                <button onClick={() => deleteTool(t)} className="p-2 rounded-lg hover:bg-red-500/10 text-red-400" aria-label="حذف"><Trash2 className="w-4 h-4" /></button>
+              </li>
+            ))}</ul>
           )}
         </div>
       )}
 
-      {activeTab === "purchased" && (
-        <div className="bg-card border border-border rounded-xl p-6">
-          <h2 className="text-xl font-bold mb-4">🛒 الأدوات المشتراة</h2>
-          {purchasedTools.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground"><p className="text-6xl mb-3">🛍️</p><p>لم تقم بشراء أي أدوات بعد</p><Link href="/tools" className="mt-3 inline-block text-primary text-sm">🔍 تصفح الأدوات</Link></div>
-          ) : (
-            <div className="space-y-3">
-              {purchasedTools.map(tool => (
-                <div key={tool.id} className="flex justify-between items-center p-3 bg-secondary/20 rounded-lg">
-                  <div><h3 className="font-bold">{tool.name}</h3><p className="text-xs text-muted-foreground">{tool.category}</p>{tool.sellerName && <p className="text-xs text-purple-400">👤 من {tool.sellerName}</p>}</div>
-                  <Link href={`/tool/${tool.slug || tool.id}`} className="px-3 py-1 bg-primary/20 text-primary rounded-lg text-sm">عرض الكود</Link>
-                </div>
-              ))}
-            </div>
+      {tab === "certs" && (
+        <div className={`${card} p-5`}>
+          <h2 className="font-bold mb-4">شهاداتي</h2>
+          {d.certs.length === 0 ? <div className="text-center py-6"><p className="text-sm text-muted-foreground">لم تحصل على شهادة بعد.</p><Link href="/cert-paths" className="inline-block mt-3 text-sm text-primary">ابدأ اختباراً</Link></div> : (
+            <ul className="grid sm:grid-cols-2 gap-3">{d.certs.map((c) => (
+              <li key={c.id} className="p-4 rounded-xl border border-border bg-secondary/20">
+                <Award className="w-6 h-6 text-amber-400 mb-2" /><b className="block">{c.name}</b>
+                <span className="text-xs text-muted-foreground">{c.date ? new Date(c.date).toLocaleDateString("ar-AE") : "تاريخ غير مسجل"}</span>
+                <button onClick={() => setCertView(c)} className="mt-3 w-full min-h-[40px] rounded-lg bg-primary text-white text-sm font-bold">عرض وتحميل الشهادة</button>
+              </li>
+            ))}</ul>
           )}
         </div>
       )}
 
-      {activeTab === "achievements" && (
-        <div className="bg-card border border-border rounded-xl p-6">
-          <h2 className="text-xl font-bold mb-4">🏆 الإنجازات</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {achievements.map(ach => (
-              <div key={ach.id} className={`flex items-center gap-3 p-3 rounded-lg ${ach.achieved ? "bg-primary/10 border border-primary/30" : "bg-secondary/20 opacity-50"}`}>
-                <div className="text-3xl">{ach.id === "first_login" ? "🎉" : ach.id === "first_purchase" ? "💰" : ach.id === "first_tool" ? "🛠️" : "👑"}</div>
-                <div className="flex-1"><h3 className="font-bold">{ach.name}</h3><p className="text-xs text-muted-foreground">{ach.description}</p>{ach.achieved && ach.date && <p className="text-xs text-primary mt-1">📅 {ach.date}</p>}</div>
-                {ach.achieved && <span className="text-green-400 text-sm">✅</span>}
-              </div>
-            ))}
+      {tab === "achievements" && (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {ach.map((a) => (
+            <div key={a.id} className={`${card} p-4 flex items-start gap-3 ${a.done ? "" : "opacity-60"}`}>
+              <span className="text-3xl">{a.icon}</span>
+              <div className="flex-1 min-w-0"><b className="block">{a.name}</b><span className="text-xs text-muted-foreground">{a.desc}</span></div>
+              {a.done ? <Check className="w-5 h-5 text-green-400 shrink-0" /> : <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0"><Lock className="w-3 h-3" />{a.prog}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "points" && (
+        <div className={`${card} p-5`}>
+          <h2 className="font-bold mb-4">آخر حركات النقاط</h2>
+          {plog === null ? <p className="text-sm text-muted-foreground">جارٍ التحميل...</p> : plog.length === 0 ? <p className="text-sm text-muted-foreground text-center py-6">لا توجد حركات بعد.</p> : (
+            <ul className="divide-y divide-border">{plog.map((p, i) => (
+              <li key={i} className="flex items-center gap-3 py-2.5 text-sm"><span className="flex-1">{reasonLabel(p.reason)}<span className="block text-xs text-muted-foreground">{new Date(p.at).toLocaleString("ar-AE")}</span></span><b className={p.delta >= 0 ? "text-green-400" : "text-red-400"} dir="ltr">{p.delta > 0 ? "+" : ""}{p.delta}</b></li>
+            ))}</ul>
+          )}
+        </div>
+      )}
+
+      {tab === "settings" && (
+        <div className="space-y-4">
+          <div className={`${card} p-5 space-y-4`}>
+            <h2 className="font-bold">معلومات الحساب</h2>
+            <label className="block text-sm"><span className="block mb-1.5">الاسم الظاهر</span><span className="flex gap-2"><input className={input} value={form.displayName} maxLength={60} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /><button onClick={saveName} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
+            <label className="block text-sm"><span className="block mb-1.5">نبذة قصيرة</span><span className="flex gap-2"><input className={input} value={form.bio} maxLength={160} placeholder="اكتب سطراً عن نفسك" onChange={(e) => setForm({ ...form, bio: e.target.value })} /><button onClick={saveBio} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
+            <label className="block text-sm"><span className="block mb-1.5">البريد الإلكتروني</span><span className="flex gap-2"><input className={input} type="email" dir="ltr" inputMode="email" value={form.email} placeholder="name@example.com" onChange={(e) => setForm({ ...form, email: e.target.value })} /><button onClick={saveEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span><span className="block text-xs text-muted-foreground mt-1">لاستعادة كلمة المرور وتذكيرات المسابقات.</span></label>
+            {avatar && <button onClick={removeAvatar} className="text-sm text-red-400">إزالة الصورة الشخصية</button>}
+          </div>
+          <div className={`${card} p-5`}>
+            <h2 className="font-bold mb-3">تغيير كلمة المرور</h2>
+            <div className="grid md:grid-cols-3 gap-2 mb-3">
+              <input type={showPw ? "text" : "password"} autoComplete="current-password" placeholder="الحالية" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={input} />
+              <input type={showPw ? "text" : "password"} autoComplete="new-password" placeholder="الجديدة (8 أحرف+)" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={input} />
+              <input type={showPw ? "text" : "password"} autoComplete="new-password" placeholder="تأكيد الجديدة" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} className={input} />
+            </div>
+            <div className="flex items-center gap-4"><button onClick={changePassword} className="px-4 py-2 rounded-lg bg-primary text-white text-sm">تغيير</button><label className="text-sm flex items-center gap-2"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />إظهار</label></div>
+          </div>
+          <div className={`${card} p-5`}>
+            <h2 className="font-bold mb-3">بياناتك</h2>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={exportData} className="px-4 py-2 rounded-lg bg-secondary/60 text-sm">تصدير نسخة احتياطية</button>
+              <label className="px-4 py-2 rounded-lg bg-secondary/60 text-sm cursor-pointer">استيراد نسخة<input type="file" accept=".json" className="hidden" onChange={importData} /></label>
+              <button onClick={() => { logout(); setLocation("/login"); }} className="px-4 py-2 rounded-lg bg-red-500/15 text-red-400 text-sm flex items-center gap-2"><LogOut className="w-4 h-4" />تسجيل الخروج</button>
+            </div>
           </div>
         </div>
       )}
