@@ -72,8 +72,7 @@ body {
 }
 
 .bg-primary {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
+  background-color: hsl(var(--primary));
 }
 
 .bg-secondary {
