@@ -7,7 +7,8 @@ import { api, errorMessage } from "@/lib/api";
 import { readJSON } from "@/lib/safe-storage";
 import { readActivity, activityDays } from "@/lib/activity";
 import { certifications } from "@/pages/cert-paths";
-import { PRACTICE } from "@/data/roadmap-practice";
+import { myCertificates, type StoredCert } from "@/lib/learn";
+import LearnCertificate from "@/components/LearnCertificate";
 import CertificateCard, { certNumber } from "@/components/CertificateCard";
 
 type Tab = "overview" | "purchases" | "tools" | "certs" | "achievements" | "points" | "settings";
@@ -56,6 +57,14 @@ export default function ProfilePage() {
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 3500); };
   const refresh = () => setTick((t) => t + 1);
 
+  const [learnCerts, setLearnCerts] = useState<StoredCert[]>([]);
+  const [learnDone, setLearnDone] = useState({ done: 0, total: 0 });
+  const [learnCertView, setLearnCertView] = useState<StoredCert | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    myCertificates().then(setLearnCerts).catch(() => {});
+    api<{ tracks: { lessons: number; done: number }[] }>("GET", "/api/learn/tracks").then((r) => setLearnDone({ done: r.tracks.reduce((n, t) => n + t.done, 0), total: r.tracks.reduce((n, t) => n + t.lessons, 0) })).catch(() => {});
+  }, [user?.id]);
   useEffect(() => {
     if (!user) return;
     setForm({ displayName: user.displayName || user.username, bio: localStorage.getItem("profile_bio") || "", email: user.email || "" });
@@ -77,14 +86,14 @@ export default function ProfilePage() {
     const doneCerts: string[] = arr(`completed_certs_${id}`);
     let dates: Record<string, string> = {}; try { dates = JSON.parse(localStorage.getItem(`cert_dates_${id}`) || "{}"); } catch { /* ignore */ }
     const certs = doneCerts.map((cid) => ({ id: cid, name: certifications.find((c) => c.id === cid)?.name || cid, date: dates[cid] || "" }));
-    const lessons = arr(`roadmap_lessons_${id}`).length;
-    const practice = arr(`roadmap_practice_${id}`).length;
+    const lessons = learnDone.done;
+    const practice = 0;
     const courses = arr(`completed_courses_${id}`).length;
     const acts = readActivity(id);
     const { streak } = activityDays(acts);
     let plan: any = {}; try { plan = JSON.parse(localStorage.getItem(`satool_user_plan_${id}`) || "{}"); } catch { /* ignore */ }
     return { purchased, myTools, certs, lessons, practice, courses, acts, streak, plan };
-  }, [user?.id, tick]);
+  }, [user?.id, tick, learnDone.done]);
 
   if (!user || !d) {
     return (
@@ -95,7 +104,7 @@ export default function ProfilePage() {
     );
   }
 
-  const totalLessons = Object.keys(PRACTICE).length;
+  const totalLessons = Math.max(learnDone.total, 1);
   const isPro = Boolean(d.plan?.isPro);
   const planName = d.plan?.planName === "lifetime" ? "مدى الحياة" : isPro ? "احترافي" : "مجاني";
   const avatar = localStorage.getItem("profile_avatar") || "";
@@ -111,7 +120,7 @@ export default function ProfilePage() {
     { id: "lessonAll", icon: "🗺️", name: "أنهيت الخريطة", desc: `أكمل كل الدروس (${totalLessons})`, done: d.lessons >= totalLessons, prog: `${Math.min(d.lessons, totalLessons)}/${totalLessons}` },
     { id: "practice5", icon: "🔬", name: "يد عملية", desc: "نفّذ 5 أنشطة عملية", done: d.practice >= 5, prog: `${Math.min(d.practice, 5)}/5` },
     { id: "course1", icon: "📚", name: "أول دورة", desc: "أكمل دورة تعليمية", done: d.courses >= 1, prog: `${Math.min(d.courses, 1)}/1` },
-    { id: "cert1", icon: "🎓", name: "أول شهادة", desc: "اجتز اختبار شهادة", done: d.certs.length >= 1, prog: `${Math.min(d.certs.length, 1)}/1` },
+    { id: "cert1", icon: "🎓", name: "أول شهادة", desc: "اجتز اختبار شهادة", done: d.certs.length + learnCerts.length >= 1, prog: `${Math.min(d.certs.length + learnCerts.length, 1)}/1` },
     { id: "event", icon: "🏁", name: "مشارك في المسابقة", desc: "شارك في حدث الأسبوع", done: Boolean(entry), prog: entry ? "1/1" : "0/1" },
     { id: "eventwin", icon: "🥇", name: "حل مقبول", desc: "قُبلت مشاركتك في حدث الأسبوع", done: entry?.status === "approved", prog: entry?.status === "approved" ? "1/1" : "0/1" },
     { id: "streak7", icon: "🔥", name: "أسبوع متواصل", desc: "نشاط 7 أيام متتالية", done: d.streak >= 7, prog: `${Math.min(d.streak, 7)}/7` },
@@ -179,7 +188,7 @@ export default function ProfilePage() {
   const card = "bg-card border border-border rounded-xl";
   const input = "w-full px-3 py-2.5 rounded-lg bg-background border border-border text-sm outline-none focus:border-primary";
   const stats: [any, string, any][] = [
-    [user.points || 0, "رصيد النقاط", Coins], [d.certs.length, "شهادات", Award], [`${d.lessons}/${totalLessons}`, "دروس مكتملة", BookOpen],
+    [user.points || 0, "رصيد النقاط", Coins], [d.certs.length + learnCerts.length, "شهادات", Award], [`${d.lessons}/${totalLessons}`, "دروس مكتملة", BookOpen],
     [d.purchased.length, "أدوات مستخدمة", ShoppingBag], [d.streak, "أيام متواصلة", Flame], [`${achDone}/${ach.length}`, "إنجازات", Trophy],
   ];
 
@@ -240,7 +249,7 @@ export default function ProfilePage() {
             <div className={`${card} p-5`}>
               <h2 className="font-bold mb-3">تقدمك في خريطة التعلم</h2>
               <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${(d.lessons / totalLessons) * 100}%` }} /></div>
-              <p className="text-xs text-muted-foreground mt-2">{d.lessons} من {totalLessons} درساً، و{d.practice} نشاطاً عملياً منفّذاً</p>
+              <p className="text-xs text-muted-foreground mt-2">{d.lessons} من {learnDone.total} درساً مكتملاً في خريطة التعلم</p>
               <Link href="/roadmap" className="inline-flex items-center gap-1.5 mt-3 text-sm text-primary"><Rocket className="w-4 h-4" />تابع التعلم</Link>
             </div>
             <div className={`${card} p-5`}>
@@ -287,7 +296,15 @@ export default function ProfilePage() {
       {tab === "certs" && (
         <div className={`${card} p-5`}>
           <h2 className="font-bold mb-4">شهاداتي</h2>
-          {d.certs.length === 0 ? <div className="text-center py-6"><p className="text-sm text-muted-foreground">لم تحصل على شهادة بعد.</p><Link href="/cert-paths" className="inline-block mt-3 text-sm text-primary">ابدأ اختباراً</Link></div> : (
+          {learnCerts.length > 0 && (
+            <ul className="grid sm:grid-cols-2 gap-3 mb-4">{learnCerts.map((c) => (
+              <li key={c.no} className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
+                <Award className="w-6 h-6 text-amber-400 mb-2" /><b className="block">{c.title}</b>
+                <span className="text-xs text-muted-foreground" dir="ltr">{c.no}</span>
+                <button onClick={() => setLearnCertView(c)} className="mt-3 w-full min-h-[40px] rounded-lg bg-primary text-white text-sm font-bold">عرض الشهادة ورمز التحقق</button>
+              </li>))}</ul>)}
+          {learnCertView && <LearnCertificate info={learnCertView} onClose={() => setLearnCertView(null)} />}
+          {d.certs.length === 0 && learnCerts.length === 0 ? <div className="text-center py-6"><p className="text-sm text-muted-foreground">لم تحصل على شهادة بعد.</p><Link href="/roadmap" className="inline-block mt-3 text-sm text-primary">ابدأ اختباراً</Link></div> : (
             <ul className="grid sm:grid-cols-2 gap-3">{d.certs.map((c) => (
               <li key={c.id} className="p-4 rounded-xl border border-border bg-secondary/20">
                 <Award className="w-6 h-6 text-amber-400 mb-2" /><b className="block">{c.name}</b>

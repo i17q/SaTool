@@ -1,0 +1,129 @@
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { createApp, ensureAdmin } from '../app.js';
+import { SCHEMA } from '../schema.js';
+
+// Minimal Postgres->SQLite shim so the routes can be exercised without a Postgres server.
+function sqliteDb() {
+  const s = new DatabaseSync(':memory:');
+  s.exec('PRAGMA foreign_keys = ON');
+  const tr = (sql) => sql
+    .replace(/\$(\d+)/g, '?$1')
+    .replace(/SERIAL PRIMARY KEY/g, 'INTEGER PRIMARY KEY AUTOINCREMENT')
+    .replace(/GREATEST\(/g, 'MAX(')
+    .replace(/TIMESTAMPTZ NOT NULL DEFAULT now\(\)/g, 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
+  return {
+    async query(sql, params = []) {
+      const q = tr(sql);
+      const st = s.prepare(q);
+      if (/^\s*select/i.test(q) || /returning/i.test(q)) return { rows: st.all(...params) };
+      st.run(...params); return { rows: [] };
+    },
+  };
+}
+
+import cyber from '../content/cyber-basics.js';
+import { cleanLesson, lessonProblems } from '../learn.js';
+
+let base, server, db, app;
+before(async () => {
+  db = sqliteDb();
+  for (const stmt of SCHEMA) await db.query(stmt);
+  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: [], bcryptRounds: 4, registerLimitPerHour: 1000 });
+  await app.locals.learn.seed([cyber]);
+  await new Promise((r) => { server = app.listen(0, r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => server.close());
+const call = async (method, path, body, token) => {
+  const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+// answers the quiz correctly using the bundled content (ids come back shuffled from the API)
+const bank = new Map(cyber.lessons.flatMap((l) => l.quiz.map((q, n) => [`${l.id}:${n}`, q])));
+const solve = (questions, wrong = false) => Object.fromEntries(questions.map((q) => {
+  const src = bank.get(q.id);
+  const right = src.type === 'order' ? src.options.map((_, i) => i) : src.answer;
+  return [q.id, wrong ? (src.type === 'order' ? [...right].reverse() : (right + 1) % src.options.length) : right];
+}));
+
+test('every bundled lesson passes the publishing quality gate', () => {
+  for (const l of cyber.lessons) assert.deepEqual(lessonProblems(cleanLesson(l, 'cyber-basics')), [], l.id);
+});
+
+test('learning flow: locking, server grading, one-time rewards, unit exams, final exam and certificate', async () => {
+  const u = (await call('POST', '/api/auth/register', { username: 'learner', password: 'longenough1' })).body;
+  const t = u.token;
+  assert.equal((await call('GET', '/api/learn/tracks')).status, 401);
+  const list = (await call('GET', '/api/learn/tracks', undefined, t)).body.tracks;
+  assert.equal(list[0].id, 'cyber-basics'); assert.equal(list[0].lessons, 6); assert.equal(list[0].done, 0);
+
+  // second lesson is locked until the first is passed; lesson payload never leaks answers
+  assert.equal((await call('GET', '/api/learn/lessons/cb-threats', undefined, t)).status, 403);
+  const l1 = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, t)).body;
+  assert.equal(l1.lesson.quiz, undefined);
+  assert.ok(l1.questions.every((q) => q.options.every((o) => o.i !== undefined) && q.answer === undefined));
+
+  // wrong answers fail and pay nothing; right answers pay once
+  const bad = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { answers: solve(l1.questions, true) }, t)).body;
+  assert.equal(bad.passed, false); assert.equal(bad.reward, 0);
+  assert.equal((await call('GET', '/api/learn/lessons/cb-threats', undefined, t)).status, 403);
+  const ok = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { answers: solve(l1.questions), seconds: 120 }, t)).body;
+  assert.equal(ok.passed, true); assert.equal(ok.score, 100); assert.equal(ok.reward, 15);
+  const again = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { answers: solve(l1.questions) }, t)).body;
+  assert.equal(again.reward, 0);
+  assert.equal((await call('GET', '/api/auth/me', undefined, t)).body.user.points, 115);
+
+  // unit exam stays closed until both lessons are done
+  assert.equal((await call('GET', '/api/learn/exams/unit:cyber-basics:u-concepts', undefined, t)).status, 403);
+  const l2 = (await call('GET', '/api/learn/lessons/cb-threats', undefined, t)).body;
+  await call('POST', '/api/learn/lessons/cb-threats/submit', { answers: solve(l2.questions) }, t);
+  // the next unit is still locked until the unit exam is passed
+  assert.equal((await call('GET', '/api/learn/lessons/cb-passwords', undefined, t)).status, 403);
+  const ex = (await call('GET', '/api/learn/exams/unit:cyber-basics:u-concepts', undefined, t)).body;
+  assert.equal(ex.questions.length, 10);
+  assert.equal((await call('POST', '/api/learn/exams/unit:cyber-basics:u-concepts', { answers: { 'x:1': 0 } }, t)).status, 400);
+  const exr = (await call('POST', '/api/learn/exams/unit:cyber-basics:u-concepts', { answers: solve(ex.questions) }, t)).body;
+  assert.equal(exr.passed, true); assert.equal(exr.reward, 30);
+  assert.equal((await call('GET', '/api/learn/lessons/cb-passwords', undefined, t)).status, 200);
+
+  // finish the remaining units
+  for (const [unit, ids] of [['u-accounts', ['cb-passwords', 'cb-phishing']], ['u-devices', ['cb-malware', 'cb-network']]]) {
+    for (const id of ids) {
+      const l = (await call('GET', `/api/learn/lessons/${id}`, undefined, t)).body;
+      assert.equal((await call('POST', `/api/learn/lessons/${id}/submit`, { answers: solve(l.questions) }, t)).body.passed, true);
+    }
+    assert.equal((await call('GET', '/api/learn/exams/final:cyber-basics', undefined, t)).status, 403);
+    const e = (await call('GET', `/api/learn/exams/unit:cyber-basics:${unit}`, undefined, t)).body;
+    assert.equal((await call('POST', `/api/learn/exams/unit:cyber-basics:${unit}`, { answers: solve(e.questions) }, t)).body.passed, true);
+  }
+  const fin = (await call('GET', '/api/learn/exams/final:cyber-basics', undefined, t)).body;
+  assert.equal(fin.questions.length, 20);
+  const fr = (await call('POST', '/api/learn/exams/final:cyber-basics', { answers: solve(fin.questions) }, t)).body;
+  assert.equal(fr.passed, true); assert.equal(fr.reward, 200); assert.match(fr.certNo, /^SAT-\d{4}-[0-9A-F]{8}$/);
+  // owner vault + public verification by number
+  const mine = (await call('GET', '/api/learn/certificates', undefined, t)).body.certificates;
+  assert.equal(mine.length, 1); assert.equal(mine[0].no, fr.certNo); assert.equal(mine[0].lessons, 6);
+  const pub = await call('GET', `/api/certificates/${fr.certNo}`);
+  assert.equal(pub.status, 200); assert.equal(pub.body.certificate.name, 'learner'); assert.equal(pub.body.certificate.title, 'أساسيات الأمن السيبراني');
+  assert.equal((await call('GET', '/api/certificates/SAT-2026-00000000')).status, 404);
+  assert.equal((await call('GET', '/api/learn/certificates')).status, 401);
+  const prog = (await call('GET', '/api/learn/progress', undefined, t)).body;
+  assert.equal(Object.values(prog.lessons).filter((l) => l.done).length, 6);
+  assert.equal((await call('GET', '/api/learn/tracks', undefined, t)).body.tracks[0].certified, true);
+});
+
+test('admin content management: only admins write, incomplete lessons cannot be published, drafts stay hidden', async () => {
+  const user = (await call('POST', '/api/auth/register', { username: 'plain', password: 'longenough1' })).body.token;
+  const boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body.token;
+  assert.equal((await call('GET', '/api/admin/learn', undefined, user)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/x1', { lesson: { trackId: 'cyber-basics' } }, user)).status, 403);
+  const thin = { trackId: 'cyber-basics', title: 'درس فارغ', intro: 'قصير', published: true, quiz: [{ q: 'س', options: ['أ', 'ب'], answer: 0 }] };
+  const r = await call('PUT', '/api/admin/learn/lessons/thin-lesson', { lesson: thin }, boss);
+  assert.equal(r.status, 422); assert.ok(r.body.problems.length >= 4);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/thin-lesson', { lesson: { ...thin, published: false } }, boss)).status, 200);
+  assert.equal((await call('GET', '/api/learn/lessons/thin-lesson', undefined, user)).status, 404);
+  assert.equal((await call('GET', '/api/admin/learn/lessons/thin-lesson', undefined, boss)).status, 200);
+});

@@ -8,6 +8,7 @@ import { mountChat } from './chat.js';
 import { mountStats } from './stats.js';
 import { makeNotifier, mountNotifications } from './notifications.js';
 import { mountEvents } from './events.js';
+import { mountLearn } from './learn.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -323,6 +324,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   };
 
   app.locals.runReminders = mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson, fetchImpl, env: authEnv }).runReminders;
+
+  app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson });
 
   // ---- daily-limited rewards (the server decides the amount) ----
   app.get('/api/claims', auth, wrap(async (req, res) => {

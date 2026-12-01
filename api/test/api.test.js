@@ -11,6 +11,7 @@ function sqliteDb() {
   const tr = (sql) => sql
     .replace(/\$(\d+)/g, '?$1')
     .replace(/SERIAL PRIMARY KEY/g, 'INTEGER PRIMARY KEY AUTOINCREMENT')
+    .replace(/GREATEST\(/g, 'MAX(')
     .replace(/TIMESTAMPTZ NOT NULL DEFAULT now\(\)/g, 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
   return {
     async query(sql, params = []) {

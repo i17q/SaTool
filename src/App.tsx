@@ -38,6 +38,12 @@ const ChatPage = lazy(() => import("@/pages/chat"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const SearchPage = lazy(() => import("@/pages/search"));
 const RoadmapPage = lazy(() => import("@/pages/roadmap"));
+const RoadmapTrackPage = lazy(() => import("@/pages/roadmap-track"));
+const RoadmapLessonPage = lazy(() => import("@/pages/roadmap-lesson"));
+const RoadmapExamPage = lazy(() => import("@/pages/roadmap-exam"));
+const VerifyCertificatePage = lazy(() => import("@/pages/verify-certificate"));
+const AdminLearnPage = lazy(() => import("@/pages/admin/learn"));
+const CertificatesPage = lazy(() => import("@/pages/certificates"));
 const LabsPage = lazy(() => import("@/pages/labs"));
 
 // استيرادات صفحات المشرف (Admin)
@@ -131,6 +137,11 @@ function App() {
               <Route path="/dashboard" component={Dashboard} />
               <Route path="/search" component={SearchPage} />
               <Route path="/roadmap" component={RoadmapPage} />
+              <Route path="/roadmap/:trackId/exam/:scope" component={RoadmapExamPage} />
+              <Route path="/roadmap/:trackId/:lessonId" component={RoadmapLessonPage} />
+              <Route path="/roadmap/:trackId" component={RoadmapTrackPage} />
+              <Route path="/verify/:no" component={VerifyCertificatePage} />
+              <Route path="/certificates" component={CertificatesPage} />
               <Route path="/labs" component={LabsPage} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
@@ -160,6 +171,7 @@ function App() {
               <Route path="/contests" component={ContestsPage} />
               <Route path="/ai-bot" component={AiBotPage} />
               <Route path="/submit" component={SubmitPage} />
+              <Route path="/admin/learn">{() => <AdminOnly><AdminLearnPage /></AdminOnly>}</Route>
               <Route path="/admin/maintenance">{() => <AdminOnly><AdminMaintenancePage /></AdminOnly>}</Route>
               <Route path="/admin/submissions" component={AdminSubmissionsPage} />
               <Route path="/admin/weekly-event">{() => <AdminOnly><AdminWeeklyEventPage /></AdminOnly>}</Route>

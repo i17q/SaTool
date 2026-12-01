@@ -582,6 +582,15 @@ export default function AdminDashboardPage() {
       borderColor: "border-indigo-500/30"
     },
     {
+      id: 98,
+      title: "📚 " + (language === 'ar' ? "محتوى التعلم" : "Learning Content"),
+      description: language === 'ar' ? "المسارات والوحدات والدروس والاختبارات" : "Tracks, units, lessons and exams",
+      icon: <Gift className="w-6 h-6" />,
+      href: "/admin/learn",
+      color: "from-violet-500/20 to-violet-600/20",
+      borderColor: "border-violet-500/30"
+    },
+    {
       id: 99,
       title: "🏆 " + (language === 'ar' ? "حدث الأسبوع" : "Weekly Event"),
       description: language === 'ar' ? "نشر الحدث ومراجعة المشاركات" : "Publish the event and review entries",

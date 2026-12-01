@@ -1,0 +1,122 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useRoute, useLocation } from "wouter";
+import { ChevronLeft, Lightbulb } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import Quiz from "@/components/learn/Quiz";
+import { ActivityView, FlipCards, LabView } from "@/components/learn/Activities";
+import type { GradeResult, Lesson, Question } from "@/lib/learn";
+
+interface Payload { lesson: Lesson; questions: Question[]; next: string | null; trackTitle: string; passPercent: number }
+
+export default function RoadmapLessonPage() {
+  const [, p] = useRoute("/roadmap/:trackId/:lessonId");
+  const [, nav] = useLocation();
+  const { user, refreshUser } = useAuth() as any;
+  const [d, setD] = useState<Payload | null>(null);
+  const [err, setErr] = useState("");
+  const [stage, setStage] = useState(0);
+  const [labScore, setLabScore] = useState<number | null>(null);
+  const [passed, setPassed] = useState(false);
+  const started = useRef(Date.now());
+
+  useEffect(() => {
+    if (!p?.lessonId || !user) return;
+    setD(null); setErr(""); setStage(0); setLabScore(null); setPassed(false); started.current = Date.now(); window.scrollTo(0, 0);
+    api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e)));
+  }, [p?.lessonId, user]);
+
+  const stages = useMemo(() => {
+    if (!d) return [];
+    const l = d.lesson;
+    const s = ["التهيئة", "الشرح"];
+    if (l.cards.length || l.activity) s.push("التفاعل");
+    if (l.lab) s.push("التطبيق");
+    s.push("الاختبار");
+    return s;
+  }, [d]);
+
+  if (!user) return <div className="p-10 text-center"><Link href="/login" className="text-primary">سجّل الدخول</Link> لعرض الدرس.</div>;
+  if (err) return <div className="p-10 text-center"><p className="text-rose-400 mb-3">{err}</p><Link href={`/roadmap/${p?.trackId}`} className="text-primary">العودة للمسار</Link></div>;
+  if (!d) return <div className="p-10 text-center text-muted-foreground">جارٍ التحميل...</div>;
+  const l = d.lesson;
+  const name = stages[stage];
+  const go = (n: number) => { setStage(n); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+  const submit = async (answers: Record<string, number | number[]>): Promise<GradeResult> => {
+    const r = await api<GradeResult>("POST", `/api/learn/lessons/${l.id}/submit`, { answers, seconds: Math.round((Date.now() - started.current) / 1000), labDone: labScore !== null });
+    if (r.passed) { setPassed(true); refreshUser?.(); }
+    return r;
+  };
+  const reload = () => api<Payload>("GET", `/api/learn/lessons/${l.id}`).then(setD).catch(() => {});
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-6 space-y-5" dir="rtl">
+      <Link href={`/roadmap/${l.trackId}`} className="text-sm text-muted-foreground inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4 rotate-180" />{d.trackTitle}</Link>
+      <div><h1 className="text-2xl font-bold">{l.title}</h1><div className="text-sm text-muted-foreground mt-1">{l.minutes} دقيقة تقريباً</div></div>
+
+      <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="مراحل الدرس">
+        {stages.map((s, i) => (
+          <button key={s} onClick={() => go(i)} className={`shrink-0 rounded-full px-4 py-2 text-sm border ${i === stage ? "bg-primary text-primary-foreground border-primary" : i < stage ? "border-primary/50 text-primary" : "text-muted-foreground"}`}>{i + 1}. {s}</button>))}
+      </nav>
+
+      {name === "التهيئة" && (
+        <div className="space-y-4">
+          <p className="leading-8">{l.intro}</p>
+          <div className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-2">ماذا ستتعلم؟</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.goals.map((g) => <li key={g}>{g}</li>)}</ul></div>
+          {l.prereqs.length > 0 && <div className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-2">المتطلبات السابقة</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.prereqs.map((g) => <li key={g}>{g}</li>)}</ul></div>}
+        </div>
+      )}
+
+      {name === "الشرح" && (
+        <div className="space-y-6">
+          {l.sections.map((s, i) => (
+            <section key={i} className="rounded-2xl border bg-card p-5 space-y-3">
+              <h2 className="text-lg font-bold">{s.title}</h2>
+              {s.body.map((b, j) => <p key={j} className="leading-8 text-[15px]">{b}</p>)}
+              {s.image && <figure><img src={s.image} alt={s.imageCaption || s.title} loading="lazy" className="rounded-xl max-w-full" />{s.imageCaption && <figcaption className="text-xs text-muted-foreground mt-1">{s.imageCaption}</figcaption>}</figure>}
+              {s.video && <div className="aspect-video"><iframe src={s.video} title={s.title} className="w-full h-full rounded-xl" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" /></div>}
+              {s.table && (
+                <div className="overflow-x-auto"><table className="w-full text-sm border-collapse">
+                  <thead><tr>{s.table.head.map((h) => <th key={h} className="border-b p-2 text-start bg-secondary/40">{h}</th>)}</tr></thead>
+                  <tbody>{s.table.rows.map((r, i2) => <tr key={i2}>{r.map((c, k) => <td key={k} className="border-b p-2 align-top">{c}</td>)}</tr>)}</tbody></table></div>)}
+              {s.code && <pre dir="ltr" className="rounded-xl bg-black/60 p-3 text-xs overflow-x-auto">{s.code}</pre>}
+              {s.example && <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-sm"><b>مثال: </b>{s.example}</div>}
+              {s.note && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm flex gap-2"><Lightbulb className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" /><span>{s.note}</span></div>}
+            </section>))}
+          {l.terms.length > 0 && <section className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-3">المصطلحات الأساسية</h2><dl className="space-y-2 text-sm">{l.terms.map((t) => <div key={t.term}><dt className="font-semibold inline">{t.term}: </dt><dd className="inline text-muted-foreground">{t.def}</dd></div>)}</dl></section>}
+          <section className="rounded-2xl border border-primary/40 bg-primary/10 p-5"><h2 className="font-bold mb-2">ملخص سريع للمراجعة</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.summary.map((s) => <li key={s}>{s}</li>)}</ul></section>
+        </div>
+      )}
+
+      {name === "التفاعل" && (
+        <div className="space-y-6">
+          {l.cards.length > 0 && <section><h2 className="font-bold mb-3">بطاقات المراجعة</h2><FlipCards cards={l.cards} /></section>}
+          {l.activity && <section className="rounded-2xl border bg-card p-5"><ActivityView a={l.activity} /></section>}
+        </div>
+      )}
+
+      {name === "التطبيق" && l.lab && (
+        <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView lab={l.lab} onDone={setLabScore} /></section>
+      )}
+
+      {name === "الاختبار" && (
+        <section className="space-y-4">
+          <div className="text-sm text-muted-foreground">{d.questions.length} أسئلة. شرط النجاح {d.passPercent}% لإكمال الدرس وفتح التالي.</div>
+          <Quiz questions={d.questions} onSubmit={submit} onRetry={reload} />
+          {passed && (
+            <div className="flex flex-wrap gap-2">
+              {d.next ? <button onClick={() => nav(`/roadmap/${l.trackId}/${d.next}`)} className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold">الدرس التالي</button> : null}
+              <Link href={`/roadmap/${l.trackId}`} className="px-5 py-2.5 rounded-xl border">العودة للمسار</Link>
+            </div>)}
+        </section>
+      )}
+
+      {name !== "الاختبار" && (
+        <div className="flex justify-between pt-2">
+          <button disabled={stage === 0} onClick={() => go(stage - 1)} className="px-5 py-2.5 rounded-xl border disabled:opacity-30">السابق</button>
+          <button onClick={() => go(stage + 1)} className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold">{stages[stage + 1] === "الاختبار" ? "ابدأ الاختبار" : "التالي"}</button>
+        </div>)}
+    </div>
+  );
+}

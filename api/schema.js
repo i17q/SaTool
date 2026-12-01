@@ -35,6 +35,43 @@ export const SCHEMA = [
      streak INTEGER NOT NULL DEFAULT 1,
      PRIMARY KEY (user_id, kind)
    )`,
+  `CREATE TABLE IF NOT EXISTS learn_tracks (
+     id TEXT PRIMARY KEY,
+     sort INTEGER NOT NULL DEFAULT 0,
+     published INTEGER NOT NULL DEFAULT 0,
+     data TEXT NOT NULL,
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS learn_lessons (
+     id TEXT PRIMARY KEY,
+     track_id TEXT NOT NULL,
+     published INTEGER NOT NULL DEFAULT 0,
+     data TEXT NOT NULL,
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS learn_progress (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     lesson_id TEXT NOT NULL,
+     best INTEGER NOT NULL DEFAULT 0,
+     passed INTEGER NOT NULL DEFAULT 0,
+     seconds INTEGER NOT NULL DEFAULT 0,
+     lab_done INTEGER NOT NULL DEFAULT 0,
+     started_at TEXT,
+     completed_at TEXT,
+     PRIMARY KEY (user_id, lesson_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS learn_exams (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     scope TEXT NOT NULL,
+     best INTEGER NOT NULL DEFAULT 0,
+     passed INTEGER NOT NULL DEFAULT 0,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     passed_at TEXT,
+     cert_no TEXT,
+     cert_data TEXT,
+     PRIMARY KEY (user_id, scope)
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS learn_exams_cert_no ON learn_exams (cert_no) WHERE cert_no IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS rewards_once (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      ref TEXT NOT NULL,

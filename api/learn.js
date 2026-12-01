@@ -1,0 +1,395 @@
+// Learning map: tracks -> units -> lessons, stored in the database and managed by admins.
+// Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
+import { randomInt, randomBytes } from 'node:crypto';
+
+export const PASS_PERCENT = 70;
+const LESSON_POINTS = 15;
+const UNIT_EXAM_POINTS = 30;
+const UNIT_EXAM_SIZE = 10;
+const FINAL_EXAM_SIZE = 20;
+const ID_RE = /^[a-z0-9][a-z0-9_-]{1,60}$/;
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const strList = (v, max, n) => (Array.isArray(v) ? v.map((x) => str(x, max)).filter(Boolean).slice(0, n) : []);
+
+function shuffle(a) {
+  const r = [...a];
+  for (let i = r.length - 1; i > 0; i--) { const j = randomInt(i + 1); [r[i], r[j]] = [r[j], r[i]]; }
+  return r;
+}
+
+// ---------- validation / normalisation of admin-written content ----------
+export function cleanQuestion(q) {
+  if (!q || typeof q !== 'object') return null;
+  const type = ['mcq', 'tf', 'order'].includes(q.type) ? q.type : 'mcq';
+  const text = str(q.q, 600);
+  const options = strList(q.options, 300, 8);
+  if (!text || options.length < 2) return null;
+  if (type === 'tf' && options.length !== 2) return null;
+  let answer = q.answer;
+  if (type === 'order') answer = options.map((_, i) => i); // options are stored in the correct order
+  else if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) return null;
+  return { type, q: text, options, answer, why: str(q.why, 600) };
+}
+
+export function cleanLesson(l, trackId) {
+  const quiz = (Array.isArray(l.quiz) ? l.quiz : []).map(cleanQuestion).filter(Boolean).slice(0, 40);
+  const sections = (Array.isArray(l.sections) ? l.sections : []).slice(0, 30).map((s) => ({
+    title: str(s?.title, 160),
+    body: strList(s?.body, 3000, 20),
+    example: str(s?.example, 3000),
+    code: str(s?.code, 3000),
+    note: str(s?.note, 1000),
+    image: /^https:\/\//.test(String(s?.image || '')) ? String(s.image).slice(0, 500) : '',
+    imageCaption: str(s?.imageCaption, 200),
+    video: /^https:\/\/(www\.)?(youtube\.com\/embed\/|player\.vimeo\.com\/video\/)/.test(String(s?.video || '')) ? String(s.video).slice(0, 300) : '',
+    table: s?.table && Array.isArray(s.table.head) && Array.isArray(s.table.rows)
+      ? { head: strList(s.table.head, 80, 6), rows: s.table.rows.slice(0, 20).map((r) => strList(r, 200, 6)) } : undefined,
+  })).filter((s) => s.title || s.body.length);
+  const act = l.activity && typeof l.activity === 'object' ? l.activity : null;
+  let activity;
+  if (act && ['match', 'order', 'sort'].includes(act.type)) {
+    if (act.type === 'match') {
+      const pairs = (Array.isArray(act.pairs) ? act.pairs : []).map((p) => ({ left: str(p?.left, 120), right: str(p?.right, 200) })).filter((p) => p.left && p.right).slice(0, 8);
+      if (pairs.length >= 3) activity = { type: 'match', title: str(act.title, 120), pairs };
+    } else if (act.type === 'order') {
+      const items = strList(act.items, 200, 10);
+      if (items.length >= 3) activity = { type: 'order', title: str(act.title, 120), items };
+    } else {
+      const buckets = (Array.isArray(act.buckets) ? act.buckets : []).map((b) => ({ name: str(b?.name, 80), items: strList(b?.items, 120, 6) })).filter((b) => b.name && b.items.length).slice(0, 4);
+      if (buckets.length >= 2) activity = { type: 'sort', title: str(act.title, 120), buckets };
+    }
+  }
+  const lb = l.lab && typeof l.lab === 'object' ? l.lab : null;
+  let lab;
+  if (lb) {
+    const steps = (Array.isArray(lb.steps) ? lb.steps : []).map(cleanQuestion).filter(Boolean).filter((s) => s.type !== 'order').slice(0, 10);
+    if (steps.length >= 2) lab = { title: str(lb.title, 160), scenario: str(lb.scenario, 2000), steps };
+  }
+  return {
+    id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
+    level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
+    intro: str(l.intro, 3000), goals: strList(l.goals, 240, 8), prereqs: strList(l.prereqs, 200, 6),
+    sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
+    summary: strList(l.summary, 400, 10),
+    cards: (Array.isArray(l.cards) ? l.cards : []).map((c) => ({ front: str(c?.front, 200), back: str(c?.back, 400) })).filter((c) => c.front && c.back).slice(0, 20),
+    activity, lab, quiz,
+  };
+}
+
+// A lesson may only be published when it holds real teaching material.
+export function lessonProblems(l) {
+  const p = [];
+  if (!l.title) p.push('title');
+  if (!l.intro || l.intro.length < 40) p.push('intro');
+  if (l.goals.length < 2) p.push('goals(2+)');
+  if (l.sections.length < 2) p.push('sections(2+)');
+  if (l.sections.reduce((n, s) => n + s.body.join(' ').length, 0) < 600) p.push('content(600+ chars)');
+  if (l.summary.length < 2) p.push('summary(2+)');
+  if (l.quiz.length < 4) p.push('quiz(4+)');
+  return p;
+}
+
+export function cleanTrack(t) {
+  const units = (Array.isArray(t.units) ? t.units : []).slice(0, 30).map((u) => ({
+    id: ID_RE.test(String(u?.id)) ? u.id : null, title: str(u?.title, 160),
+    lessons: (Array.isArray(u?.lessons) ? u.lessons : []).filter((x) => ID_RE.test(String(x))).slice(0, 40),
+  })).filter((u) => u.id && u.title);
+  return {
+    id: t.id, title: str(t.title, 160), description: str(t.description, 2000), icon: str(t.icon, 8) || '📘',
+    level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(t.level) ? t.level : 'beginner',
+    category: str(t.category, 40) || 'general', goals: strList(t.goals, 240, 10), skills: strList(t.skills, 80, 15),
+    requirements: str(t.requirements, 400), points: Math.min(Math.max(Number(t.points) || 150, 0), 1000), units,
+  };
+}
+
+export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson }) {
+  const loadTracks = async (all) => {
+    const { rows } = await db.query(`SELECT id, sort, published, data FROM learn_tracks ${all ? '' : 'WHERE published = 1'} ORDER BY sort, id`);
+    return rows.map((r) => ({ ...safeJson(r.data, {}), id: r.id, sort: r.sort, published: Boolean(r.published) }));
+  };
+  const loadLessons = async (trackId, all) => {
+    const { rows } = await db.query(`SELECT id, published, data FROM learn_lessons WHERE track_id = $1 ${all ? '' : 'AND published = 1'}`, [trackId]);
+    return rows.map((r) => ({ ...safeJson(r.data, {}), id: r.id, published: Boolean(r.published) }));
+  };
+  // the ordered list of published lessons of a track, grouped by unit
+  const outline = async (track, all = false) => {
+    const lessons = await loadLessons(track.id, all);
+    const byId = new Map(lessons.map((l) => [l.id, l]));
+    const units = track.units.map((u) => ({ ...u, lessons: u.lessons.map((id) => byId.get(id)).filter(Boolean) })).filter((u) => u.lessons.length);
+    return { units, byId };
+  };
+  const progressOf = async (userId) => {
+    const lp = (await db.query('SELECT * FROM learn_progress WHERE user_id = $1', [userId])).rows;
+    const ex = (await db.query('SELECT * FROM learn_exams WHERE user_id = $1', [userId])).rows;
+    return {
+      lessons: Object.fromEntries(lp.map((r) => [r.lesson_id, { best: r.best, done: Boolean(r.passed), seconds: r.seconds, lab: Boolean(r.lab_done), at: r.completed_at }])),
+      exams: Object.fromEntries(ex.map((r) => [r.scope, { best: r.best, passed: Boolean(r.passed), attempts: r.attempts, at: r.passed_at, certNo: r.cert_no }])),
+    };
+  };
+  // which lessons / exams a learner may open now
+  const gate = (units, prog, trackId) => {
+    const open = new Set(); const unitState = {};
+    let prevAllDone = true;
+    for (const u of units) {
+      const done = u.lessons.map((l) => Boolean(prog.lessons[l.id]?.done));
+      let chain = prevAllDone;
+      for (let i = 0; i < u.lessons.length; i++) { if (chain) open.add(u.lessons[i].id); chain = chain && done[i]; }
+      const all = done.every(Boolean);
+      const needsExam = u.lessons.length >= 2;
+      const examPassed = !needsExam || Boolean(prog.exams[`unit:${trackId}:${u.id}`]?.passed);
+      unitState[u.id] = { lessonsDone: all, examOpen: all && needsExam, examPassed: all && examPassed };
+      prevAllDone = all && examPassed;
+    }
+    return { open, unitState, finalOpen: units.length > 0 && prevAllDone };
+  };
+
+  const publicLesson = (l) => ({ ...l, quiz: undefined, quizCount: l.quiz.length, lab: l.lab ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined });
+  // questions for the client never carry the answer; options are shuffled with their original index
+  const serveQuestions = (qs) => qs.map((q) => ({
+    id: q.id, type: q.type, q: q.q,
+    options: shuffle(q.options.map((t, i) => ({ i, t }))),
+  }));
+  const grade = (q, given) => {
+    if (q.type === 'order') return Array.isArray(given) && given.length === q.options.length && given.every((v, i) => v === i);
+    return Number.isInteger(given) && given === q.answer;
+  };
+
+  // ---- learner endpoints ----
+  app.get('/api/learn/tracks', auth, wrap(async (req, res) => {
+    const tracks = await loadTracks(false);
+    const prog = await progressOf(req.user.id);
+    const out = [];
+    for (const t of tracks) {
+      const { units } = await outline(t);
+      const total = units.reduce((n, u) => n + u.lessons.length, 0);
+      if (!total) continue;
+      const done = units.flatMap((u) => u.lessons).filter((l) => prog.lessons[l.id]?.done).length;
+      out.push({ id: t.id, title: t.title, description: t.description, icon: t.icon, level: t.level, category: t.category,
+        units: units.length, lessons: total, minutes: units.flatMap((u) => u.lessons).reduce((n, l) => n + (l.minutes || 0), 0),
+        done, certified: Boolean(prog.exams[`final:${t.id}`]?.passed), points: t.points });
+    }
+    res.json({ tracks: out });
+  }));
+
+  app.get('/api/learn/tracks/:id', auth, wrap(async (req, res) => {
+    const row = (await db.query('SELECT id, published, data FROM learn_tracks WHERE id = $1', [req.params.id])).rows[0];
+    if (!row || (!row.published && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+    const track = { ...safeJson(row.data, {}), id: row.id };
+    const { units } = await outline(track);
+    const prog = await progressOf(req.user.id);
+    const g = gate(units, prog, track.id);
+    res.json({
+      track: { ...track, units: undefined },
+      units: units.map((u) => ({ id: u.id, title: u.title, state: g.unitState[u.id], exam: prog.exams[`unit:${track.id}:${u.id}`] || null,
+        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab),
+          unlocked: g.open.has(l.id), progress: prog.lessons[l.id] || null })) })),
+      final: { open: g.finalOpen, ...(prog.exams[`final:${track.id}`] || {}) },
+      passPercent: PASS_PERCENT,
+    });
+  }));
+
+  app.get('/api/learn/lessons/:id', auth, wrap(async (req, res) => {
+    const row = (await db.query('SELECT id, track_id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+    if (!row || (!row.published && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+    const lesson = { ...safeJson(row.data, {}), id: row.id };
+    const trow = (await db.query('SELECT id, data FROM learn_tracks WHERE id = $1', [row.track_id])).rows[0];
+    const track = { ...safeJson(trow?.data, {}), id: row.track_id };
+    const { units } = await outline(track);
+    const prog = await progressOf(req.user.id);
+    const g = gate(units, prog, track.id);
+    if (req.user.role !== 'admin' && !g.open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
+    await db.query(`INSERT INTO learn_progress (user_id, lesson_id, started_at) VALUES ($1,$2,$3) ON CONFLICT (user_id, lesson_id) DO NOTHING`, [req.user.id, lesson.id, new Date().toISOString()]);
+    const flat = units.flatMap((u) => u.lessons.map((l) => l.id));
+    const i = flat.indexOf(lesson.id);
+    res.json({
+      lesson: publicLesson(lesson), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
+      next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : null, trackTitle: track.title, passPercent: PASS_PERCENT,
+    });
+  }));
+
+  // grade a lesson quiz; passing completes the lesson and pays once
+  app.post('/api/learn/lessons/:id/submit', auth, wrap(async (req, res) => {
+    const row = (await db.query('SELECT id, track_id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+    if (!row || !row.published) return res.status(404).json({ error: 'not_found' });
+    const lesson = { ...safeJson(row.data, {}), id: row.id };
+    const trow = (await db.query('SELECT data FROM learn_tracks WHERE id = $1', [row.track_id])).rows[0];
+    const { units } = await outline({ ...safeJson(trow?.data, {}), id: row.track_id });
+    const prog = await progressOf(req.user.id);
+    if (!gate(units, prog, row.track_id).open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
+    const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
+    const detail = lesson.quiz.map((q, n) => {
+      const ok = grade(q, answers[`${lesson.id}:${n}`]);
+      return { id: `${lesson.id}:${n}`, ok, why: q.why, correct: q.type === 'order' ? q.options : q.options[q.answer], q: q.q };
+    });
+    const score = Math.round((detail.filter((d) => d.ok).length / Math.max(detail.length, 1)) * 100);
+    const passed = score >= PASS_PERCENT;
+    const seconds = Math.min(Math.max(Number(req.body?.seconds) || 0, 0), 3600);
+    const now = new Date().toISOString();
+    const prev = prog.lessons[lesson.id];
+    await db.query(
+      `INSERT INTO learn_progress (user_id, lesson_id, best, passed, seconds, lab_done, started_at, completed_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (user_id, lesson_id) DO UPDATE SET best = GREATEST(learn_progress.best, EXCLUDED.best), passed = GREATEST(learn_progress.passed, EXCLUDED.passed),
+         seconds = learn_progress.seconds + EXCLUDED.seconds, lab_done = GREATEST(learn_progress.lab_done, EXCLUDED.lab_done),
+         completed_at = COALESCE(learn_progress.completed_at, EXCLUDED.completed_at)`,
+      [req.user.id, lesson.id, score, passed ? 1 : 0, seconds, req.body?.labDone ? 1 : 0, now, passed ? now : null]);
+    let reward = 0; let points;
+    if (passed && !prev?.done) {
+      try { await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [req.user.id, `learn:lesson:${lesson.id}`]); reward = LESSON_POINTS; } catch { /* already paid */ }
+      if (reward) points = await credit(req.user.id, reward, `lesson ${lesson.id}`);
+    }
+    res.json({ score, passed, passPercent: PASS_PERCENT, detail, reward, points });
+  }));
+
+  // ---- exams: random questions drawn from the lessons' banks ----
+  async function examContext(req, scope) {
+    const [kind, tid, uid] = scope.split(':');
+    const trow = (await db.query('SELECT id, data FROM learn_tracks WHERE id = $1 AND published = 1', [tid || ''])).rows[0];
+    if (!trow || !['unit', 'final'].includes(kind)) return { error: 404 };
+    const t = { ...safeJson(trow.data, {}), id: trow.id };
+    const { units } = await outline(t);
+    const track = { t, units };
+    let pool; let size;
+    if (kind === 'unit') {
+      const unit = units.find((x) => x.id === uid);
+      if (!unit) return { error: 404 };
+      pool = unit.lessons; size = UNIT_EXAM_SIZE;
+    } else { pool = units.flatMap((u) => u.lessons); size = FINAL_EXAM_SIZE; }
+    const prog = await progressOf(req.user.id);
+    const g = gate(track.units, prog, tid);
+    const ok = kind === 'unit' ? g.unitState[uid].examOpen : g.finalOpen;
+    if (!ok) return { error: 403 };
+    const bank = pool.flatMap((l) => l.quiz.map((q, n) => ({ ...q, id: `${l.id}:${n}` })));
+    return { track, bank, size, kind, ref: kind === 'unit' ? `${tid}:${uid}` : tid, prog };
+  }
+
+  app.get('/api/learn/exams/:scope', auth, wrap(async (req, res) => {
+    const c = await examContext(req, req.params.scope);
+    if (c.error) return res.status(c.error).json({ error: c.error === 403 ? 'locked' : 'not_found' });
+    const picked = shuffle(c.bank).slice(0, c.size);
+    res.json({ questions: serveQuestions(picked), passPercent: PASS_PERCENT, total: picked.length });
+  }));
+
+  app.post('/api/learn/exams/:scope', auth, wrap(async (req, res) => {
+    const c = await examContext(req, req.params.scope);
+    if (c.error) return res.status(c.error).json({ error: c.error === 403 ? 'locked' : 'not_found' });
+    const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
+    const ids = Object.keys(answers).slice(0, c.size);
+    const byId = new Map(c.bank.map((q) => [q.id, q]));
+    const detail = ids.map((id) => byId.get(id)).filter(Boolean).map((q) => ({ id: q.id, ok: grade(q, answers[q.id]), why: q.why, q: q.q, correct: q.type === 'order' ? q.options : q.options[q.answer] }));
+    if (detail.length < Math.min(c.size, c.bank.length)) return res.status(400).json({ error: 'incomplete' });
+    const score = Math.round((detail.filter((d) => d.ok).length / detail.length) * 100);
+    const passed = score >= PASS_PERCENT;
+    const scope = `${c.kind}:${c.ref}`;
+    const was = c.prog.exams[scope]?.passed;
+    const now = new Date().toISOString();
+    let certNo = null; let certData = null;
+    if (c.kind === 'final' && passed && !was) {
+      const units = c.track.units;
+      const lessonsN = units.reduce((n, u) => n + u.lessons.length, 0);
+      certNo = `SAT-${now.slice(0, 4)}-${randomBytes(4).toString('hex').toUpperCase()}`;
+      certData = JSON.stringify({ name: req.user.display_name || req.user.username, trackId: c.ref, title: c.track.t.title, level: c.track.t.level,
+        minutes: units.flatMap((u) => u.lessons).reduce((n, l) => n + (l.minutes || 0), 0), lessons: lessonsN, completed: lessonsN, completion: 100, score, issuedAt: now });
+    }
+    await db.query(
+      `INSERT INTO learn_exams (user_id, scope, best, passed, attempts, passed_at, cert_no, cert_data) VALUES ($1,$2,$3,$4,1,$5,$6,$7)
+       ON CONFLICT (user_id, scope) DO UPDATE SET best = GREATEST(learn_exams.best, EXCLUDED.best), passed = GREATEST(learn_exams.passed, EXCLUDED.passed),
+         attempts = learn_exams.attempts + 1, passed_at = COALESCE(learn_exams.passed_at, EXCLUDED.passed_at), cert_no = COALESCE(learn_exams.cert_no, EXCLUDED.cert_no),
+         cert_data = COALESCE(learn_exams.cert_data, EXCLUDED.cert_data)`,
+      [req.user.id, scope, score, passed ? 1 : 0, passed ? now : null, certNo, certData]);
+    let reward = 0; let points;
+    if (passed && !was) {
+      const amount = c.kind === 'unit' ? UNIT_EXAM_POINTS : (c.track.t.points || 150);
+      try { await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [req.user.id, `learn:${scope}`]); reward = amount; } catch { /* already paid */ }
+      if (reward) points = await credit(req.user.id, reward, `exam ${scope}`);
+    }
+    res.json({ score, passed, passPercent: PASS_PERCENT, detail, reward, points, certNo: certNo || c.prog.exams[scope]?.certNo || null });
+  }));
+
+  // ---- certificates: the owner lists their own; anyone holding the QR link can verify one by its number ----
+  app.get('/api/learn/certificates', auth, wrap(async (req, res) => {
+    const { rows } = await db.query('SELECT cert_no, cert_data FROM learn_exams WHERE user_id = $1 AND cert_no IS NOT NULL ORDER BY passed_at DESC', [req.user.id]);
+    res.json({ certificates: rows.map((r) => ({ no: r.cert_no, ...safeJson(r.cert_data, {}) })) });
+  }));
+  const verifyHits = new Map();
+  app.get('/api/certificates/:no', wrap(async (req, res) => {
+    const now = Date.now();
+    const h = (verifyHits.get(req.ip) || []).filter((t) => now - t < 60_000);
+    if (h.length >= 40) return res.status(429).json({ error: 'rate_limited' });
+    h.push(now); verifyHits.set(req.ip, h);
+    const no = String(req.params.no).toUpperCase();
+    if (!/^SAT-\d{4}-[0-9A-F]{8}$/.test(no)) return res.status(404).json({ valid: false });
+    const row = (await db.query('SELECT cert_data FROM learn_exams WHERE cert_no = $1', [no])).rows[0];
+    if (!row) return res.status(404).json({ valid: false });
+    res.json({ valid: true, certificate: { no, ...safeJson(row.cert_data, {}) } });
+  }));
+
+  app.get('/api/learn/progress', auth, wrap(async (req, res) => res.json(await progressOf(req.user.id))));
+
+  // ---- admin content management ----
+  app.get('/api/admin/learn', auth, adminOnly, wrap(async (_req, res) => {
+    const tracks = await loadTracks(true);
+    const lessons = (await db.query('SELECT id, track_id, published FROM learn_lessons ORDER BY id')).rows.map((r) => ({ id: r.id, trackId: r.track_id, published: Boolean(r.published) }));
+    res.json({ tracks, lessons });
+  }));
+  app.get('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
+    const row = (await db.query('SELECT id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+    if (!row) return res.status(404).json({ error: 'not_found' });
+    res.json({ lesson: { ...safeJson(row.data, {}), id: row.id, published: Boolean(row.published) } });
+  }));
+  app.put('/api/admin/learn/tracks/:id', auth, adminOnly, wrap(async (req, res) => {
+    const id = req.params.id;
+    if (!ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id' });
+    const t = cleanTrack({ ...(req.body?.track || {}), id });
+    if (!t.title) return res.status(400).json({ error: 'title_required' });
+    const sort = Number.isInteger(req.body?.track?.sort) ? req.body.track.sort : 0;
+    const published = req.body?.track?.published ? 1 : 0;
+    await db.query(
+      `INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`,
+      [id, sort, published, JSON.stringify(t)]);
+    res.json({ ok: true });
+  }));
+  app.delete('/api/admin/learn/tracks/:id', auth, adminOnly, wrap(async (req, res) => {
+    await db.query('DELETE FROM learn_lessons WHERE track_id = $1', [req.params.id]);
+    await db.query('DELETE FROM learn_tracks WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  }));
+  app.put('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
+    const id = req.params.id;
+    const trackId = req.body?.lesson?.trackId;
+    if (!ID_RE.test(id) || !ID_RE.test(String(trackId))) return res.status(400).json({ error: 'invalid_id' });
+    const l = cleanLesson({ ...req.body.lesson, id }, trackId);
+    const wantPublish = Boolean(req.body.lesson.published);
+    const problems = lessonProblems(l);
+    if (wantPublish && problems.length) return res.status(422).json({ error: 'incomplete_lesson', problems });
+    const data = JSON.stringify(l);
+    if (data.length > 200_000) return res.status(413).json({ error: 'too_large' });
+    await db.query(
+      `INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (id) DO UPDATE SET track_id = EXCLUDED.track_id, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`,
+      [id, trackId, wantPublish ? 1 : 0, data]);
+    res.json({ ok: true, problems });
+  }));
+  app.delete('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
+    await db.query('DELETE FROM learn_lessons WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  }));
+
+  // bundled starter content is imported once; later admin edits are never overwritten
+  return {
+    async seed(content) {
+      for (const t of content) {
+        const exists = (await db.query('SELECT 1 AS x FROM learn_tracks WHERE id = $1', [t.track.id])).rows[0];
+        if (exists) continue;
+        const track = cleanTrack(t.track);
+        await db.query('INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,1,$3)', [track.id, t.track.sort || 0, JSON.stringify(track)]);
+        for (const raw of t.lessons) {
+          const l = cleanLesson(raw, track.id);
+          const bad = lessonProblems(l);
+          if (bad.length) { console.error(`seed: lesson ${l.id} not published (${bad.join(',')})`); }
+          await db.query('INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1,$2,$3,$4)', [l.id, track.id, bad.length ? 0 : 1, JSON.stringify(l)]);
+        }
+      }
+    },
+  };
+}

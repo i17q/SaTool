@@ -1,0 +1,38 @@
+// Types shared by the learning pages. Content and grading live on the server (api/learn.js).
+export type Level = "beginner" | "intermediate" | "advanced" | "expert";
+export const LEVEL_NAME: Record<Level, string> = { beginner: "مبتدئ", intermediate: "متوسط", advanced: "متقدم", expert: "خبير" };
+export const LEVEL_COLOR: Record<Level, string> = {
+  beginner: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+  intermediate: "text-sky-400 bg-sky-500/10 border-sky-500/30",
+  advanced: "text-violet-400 bg-violet-500/10 border-violet-500/30",
+  expert: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+};
+
+export interface TrackCard { id: string; title: string; description: string; icon: string; level: Level; category: string; units: number; lessons: number; minutes: number; done: number; certified: boolean; points: number }
+export interface LessonProgress { best: number; done: boolean; seconds: number; lab: boolean; at?: string | null }
+export interface ExamProgress { best: number; passed: boolean; attempts: number; at?: string | null; certNo?: string | null }
+export interface TrackDetail {
+  track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number };
+  units: { id: string; title: string; state: { lessonsDone: boolean; examOpen: boolean; examPassed: boolean }; exam: ExamProgress | null;
+    lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
+  final: { open: boolean; best?: number; passed?: boolean; attempts?: number; certNo?: string | null; at?: string | null };
+  passPercent: number;
+}
+export interface Section { title: string; body: string[]; example?: string; code?: string; note?: string; image?: string; imageCaption?: string; video?: string; table?: { head: string[]; rows: string[][] } }
+export type Activity =
+  | { type: "match"; title: string; pairs: { left: string; right: string }[] }
+  | { type: "order"; title: string; items: string[] }
+  | { type: "sort"; title: string; buckets: { name: string; items: string[] }[] };
+export interface Question { id: string; type: "mcq" | "tf" | "order"; q: string; options: { i: number; t: string }[] }
+export interface LabStep { type: string; q: string; options: string[]; answer: number; why: string }
+export interface Lesson {
+  id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[];
+  sections: Section[]; terms: { term: string; def: string }[]; summary: string[]; cards: { front: string; back: string }[];
+  activity?: Activity; lab?: { title: string; scenario: string; steps: LabStep[] };
+}
+export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct: string | string[] }
+export interface GradeResult { score: number; passed: boolean; passPercent: number; detail: GradeDetail[]; reward: number; points?: number; certNo?: string | null }
+import { api } from "./api";
+import type { CertInfo } from "@/components/LearnCertificate";
+export type StoredCert = CertInfo & { trackId: string };
+export const myCertificates = () => api<{ certificates: StoredCert[] }>("GET", "/api/learn/certificates").then((r) => r.certificates);
