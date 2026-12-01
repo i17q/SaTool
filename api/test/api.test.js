@@ -125,6 +125,7 @@ test('public directory hides emails; password change works', async () => {
   assert.equal((await call('GET', '/api/auth/me', null, alice.token)).body.user.displayName, 'Alice Q');
   assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'wrong', newPassword: 'newlongpass1' }, alice.token)).status, 401);
   assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'longenough1', newPassword: 'newlongpass1' }, alice.token)).status, 200);
+  assert.equal((await call('GET', '/api/auth/me', undefined, alice.token)).status, 401); // old session revoked after password change
   assert.equal((await call('POST', '/api/auth/login', { username: 'alice', password: 'newlongpass1' })).status, 200);
 });
 

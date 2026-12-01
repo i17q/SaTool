@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { randomInt, randomBytes } from 'node:crypto';
+import { randomInt, randomBytes, createHash } from 'node:crypto';
 import { mountAuthExtras } from './auth-extra.js';
 import { mountChat } from './chat.js';
 import { mountStats } from './stats.js';
@@ -42,7 +42,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.disable('x-powered-by');
   app.use('/api/events/weekly/submit', express.json({ limit: '3mb' }));
   app.use(express.json({ limit: '1mb' }));
-  app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store'); next(); });
+  app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); next(); });
   app.use(cors({
     origin(origin, cb) { cb(null, !origin || allowedOrigins.includes(origin)); },
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -59,7 +59,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!e || Date.now() - e.first > 15 * 60_000) loginFails.set(k, { count: 1, first: Date.now() }); else e.count++;
   };
 
-  const sign = (id) => jwt.sign({ sub: id }, jwtSecret, { algorithm: 'HS256', expiresIn: '7d' });
+  // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
+  const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
+  const sign = (u) => jwt.sign({ sub: u.id, pv: pv(u.password_hash) }, jwtSecret, { algorithm: 'HS256', expiresIn: '7d' });
   const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => { console.error(e); res.status(500).json({ error: 'server_error' }); });
 
   const auth = wrap(async (req, res, next) => {
@@ -68,7 +70,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     let payload;
     try { payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }); } catch { return res.status(401).json({ error: 'unauthorized' }); }
     const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [payload.sub]);
-    if (!rows[0]) return res.status(401).json({ error: 'unauthorized' });
+    if (!rows[0] || payload.pv !== pv(rows[0].password_hash)) return res.status(401).json({ error: 'unauthorized' });
     req.user = rows[0];
     next();
   });
@@ -120,7 +122,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
          VALUES ($1,$2,$3,$4,$5,100,$6) RETURNING *`,
         [username, username.toLowerCase(), mail || null, name, hash, JSON.stringify(specs)]);
       hits.push(nowMs); regByIp.set(req.ip, hits);
-      return res.status(201).json({ token: sign(rows[0].id), user: publicUser(rows[0]) });
+      return res.status(201).json({ token: sign(rows[0]), user: publicUser(rows[0]) });
     } catch (e) {
       if (/unique|duplicate/i.test(String(e.message))) return res.status(409).json({ error: 'already_exists' });
       throw e;
@@ -138,7 +140,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const ok = await bcrypt.compare(password.slice(0, 128), hash);
     if (!rows[0] || !ok) { noteFail(req.ip, key); return res.status(401).json({ error: 'invalid_credentials' }); }
     loginFails.delete(`${req.ip}|${key}`);
-    res.json({ token: sign(rows[0].id), user: publicUser(rows[0]) });
+    res.json({ token: sign(rows[0]), user: publicUser(rows[0]) });
   }));
 
   const notify = makeNotifier(db);

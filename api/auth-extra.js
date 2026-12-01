@@ -53,7 +53,12 @@ export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fe
     res.json({ ok: true });
   }));
 
+  const resetHits = new Map();
   app.post('/api/auth/reset', wrap(async (req, res) => {
+    const t0 = Date.now();
+    const rh = (resetHits.get(req.ip) || []).filter((t) => t0 - t < 3_600_000);
+    if (rh.length >= 20) return res.status(429).json({ error: 'rate_limited' });
+    rh.push(t0); resetHits.set(req.ip, rh);
     const { token, password } = req.body || {};
     if (typeof token !== 'string' || token.length < 20) return res.status(400).json({ error: 'invalid_token' });
     if (typeof password !== 'string' || password.length < 8 || password.length > 128) return res.status(400).json({ error: 'weak_password' });
@@ -139,6 +144,6 @@ export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fe
         user = ins.rows[0];
       } catch { return fail(res, 'already_exists'); }
     }
-    res.redirect(`${appUrl}/auth-callback#token=${sign(user.id)}`);
+    res.redirect(`${appUrl}/auth-callback#token=${sign(user)}`);
   }));
 }
