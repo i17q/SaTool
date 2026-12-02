@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { readAccounts, rememberAccount, forgetAccount, type KnownAccount } from "@/lib/accounts";
 import { Link, useLocation } from "wouter";
-import { useAuth, getAuthError } from "@/lib/auth";
+import { useAuth, getAuthError, getAuthErrorCode } from "@/lib/auth";
 import { api, API_BASE } from "@/lib/api";
 import { User, Lock, Eye, EyeOff, Mail, AtSign, AlertCircle, CheckCircle, Loader2, Map, Award, Trophy, MessageSquare } from "lucide-react";
 
@@ -64,6 +64,8 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
   const [done, setDone] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState("");
   const [known, setKnown] = useState<KnownAccount[]>(() => readAccounts());
   const pwRef = useRef<HTMLInputElement>(null);
   const [f, setF] = useState({ username: "", password: "", confirm: "", displayName: "", email: "" });
@@ -99,14 +101,17 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
     if (mode === "login") {
       if (!f.username.trim() || !f.password) return setError("أدخل اسم المستخدم وكلمة المرور");
       setBusy(true);
-      const ok = await login(f.username.trim(), f.password);
+      const ok = await login(f.username.trim(), f.password, needCode ? code.trim() : undefined);
       setBusy(false);
       if (ok) {
         rememberAccount(f.username.trim());
         // lets the browser offer to save the password (Chrome/Edge); silently skipped elsewhere
         try { const PC = (window as any).PasswordCredential; if (PC) await (navigator as any).credentials.store(new PC({ id: f.username.trim(), password: f.password, name: f.username.trim() })); } catch { /* ignore */ }
         setLocation("/");
-      } else setError(getAuthError() || "اسم المستخدم أو كلمة المرور غير صحيحة");
+      } else {
+        if (["code_required", "invalid_code"].includes(getAuthErrorCode())) setNeedCode(true);
+        setError(getAuthError() || "اسم المستخدم أو كلمة المرور غير صحيحة");
+      }
       return;
     }
     if (!f.displayName.trim()) return setError("أدخل الاسم الظاهر");
@@ -235,6 +240,9 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
             <Field icon={Lock} label="كلمة المرور" name="password" inputRef={pwRef} type={showPw ? "text" : "password"} value={f.password} onChange={set("password")} dir="ltr"
               autoComplete={mode === "login" ? "current-password" : "new-password"} error={mode === "register" ? errs.password : ""}
               right={<button type="button" onClick={() => setShowPw((v) => !v)} className="p-2 -m-2 text-muted-foreground hover:text-foreground" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>} />
+            {mode === "login" && needCode && (
+              <Field icon={Lock} label="رمز المصادقة الثنائية" name="otp" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="6 أرقام" hint="من تطبيق المصادقة مثل Google Authenticator" />
+            )}
             {mode === "register" && f.password && (
               <div aria-live="polite">
                 <div className="flex gap-1">{[0, 1, 2, 3].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < sc ? STRENGTH[sc].c : "bg-secondary"}`} />)}</div>

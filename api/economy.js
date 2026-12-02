@@ -16,7 +16,7 @@ export const AUTHOR_PERCENT = 90; // the rest: 5% admin, 5% treasury
 export const FREE_PUBLISH_DAYS = 3;
 const DAY = 86_400_000;
 
-export function mountEconomy(app, { db, auth, wrap, credit, safeJson }) {
+export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson }) {
   const planOf = async (userId) => {
     const row = (await db.query('SELECT plan, expires_at FROM user_plans WHERE user_id = $1', [userId])).rows[0];
     if (!row || !PLANS[row.plan] || (row.expires_at && new Date(row.expires_at).getTime() < Date.now())) return { plan: 'free', expiresAt: null };
@@ -115,6 +115,23 @@ export function mountEconomy(app, { db, auth, wrap, credit, safeJson }) {
     const last = (await db.query('SELECT at FROM publish_log WHERE user_id = $1 ORDER BY at DESC LIMIT 1', [userId])).rows[0];
     return !last || Date.now() - new Date(last.at).getTime() >= FREE_PUBLISH_DAYS * DAY;
   }
+  // admin: who holds which plan, and manual grant/revoke (used for WhatsApp/USD payments)
+  app.get('/api/admin/plans', auth, adminOnly, wrap(async (_req, res) => {
+    const { rows } = await db.query('SELECT user_id, plan, expires_at FROM user_plans');
+    const now = Date.now();
+    res.json({ plans: rows.filter((r) => PLANS[r.plan] && r.plan !== 'free' && (!r.expires_at || new Date(r.expires_at).getTime() > now)).map((r) => ({ userId: r.user_id, plan: r.plan, expiresAt: r.expires_at })) });
+  }));
+  app.post('/api/admin/users/:id/plan', auth, adminOnly, wrap(async (req, res) => {
+    const id = Number(req.params.id); const { plan } = req.body || {};
+    const days = req.body?.days === undefined ? undefined : Number(req.body.days);
+    if (!Number.isInteger(id) || !PLANS[plan] || (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650))) return res.status(400).json({ error: 'invalid_request' });
+    if (!(await db.query('SELECT 1 AS x FROM users WHERE id = $1', [id])).rows[0]) return res.status(404).json({ error: 'not_found' });
+    if (plan === 'free') { await db.query('DELETE FROM user_plans WHERE user_id = $1', [id]); return res.json({ plan: 'free', expiresAt: null }); }
+    let expiresAt = await grantPlan(id, plan);
+    if (days !== undefined) { expiresAt = new Date(Date.now() + days * DAY).toISOString(); await db.query('UPDATE user_plans SET expires_at = $1 WHERE user_id = $2', [expiresAt, id]); }
+    res.json({ plan, expiresAt });
+  }));
+
   return {
     planOf,
     publishAllowed,

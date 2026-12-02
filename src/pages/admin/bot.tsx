@@ -1,120 +1,53 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth";
-import { Link } from "wouter";
+import { useCallback, useEffect, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import AdminShell, { box, inp, btn, btn2, danger } from "@/components/admin/AdminShell";
 
-import { readJSON } from "@/lib/safe-storage";
+interface Mod { filter: { words: string[]; warnLimit: number; muteMinutes: number }; mutes: { userId: number; name: string; until: string; reason: string }[]; warnings: { userId: number; name: string; count: number }[] }
+
 export default function AdminBotSettings() {
-  const { user } = useAuth();
-  const [bannedWords, setBannedWords] = useState<string[]>([]);
-  const [newWord, setNewWord] = useState("");
-  const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    if (user?.role !== "admin") return;
-    loadBannedWords();
-  }, [user]);
-
-  const loadBannedWords = () => {
-    let saved: string[] | null = null;
-    try {
-      const p = readJSON<any>("chat_banned_words", null);
-      if (Array.isArray(p)) saved = p;
-    } catch { /* ignore */ }
-    if (saved) {
-      setBannedWords(saved);
-    } else {
-      const defaultWords = ["شتيمة1", "شتيمة2", "سب", "قذر", "وسخ", "عيب", "حرام", "كفر", "شرك"];
-      setBannedWords(defaultWords);
-      localStorage.setItem("chat_banned_words", JSON.stringify(defaultWords));
-    }
-  };
-
-  const addWord = () => {
-    if (!newWord.trim()) return;
-    if (bannedWords.includes(newWord.trim())) {
-      setMessage("⚠️ هذه الكلمة موجودة بالفعل");
-      setTimeout(() => setMessage(""), 2000);
-      return;
-    }
-    const updated = [...bannedWords, newWord.trim()];
-    setBannedWords(updated);
-    localStorage.setItem("chat_banned_words", JSON.stringify(updated));
-    setNewWord("");
-    setMessage("✅ تم إضافة الكلمة");
-    setTimeout(() => setMessage(""), 2000);
-  };
-
-  const removeWord = (word: string) => {
-    const updated = bannedWords.filter(w => w !== word);
-    setBannedWords(updated);
-    localStorage.setItem("chat_banned_words", JSON.stringify(updated));
-    setMessage("🗑️ تم حذف الكلمة");
-    setTimeout(() => setMessage(""), 2000);
-  };
-
-  const resetWarnings = () => {
-    localStorage.setItem("chat_warnings", JSON.stringify([]));
-    localStorage.setItem("chat_banned_users", JSON.stringify([]));
-    setMessage("🔄 تم إعادة تعيين جميع التحذيرات والطرد");
-    setTimeout(() => setMessage(""), 2000);
-  };
-
-  if (user?.role !== "admin") {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-red-500">⛔ غير مصرح</h1>
-        <Link href="/" className="mt-4 inline-block text-primary">← العودة للرئيسية</Link>
-      </div>
-    );
-  }
+  const [m, setM] = useState<Mod | null>(null);
+  const [word, setWord] = useState("");
+  const [msg, setMsg] = useState("");
+  const load = useCallback(() => api<Mod>("GET", "/api/admin/chat/moderation").then(setM).catch((e) => setMsg(errorMessage(e))), []);
+  useEffect(() => { load(); }, [load]);
+  const saveFilter = async (f: Mod["filter"]) => { try { await api("PUT", "/api/admin/chat/filter", f); setMsg("تم الحفظ"); load(); } catch (e) { setMsg(errorMessage(e)); } };
+  const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); setMsg(ok); load(); } catch (e) { setMsg(errorMessage(e)); } };
+  if (!m) return <AdminShell title="فلتر الدردشة" msg={msg}><p className="text-muted-foreground">جارٍ التحميل</p></AdminShell>;
+  const f = m.filter;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">🤖 إعدادات البوت الآلي</h1>
-        <Link href="/admin" className="text-primary">← العودة للوحة</Link>
-      </div>
-
-      <div className="bg-card border border-border rounded-xl p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">🚫 الكلمات الممنوعة</h2>
-        <div className="flex gap-2 mb-4">
-          <input
-            type="text"
-            value={newWord}
-            onChange={(e) => setNewWord(e.target.value)}
-            placeholder="أدخل كلمة ممنوعة جديدة"
-            className="flex-1 px-4 py-2 bg-background border border-border rounded-lg text-white"
-          />
-          <button onClick={addWord} className="px-4 py-2 bg-primary rounded-lg hover:bg-primary/90">➕ إضافة</button>
-        </div>
+    <AdminShell title="فلتر الدردشة والكتم" subtitle="الفلتر يعمل على السيرفر: الرسالة التي تحتوي كلمة ممنوعة تُرفض ويُسجَّل تحذير، وعند بلوغ الحد يُكتم العضو تلقائياً. الإدارة والمشرفون مستثنون." msg={msg}>
+      <section className={`${box} space-y-3`}>
+        <h2 className="font-bold">الكلمات الممنوعة ({f.words.length})</h2>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const w = word.trim(); if (!w || f.words.includes(w)) return; setWord(""); saveFilter({ ...f, words: [...f.words, w] }); }}>
+          <input value={word} onChange={(e) => setWord(e.target.value)} maxLength={40} placeholder="كلمة أو عبارة" className={inp} /><button className={btn}>إضافة</button>
+        </form>
         <div className="flex flex-wrap gap-2">
-          {bannedWords.map(word => (
-            <span key={word} className="bg-red-500/20 text-red-400 px-3 py-1 rounded-full text-sm flex items-center gap-2">
-              {word}
-              <button onClick={() => removeWord(word)} className="text-red-400 hover:text-red-300">✖</button>
-            </span>
-          ))}
+          {f.words.length === 0 && <span className="text-sm text-muted-foreground">لا توجد كلمات. الفلتر معطّل عملياً.</span>}
+          {f.words.map((w) => <span key={w} className="flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-sm text-red-300">{w}<button aria-label={`حذف ${w}`} onClick={() => saveFilter({ ...f, words: f.words.filter((x) => x !== w) })}>×</button></span>)}
         </div>
-        <p className="text-xs text-muted-foreground mt-4">💡 هذه الكلمات سيتم حظرها تلقائياً عند كتابتها في الشات</p>
-      </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">عدد التحذيرات قبل الكتم<input type="number" min={1} max={20} defaultValue={f.warnLimit} onBlur={(e) => { const v = Number(e.target.value); if (v !== f.warnLimit) saveFilter({ ...f, warnLimit: v }); }} className={inp} /></label>
+          <label className="text-sm">مدة الكتم التلقائي (دقائق)<input type="number" min={1} max={10080} defaultValue={f.muteMinutes} onBlur={(e) => { const v = Number(e.target.value); if (v !== f.muteMinutes) saveFilter({ ...f, muteMinutes: v }); }} className={inp} /></label>
+        </div>
+      </section>
 
-      <div className="bg-card border border-border rounded-xl p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">⚠️ إدارة التحذيرات والطرد</h2>
-        <div className="flex gap-4">
-          <button onClick={resetWarnings} className="px-4 py-2 bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30">
-            🔄 إعادة تعيين جميع التحذيرات
-          </button>
-        </div>
-        <p className="text-xs text-muted-foreground mt-4">
-          📌 التحذير ينتهي بعد 30 دقيقة | الطرد لمدة 5 دقائق
-        </p>
-      </div>
+      <section className={`${box} space-y-2`}>
+        <h2 className="font-bold">المكتومون حالياً ({m.mutes.length})</h2>
+        {m.mutes.length === 0 && <p className="text-sm text-muted-foreground">لا أحد مكتوم.</p>}
+        {m.mutes.map((x) => (
+          <div key={x.userId} className="flex items-center justify-between rounded-lg bg-secondary/20 p-3 text-sm">
+            <span><b>{x.name}</b> · حتى {new Date(x.until).toLocaleString("ar")}{x.reason && <span className="text-muted-foreground"> · {x.reason}</span>}</span>
+            <button className={btn2} onClick={() => act(() => api("DELETE", `/api/admin/chat/mute/${x.userId}`), "تم رفع الكتم")}>رفع الكتم</button>
+          </div>
+        ))}
+      </section>
 
-      {message && (
-        <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-gray-900 border border-primary/50 rounded-lg px-6 py-3 shadow-xl z-50">
-          <p className="text-primary">{message}</p>
-        </div>
-      )}
-    </div>
+      <section className={`${box} space-y-2`}>
+        <div className="flex items-center justify-between"><h2 className="font-bold">التحذيرات ({m.warnings.length})</h2>{m.warnings.length > 0 && <button className={danger} onClick={() => confirm("تصفير كل التحذيرات؟") && act(() => api("POST", "/api/admin/chat/warnings/reset", {}), "تم تصفير التحذيرات")}>تصفير الكل</button>}</div>
+        {m.warnings.length === 0 && <p className="text-sm text-muted-foreground">لا توجد تحذيرات.</p>}
+        {m.warnings.map((x) => <div key={x.userId} className="flex justify-between rounded-lg bg-secondary/20 p-3 text-sm"><b>{x.name}</b><span>{x.count} من {f.warnLimit}</span></div>)}
+      </section>
+    </AdminShell>
   );
 }

@@ -15,7 +15,7 @@ interface User {
 }
 
 interface AuthContextType {
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string, code?: string) => Promise<boolean>;
   register: (username: string, password: string, displayName?: string, email?: string, specializations?: string[]) => Promise<boolean>;
   logout: () => void;
   addPoints: (amount: number) => Promise<boolean>;
@@ -28,7 +28,9 @@ interface AuthContextType {
 
 
 let lastError = '';
+let lastCode = '';
 export const getAuthError = () => lastError;
+export const getAuthErrorCode = () => lastCode;
 
 const toLocalUser = (u: User): User => u;
 
@@ -119,15 +121,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => clearInterval(id);
   }, [user]);
 
-  const login = async (username: string, password: string): Promise<boolean> => {
-    lastError = '';
+  const login = async (username: string, password: string, code?: string): Promise<boolean> => {
+    lastError = ''; lastCode = '';
     try {
-      const r = await api<{ token: string; user: User }>('POST', '/api/auth/login', { username, password });
+      const r = await api<{ token: string; user: User }>('POST', '/api/auth/login', { username, password, ...(code ? { code } : {}) });
       setToken(r.token);
       await startSession(r.user);
       return true;
     } catch (e) {
-      lastError = errorMessage(e);
+      lastError = errorMessage(e); lastCode = e instanceof ApiError ? e.code : '';
       return false;
     }
   };

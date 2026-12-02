@@ -1,85 +1,50 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth";
-import { useLocation, Link } from "wouter";
-import { Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import AdminShell, { box, inp, btn2, danger } from "@/components/admin/AdminShell";
 
-import { readJSON } from "@/lib/safe-storage";
-interface Message {
-  id: number;
-  userId: number;
-  username: string;
-  displayName: string;
-  content: string;
-  createdAt: string;
-}
+interface Msg { id: number; channelId: string; userId: number; userName: string; userRole: string; content: string; timestamp: string }
+const NAMES: Record<string, string> = { challenges: "التحديات العامة", general: "عامة", support: "الدعم", lessons: "الدروس", security: "الأمن", programming: "البرمجة", projects: "المشاريع", games: "ألعاب", ideas: "أفكار", "team-blue": "الفريق الأزرق", "team-red": "الفريق الأحمر" };
 
-export default function AdminChat() {
-  const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
-  const [messages, setMessages] = useState<Message[]>([]);
+export default function AdminChatPage() {
+  const [msgs, setMsgs] = useState<Msg[] | null>(null);
+  const [channels, setChannels] = useState<string[]>([]);
+  const [channel, setChannel] = useState("");
+  const [q, setQ] = useState("");
+  const [msg, setMsg] = useState("");
+  const load = useCallback(() => api<{ messages: Msg[]; channels: string[] }>("GET", `/api/admin/chat/messages${channel ? `?channel=${channel}` : ""}`).then((r) => { setMsgs(r.messages); setChannels(r.channels); }).catch((e) => setMsg(errorMessage(e))), [channel]);
+  useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
 
-  useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) {
-      setLocation("/");
-    }
-  }, [user, isLoading, setLocation]);
-
-  useEffect(() => {
-    try {
-      const p = readJSON<any>("satool_chat_messages", []);
-      if (Array.isArray(p)) setMessages(p);
-    } catch { /* ignore */ }
-  }, []);
-
-  const deleteMessage = (id: number) => {
-    if (!confirm("هل أنت متأكد من حذف هذه الرسالة؟")) return;
-    const updated = messages.filter(msg => msg.id !== id);
-    setMessages(updated);
-    localStorage.setItem("satool_chat_messages", JSON.stringify(updated));
+  const del = async (m: Msg) => { if (!confirm("حذف هذه الرسالة؟")) return; try { await api("DELETE", `/api/chat/messages/${m.id}`); load(); } catch (e) { setMsg(errorMessage(e)); } };
+  const mute = async (m: Msg) => {
+    const minutes = Number(prompt(`كتم ${m.userName} لكم دقيقة؟`, "30"));
+    if (!minutes) return;
+    try { await api("POST", "/api/admin/chat/mute", { userId: m.userId, minutes, reason: "مخالفة قواعد الدردشة" }); setMsg(`تم كتم ${m.userName} لمدة ${minutes} دقيقة`); } catch (e) { setMsg(errorMessage(e)); }
   };
-
-  if (isLoading || !user || user.role !== "admin") return null;
+  const shown = (msgs ?? []).filter((m) => !q.trim() || `${m.content} ${m.userName}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex items-center gap-3 mb-8">
-        <Link href="/admin" className="text-muted-foreground hover:text-white transition-colors">
-          ← العودة
-        </Link>
-        <h1 className="text-3xl font-bold text-white">إدارة الشات</h1>
+    <AdminShell title="إدارة الدردشة" subtitle="آخر 200 رسالة من قاعدة البيانات. الحذف والكتم يسريان فوراً على الجميع." msg={msg}>
+      <div className="flex flex-wrap gap-2">
+        <select value={channel} onChange={(e) => setChannel(e.target.value)} className={`${inp} max-w-[12rem]`}><option value="">كل القنوات</option>{channels.map((c) => <option key={c} value={c}>{NAMES[c] || c}</option>)}</select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث في الرسائل أو الأسماء" className={`${inp} max-w-xs`} />
+        <button onClick={load} className={btn2}>تحديث</button>
       </div>
-
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
-        <table className="w-full text-right">
-          <thead className="bg-secondary/50">
-            <tr>
-              <th className="p-4">المستخدم</th>
-              <th className="p-4">الرسالة</th>
-              <th className="p-4">التاريخ</th>
-              <th className="p-4 text-left">إجراءات</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {messages.map(msg => (
-              <tr key={msg.id} className="hover:bg-secondary/20">
-                <td className="p-4 font-medium text-primary">{msg.displayName || msg.username}</td>
-                <td className="p-4 max-w-md truncate">{msg.content}</td>
-                <td className="p-4 text-muted-foreground text-sm">
-                  {new Date(msg.createdAt).toLocaleString('ar-EG')}
-                </td>
-                <td className="p-4 text-left">
-                  <button onClick={() => deleteMessage(msg.id)} className="p-1 text-red-400 hover:text-red-300">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {messages.length === 0 && (
-          <div className="p-8 text-center text-muted-foreground">لا توجد رسائل</div>
-        )}
+      <div className={`${box} divide-y divide-border p-0`}>
+        {msgs === null && <p className="p-6 text-center text-muted-foreground">جارٍ التحميل</p>}
+        {msgs && shown.length === 0 && <p className="p-6 text-center text-muted-foreground">لا توجد رسائل مطابقة.</p>}
+        {shown.map((m) => (
+          <div key={m.id} className="flex items-start justify-between gap-3 p-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><b className="text-foreground">{m.userName}</b><span>{NAMES[m.channelId] || m.channelId}</span><span>{new Date(m.timestamp).toLocaleString("ar")}</span></div>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm">{m.content}</p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              {m.userRole !== "admin" && <button onClick={() => mute(m)} className={btn2}>كتم</button>}
+              <button onClick={() => del(m)} className={danger}>حذف</button>
+            </div>
+          </div>
+        ))}
       </div>
-    </div>
+    </AdminShell>
   );
 }

@@ -125,40 +125,15 @@ export default function AdminDashboardPage() {
     loadStats();
     loadTreasury();
     loadContests();
-    loadSubmissions();
   }, []);
 
+  // every number comes from the database through the API, not from this browser
   const loadStats = () => {
-    const users = readJSON<any>('app_users', []);
-    const tools = readJSON<any>('satool_uploaded_tools', []);
-    const categories = ['شبكات', 'تطوير', 'أمان', 'تشفير', 'قواعد بيانات'];
-    const tickets = readJSON<any>('support_tickets', []);
-    const chats = readJSON<any>('chat_messages', []);
-    const warnings = readJSON<any>('chat_warnings', []);
-    const submissions = readJSON<any>('event_submissions', []);
-    
-    let totalPoints = 0;
-    users.forEach((u: any) => {
-      const points = parseInt(localStorage.getItem(`user_points_${u.id}`) || u.points || '0');
-      totalPoints += points;
-    });
-
-    setStats({
-      totalUsers: users.length,
-      totalTools: tools.length,
-      totalCategories: categories.length,
-      totalTickets: tickets.length,
-      openTickets: tickets.filter((t: any) => t.status !== 'closed').length,
-      totalChats: chats.length,
-      totalWarnings: warnings.length,
-      proSubscribers: users.filter((u: any) => {
-        const plan = localStorage.getItem(`user_plan_${u.id}`);
-        return plan === 'pro' || plan === 'lifetime';
-      }).length,
-      totalPoints: totalPoints,
-      treasury: treasury,
-      submissions: submissions.length
-    });
+    api<any>("GET", "/api/admin/stats").then((r) => setStats((p: any) => ({
+      ...p,
+      totalUsers: r.users, totalTools: r.tools, totalCategories: r.categories, totalTickets: r.tickets, openTickets: r.openTickets ?? 0,
+      totalChats: r.chatMessages, totalWarnings: r.bannedUsers, proSubscribers: r.proUsers, totalPoints: r.totalPoints, treasury: r.treasury, submissions: r.eventEntries ?? 0,
+    }))).catch(() => {});
   };
 
   const loadTreasury = () => {
@@ -927,37 +902,6 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="mt-3 flex gap-2">
-          <button 
-            onClick={() => {
-              if (confirm(language === 'ar' ? '⚠️ هل أنت متأكد من تصفير الخزنة؟' : '⚠️ Are you sure you want to reset treasury?')) {
-                localStorage.setItem('treasury', '0');
-                setTreasury(0);
-                loadStats();
-                alert(language === 'ar' ? '✅ تم تصفير الخزنة' : '✅ Treasury reset');
-              }
-            }}
-            className="px-3 py-1.5 bg-red-500/20 text-red-400 rounded-lg text-sm hover:bg-red-500/30 transition"
-          >
-            {t.reset}
-          </button>
-        </div>
-      </div>
-
-      {/* ====== قسم المشاركات ====== */}
-      <div className="bg-card border border-border rounded-xl p-6 mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <FileTextIcon className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-bold">{t.submissions}</h2>
-            <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full">
-              {contestSubmissions.length}
-            </span>
-          </div>
-          <p className="text-sm text-muted-foreground">{t.submissionsDesc}</p>
-        </div>
-
-        {renderSubmissions()}
       </div>
 
       {/* بطاقات الإدارة */}

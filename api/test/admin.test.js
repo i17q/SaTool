@@ -110,3 +110,17 @@ test('roulette settings are enforced; plan prices can be overridden; database ex
   assert.ok(st.users >= 3 && st.treasury === 0 && st.chatMessages === 0);
   close();
 });
+
+test('admin can grant and revoke a plan manually', async () => {
+  const { call, boss, reg, close } = await mk();
+  const u = await reg('buyer1');
+  assert.equal((await call('POST', `/api/admin/users/${u.user.id}/plan`, { plan: 'pro' }, u.token)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${u.user.id}/plan`, { plan: 'nope' }, boss)).status, 400);
+  const g = await call('POST', `/api/admin/users/${u.user.id}/plan`, { plan: 'pro', days: 10 }, boss);
+  assert.equal(g.body.plan, 'pro');
+  assert.equal((await call('GET', '/api/plans/me', null, u.token)).body.plan, 'pro');
+  assert.equal((await call('GET', '/api/admin/plans', null, boss)).body.plans.length, 1);
+  assert.equal((await call('POST', `/api/admin/users/${u.user.id}/plan`, { plan: 'free' }, boss)).body.plan, 'free');
+  assert.equal((await call('GET', '/api/admin/plans', null, boss)).body.plans.length, 0);
+  close();
+});

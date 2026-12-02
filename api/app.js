@@ -330,7 +330,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   app.locals.runReminders = mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson, fetchImpl, env: authEnv }).runReminders;
 
-  app.locals.economy = mountEconomy(app, { db, auth, wrap, credit, safeJson });
+  app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
