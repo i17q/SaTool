@@ -11,6 +11,7 @@ import { mountEvents } from './events.js';
 import { mountLearn } from './learn.js';
 import { mountEconomy } from './economy.js';
 import { mountMissions } from './missions.js';
+import { mountTeams } from './teams.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -329,6 +330,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   app.locals.economy = mountEconomy(app, { db, auth, wrap, credit, safeJson });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
+  mountTeams(app, { db, auth, wrap, credit });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson });
 
   // ---- daily-limited rewards (the server decides the amount) ----

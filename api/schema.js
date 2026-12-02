@@ -97,6 +97,32 @@ export const SCHEMA = [
      passed INTEGER NOT NULL DEFAULT 0,
      at TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS team_members (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     team TEXT NOT NULL,
+     joined_at TEXT NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS team_solo (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     task_id TEXT NOT NULL,
+     points INTEGER NOT NULL,
+     at TEXT NOT NULL,
+     PRIMARY KEY (user_id, task_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS team_parts (
+     task_id TEXT NOT NULL,
+     part INTEGER NOT NULL,
+     team TEXT NOT NULL,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     at TEXT NOT NULL,
+     PRIMARY KEY (task_id, part, team)
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS team_parts_user_idx ON team_parts (task_id, team, user_id)`,
+  `CREATE TABLE IF NOT EXISTS team_attempts (
+     user_id INTEGER NOT NULL,
+     task_id TEXT NOT NULL,
+     at TEXT NOT NULL
+   )`,
   `CREATE TABLE IF NOT EXISTS rewards_once (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      ref TEXT NOT NULL,

@@ -1,5 +1,6 @@
 // Community chat: messages live on the server so everyone sees the same thing, plus who is online.
-export const CHANNELS = ['general', 'support', 'lessons', 'security', 'programming', 'projects', 'games', 'ideas'];
+export const CHANNELS = ['challenges', 'general', 'support', 'lessons', 'security', 'programming', 'projects', 'games', 'ideas'];
+export const TEAM_CHANNELS = ['team-blue', 'team-red'];
 const EMOJIS = ['😀', '😂', '❤️', '👍', '😮', '😢', '🎉', '🔥', '⭐', '💯'];
 const MAX_LEN = 1000;
 const KEEP = 500;
@@ -44,8 +45,17 @@ export function mountChat(app, { db, auth, wrap, notify }) {
     });
   }));
 
+  // team channels are only for members of that team (staff can read them)
+  const channelOk = async (req, channel) => {
+    if (CHANNELS.includes(channel)) return true;
+    if (!TEAM_CHANNELS.includes(channel)) return false;
+    if (['admin', 'moderator'].includes(req.user.role)) return true;
+    const m = (await db.query('SELECT team FROM team_members WHERE user_id = $1', [req.user.id])).rows[0];
+    return m?.team === channel.slice(5);
+  };
+
   app.get('/api/chat/:channel', auth, wrap(async (req, res) => {
-    if (!CHANNELS.includes(req.params.channel)) return res.status(404).json({ error: 'not_found' });
+    if (!(await channelOk(req, req.params.channel))) return res.status(404).json({ error: 'not_found' });
     touch(req.user);
     const { rows } = await db.query('SELECT * FROM chat_messages WHERE channel = $1 ORDER BY id DESC LIMIT 100', [req.params.channel]);
     res.json({ messages: rows.reverse().map(toMessage) });
@@ -53,7 +63,7 @@ export function mountChat(app, { db, auth, wrap, notify }) {
 
   app.post('/api/chat/:channel', auth, wrap(async (req, res) => {
     const channel = req.params.channel;
-    if (!CHANNELS.includes(channel)) return res.status(404).json({ error: 'not_found' });
+    if (!(await channelOk(req, channel))) return res.status(404).json({ error: 'not_found' });
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
     if (!content || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
     const now = Date.now();
