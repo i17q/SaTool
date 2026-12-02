@@ -53,10 +53,10 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
     for (let i = 13; i >= 0; i--) daily[new Date(today.getTime() - i * 86_400_000).toISOString().slice(0, 10)] = 0;
     for (const u of users) { const d = day(u.created_at); if (d in daily) daily[d]++; }
     const kv = async (like) => (await db.query('SELECT user_id, value FROM user_kv WHERE key LIKE $1 LIMIT 20000', [like])).rows;
-    let pro = 0;
-    for (const r of await kv('satool_user_plan_%')) { const p = pj(r.value, null); if (p && p.isPro && (!p.expiresAt || Date.parse(p.expiresAt) > Date.now())) pro++; }
+    const pro = Number((await db.query('SELECT COUNT(*) AS n FROM user_plans WHERE plan <> $1 AND (expires_at IS NULL OR expires_at > $2)', ['free', new Date().toISOString()])).rows[0].n);
     const count = async (like) => (await kv(like)).reduce((s, r) => { const a = pj(r.value, []); return s + (Array.isArray(a) ? a.length : 0); }, 0);
     const shared = async (key) => (await db.query('SELECT data FROM shared_items WHERE key = $1', [key])).rows.map((r) => pj(r.data, {}));
+    const configList = async (name) => { const r = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0]; const v = r ? pj(r.data, []) : []; return Array.isArray(v) ? v : []; };
     const tickets = await shared('satool_tickets');
     const earned = Number((await db.query('SELECT COALESCE(SUM(delta),0) AS n FROM points_log WHERE delta > 0')).rows[0].n);
     const entries = Number((await db.query('SELECT COUNT(*) AS n FROM event_entries')).rows[0].n);
@@ -64,6 +64,10 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
       users: users.length, roles, totalPoints, avgPoints: users.length ? Math.floor(totalPoints / users.length) : 0, proUsers: pro,
       newLast7: Object.values(daily).slice(-7).reduce((a, b) => a + b, 0), registrationsByDay: daily,
       communityTools: (await shared('satool_user_tools')).length,
+      tools: (await configList('satool_uploaded_tools')).length, categories: (await configList('satool_categories')).length,
+      chatMessages: Number((await db.query('SELECT COUNT(*) AS n FROM chat_messages')).rows[0].n),
+      treasury: Number((await db.query('SELECT balance AS n FROM treasury WHERE id = 1')).rows[0]?.n || 0),
+      bannedUsers: Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE banned = 1')).rows[0].n),
       tickets: tickets.length, openTickets: tickets.filter((t) => t.status !== 'closed' && t.status !== 'resolved').length,
       certificatesCompleted: Number((await db.query('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL')).rows[0].n), coursesCompleted: await count('completed_courses_%'),
       toolOpens: Object.values(await purchases()).reduce((a, b) => a + b, 0), pointsEarned: earned, eventEntries: entries,

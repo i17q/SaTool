@@ -18,7 +18,9 @@ const toMessage = (r) => ({
   edited: Boolean(r.edited), timestamp: toISO(r.created_at),
 });
 
-export function mountChat(app, { db, auth, wrap, notify }) {
+export const DEFAULT_FILTER = { words: ['شتم', 'سب', 'قذر'], warnLimit: 3, muteMinutes: 30 };
+
+export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
   const sendHits = new Map(); // userId -> timestamps
   const presence = new Map(); // userId -> { name, role, seen }
   const touch = (u) => presence.set(u.id, { name: u.display_name || u.username, role: u.role, seen: Date.now() });
@@ -45,6 +47,70 @@ export function mountChat(app, { db, auth, wrap, notify }) {
     });
   }));
 
+  // ---- moderation: muted users cannot post; banned words are refused and count as warnings ----
+  const filterCfg = async () => ({ ...DEFAULT_FILTER, ...(await pconfig.get('chat_filter', {})) });
+  async function moderate(user, content) {
+    if (['admin', 'moderator'].includes(user.role)) return null;
+    const mute = (await db.query('SELECT until, reason FROM chat_mutes WHERE user_id = $1', [user.id])).rows[0];
+    if (mute) {
+      if (new Date(mute.until).getTime() > Date.now()) return { status: 403, body: { error: 'muted', until: mute.until } };
+      await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [user.id]);
+    }
+    const cfg = await filterCfg();
+    const text = content.toLowerCase();
+    if (!cfg.words.some((w) => w && text.includes(String(w).toLowerCase()))) return null;
+    const cur = (await db.query('SELECT count FROM chat_warnings WHERE user_id = $1', [user.id])).rows[0];
+    const count = (cur?.count || 0) + 1;
+    if (cur) await db.query('UPDATE chat_warnings SET count = $1 WHERE user_id = $2', [count, user.id]);
+    else await db.query('INSERT INTO chat_warnings (user_id, count) VALUES ($1,$2)', [user.id, count]);
+    if (count >= cfg.warnLimit) {
+      const until = new Date(Date.now() + cfg.muteMinutes * 60_000).toISOString();
+      await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [user.id]);
+      await db.query('INSERT INTO chat_mutes (user_id, until, reason, by_id) VALUES ($1,$2,$3,NULL)', [user.id, until, 'كلمات ممنوعة متكررة']);
+      await db.query('UPDATE chat_warnings SET count = 0 WHERE user_id = $1', [user.id]);
+      return { status: 403, body: { error: 'muted', until } };
+    }
+    return { status: 400, body: { error: 'banned_word', warnings: count, limit: cfg.warnLimit } };
+  }
+
+  app.get('/api/admin/chat/moderation', auth, adminOnly, wrap(async (_req, res) => {
+    const mutes = (await db.query('SELECT m.user_id, m.until, m.reason, u.username, u.display_name FROM chat_mutes m JOIN users u ON u.id = m.user_id ORDER BY m.until DESC LIMIT 200')).rows
+      .filter((m) => new Date(m.until).getTime() > Date.now()).map((m) => ({ userId: m.user_id, name: m.display_name || m.username, until: m.until, reason: m.reason || '' }));
+    const warnings = (await db.query('SELECT w.user_id, w.count, u.username, u.display_name FROM chat_warnings w JOIN users u ON u.id = w.user_id WHERE w.count > 0 ORDER BY w.count DESC LIMIT 200')).rows.map((w) => ({ userId: w.user_id, name: w.display_name || w.username, count: w.count }));
+    res.json({ filter: await filterCfg(), mutes, warnings });
+  }));
+  app.put('/api/admin/chat/filter', auth, adminOnly, wrap(async (req, res) => {
+    const { words, warnLimit, muteMinutes } = req.body || {};
+    if (!Array.isArray(words) || words.length > 300 || !words.every((w) => typeof w === 'string' && w.trim() && w.length <= 40)) return res.status(400).json({ error: 'invalid_request' });
+    if (!Number.isInteger(warnLimit) || warnLimit < 1 || warnLimit > 20 || !Number.isInteger(muteMinutes) || muteMinutes < 1 || muteMinutes > 10080) return res.status(400).json({ error: 'invalid_request' });
+    await pconfig.set('chat_filter', { words: [...new Set(words.map((w) => w.trim()))], warnLimit, muteMinutes }, req.user.id);
+    res.json({ ok: true });
+  }));
+  app.post('/api/admin/chat/mute', auth, adminOnly, wrap(async (req, res) => {
+    const { userId, minutes, reason } = req.body || {};
+    if (!Number.isInteger(userId) || !Number.isInteger(minutes) || minutes < 1 || minutes > 43200) return res.status(400).json({ error: 'invalid_request' });
+    const u = (await db.query('SELECT id, role FROM users WHERE id = $1', [userId])).rows[0];
+    if (!u || u.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
+    const until = new Date(Date.now() + minutes * 60_000).toISOString();
+    await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [userId]);
+    await db.query('INSERT INTO chat_mutes (user_id, until, reason, by_id) VALUES ($1,$2,$3,$4)', [userId, until, String(reason || '').slice(0, 120), req.user.id]);
+    await notify.toUser(userId, { kind: 'warning', title: 'تم كتم حسابك في الدردشة', body: String(reason || '').slice(0, 100) || 'مخالفة قواعد الدردشة', link: '/chat', actorId: req.user.id });
+    res.json({ until });
+  }));
+  app.delete('/api/admin/chat/mute/:userId', auth, adminOnly, wrap(async (req, res) => {
+    await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [Number(req.params.userId)]);
+    res.json({ ok: true });
+  }));
+  app.post('/api/admin/chat/warnings/reset', auth, adminOnly, wrap(async (_req, res) => { await db.query('UPDATE chat_warnings SET count = 0'); res.json({ ok: true }); }));
+  // latest messages across all channels, for review and deletion
+  app.get('/api/admin/chat/messages', auth, adminOnly, wrap(async (req, res) => {
+    const channel = typeof req.query.channel === 'string' && req.query.channel ? req.query.channel : null;
+    const { rows } = channel
+      ? await db.query('SELECT * FROM chat_messages WHERE channel = $1 ORDER BY id DESC LIMIT 200', [channel])
+      : await db.query('SELECT * FROM chat_messages ORDER BY id DESC LIMIT 200');
+    res.json({ messages: rows.map(toMessage), channels: [...CHANNELS, ...TEAM_CHANNELS] });
+  }));
+
   // team channels are only for members of that team (staff can read them)
   const channelOk = async (req, channel) => {
     if (CHANNELS.includes(channel)) return true;
@@ -66,6 +132,8 @@ export function mountChat(app, { db, auth, wrap, notify }) {
     if (!(await channelOk(req, channel))) return res.status(404).json({ error: 'not_found' });
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
     if (!content || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
+    const blocked = await moderate(req.user, content);
+    if (blocked) return res.status(blocked.status).json(blocked.body);
     const now = Date.now();
     const hits = (sendHits.get(req.user.id) || []).filter((t) => now - t < 60_000);
     if (hits.length >= 15) return res.status(429).json({ error: 'rate_limited' });
@@ -104,6 +172,8 @@ export function mountChat(app, { db, auth, wrap, notify }) {
     const m = await loadOwn(req, res, false); if (!m) return;
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
     if (!content || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
+    const blocked = await moderate(req.user, content);
+    if (blocked) return res.status(blocked.status).json(blocked.body);
     await db.query('UPDATE chat_messages SET content = $1, edited = 1 WHERE id = $2', [content, m.id]);
     res.json({ ok: true });
   }));

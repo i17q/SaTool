@@ -36,7 +36,7 @@ export function mountEconomy(app, { db, auth, wrap, credit, safeJson }) {
   app.get('/api/economy/config', wrap(async (_req, res) => {
     res.json({
       plans: Object.entries(PLANS).map(([id, p]) => ({ id, days: p.days, points: p.points, usd: p.usd })),
-      packs: PACKS, authorPercent: AUTHOR_PERCENT, whatsapp: process.env.WHATSAPP_NUMBER || '584262704288',
+      packs: PACKS, authorPercent: AUTHOR_PERCENT, whatsapp: app.locals.whatsapp || process.env.WHATSAPP_NUMBER || '584262704288',
     });
   }));
   app.get('/api/plans/me', auth, wrap(async (req, res) => res.json(await planOf(req.user.id))));

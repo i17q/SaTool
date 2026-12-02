@@ -10,6 +10,7 @@ export const SCHEMA = [
      role TEXT NOT NULL DEFAULT 'user',
      points INTEGER NOT NULL DEFAULT 0,
      specializations TEXT NOT NULL DEFAULT '[]',
+     banned INTEGER NOT NULL DEFAULT 0,
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email) WHERE email IS NOT NULL AND email <> ''`,
@@ -133,6 +134,22 @@ export const SCHEMA = [
      updated_at TEXT NOT NULL
    )`,
   `CREATE INDEX IF NOT EXISTS user_files_user_idx ON user_files (user_id, updated_at)`,
+  `CREATE TABLE IF NOT EXISTS user_2fa (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     secret TEXT NOT NULL,
+     enabled INTEGER NOT NULL DEFAULT 0,
+     last_step INTEGER NOT NULL DEFAULT 0
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_mutes (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     until TEXT NOT NULL,
+     reason TEXT,
+     by_id INTEGER
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_warnings (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     count INTEGER NOT NULL DEFAULT 0
+   )`,
   `CREATE TABLE IF NOT EXISTS rewards_once (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      ref TEXT NOT NULL,
@@ -231,6 +248,7 @@ export const SCHEMA = [
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
   `ALTER TABLE event_entries ADD COLUMN IF NOT EXISTS file_data TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0`,
   // the old self-awarded certificates (client-side, no verification) were retired in favour of the verifiable ones
   `DELETE FROM user_kv WHERE key LIKE 'completed_certs_%' OR key LIKE 'cert_dates_%' OR key LIKE 'cert_points_%' OR key LIKE 'user_certificates_%'`,
 ];

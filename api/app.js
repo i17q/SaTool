@@ -13,6 +13,9 @@ import { mountEconomy } from './economy.js';
 import { mountMissions } from './missions.js';
 import { mountTeams } from './teams.js';
 import { mountAi } from './ai.js';
+import { makeConfig, DEFAULT_PRIZES } from './pconfig.js';
+import { verify as verifyTotp } from './totp.js';
+import { mountAdmin } from './admin.js';
 import { mountFiles } from './files.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
@@ -33,6 +36,7 @@ const publicUser = (r) => ({
   displayName: r.display_name,
   email: r.email || '',
   role: r.role,
+  banned: Boolean(r.banned),
   points: r.points,
   specializations: safeJson(r.specializations, []),
   createdAt: r.created_at,
@@ -77,11 +81,13 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     try { payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }); } catch { return res.status(401).json({ error: 'unauthorized' }); }
     const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [payload.sub]);
     if (!rows[0] || payload.pv !== pv(rows[0].password_hash)) return res.status(401).json({ error: 'unauthorized' });
+    if (rows[0].banned) return res.status(403).json({ error: 'banned' });
     req.user = rows[0];
     next();
   });
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'forbidden' }));
 
+  const pconfig = makeConfig(db);
   mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
@@ -89,6 +95,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // ---- auth ----
   const regByIp = new Map();
   app.post('/api/auth/register', wrap(async (req, res) => {
+    if ((await pconfig.site()).registrationEnabled === false) return res.status(403).json({ error: 'registration_closed' });
     const nowMs = Date.now();
     const hits = (regByIp.get(req.ip) || []).filter((t) => nowMs - t < 3_600_000);
     if (hits.length >= registerLimitPerHour) return res.status(429).json({ error: 'rate_limited' });
@@ -124,13 +131,23 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const hash = rows[0]?.password_hash || '$2a$10$CwTycUXWue0Thq9StjUM0uJ8.4wZ1JkG0yR8v6v3r0KQwF3xX6bAe';
     const ok = await bcrypt.compare(password.slice(0, 128), hash);
     if (!rows[0] || !ok) { noteFail(req.ip, key); return res.status(401).json({ error: 'invalid_credentials' }); }
+    if (rows[0].banned) return res.status(403).json({ error: 'banned' });
+    // second factor, when the account has turned it on
+    const f = (await db.query('SELECT secret, enabled, last_step FROM user_2fa WHERE user_id = $1', [rows[0].id])).rows[0];
+    if (f && f.enabled) {
+      if (typeof req.body.code !== 'string' || !req.body.code) return res.status(401).json({ error: 'code_required' });
+      const step = verifyTotp(f.secret, req.body.code.trim(), f.last_step);
+      if (!step) { noteFail(req.ip, key); return res.status(401).json({ error: 'invalid_code' }); }
+      await db.query('UPDATE user_2fa SET last_step = $1 WHERE user_id = $2', [step, rows[0].id]);
+    }
     loginFails.delete(`${req.ip}|${key}`);
     res.json({ token: sign(rows[0]), user: publicUser(rows[0]) });
   }));
 
   const notify = makeNotifier(db);
   mountNotifications(app, { db, auth, wrap });
-  mountChat(app, { db, auth, wrap, notify });
+  mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig });
+  mountAdmin(app, { db, auth, adminOnly, wrap, pconfig, notify });
   mountStats(app, { db, wrap, auth, adminOnly });
   mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
@@ -241,7 +258,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid_id' });
     const target = (await db.query('SELECT * FROM users WHERE id = $1', [id])).rows[0];
     if (!target) return res.status(404).json({ error: 'not_found' });
-    const { role, displayName, points } = req.body || {};
+    const { role, displayName, points, banned } = req.body || {};
+    if (banned !== undefined) {
+      if (typeof banned !== 'boolean' || id === req.user.id || target.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
+      await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
+    }
     if (role !== undefined) {
       if (!['user', 'moderator', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
       if (target.role === 'admin' && role !== 'admin') {
@@ -509,8 +530,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // ---- games: draws happen on the server ----
-  const PRIZES = [5, 10, 15, 20, 0, 30, 5, 50, 0, 75, 100];
+  const rouletteCfg = async () => { const c = await pconfig.get('roulette', {}); return { enabled: c.enabled !== false, prizes: Array.isArray(c.prizes) && c.prizes.length >= 4 ? c.prizes : DEFAULT_PRIZES }; };
   app.post('/api/games/roulette', auth, wrap(async (req, res) => {
+    const { enabled, prizes: PRIZES } = await rouletteCfg();
+    if (!enabled) return res.status(503).json({ error: 'roulette_disabled' });
     const t = await takeDaily(req.user.id, 'roulette');
     if (!t.ok) return res.status(409).json({ error: 'already_played' });
     const index = randomInt(PRIZES.length);
@@ -518,7 +541,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const points = prize > 0 ? await credit(req.user.id, prize, 'roulette') : req.user.points;
     res.json({ prize, index, points });
   }));
-  app.get('/api/games/roulette', auth, wrap(async (_req, res) => res.json({ prizes: PRIZES })));
+  app.get('/api/games/roulette', auth, wrap(async (_req, res) => { const c = await rouletteCfg(); res.json({ prizes: c.prizes, enabled: c.enabled }); }));
 
   // ---- transfers / gifts (20% fee goes to the treasury) ----
   const GIFT_FEE_PERCENT = 20;
