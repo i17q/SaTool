@@ -68,7 +68,7 @@ test('roulette: server draws once per day', async () => {
   const before = await me(b);
   const r = await call('POST', '/api/games/roulette', { prize: 1000 }, b.token);
   assert.equal(r.status, 200);
-  assert.ok([0, 5, 10, 20, 30, 50, 100, 200, 500, 1000].includes(r.body.prize));
+  assert.ok([0, 5, 10, 15, 20, 30, 50, 75, 100].includes(r.body.prize));
   assert.equal(await me(b), before + r.body.prize);
   assert.equal((await call('POST', '/api/games/roulette', {}, b.token)).status, 409);
 });
