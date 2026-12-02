@@ -24,7 +24,6 @@ const channels = [
   { id: "security", name: "الأمن السيبراني", description: "نقاشات الأمن السيبراني", role: "all", icon: "🛡️" },
   { id: "programming", name: "البرمجة", description: "أسئلة ونقاشات البرمجة", role: "all", icon: "💻" },
   { id: "projects", name: "المشاريع", description: "شارك مشاريعك واحصل على آراء", role: "all", icon: "📚" },
-  { id: "games", name: "الألعاب", description: "ألعاب وتحديات المجتمع", role: "all", icon: "🎮" },
   { id: "ideas", name: "أفكار واقتراحات", description: "اقترح تطويرات للمنصة", role: "all", icon: "💡" },
 ];
 
@@ -41,6 +40,7 @@ export default function ChatPage() {
 
   const [online, setOnline] = useState<{ count: number; users: { id: number; name: string; role: string }[]; roles: Record<"admin" | "moderator" | "trainer", { id: number; name: string; online: boolean }[]>; members: { total: number; online: number } }>({ count: 0, users: [], roles: { admin: [], moderator: [], trainer: [] }, members: { total: 0, online: 0 } });
   const [sending, setSending] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   const flash = (text: string) => { setNotification(text); setTimeout(() => setNotification(""), 2500); };
 
@@ -49,7 +49,8 @@ export default function ChatPage() {
     try {
       const r = await api<{ messages: Message[] }>("GET", `/api/chat/${currentChannel}`);
       setMessages(r.messages);
-    } catch { /* keep the last list on a network blip */ }
+      setOffline(false);
+    } catch { setOffline(true); /* keep the last list and say so, instead of failing silently */ }
   };
 
   const loadOnline = async () => {
@@ -60,9 +61,17 @@ export default function ChatPage() {
   useEffect(() => {
     setMessages([]);
     loadMessages();
-    const interval = setInterval(loadMessages, 4000);
-    return () => clearInterval(interval);
+    const interval = setInterval(loadMessages, 3000);
+    // catch up immediately when the tab or window comes back
+    const wake = () => { if (document.visibilityState === "visible") { loadMessages(); loadOnline(); } };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", wake); window.removeEventListener("focus", wake); window.removeEventListener("online", wake); };
   }, [currentChannel, user?.id]);
+
+  const lastId = messages.length ? messages[messages.length - 1].id : 0;
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [lastId, currentChannel]);
 
   useEffect(() => {
     loadOnline();
@@ -122,6 +131,7 @@ export default function ChatPage() {
       <div className="flex gap-6 flex-col md:flex-row">
         {/* الشات */}
         <div className="flex-1 min-w-0 order-2 md:order-none bg-card border border-border rounded-xl overflow-hidden flex flex-col h-[calc(100dvh-16rem)] min-h-[380px] md:h-[70vh]">
+          {offline && <div role="alert" className="bg-red-500/15 text-red-400 text-xs px-4 py-2 border-b border-red-500/30">لا يوجد اتصال بالسيرفر حالياً، قد لا تصلك الرسائل الجديدة. نعيد المحاولة تلقائياً.</div>}
           <div className="bg-secondary/20 px-4 py-3 border-b border-border">
             <h2 className="font-bold">{channels.find(c => c.id === currentChannel)?.name}</h2>
             <p className="text-xs text-muted-foreground">{channels.find(c => c.id === currentChannel)?.description}</p>
@@ -182,9 +192,9 @@ export default function ChatPage() {
             </div>
           )}
 
-          <div className="p-4 border-t border-border flex gap-2">
+          <div className="p-3 md:p-4 border-t border-border flex items-center gap-2">
             <div className="relative">
-              <button onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="px-3 py-2 bg-secondary rounded-lg">😀</button>
+              <button onClick={() => setShowEmojiPicker(!showEmojiPicker)} aria-label="الرموز التعبيرية" className="px-3 py-2 bg-secondary rounded-lg shrink-0">😀</button>
               {showEmojiPicker && (
                 <div className="absolute bottom-full mb-2 bg-card border border-border rounded-lg p-2 grid grid-cols-5 gap-1 z-10">
                   {emojis.map(emoji => (
@@ -199,13 +209,14 @@ export default function ChatPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyPress={(e) => e.key === "Enter" && sendMessage()}
+              onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && sendMessage()}
+              maxLength={1000}
               placeholder={user ? "اكتب رسالتك..." : "سجّل الدخول للمشاركة في الدردشة"}
-              className="flex-1 px-4 py-2 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary"
+              className="flex-1 min-w-0 px-4 py-2 bg-background border border-border rounded-lg outline-none focus:ring-2 focus:ring-primary"
               disabled={!user}
             />
-            <button onClick={sendMessage} className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90">
-              إرسال
+            <button onClick={sendMessage} disabled={!user || sending || !input.trim()} className="shrink-0 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50">
+              {sending ? "..." : "إرسال"}
             </button>
           </div>
         </div>

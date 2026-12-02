@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { readAccounts, rememberAccount, forgetAccount, type KnownAccount } from "@/lib/accounts";
 import { Link, useLocation } from "wouter";
 import { useAuth, getAuthError } from "@/lib/auth";
 import { api, API_BASE } from "@/lib/api";
@@ -38,14 +39,14 @@ const STRENGTH = [
   { t: "جيدة", c: "bg-lime-500" }, { t: "قوية", c: "bg-green-500" },
 ];
 
-function Field(props: { icon: any; label: string; hint?: string; error?: string; right?: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const { icon: Icon, label, hint, error, right, ...input } = props;
+function Field(props: { icon: any; label: string; hint?: string; error?: string; right?: React.ReactNode; inputRef?: React.Ref<HTMLInputElement> } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const { icon: Icon, label, hint, error, right, inputRef, ...input } = props;
   return (
     <label className="block">
       <span className="block text-sm font-medium mb-1.5">{label}</span>
       <span className={`flex items-center gap-2 rounded-xl border bg-background/60 px-3 transition focus-within:ring-2 focus-within:ring-primary/40 ${error ? "border-red-500/60" : "border-border focus-within:border-primary/60"}`}>
         <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
-        <input {...input} className="flex-1 min-w-0 bg-transparent py-3 outline-none text-sm placeholder:text-muted-foreground/60" />
+        <input {...input} ref={inputRef} id={input.name} className="flex-1 min-w-0 bg-transparent py-3 outline-none text-sm placeholder:text-muted-foreground/60" />
         {right}
       </span>
       {error ? <span className="block text-xs text-red-400 mt-1">{error}</span> : hint ? <span className="block text-xs text-muted-foreground mt-1">{hint}</span> : null}
@@ -63,6 +64,8 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
   const [done, setDone] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [known, setKnown] = useState<KnownAccount[]>(() => readAccounts());
+  const pwRef = useRef<HTMLInputElement>(null);
   const [f, setF] = useState({ username: "", password: "", confirm: "", displayName: "", email: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
 
@@ -98,7 +101,12 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
       setBusy(true);
       const ok = await login(f.username.trim(), f.password);
       setBusy(false);
-      if (ok) setLocation("/"); else setError(getAuthError() || "اسم المستخدم أو كلمة المرور غير صحيحة");
+      if (ok) {
+        rememberAccount(f.username.trim());
+        // lets the browser offer to save the password (Chrome/Edge); silently skipped elsewhere
+        try { const PC = (window as any).PasswordCredential; if (PC) await (navigator as any).credentials.store(new PC({ id: f.username.trim(), password: f.password, name: f.username.trim() })); } catch { /* ignore */ }
+        setLocation("/");
+      } else setError(getAuthError() || "اسم المستخدم أو كلمة المرور غير صحيحة");
       return;
     }
     if (!f.displayName.trim()) return setError("أدخل الاسم الظاهر");
@@ -111,6 +119,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
     const ok = await register(f.username.trim(), f.password, f.displayName.trim(), f.email.trim() || undefined);
     setBusy(false);
     if (!ok) return setError(getAuthError() || "تعذر إنشاء الحساب، حاول مرة أخرى");
+    rememberAccount(f.username.trim());
     setDone(true);
     setTimeout(() => setLocation("/"), 900);
   };
@@ -198,16 +207,32 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
               </div>
             )}
 
+            {mode === "login" && known.length > 0 && (
+              <div>
+                <div className="text-sm font-medium mb-1.5">حسابات سابقة على هذا الجهاز</div>
+                <div className="flex flex-wrap gap-2">
+                  {known.map((a) => (
+                    <span key={a.username} className="flex items-center rounded-full border border-border bg-secondary/30">
+                      <button type="button" onClick={() => { setF((x) => ({ ...x, username: a.username, password: "" })); setTimeout(() => pwRef.current?.focus(), 0); }} className="flex items-center gap-2 ps-1 pe-3 py-1 text-sm">
+                        <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/20 text-xs font-bold">{a.username[0]?.toUpperCase()}</span>{a.username}
+                      </button>
+                      <button type="button" aria-label={`إزالة ${a.username}`} onClick={() => { forgetAccount(a.username); setKnown(readAccounts()); }} className="pe-2 text-muted-foreground hover:text-foreground">×</button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {mode === "register" && (
               <Field icon={User} label="الاسم الظاهر" value={f.displayName} onChange={set("displayName")} placeholder="كما تحب أن يظهر للآخرين" autoComplete="name" maxLength={60} />
             )}
-            <Field icon={AtSign} label="اسم المستخدم" value={f.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr"
+            <Field icon={AtSign} label="اسم المستخدم" name="username" value={f.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr"
               error={mode === "register" ? errs.username : ""} hint={mode === "register" ? "يُستخدم لتسجيل الدخول، ولا يمكن تكراره" : undefined} />
             {mode === "register" && (
               <Field icon={Mail} label="البريد الإلكتروني (اختياري)" type="email" inputMode="email" value={f.email} onChange={set("email")} autoComplete="email" dir="ltr"
                 error={errs.email} hint="لاستعادة كلمة المرور وتذكيرات المسابقات" />
             )}
-            <Field icon={Lock} label="كلمة المرور" type={showPw ? "text" : "password"} value={f.password} onChange={set("password")} dir="ltr"
+            <Field icon={Lock} label="كلمة المرور" name="password" inputRef={pwRef} type={showPw ? "text" : "password"} value={f.password} onChange={set("password")} dir="ltr"
               autoComplete={mode === "login" ? "current-password" : "new-password"} error={mode === "register" ? errs.password : ""}
               right={<button type="button" onClick={() => setShowPw((v) => !v)} className="p-2 -m-2 text-muted-foreground hover:text-foreground" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>} />
             {mode === "register" && f.password && (
