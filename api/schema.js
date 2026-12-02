@@ -200,6 +200,9 @@ export const SCHEMA = [
      reply_to INTEGER,
      reactions TEXT NOT NULL DEFAULT '{}',
      edited INTEGER NOT NULL DEFAULT 0,
+     pinned INTEGER NOT NULL DEFAULT 0,
+     attach_id INTEGER,
+     kind TEXT NOT NULL DEFAULT 'text',
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS chat_messages_channel_idx ON chat_messages (channel, id)`,
@@ -243,10 +246,28 @@ export const SCHEMA = [
      device_id TEXT PRIMARY KEY,
      first_seen TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  `CREATE TABLE IF NOT EXISTS chat_attachments (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL,
+     name TEXT NOT NULL,
+     mime TEXT NOT NULL,
+     size INTEGER NOT NULL,
+     data TEXT NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_reads (
+     user_id INTEGER NOT NULL,
+     channel TEXT NOT NULL,
+     last_id INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (user_id, channel)
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS pinned INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attach_id INTEGER`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'text'`,
   `ALTER TABLE event_entries ADD COLUMN IF NOT EXISTS file_data TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0`,
   // the old self-awarded certificates (client-side, no verification) were retired in favour of the verifiable ones
