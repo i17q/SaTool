@@ -333,6 +333,27 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson })
     const lessons = (await db.query('SELECT id, track_id, published FROM learn_lessons ORDER BY id')).rows.map((r) => ({ id: r.id, trackId: r.track_id, published: Boolean(r.published) }));
     res.json({ tracks, lessons });
   }));
+  app.get('/api/admin/learn/stats', auth, adminOnly, wrap(async (_req, res) => {
+    const n = async (sql) => Number((await db.query(sql)).rows[0].n || 0);
+    const perLesson = (await db.query('SELECT lesson_id, COUNT(*) AS done FROM learn_progress GROUP BY lesson_id ORDER BY done DESC LIMIT 50')).rows.map((r) => ({ lessonId: r.lesson_id, done: Number(r.done) }));
+    const attempts = await n('SELECT COUNT(*) AS n FROM learn_attempts');
+    const passed = await n('SELECT COUNT(*) AS n FROM learn_attempts WHERE passed = 1');
+    res.json({
+      learners: await n('SELECT COUNT(DISTINCT user_id) AS n FROM learn_attempts'),
+      lessonsCompleted: await n('SELECT COUNT(*) AS n FROM learn_progress'),
+      attempts, passRate: attempts ? Math.round((passed / attempts) * 100) : 0,
+      certificates: await n('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL'), perLesson,
+    });
+  }));
+  app.get('/api/admin/learn/certificates', auth, adminOnly, wrap(async (_req, res) => {
+    const { rows } = await db.query('SELECT e.cert_no, e.cert_data, e.passed_at, u.username, u.display_name FROM learn_exams e JOIN users u ON u.id = e.user_id WHERE e.cert_no IS NOT NULL ORDER BY e.passed_at DESC LIMIT 300');
+    res.json({ certificates: rows.map((r) => { const d = safeJson(r.cert_data, {}); return { no: r.cert_no, user: r.display_name || r.username, username: r.username, title: d.title || d.trackTitle || d.track || '', score: d.score ?? null, at: r.passed_at }; }) });
+  }));
+  // revoking removes the certificate number, so its QR page stops verifying
+  app.delete('/api/admin/learn/certificates/:no', auth, adminOnly, wrap(async (req, res) => {
+    await db.query('UPDATE learn_exams SET cert_no = NULL, cert_data = NULL WHERE cert_no = $1', [req.params.no]);
+    res.json({ ok: true });
+  }));
   app.get('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
     const row = (await db.query('SELECT id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });

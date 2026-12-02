@@ -113,6 +113,16 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
   const prog = (await call('GET', '/api/learn/progress', undefined, t)).body;
   assert.equal(Object.values(prog.lessons).filter((l) => l.done).length, 6);
   assert.equal((await call('GET', '/api/learn/tracks', undefined, t)).body.tracks[0].certified, true);
+  // admin: stats, certificate list, revoke (non-admins are refused)
+  const boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body.token;
+  assert.equal((await call('GET', '/api/admin/learn/stats', undefined, t)).status, 403);
+  const st = (await call('GET', '/api/admin/learn/stats', undefined, boss)).body;
+  assert.equal(st.certificates, 1); assert.ok(st.learners >= 1 && st.lessonsCompleted >= 6);
+  const certList = (await call('GET', '/api/admin/learn/certificates', undefined, boss)).body.certificates;
+  assert.equal(certList[0].no, fr.certNo); assert.equal(certList[0].user, 'learner'); assert.equal(certList[0].title, 'أساسيات الأمن السيبراني');
+  assert.equal((await call('DELETE', `/api/admin/learn/certificates/${fr.certNo}`, undefined, t)).status, 403);
+  assert.equal((await call('DELETE', `/api/admin/learn/certificates/${fr.certNo}`, undefined, boss)).status, 200);
+  assert.equal((await call('GET', `/api/certificates/${fr.certNo}`)).status, 404);
 });
 
 test('admin content management: only admins write, incomplete lessons cannot be published, drafts stay hidden', async () => {

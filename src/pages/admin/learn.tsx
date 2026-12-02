@@ -12,6 +12,8 @@ const LESSON_TEMPLATE = (trackId: string) => ({
   quiz: [{ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" }, { type: "tf", q: "", options: ["صح", "خطأ"], answer: 0, why: "" }, { type: "order", q: "", options: ["الخطوة الأولى", "الثانية", "الثالثة"], why: "" }, { type: "mcq", q: "", options: ["", ""], answer: 0, why: "" }],
   published: false,
 });
+interface Stats { learners: number; lessonsCompleted: number; attempts: number; passRate: number; certificates: number; perLesson: { lessonId: string; done: number }[] }
+interface Cert { no: string; user: string; username: string; title: string; score: number | null; at: string }
 const box = "rounded-2xl border bg-card p-4";
 const inp = "w-full rounded-lg border bg-background px-3 py-2 text-sm";
 
@@ -23,9 +25,13 @@ export default function AdminLearnPage() {
   const [lid, setLid] = useState("");
   const [json, setJson] = useState("");
   const [msg, setMsg] = useState("");
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [certs, setCerts] = useState<Cert[] | null>(null);
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load]);
+  const loadCerts = () => api<{ certificates: Cert[] }>("GET", "/api/admin/learn/certificates").then((r) => setCerts(r.certificates)).catch((e) => setMsg(errorMessage(e)));
+  const revoke = async (no: string) => { if (!confirm(`إلغاء الشهادة ${no}؟ لن يعمل رمز QR الخاص بها بعدها.`)) return; await api("DELETE", `/api/admin/learn/certificates/${no}`); loadCerts(); };
 
   const pick = (x: TrackRow) => { setT(x); setUnitsText(x.units.map((u) => `${u.id} | ${u.title} | ${u.lessons.join(",")}`).join("\n")); setLid(""); setJson(""); setMsg(""); };
   const newTrack = () => pick({ id: "", title: "", description: "", icon: "📘", level: "beginner", category: "basics", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
@@ -56,6 +62,11 @@ export default function AdminLearnPage() {
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-4" dir="rtl">
       <h1 className="text-2xl font-bold">إدارة محتوى التعلم</h1>
       <p className="text-sm text-muted-foreground">المسارات والوحدات والدروس محفوظة في قاعدة البيانات. لا يُنشر أي درس إلا إذا احتوى على شرح فعلي واختبار لا يقل عن 4 أسئلة.</p>
+      {stats && (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {([["متعلمون", stats.learners], ["دروس مكتملة", stats.lessonsCompleted], ["محاولات اختبار", stats.attempts], ["نسبة النجاح", `${stats.passRate}%`], ["شهادات صادرة", stats.certificates]] as const).map(([l, v]) => <div key={l} className={`${box} text-center`}><div className="text-2xl font-bold">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>)}
+        </div>
+      )}
       {msg && <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">{msg}</div>}
       <div className="grid lg:grid-cols-[260px_1fr] gap-4">
         <aside className={box}>
@@ -95,6 +106,13 @@ export default function AdminLearnPage() {
               </section>)}
           </div>)}
       </div>
+      <section className={`${box} space-y-3`}>
+        <div className="flex items-center justify-between"><h2 className="font-bold">الشهادات الصادرة</h2><button onClick={loadCerts} className="px-4 py-1.5 rounded-lg border text-sm">{certs ? "تحديث" : "عرض القائمة"}</button></div>
+        {certs && (certs.length === 0 ? <p className="text-sm text-muted-foreground">لم تصدر شهادات بعد.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-start text-muted-foreground"><th className="py-1 text-start">الرقم</th><th className="text-start">المتعلم</th><th className="text-start">المسار</th><th className="text-start">الدرجة</th><th className="text-start">التاريخ</th><th /></tr></thead>
+            <tbody>{certs.map((c) => <tr key={c.no} className="border-t"><td className="py-1.5 font-mono text-xs"><a className="text-primary underline" href={`/verify/${c.no}`} target="_blank" rel="noreferrer">{c.no}</a></td><td>{c.user} <span className="text-xs text-muted-foreground">@{c.username}</span></td><td>{c.title}</td><td>{c.score ?? "-"}</td><td>{c.at ? new Date(c.at).toLocaleDateString("ar") : ""}</td><td><button onClick={() => revoke(c.no)} className="text-xs text-rose-400">إلغاء</button></td></tr>)}</tbody></table></div>
+        ))}
+      </section>
     </div>
   );
 }
