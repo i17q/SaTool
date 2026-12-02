@@ -252,19 +252,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     
     if (timerRef.current) clearInterval(timerRef.current);
     
-    if (finalScore >= 70 && !isCompleted && videoStarted) {
-      const newCompleted = [...completedCerts, cert.id];
-      setCompletedCerts(newCompleted);
-      localStorage.setItem(`completed_certs_${user?.id}`, JSON.stringify(newCompleted));
-      const newPoints = totalPoints + cert.points;
-      setTotalPoints(newPoints);
-      localStorage.setItem(`cert_points_${user?.id}`, newPoints.toString());
-      const nowIso = new Date().toISOString();
-      localStorage.setItem(`cert_dates_${user?.id}`, JSON.stringify({ ...readDates(user?.id), [cert.id]: nowIso }));
-      setCertDate(nowIso);
-      logActivity(user?.id, "cert", `اجتزت اختبار شهادة "${cert.title || cert.name || cert.id}"`);
-      api("POST", "/api/rewards/once", { ref: `cert:${cert.id}`, amount: Math.min(cert.points, 500) }).catch(() => {});
-    }
+    // practice only: official certificates come from the learning map and are verified on the server
   };
 
   const startExam = () => {

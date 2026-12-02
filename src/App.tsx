@@ -26,6 +26,9 @@ const RechargePageMain = lazy(() => import("@/pages/recharge"));
 import NotFoundPage from "@/pages/not-found";
 const CoursesPage = lazy(() => import("@/pages/courses"));
 const PointsPage = lazy(() => import("@/pages/points"));
+// one-time cleanup of the retired, self-awarded certificates kept in the browser
+try { for (const k of Object.keys(localStorage)) if (/^(completed_certs_|cert_dates_|cert_points_|user_certificates_)/.test(k)) localStorage.removeItem(k); } catch { /* storage unavailable */ }
+
 const CertificatePage = lazy(() => import("@/pages/certificate"));
 const BlogPage = lazy(() => import("@/pages/blog"));
 const ForgotPasswordPage = lazy(() => import("@/pages/forgot-password"));

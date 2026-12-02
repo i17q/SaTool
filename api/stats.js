@@ -65,7 +65,7 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
       newLast7: Object.values(daily).slice(-7).reduce((a, b) => a + b, 0), registrationsByDay: daily,
       communityTools: (await shared('satool_user_tools')).length,
       tickets: tickets.length, openTickets: tickets.filter((t) => t.status !== 'closed' && t.status !== 'resolved').length,
-      certificatesCompleted: await count('completed_certs_%'), coursesCompleted: await count('completed_courses_%'),
+      certificatesCompleted: Number((await db.query('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL')).rows[0].n), coursesCompleted: await count('completed_courses_%'),
       toolOpens: Object.values(await purchases()).reduce((a, b) => a + b, 0), pointsEarned: earned, eventEntries: entries,
     });
   }));

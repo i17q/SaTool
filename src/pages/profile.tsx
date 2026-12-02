@@ -6,10 +6,8 @@ import { exportAllData, importAllData } from "@/lib/sync";
 import { api, errorMessage } from "@/lib/api";
 import { readJSON } from "@/lib/safe-storage";
 import { readActivity, activityDays } from "@/lib/activity";
-import { certifications } from "@/pages/cert-paths";
 import { myCertificates, type StoredCert } from "@/lib/learn";
 import LearnCertificate from "@/components/LearnCertificate";
-import CertificateCard, { certNumber } from "@/components/CertificateCard";
 
 type Tab = "overview" | "purchases" | "tools" | "files" | "certs" | "achievements" | "points" | "settings";
 function MyFiles({ card }: { card: string }) {
@@ -62,7 +60,6 @@ export default function ProfilePage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [tick, setTick] = useState(0);
-  const [certView, setCertView] = useState<{ id: string; name: string; date: string } | null>(null);
   const [form, setForm] = useState({ displayName: "", bio: "", email: "" });
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [showPw, setShowPw] = useState(false);
@@ -99,9 +96,7 @@ export default function ProfilePage() {
     const catalog = [...DEFAULT_TOOLS, ...uploaded.map((t) => ({ id: t.id, name: t.name, icon: "🧰", pointsCost: t.pointsCost ?? 5 })), ...community.map((t) => ({ id: t.id, name: t.name, icon: "🧩", pointsCost: t.price ?? 0 }))];
     const purchased = purchasedIds.map((pid) => catalog.find((t) => t.id === pid) || { id: pid, name: `أداة #${pid}`, icon: "🧰", pointsCost: 0 });
     const myTools = community.filter((t) => t.userId === id);
-    const doneCerts: string[] = arr(`completed_certs_${id}`);
-    let dates: Record<string, string> = {}; try { dates = JSON.parse(localStorage.getItem(`cert_dates_${id}`) || "{}"); } catch { /* ignore */ }
-    const certs = doneCerts.map((cid) => ({ id: cid, name: certifications.find((c) => c.id === cid)?.name || cid, date: dates[cid] || "" }));
+    const certs: { id: string; name: string; date: string }[] = []; // old self-awarded certificates were removed
     const lessons = learnDone.done;
     const practice = 0;
     const courses = arr(`completed_courses_${id}`).length;
@@ -211,7 +206,6 @@ export default function ProfilePage() {
   return (
     <div className="container mx-auto px-4 py-6 md:py-8 max-w-5xl">
       {msg && <div role="status" className={`fixed top-20 left-1/2 -translate-x-1/2 z-[90] px-5 py-3 rounded-xl text-white shadow-lg ${msg.ok ? "bg-green-600" : "bg-red-600"}`}>{msg.text}</div>}
-      {certView && <CertificateCard name={user.displayName || user.username} cert={certView.name} date={certView.date || new Date().toISOString()} no={certNumber(certView.id, user.id, certView.date || new Date().toISOString())} onClose={() => setCertView(null)} />}
 
       {/* header */}
       <section className="rounded-2xl p-5 md:p-7 mb-6 border border-border" style={{ background: "linear-gradient(135deg, rgba(59,130,246,.18), rgba(139,92,246,.14))" }}>
@@ -322,15 +316,7 @@ export default function ProfilePage() {
                 <button onClick={() => setLearnCertView(c)} className="mt-3 w-full min-h-[40px] rounded-lg bg-primary text-white text-sm font-bold">عرض الشهادة ورمز التحقق</button>
               </li>))}</ul>)}
           {learnCertView && <LearnCertificate info={learnCertView} onClose={() => setLearnCertView(null)} />}
-          {d.certs.length === 0 && learnCerts.length === 0 ? <div className="text-center py-6"><p className="text-sm text-muted-foreground">لم تحصل على شهادة بعد.</p><Link href="/roadmap" className="inline-block mt-3 text-sm text-primary">ابدأ اختباراً</Link></div> : (
-            <ul className="grid sm:grid-cols-2 gap-3">{d.certs.map((c) => (
-              <li key={c.id} className="p-4 rounded-xl border border-border bg-secondary/20">
-                <Award className="w-6 h-6 text-amber-400 mb-2" /><b className="block">{c.name}</b>
-                <span className="text-xs text-muted-foreground">{c.date ? new Date(c.date).toLocaleDateString("ar-AE") : "تاريخ غير مسجل"}</span>
-                <button onClick={() => setCertView(c)} className="mt-3 w-full min-h-[40px] rounded-lg bg-primary text-white text-sm font-bold">عرض وتحميل الشهادة</button>
-              </li>
-            ))}</ul>
-          )}
+          {learnCerts.length === 0 && <div className="text-center py-6"><p className="text-sm text-muted-foreground">لم تحصل على شهادة بعد.</p><Link href="/roadmap" className="inline-block mt-3 text-sm text-primary">ابدأ اختباراً</Link></div>}
         </div>
       )}
 
