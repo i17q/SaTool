@@ -20,7 +20,11 @@ interface Ticket {
   username: string;
   displayName: string;
   createdAt: string;
+  category?: string;
+  priority?: "normal" | "urgent";
 }
+
+const CATEGORIES = ["حسابي", "النقاط والدفع", "الخطط والاشتراك", "الشهادات والتعلم", "مشكلة تقنية", "اقتراح", "أخرى"];
 
 export default function Support() {
   const { user } = useAuth();
@@ -28,6 +32,10 @@ export default function Support() {
   const [showForm, setShowForm] = useState(false);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [urgent, setUrgent] = useState(false);
+  const [filter, setFilter] = useState<"all" | Ticket["status"]>("all");
+  const [q, setQ] = useState("");
 
   // refresh when another user's changes arrive from the server
   const [syncTick, setSyncTick] = useState(0);
@@ -61,6 +69,8 @@ export default function Support() {
       subject: subject.trim(),
       message: message.trim(),
       status: "open",
+      category,
+      priority: urgent ? "urgent" : "normal",
       userId: user.id,
       username: user.username,
       displayName: user.displayName,
@@ -74,6 +84,7 @@ export default function Support() {
     setShowForm(false);
     setSubject("");
     setMessage("");
+    setUrgent(false);
   };
 
   const getStatusBadge = (status: string) => {
@@ -102,7 +113,10 @@ export default function Support() {
   }
 
   const isAdmin = user.role === "admin";
-  const userTickets = tickets;
+  const userTickets = tickets
+    .filter((t) => filter === "all" || t.status === filter)
+    .filter((t) => !q.trim() || `${t.subject} ${t.message} ${t.username}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -133,7 +147,8 @@ export default function Support() {
 
       {showForm && (
         <div className="bg-card border border-border rounded-xl p-6 mb-8">
-          <h2 className="text-xl font-bold text-white mb-4">إنشاء تذكرة جديدة</h2>
+          <h2 className="text-xl font-bold text-white mb-2">إنشاء تذكرة جديدة</h2>
+          <p className="text-sm text-muted-foreground mb-4">تذكرتك وردودها خاصة بينك وبين الإدارة فقط، ولا يراها أي مستخدم آخر. قبل الإرسال جرّب <Link href="/ai-bot" className="text-primary underline">المساعد الذكي</Link> فقد يجيبك فوراً عن أسئلة الموقع.</p>
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1">الموضوع</label>
@@ -144,6 +159,13 @@ export default function Support() {
                 className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
                 placeholder="مشكلة في..."
               />
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <div className="flex-1 min-w-[10rem]">
+                <label className="block text-sm font-medium mb-1">نوع المشكلة</label>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-3 py-2 bg-background border border-border rounded-lg">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+              </div>
+              <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />عاجلة</label>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">الرسالة</label>
@@ -174,11 +196,18 @@ export default function Support() {
         ] as const).map(([status, label, color]) => (
           <div key={status} className="bg-card border border-border rounded-2xl p-4 text-center">
             <div className={`text-2xl font-bold ${color}`}>
-              {userTickets.filter((t: Ticket) => t.status === status).length}
+              {tickets.filter((t: Ticket) => t.status === status).length}
             </div>
             <div className="text-xs text-muted-foreground mt-1">{label}</div>
           </div>
         ))}
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-3">
+        {([["all", "الكل"], ["open", "مفتوحة"], ["in_progress", "قيد المعالجة"], ["closed", "مغلقة"]] as const).map(([id, l]) => (
+          <button key={id} onClick={() => setFilter(id)} className={`px-3 py-1.5 rounded-lg border text-sm ${filter === id ? "border-primary bg-primary/10" : "border-border"}`}>{l}</button>
+        ))}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث في التذاكر" className="flex-1 min-w-[10rem] px-3 py-1.5 bg-background border border-border rounded-lg text-sm" />
       </div>
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
@@ -193,7 +222,7 @@ export default function Support() {
               <Link key={ticket.id} href={`/support/${ticket.id}`} className="block p-4 hover:bg-secondary/50 transition-colors">
                 <div className="flex justify-between items-start">
                   <div className="flex-1">
-                    <h3 className="font-bold text-lg mb-1">{ticket.subject}</h3>
+                    <h3 className="font-bold text-lg mb-1">{ticket.subject}{ticket.priority === "urgent" && <span className="mr-2 text-xs bg-red-500/10 text-red-400 px-2 py-0.5 rounded">عاجلة</span>}{ticket.category && <span className="mr-2 text-xs bg-secondary/40 px-2 py-0.5 rounded font-normal">{ticket.category}</span>}</h3>
                     <p className="text-sm text-muted-foreground line-clamp-1">{ticket.message}</p>
                     <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
                       <span>بواسطة: {ticket.displayName || ticket.username}</span>
