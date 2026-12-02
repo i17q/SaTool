@@ -2,7 +2,6 @@ import { setDomLanguage } from "@/lib/i18n-dom";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import Notifications from "@/components/Notifications";
-import ShareButton from "@/components/ShareButton";
 import { 
   Shield, 
   LogOut, 
@@ -483,7 +482,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* ✅ زر المشاركة - يظهر فقط للمستخدمين المسجلين */}
-      {user && <ShareButton />}
     </LanguageContext.Provider>
   );
 }
