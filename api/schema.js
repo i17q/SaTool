@@ -123,6 +123,16 @@ export const SCHEMA = [
      task_id TEXT NOT NULL,
      at TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS user_files (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     type TEXT NOT NULL DEFAULT 'text',
+     content TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS user_files_user_idx ON user_files (user_id, updated_at)`,
   `CREATE TABLE IF NOT EXISTS rewards_once (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      ref TEXT NOT NULL,

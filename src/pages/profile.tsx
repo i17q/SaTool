@@ -11,8 +11,24 @@ import { myCertificates, type StoredCert } from "@/lib/learn";
 import LearnCertificate from "@/components/LearnCertificate";
 import CertificateCard, { certNumber } from "@/components/CertificateCard";
 
-type Tab = "overview" | "purchases" | "tools" | "certs" | "achievements" | "points" | "settings";
-const TABS: [Tab, string][] = [["overview", "نظرة عامة"], ["purchases", "المشتريات"], ["tools", "أدواتي"], ["certs", "الشهادات"], ["achievements", "الإنجازات"], ["points", "سجل النقاط"], ["settings", "الإعدادات"]];
+type Tab = "overview" | "purchases" | "tools" | "files" | "certs" | "achievements" | "points" | "settings";
+function MyFiles({ card }: { card: string }) {
+  const [files, setFiles] = useState<{ id: number; name: string; type: string; size: number; updatedAt: string }[] | null>(null);
+  const [limit, setLimit] = useState(0);
+  useEffect(() => { api<{ files: any[]; limit: number }>("GET", "/api/files").then((r) => { setFiles(r.files); setLimit(r.limit); }).catch(() => setFiles([])); }, []);
+  return (
+    <div className={`${card} p-5`}>
+      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap"><h2 className="font-bold">ملفاتي {files ? `(${files.length} من ${limit})` : ""}</h2><Link href="/file-creator" className="px-3 py-1.5 bg-primary text-white rounded-lg text-sm flex items-center gap-1"><Plus className="w-4 h-4" />ملف جديد</Link></div>
+      {files === null ? <p className="text-sm text-muted-foreground py-6 text-center">جارٍ التحميل</p> : files.length === 0 ? <p className="text-sm text-muted-foreground py-6 text-center">لا توجد ملفات محفوظة بعد. أنشئ ملفاً من منشئ الملفات.</p> : (
+        <ul className="space-y-2">{files.map((f) => (
+          <li key={f.id}><Link href={`/file-creator?open=${f.id}`} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/20 hover:bg-secondary/40"><Wrench className="w-5 h-5 text-primary shrink-0" /><span className="flex-1 min-w-0"><b className="block truncate">{f.name}</b><span className="text-xs text-muted-foreground">{f.type} · {f.size} بايت · {new Date(f.updatedAt).toLocaleDateString("ar")}</span></span></Link></li>
+        ))}</ul>
+      )}
+    </div>
+  );
+}
+
+const TABS: [Tab, string][] = [["overview", "نظرة عامة"], ["purchases", "المشتريات"], ["tools", "أدواتي"], ["files", "ملفاتي"], ["certs", "الشهادات"], ["achievements", "الإنجازات"], ["points", "سجل النقاط"], ["settings", "الإعدادات"]];
 const ROLE: Record<string, [string, string]> = {
   admin: ["الإدارة", "bg-red-500/20 text-red-400"], moderator: ["مشرف", "bg-amber-500/20 text-amber-400"],
   trainer: ["مدرب", "bg-sky-500/20 text-sky-400"], user: ["عضو", "bg-slate-500/20 text-slate-300"],
@@ -276,6 +292,8 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {tab === "files" && <MyFiles card={card} />}
 
       {tab === "tools" && (
         <div className={`${card} p-5`}>

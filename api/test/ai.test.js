@@ -43,3 +43,22 @@ test('anthropic provider gets site facts, history and the user question', async 
   assert.match(body.system, /عجلة الحظ/);
   srv.closeAllConnections?.(); srv.close();
 });
+
+test('files: private per user, validated, quota by plan', async () => {
+  const { call, token, srv } = await mk({ geminiKey: null, authEnv: {} });
+  const other = (await call('POST', '/api/auth/register', { username: 'other1', password: 'Passw0rd!long' })).body.token;
+  const c = await call('POST', '/api/files', { name: 'a/b:c.txt', type: 'weird', content: 'hi' }, token);
+  assert.equal(c.status, 201); assert.equal(c.body.file.name, 'a_b_c.txt'); assert.equal(c.body.file.type, 'text');
+  const id = c.body.file.id;
+  assert.equal((await call('GET', `/api/files/${id}`, null, other)).status, 404);
+  assert.equal((await call('PUT', `/api/files/${id}`, { name: 'x', content: 'hack' }, other)).status, 404);
+  await call('DELETE', `/api/files/${id}`, null, other);
+  assert.equal((await call('GET', `/api/files/${id}`, null, token)).body.file.content, 'hi');
+  assert.equal((await call('POST', '/api/files', { name: 'big', content: 'x'.repeat(200001) }, token)).status, 400);
+  assert.equal((await call('POST', '/api/files', { name: '', content: '' }, token)).status, 400);
+  for (let i = 0; i < 14; i++) await call('POST', '/api/files', { name: `f${i}`, content: '' }, token);
+  assert.equal((await call('POST', '/api/files', { name: 'over', content: '' }, token)).status, 403); // free plan: 15
+  const l = await call('GET', '/api/files', null, token);
+  assert.equal(l.body.files.length, 15); assert.equal(l.body.files[0].content, undefined);
+  srv.closeAllConnections?.(); srv.close();
+});
