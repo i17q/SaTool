@@ -75,6 +75,17 @@ export const SCHEMA = [
      PRIMARY KEY (user_id, scope)
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS learn_exams_cert_no ON learn_exams (cert_no) WHERE cert_no IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS user_specs (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     spec_id TEXT NOT NULL,
+     added_at TEXT NOT NULL,
+     PRIMARY KEY (user_id, spec_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS spec_settings (
+     spec_id TEXT PRIMARY KEY,
+     published INTEGER NOT NULL DEFAULT 0,
+     track_ids TEXT NOT NULL DEFAULT '[]'
+   )`,
   `CREATE TABLE IF NOT EXISTS user_plans (
      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
      plan TEXT NOT NULL,

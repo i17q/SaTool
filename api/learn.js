@@ -1,6 +1,7 @@
 // Learning map: tracks -> units -> lessons, stored in the database and managed by admins.
 // Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
 import { randomInt, randomBytes } from 'node:crypto';
+import { mountSpecs } from './specs.js';
 
 export const PASS_PERCENT = 70;
 const LESSON_POINTS = 15;
@@ -397,6 +398,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson })
     await db.query('DELETE FROM learn_lessons WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   }));
+
+  mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTracks, outline, progressOf });
 
   // bundled starter content is imported once; later admin edits are never overwritten
   return {

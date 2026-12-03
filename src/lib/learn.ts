@@ -36,3 +36,13 @@ import { api } from "./api";
 import type { CertInfo } from "@/components/LearnCertificate";
 export type StoredCert = CertInfo & { trackId: string };
 export const myCertificates = () => api<{ certificates: StoredCert[] }>("GET", "/api/learn/certificates").then((r) => r.certificates);
+
+export interface SpecCard { id: string; cat: string; ar: string; en: string; icon: string; level: Level; hours: number; desc: string; available: boolean; lessons: number; done: number }
+export interface SpecList { categories: { id: string; name: string }[]; max: number; core: string; plan: string[]; specs: SpecCard[] }
+export interface SpecDetail {
+  spec: SpecCard & { goals: string[]; skills: string[]; prereqs: { id: string; ar: string }[] };
+  stats: { units: number; lessons: number; done: number; minutes: number; labs: number; quizzes: number; exams: number };
+  curriculum: { id: string; title: string; level: Level; goals: string[]; skills: string[]; requirements: string; final: boolean;
+    units: { id: string; title: string; lessons: { id: string; title: string; minutes: number; done: boolean; hasLab: boolean; quiz: number }[] }[] }[];
+  inPlan: boolean; core: boolean; planFull: boolean;
+}

@@ -1,0 +1,106 @@
+// Specializations: a fixed catalog (content/specializations.js) plus admin-controlled availability and per-user plans.
+// One mandatory core (Python) and at most MAX_OPTIONAL chosen extras. A specialization is selectable only while it is
+// published AND has at least one published track with lessons, so nothing unfinished is ever offered.
+import { SPECS, CATEGORIES, CORE_ID } from './content/specializations.js';
+
+export const MAX_OPTIONAL = 2;
+const DEFAULTS = { 'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] } };
+const byId = new Map(SPECS.map((s) => [s.id, s]));
+
+export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTracks, outline, progressOf }) {
+  const settings = async () => {
+    const rows = (await db.query('SELECT spec_id, published, track_ids FROM spec_settings')).rows;
+    const m = new Map(rows.map((r) => [r.spec_id, { published: Boolean(r.published), trackIds: safeJson(r.track_ids, []) }]));
+    return (id) => m.get(id) || DEFAULTS[id] || { published: false, trackIds: [] };
+  };
+
+  // counts and learner progress for every spec, from the real tracks
+  const summarize = async (userId, admin) => {
+    const st = await settings();
+    const tracks = new Map((await loadTracks(admin)).map((t) => [t.id, t]));
+    const prog = userId ? await progressOf(userId) : { lessons: {}, exams: {} };
+    const out = {};
+    for (const s of SPECS) {
+      const cfg = st(s.id);
+      let units = 0, lessons = 0, done = 0, minutes = 0, certified = 0;
+      const attached = [];
+      for (const tid of cfg.trackIds) {
+        const t = tracks.get(tid); if (!t) continue;
+        const o = await outline(t, admin);
+        const ls = o.units.flatMap((u) => u.lessons);
+        if (!ls.length) continue;
+        attached.push(t.id);
+        units += o.units.length; lessons += ls.length; minutes += ls.reduce((n, l) => n + (l.minutes || 0), 0);
+        done += ls.filter((l) => prog.lessons[l.id]?.done).length;
+        if (prog.exams[`final:${t.id}`]?.passed) certified++;
+      }
+      out[s.id] = { published: cfg.published, trackIds: cfg.trackIds, tracks: attached, available: cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
+    }
+    return out;
+  };
+  const planOf = async (userId) => (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => byId.has(id) && id !== CORE_ID);
+
+  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, lessons: x.lessons, done: x.done });
+
+  app.get('/api/learn/specs', auth, wrap(async (req, res) => {
+    const sum = await summarize(req.user.id, false);
+    res.json({ categories: CATEGORIES, max: MAX_OPTIONAL, core: CORE_ID, plan: await planOf(req.user.id), specs: SPECS.map((s) => card(s, sum[s.id])) });
+  }));
+
+  app.get('/api/learn/specs/:id', auth, wrap(async (req, res) => {
+    const s = byId.get(req.params.id);
+    if (!s) return res.status(404).json({ error: 'not_found' });
+    const sum = (await summarize(req.user.id, false))[s.id];
+    const tracks = new Map((await loadTracks(false)).map((t) => [t.id, t]));
+    const prog = await progressOf(req.user.id);
+    const curriculum = [];
+    for (const tid of sum.tracks) {
+      const t = tracks.get(tid); const o = await outline(t);
+      curriculum.push({ id: t.id, title: t.title, level: t.level, goals: t.goals, skills: t.skills, requirements: t.requirements,
+        units: o.units.map((u) => ({ id: u.id, title: u.title, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, done: Boolean(prog.lessons[l.id]?.done), hasLab: Boolean(l.lab), quiz: (l.quiz || []).length })) })),
+        final: Boolean(prog.exams[`final:${t.id}`]?.passed) });
+    }
+    const plan = await planOf(req.user.id);
+    res.json({
+      spec: { ...card(s, sum), goals: s.goals, skills: s.skills, prereqs: s.prereqs.map((p) => ({ id: p, ar: byId.get(p)?.ar || p })) },
+      stats: { units: sum.units, lessons: sum.lessons, done: sum.done, minutes: sum.minutes, labs: curriculum.flatMap((c) => c.units.flatMap((u) => u.lessons)).filter((l) => l.hasLab).length,
+        quizzes: curriculum.flatMap((c) => c.units.flatMap((u) => u.lessons)).reduce((n, l) => n + l.quiz, 0), exams: curriculum.length },
+      curriculum, inPlan: s.id === CORE_ID || plan.includes(s.id), core: s.id === CORE_ID, planFull: plan.length >= MAX_OPTIONAL,
+    });
+  }));
+
+  app.post('/api/learn/plan', auth, wrap(async (req, res) => {
+    const id = String(req.body?.specId || '');
+    const s = byId.get(id);
+    if (!s || id === CORE_ID) return res.status(400).json({ error: 'invalid_request' });
+    if (!(await summarize(req.user.id, false))[id].available) return res.status(403).json({ error: 'spec_not_available' });
+    const plan = await planOf(req.user.id);
+    if (plan.includes(id)) return res.json({ plan });
+    if (plan.length >= MAX_OPTIONAL) return res.status(409).json({ error: 'plan_full' });
+    await db.query('INSERT INTO user_specs (user_id, spec_id, added_at) VALUES ($1,$2,$3)', [req.user.id, id, new Date().toISOString()]);
+    res.status(201).json({ plan: await planOf(req.user.id) });
+  }));
+
+  app.delete('/api/learn/plan/:id', auth, wrap(async (req, res) => {
+    if (req.params.id === CORE_ID) return res.status(400).json({ error: 'core_required' });
+    await db.query('DELETE FROM user_specs WHERE user_id = $1 AND spec_id = $2', [req.user.id, req.params.id]);
+    res.json({ plan: await planOf(req.user.id) });
+  }));
+
+  // ---- admin ----
+  app.get('/api/admin/learn/specs', auth, adminOnly, wrap(async (_req, res) => {
+    const sum = await summarize(null, true);
+    const users = (await db.query('SELECT spec_id, COUNT(*) AS n FROM user_specs GROUP BY spec_id')).rows;
+    const n = Object.fromEntries(users.map((r) => [r.spec_id, Number(r.n)]));
+    res.json({ specs: SPECS.map((s) => ({ id: s.id, ar: s.ar, en: s.en, icon: s.icon, cat: s.cat, ...sum[s.id], learners: n[s.id] || 0 })), tracks: (await loadTracks(true)).map((t) => ({ id: t.id, title: t.title, published: t.published })) });
+  }));
+  app.put('/api/admin/learn/specs/:id', auth, adminOnly, wrap(async (req, res) => {
+    if (!byId.has(req.params.id)) return res.status(404).json({ error: 'not_found' });
+    const published = req.body?.published ? 1 : 0;
+    const trackIds = (Array.isArray(req.body?.trackIds) ? req.body.trackIds : []).map((x) => String(x).slice(0, 60)).slice(0, 10);
+    const ex = (await db.query('SELECT 1 AS x FROM spec_settings WHERE spec_id = $1', [req.params.id])).rows[0];
+    if (ex) await db.query('UPDATE spec_settings SET published = $1, track_ids = $2 WHERE spec_id = $3', [published, JSON.stringify(trackIds), req.params.id]);
+    else await db.query('INSERT INTO spec_settings (spec_id, published, track_ids) VALUES ($1,$2,$3)', [req.params.id, published, JSON.stringify(trackIds)]);
+    res.json({ ok: true });
+  }));
+}

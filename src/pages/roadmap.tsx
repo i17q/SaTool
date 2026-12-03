@@ -1,66 +1,111 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Award, BookOpen, Clock, Layers, Lock, Rocket } from "lucide-react";
+import { CheckCircle2, Clock, Lock, Rocket, Search, Sparkles } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { LEVEL_COLOR, LEVEL_NAME, type TrackCard } from "@/lib/learn";
+import { LEVEL_COLOR, LEVEL_NAME, type SpecCard, type SpecList } from "@/lib/learn";
+
+const norm = (s: string) => s.toLowerCase().trim();
 
 export default function RoadmapPage() {
   const { user } = useAuth();
-  const [tracks, setTracks] = useState<TrackCard[] | null>(null);
+  const [data, setData] = useState<SpecList | null>(null);
   const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("all");
+  const [level, setLevel] = useState("all");
+  const [only, setOnly] = useState(false);
+
   useEffect(() => {
-    if (!user) { setTracks([]); return; }
-    api<{ tracks: TrackCard[] }>("GET", "/api/learn/tracks").then((r) => setTracks(r.tracks)).catch((e) => { setErr(errorMessage(e)); setTracks([]); });
+    if (!user) { setData(null); return; }
+    api<SpecList>("GET", "/api/learn/specs").then(setData).catch((e) => setErr(errorMessage(e)));
   }, [user]);
 
-  const total = (tracks || []).reduce((n, t) => n + t.lessons, 0);
-  const done = (tracks || []).reduce((n, t) => n + t.done, 0);
-  const certs = (tracks || []).filter((t) => t.certified).length;
+  const core = data?.specs.find((s) => s.id === data.core);
+  const mine = useMemo(() => (data ? data.specs.filter((s) => data.plan.includes(s.id)) : []), [data]);
+  const shown = useMemo(() => (data?.specs || []).filter((s) => s.id !== data?.core
+    && (cat === "all" || s.cat === cat) && (level === "all" || s.level === level) && (!only || s.available)
+    && (!q || norm(`${s.ar} ${s.en} ${s.desc}`).includes(norm(q)))), [data, q, cat, level, only]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6" dir="rtl">
       <header className="rounded-3xl border bg-gradient-to-br from-primary/20 via-card to-card p-6">
         <div className="flex items-center gap-3"><Rocket className="w-7 h-7 text-primary" /><h1 className="text-2xl font-bold">خريطة التعلم</h1></div>
-        <p className="mt-2 text-sm text-muted-foreground max-w-2xl">مسارات منظمة تبدأ بالشرح ثم التفاعل والتطبيق والاختبار. أكمل الدروس بالترتيب، اجتز اختبار كل وحدة، ثم اجتز الاختبار النهائي لتحصل على شهادة المسار.</p>
-        {user && tracks && tracks.length > 0 && (
-          <div className="mt-4 max-w-md">
-            <div className="flex justify-between text-xs text-muted-foreground mb-1"><span>{done} من {total} درساً مكتملاً</span><span>{certs} شهادة</span></div>
-            <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
-          </div>
-        )}
+        <p className="mt-2 text-sm text-muted-foreground max-w-2xl">
+          مسارك يبدأ ببايثون كأساس لكل المستخدمين، ثم تختار تخصصين إضافيين من القائمة. التخصصات المعلّمة «قريباً» قيد إعداد محتواها ولن تُفتح قبل اكتمالها واعتمادها.
+        </p>
       </header>
 
-      {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لبدء التعلم وحفظ تقدمك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
+      {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
       {err && <div className="text-sm text-rose-400">{err}</div>}
-      {user && tracks === null && <div className="text-center text-muted-foreground py-10">جارٍ التحميل...</div>}
-      {user && tracks && !tracks.length && !err && <div className="text-center text-muted-foreground py-10">لا توجد مسارات منشورة حالياً.</div>}
+      {user && !data && !err && <div className="text-center text-muted-foreground py-10">جارٍ التحميل...</div>}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(tracks || []).map((t) => {
-          const pct = t.lessons ? Math.round((t.done / t.lessons) * 100) : 0;
-          return (
-            <Link key={t.id} href={`/roadmap/${t.id}`} className="group rounded-2xl border bg-card p-5 flex flex-col hover:border-primary transition">
-              <div className="flex items-start justify-between gap-3">
-                <div className="text-4xl">{t.icon}</div>
-                <span className={`text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[t.level]}`}>{LEVEL_NAME[t.level]}</span>
-              </div>
-              <h2 className="mt-3 text-lg font-bold">{t.title}</h2>
-              <p className="mt-1 text-sm text-muted-foreground line-clamp-3">{t.description}</p>
-              <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1"><Layers className="w-3.5 h-3.5" />{t.units} وحدات</span>
-                <span className="inline-flex items-center gap-1"><BookOpen className="w-3.5 h-3.5" />{t.lessons} دروس</span>
-                <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{Math.round(t.minutes / 60 * 10) / 10 || 1} ساعة</span>
-              </div>
-              <div className="mt-4 mt-auto pt-4">
-                <div className="flex justify-between text-xs mb-1"><span>{t.certified ? "مكتمل" : pct ? "قيد التقدم" : "لم تبدأ"}</span><span>{pct}%</span></div>
-                <div className="h-2 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div>
-                {t.certified && <div className="mt-2 inline-flex items-center gap-1 text-xs text-amber-400"><Award className="w-4 h-4" />حصلت على الشهادة</div>}
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      {data && core && (
+        <section className="rounded-2xl border border-primary/40 bg-card p-5 flex flex-wrap items-center gap-4">
+          <div className="text-4xl">{core.icon}</div>
+          <div className="flex-1 min-w-[220px]">
+            <div className="flex items-center gap-2"><h2 className="text-lg font-bold">{core.ar}</h2><span className="text-xs rounded-full bg-primary/15 text-primary px-2 py-0.5">أساسي إلزامي</span></div>
+            <p className="text-sm text-muted-foreground mt-1">{core.desc}</p>
+          </div>
+          <Link href={`/specialization/${core.id}`} className="px-4 py-2 rounded-lg border hover:bg-secondary/40 text-sm">{core.available ? "ابدأ التعلم" : "التفاصيل"}</Link>
+          {!core.available && <p className="w-full text-xs text-amber-400">محتوى بايثون قيد التجهيز، وسيُفتح لجميع المستخدمين فور اعتماده.</p>}
+        </section>
+      )}
+
+      {data && (
+        <section className="rounded-2xl border bg-card p-5">
+          <div className="flex items-center justify-between"><h2 className="font-bold">خطتي</h2><span className="text-xs text-muted-foreground">{mine.length} من {data.max} تخصصات إضافية</span></div>
+          {mine.length === 0 ? <p className="text-sm text-muted-foreground mt-2">لم تختر تخصصات إضافية بعد. افتح أي تخصص «متاح» واضغط «أضف إلى خطتي».</p> : (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">{mine.map((s) => (
+              <Link key={s.id} href={`/specialization/${s.id}`} className="rounded-xl border p-3 flex items-center gap-3 hover:border-primary">
+                <span className="text-2xl">{s.icon}</span>
+                <div className="flex-1 min-w-0"><div className="font-medium truncate">{s.ar}</div>
+                  <div className="h-1.5 rounded-full bg-secondary mt-1.5 overflow-hidden"><div className="h-full bg-primary" style={{ width: `${s.lessons ? (s.done / s.lessons) * 100 : 0}%` }} /></div></div>
+                <span className="text-xs text-muted-foreground">{s.done}/{s.lessons}</span>
+              </Link>))}</div>
+          )}
+        </section>
+      )}
+
+      {data && (
+        <>
+          <div className="flex flex-wrap gap-2 items-center">
+            <div className="relative flex-1 min-w-[220px]"><Search className="w-4 h-4 absolute top-3 right-3 text-muted-foreground" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن تخصص..." className="w-full rounded-xl border bg-background pr-9 pl-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary" /></div>
+            <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-xl border bg-background px-3 py-2.5 text-sm">
+              <option value="all">كل المستويات</option>{Object.entries(LEVEL_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <label className="flex items-center gap-2 text-sm rounded-xl border px-3 py-2.5 cursor-pointer"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />المتاح فقط</label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[{ id: "all", name: "الكل" }, ...data.categories.filter((c) => c.id !== "core")].map((c) => (
+              <button key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-4 py-1.5 text-sm ${cat === c.id ? "bg-primary text-primary-foreground" : "border hover:bg-secondary/40"}`}>{c.name}</button>
+            ))}
+          </div>
+          {shown.length === 0 && <div className="text-center text-muted-foreground py-10">لا توجد تخصصات تطابق بحثك.</div>}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} />)}</div>
+        </>
+      )}
     </div>
+  );
+}
+
+function SpecTile({ s, inPlan }: { s: SpecCard; inPlan: boolean }) {
+  return (
+    <Link href={`/specialization/${s.id}`} className={`rounded-2xl border bg-card p-5 flex flex-col hover:border-primary transition ${s.available ? "" : "opacity-80"}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-4xl">{s.icon}</div>
+        <span className={`text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[s.level]}`}>{LEVEL_NAME[s.level]}</span>
+      </div>
+      <h3 className="mt-3 font-bold">{s.ar}</h3>
+      <div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{s.en}</div>
+      <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{s.desc}</p>
+      <div className="mt-auto pt-4 flex items-center justify-between text-xs">
+        <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="w-3.5 h-3.5" />≈ {s.hours} ساعة</span>
+        {inPlan ? <span className="inline-flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-4 h-4" />في خطتك</span>
+          : s.available ? <span className="inline-flex items-center gap-1 text-primary"><Sparkles className="w-4 h-4" />متاح الآن</span>
+          : <span className="rounded-full bg-secondary px-2.5 py-1">قريباً</span>}
+      </div>
+    </Link>
   );
 }

@@ -40,6 +40,7 @@ const ChatPage = lazy(() => import("@/pages/chat"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const SearchPage = lazy(() => import("@/pages/search"));
 const RoadmapPage = lazy(() => import("@/pages/roadmap"));
+const SpecializationPage = lazy(() => import("@/pages/specialization"));
 const RoadmapTrackPage = lazy(() => import("@/pages/roadmap-track"));
 const RoadmapLessonPage = lazy(() => import("@/pages/roadmap-lesson"));
 const RoadmapExamPage = lazy(() => import("@/pages/roadmap-exam"));
@@ -64,6 +65,7 @@ const AdminBotSettings = lazy(() => import("@/pages/admin/bot"));
 const AdminStatsPage = lazy(() => import("@/pages/admin/stats"));
 const Admin2FAPage = lazy(() => import("@/pages/admin/2fa"));
 const AdminAuditPage = lazy(() => import("@/pages/admin/audit"));
+const AdminSpecsPage = lazy(() => import("@/pages/admin/specializations"));
 const AdminReportsPage = lazy(() => import("@/pages/admin/reports"));
 const AdminDatabasePage = lazy(() => import("@/pages/admin/database"));
 const AdminSettingsPage = lazy(() => import("@/pages/admin/settings"));
@@ -140,6 +142,7 @@ function App() {
               <Route path="/dashboard" component={Dashboard} />
               <Route path="/search" component={SearchPage} />
               <Route path="/roadmap" component={RoadmapPage} />
+              <Route path="/specialization/:id" component={SpecializationPage} />
               <Route path="/roadmap/:trackId/exam/:scope" component={RoadmapExamPage} />
               <Route path="/roadmap/:trackId/:lessonId" component={RoadmapLessonPage} />
               <Route path="/roadmap/:trackId" component={RoadmapTrackPage} />
@@ -163,6 +166,7 @@ function App() {
               <Route path="/admin/stats" component={AdminStatsPage} />
               <Route path="/admin/2fa" component={Admin2FAPage} />
               <Route path="/admin/audit" component={AdminAuditPage} />
+              <Route path="/admin/specializations" component={AdminSpecsPage} />
               <Route path="/admin/reports" component={AdminReportsPage} />
               <Route path="/admin/database" component={AdminDatabasePage} />
               <Route path="/admin/settings" component={AdminSettingsPage} />

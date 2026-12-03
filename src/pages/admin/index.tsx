@@ -654,6 +654,15 @@ export default function AdminDashboardPage() {
       href: "/admin/audit",
       color: "from-slate-500/20 to-slate-600/20",
       borderColor: "border-slate-500/30"
+    },
+    {
+      id: 19,
+      title: language === 'ar' ? "التخصصات" : "Specializations",
+      description: language === 'ar' ? "نشر التخصصات وربطها بالمسارات" : "Publish specializations and attach tracks",
+      icon: <Shield className="w-6 h-6" />,
+      href: "/admin/specializations",
+      color: "from-violet-500/20 to-violet-600/20",
+      borderColor: "border-violet-500/30"
     }
   ];
 
