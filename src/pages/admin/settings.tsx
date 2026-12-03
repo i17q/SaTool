@@ -50,7 +50,7 @@ export default function AdminSettingsPage() {
     challengesEnabled: true,
     giftsEnabled: true,
     maxUsers: 0,
-    minPasswordLength: 6,
+    minPasswordLength: 8,
     maxLoginAttempts: 5,
     defaultPoints: 100,
     chatRules: "1. لا تشارك روابط\n2. احترم الأعضاء\n3. لا تستخدم ألفاظ غير لائقة",
@@ -115,7 +115,7 @@ export default function AdminSettingsPage() {
       challengesEnabled: true,
       giftsEnabled: true,
       maxUsers: 0,
-      minPasswordLength: 6,
+      minPasswordLength: 8,
       maxLoginAttempts: 5,
       defaultPoints: 100,
       chatRules: "1. لا تشارك روابط\n2. احترم الأعضاء\n3. لا تستخدم ألفاظ غير لائقة",
@@ -293,8 +293,9 @@ export default function AdminSettingsPage() {
               <label className="text-sm text-muted-foreground block mb-1">الحد الأدنى لكلمة المرور</label>
               <input
                 type="number"
+                min={8} max={64}
                 value={tempSettings.minPasswordLength}
-                onChange={(e) => setTempSettings({ ...tempSettings, minPasswordLength: parseInt(e.target.value) || 6 })}
+                onChange={(e) => setTempSettings({ ...tempSettings, minPasswordLength: parseInt(e.target.value) || 8 })}
                 disabled={!isEditing}
                 className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               />
