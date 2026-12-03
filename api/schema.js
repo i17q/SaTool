@@ -81,6 +81,14 @@ export const SCHEMA = [
      added_at TEXT NOT NULL,
      PRIMARY KEY (user_id, spec_id)
    )`,
+  `CREATE TABLE IF NOT EXISTS py_progress (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     task_id TEXT NOT NULL,
+     code TEXT NOT NULL DEFAULT '',
+     done INTEGER NOT NULL DEFAULT 0,
+     updated_at TEXT NOT NULL,
+     PRIMARY KEY (user_id, task_id)
+   )`,
   `CREATE TABLE IF NOT EXISTS spec_settings (
      spec_id TEXT PRIMARY KEY,
      published INTEGER NOT NULL DEFAULT 0,

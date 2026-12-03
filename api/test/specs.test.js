@@ -81,3 +81,13 @@ test('published without a real track stays unavailable; admin-only endpoints', a
   assert.equal(d.spec.prereqs.length, 0);
   assert.equal((await call('GET', '/api/learn/specs/nope', null, t)).status, 404);
 });
+
+test('python lab: saves code, completion sticks', async () => {
+  const t = await reg('py_a');
+  assert.equal((await call('PUT', '/api/learn/pylab/hello', { code: 'print(1)', done: true }, t)).body.done, true);
+  assert.equal((await call('PUT', '/api/learn/pylab/hello', { code: 'print(2)' }, t)).body.done, true);
+  const r = (await call('GET', '/api/learn/pylab', null, t)).body.tasks;
+  assert.equal(r.hello.code, 'print(2)');
+  assert.equal((await call('PUT', '/api/learn/pylab/BAD ID', { code: 'x' }, t)).status, 400);
+  assert.equal((await call('GET', '/api/learn/pylab')).status, 401);
+});

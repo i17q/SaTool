@@ -47,8 +47,9 @@ export default function RoadmapPage() {
             <div className="flex items-center gap-2"><h2 className="text-lg font-bold">{core.ar}</h2><span className="text-xs rounded-full bg-primary/15 text-primary px-2 py-0.5">أساسي إلزامي</span></div>
             <p className="text-sm text-muted-foreground mt-1">{core.desc}</p>
           </div>
-          <Link href={`/specialization/${core.id}`} className="px-4 py-2 rounded-lg border hover:bg-secondary/40 text-sm">{core.available ? "ابدأ التعلم" : "التفاصيل"}</Link>
-          {!core.available && <p className="w-full text-xs text-amber-400">محتوى بايثون قيد التجهيز، وسيُفتح لجميع المستخدمين فور اعتماده.</p>}
+          <Link href="/python-lab" className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm">مختبر بايثون</Link>
+          <Link href={`/specialization/${core.id}`} className="px-4 py-2 rounded-lg border hover:bg-secondary/40 text-sm">التفاصيل</Link>
+          {!core.available && <p className="w-full text-xs text-amber-400">دروس بايثون الكاملة قيد التجهيز. مختبر بايثون متاح الآن للتدريب على الأساسيات.</p>}
         </section>
       )}
 

@@ -87,6 +87,23 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTrack
     res.json({ plan: await planOf(req.user.id) });
   }));
 
+  // ---- Python lab: code is run in the learner's own browser, so the server only stores their code and completion (no rewards depend on it) ----
+  app.get('/api/learn/pylab', auth, wrap(async (req, res) => {
+    const rows = (await db.query('SELECT task_id, code, done FROM py_progress WHERE user_id = $1', [req.user.id])).rows;
+    res.json({ tasks: Object.fromEntries(rows.map((r) => [r.task_id, { code: r.code, done: Boolean(r.done) }])) });
+  }));
+  app.put('/api/learn/pylab/:task', auth, wrap(async (req, res) => {
+    const id = req.params.task;
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) return res.status(400).json({ error: 'invalid_request' });
+    const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 20000) : '';
+    const now = new Date().toISOString();
+    const ex = (await db.query('SELECT done FROM py_progress WHERE user_id = $1 AND task_id = $2', [req.user.id, id])).rows[0];
+    const done = req.body?.done || ex?.done ? 1 : 0; // completion is never taken back by a later save
+    if (ex) await db.query('UPDATE py_progress SET code = $1, done = $2, updated_at = $3 WHERE user_id = $4 AND task_id = $5', [code, done, now, req.user.id, id]);
+    else await db.query('INSERT INTO py_progress (user_id, task_id, code, done, updated_at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, id, code, done, now]);
+    res.json({ ok: true, done: Boolean(done) });
+  }));
+
   // ---- admin ----
   app.get('/api/admin/learn/specs', auth, adminOnly, wrap(async (_req, res) => {
     const sum = await summarize(null, true);
