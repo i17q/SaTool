@@ -78,8 +78,6 @@ import {
 } from "lucide-react";
 
 // ✅ استيراد نظام الصيانة
-import { getMaintenanceSettings } from '@/lib/maintenance';
-import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { readJSON } from "@/lib/safe-storage";
 // بيانات الخطط
@@ -228,9 +226,6 @@ export default function PlansPage() {
   const [userPoints, setUserPoints] = useState(0);
 
   // ✅ التحقق من الصيانة
-  const maintenanceSettings = getMaintenanceSettings();
-  const isUnderMaintenance = maintenanceSettings.isActive && 
-    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('plans'));
 
   const purchasingRef = useRef(false);
 
@@ -280,9 +275,6 @@ export default function PlansPage() {
     }
   }, [user]);
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="plans" />;
-  }
 
   // شراء الخطة بالنقاط
   const purchasePlan = async (plan: Plan) => {

@@ -35,6 +35,7 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 503 && data?.error === "maintenance" && typeof window !== "undefined") window.dispatchEvent(new Event("satool-maintenance"));
     if (res.status === 401 && token && !path.startsWith("/api/auth/login")) onUnauthorized?.();
     throw new ApiError(res.status, data?.error || "request_failed");
   }
@@ -80,6 +81,11 @@ export const errorMessage = (e: unknown): string => {
     attachment_too_large: "المرفق كبير: الحد 600 ك.ب للصور و500 ك.ب للملفات",
     attachment_type_blocked: "هذا النوع من الملفات غير مسموح",
     invalid_attachment: "المرفق غير صالح",
+    maintenance: "الموقع تحت الصيانة حالياً",
+    no_sections: "اختر قسماً واحداً على الأقل",
+    end_before_start: "وقت النهاية يجب أن يكون بعد البداية",
+    invalid_time: "الوقت غير صالح",
+    invalid_link: "الروابط يجب أن تبدأ بـ https://",
     muted: "أنت مكتوم مؤقتاً في الدردشة",
     banned_word: "رسالتك تحتوي كلمة ممنوعة وسُجّل عليك تحذير",
     registration_closed: "التسجيل مغلق حالياً",

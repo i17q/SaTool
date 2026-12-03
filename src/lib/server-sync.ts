@@ -4,8 +4,8 @@
 import { api, getToken } from "./api";
 
 const SHARED_KEYS: Record<string, number> = { satool_tickets: 15000, satool_ticket_replies: 15000, satool_user_tools: 20000, event_submissions: 20000, help_requests: 15000 }; // poll interval (ms)
-const CONFIG_KEYS = ["maintenance_settings", "site_settings", "satool_uploaded_tools", "satool_plans", "satool_categories", "season_tasks"]; // site-wide, admin-written, public-read
-const LOCAL_ONLY = /^(user_plan_|satool_user_plan_|maintenance_settings$|site_settings$|satool_uploaded_tools$|satool_plans$|satool_categories$|season_tasks$|season_players$|team_scores$|user_team$|has_joined_team$|team_chat_messages$|satool_user_tools$|event_submissions$|help_requests$|satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
+const CONFIG_KEYS = ["site_settings", "satool_uploaded_tools", "satool_plans", "satool_categories", "season_tasks"]; // site-wide, admin-written, public-read
+const LOCAL_ONLY = /^(user_plan_|satool_user_plan_|site_settings$|satool_uploaded_tools$|satool_plans$|satool_categories$|season_tasks$|season_players$|team_scores$|user_team$|has_joined_team$|team_chat_messages$|satool_user_tools$|event_submissions$|help_requests$|satool_token|app_user|app_users|user_points$|theme|language|satool_theme|satool_language|chat_messages$|satool_tickets$|satool_ticket_replies$)/;
 const POINTS_KEY = /^user_points_(\d+)$/;
 const KEY_OK = /^[A-Za-z0-9_.:-]{1,100}$/;
 const MAX_VALUE = 256 * 1024;
@@ -231,7 +231,7 @@ export function stopSync() {
   currentUserId = null;
   onPoints = null;
   const ls = window.localStorage;
-  for (const k of Object.keys(ls)) if (!/^(theme|language|satool_theme|satool_language|maintenance_settings$|site_settings$)/.test(k)) raw.remove.call(ls, k);
+  for (const k of Object.keys(ls)) if (!/^(theme|language|satool_theme|satool_language|site_settings$)/.test(k)) raw.remove.call(ls, k);
 }
 
 // Plan gifts sent by other users are delivered through the server inbox.

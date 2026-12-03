@@ -10,8 +10,6 @@ import {
 } from "lucide-react";
 
 // ✅ استيراد نظام الصيانة
-import { getMaintenanceSettings } from '@/lib/maintenance';
-import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { parseOr } from "@/lib/safe-storage";
 import { toolCategories, catalogTools, LEGACY_CATEGORY } from "@/data/tools-catalog";
@@ -178,9 +176,6 @@ export default function ToolsPage() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // ✅ التحقق من الصيانة
-  const maintenanceSettings = getMaintenanceSettings();
-  const isUnderMaintenance = maintenanceSettings.isActive && 
-    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('tools'));
 
   useEffect(() => {
     loadTools();
@@ -347,9 +342,6 @@ export default function ToolsPage() {
   };
 
   // ✅ إذا كانت الصيانة مفعلة على الأدوات
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="tools" />;
-  }
 
   return (
     <div className="relative overflow-hidden">

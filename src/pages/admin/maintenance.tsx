@@ -1,278 +1,147 @@
-import { useState, useEffect } from 'react';
-import { Shield, Save, Clock, AlertTriangle, CheckCircle, XCircle, Wrench, Globe, BookOpen, Gamepad2, Target, MessageSquare, Coins, Gift } from 'lucide-react';
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Trash2, ExternalLink } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
+import AdminShell, { box, inp, btn, btn2, danger } from "@/components/admin/AdminShell";
 
-// ============= إعدادات الصيانة =============
-interface MaintenanceSettings {
-  isActive: boolean;
-  mode: 'full' | 'partial';
-  sections: string[];
-  message: string;
-  endTime: string | null;
+interface Settings {
+  enabled: boolean; mode: "full" | "partial"; sections: string[]; title: string; message: string;
+  startAt: string | null; endAt: string | null; progressMode: "auto" | "manual"; progress: number;
+  updates: { text: string; done: boolean }[]; links: Record<string, string>; updatedAt: string | null;
 }
+interface Status { active: boolean; upcoming: boolean; progress: number; endAt: string | null }
+interface Res { settings: Settings; status: Status; sections: { id: string; label: string }[] }
 
-const STORAGE_KEY = 'maintenance_settings';
+// <input type="datetime-local"> works in the admin's own time zone
+const toLocal = (iso: string | null) => { if (!iso) return ""; const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fromLocal = (v: string) => (v ? new Date(v).toISOString() : null);
+const LINKS: [string, string][] = [["discord", "Discord"], ["telegram", "Telegram"], ["youtube", "YouTube"], ["whatsapp", "WhatsApp"]];
 
-const defaultSettings: MaintenanceSettings = {
-  isActive: false,
-  mode: 'partial',
-  sections: [],
-  message: '🚧 جاري أعمال الصيانة والتطوير، نعتذر عن الإزعاج. سنعود قريباً!',
-  endTime: null,
-};
-
-const getSettings = (): MaintenanceSettings => {
-  try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (data) {
-      return { ...defaultSettings, ...JSON.parse(data) };
-    }
-  } catch (e) {}
-  return defaultSettings;
-};
-
-const saveSettings = (settings: MaintenanceSettings) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-};
-
-// ============= الأقسام المتاحة =============
-const SECTIONS = [
-  { id: 'home', label: '🏠 الرئيسية', icon: Globe },
-  { id: 'courses', label: '📚 الدورات', icon: BookOpen },
-  { id: 'tools', label: '🛠️ الأدوات', icon: Wrench },
-  { id: 'games', label: '🎮 الألعاب', icon: Gamepad2 },
-  { id: 'challenges', label: '🎯 التحديات', icon: Target },
-  { id: 'chat', label: '💬 الدردشة', icon: MessageSquare },
-  { id: 'points', label: '⭐ النقاط', icon: Coins },
-  { id: 'gifts', label: '🎁 الهدايا', icon: Gift },
-];
-
-// ============= المكون الرئيسي =============
 export default function AdminMaintenance() {
-  const [settings, setSettings] = useState<MaintenanceSettings>(getSettings());
-  const [duration, setDuration] = useState(2);
-  const [saved, setSaved] = useState(false);
-  const [previewSection, setPreviewSection] = useState<string | null>(null);
+  const [s, setS] = useState<Settings | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [sections, setSections] = useState<{ id: string; label: string }[]>([]);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
-  const toggleSection = (sectionId: string) => {
-    setSettings(prev => {
-      const sections = prev.sections.includes(sectionId)
-        ? prev.sections.filter(s => s !== sectionId)
-        : [...prev.sections, sectionId];
-      return { ...prev, sections };
-    });
+  const apply = (r: Res) => { setS(r.settings); setStatus(r.status); if (r.sections) setSections(r.sections); setDirty(false); };
+  const load = useCallback(async () => { try { apply(await api<Res>("GET", "/api/admin/maintenance")); } catch (e) { setMsg(errorMessage(e)); } }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const set = (patch: Partial<Settings>) => { setS((v) => (v ? { ...v, ...patch } : v)); setDirty(true); };
+
+  const save = async (patch?: Partial<Settings>, okMsg = "تم الحفظ، والتغيير ساري على الخادم الآن") => {
+    if (!s) return;
+    setBusy(true);
+    try { apply(await api<Res>("PUT", "/api/admin/maintenance", { ...s, ...patch })); setMsg(okMsg); }
+    catch (e) { setMsg(errorMessage(e)); }
+    finally { setBusy(false); }
   };
-
-  const toggleFullMode = () => {
-    setSettings(prev => ({
-      ...prev,
-      mode: prev.mode === 'full' ? 'partial' : 'full',
-      sections: prev.mode === 'full' ? [] : prev.sections,
-    }));
+  const extend = async (minutes: number) => {
+    setBusy(true);
+    try { apply(await api<Res>("POST", "/api/admin/maintenance/extend", { minutes })); setMsg("تم تمديد وقت الانتهاء"); }
+    catch (e) { setMsg(errorMessage(e)); }
+    finally { setBusy(false); }
   };
+  const fromNow = (minutes: number) => set({ startAt: new Date().toISOString(), endAt: new Date(Date.now() + minutes * 60000).toISOString() });
 
-  const handleSave = () => {
-    const endTime = settings.isActive && duration > 0
-      ? new Date(Date.now() + duration * 60 * 60 * 1000).toISOString()
-      : null;
+  if (!s) return <AdminShell title="إدارة الصيانة" msg={msg}><div className={box}>جارٍ التحميل...</div></AdminShell>;
 
-    const newSettings = { ...settings, endTime };
-    saveSettings(newSettings);
-    setSettings(newSettings);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-  };
-
-  const isActive = settings.isActive;
-  const isFullMode = settings.mode === 'full';
-  const selectedCount = settings.sections.length;
+  const state = status?.active ? { t: "الصيانة فعّالة الآن", c: "bg-red-500/15 text-red-400" } : status?.upcoming ? { t: "مجدولة ولم تبدأ بعد", c: "bg-amber-500/15 text-amber-400" } : s.enabled ? { t: "انتهى وقتها، الموقع مفتوح", c: "bg-green-500/15 text-green-400" } : { t: "متوقفة، الموقع مفتوح", c: "bg-green-500/15 text-green-400" };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      {/* header */}
-      <div className="flex items-center gap-3 mb-6">
-        <Shield className="w-8 h-8 text-red-400" />
-        <h1 className="text-3xl font-bold">⚙️ إدارة الصيانة</h1>
-        <div className={`px-3 py-1 rounded-full text-sm font-medium mr-auto ${
-          isActive 
-            ? 'bg-red-500/20 text-red-400 border border-red-500/30' 
-            : 'bg-green-500/20 text-green-400 border border-green-500/30'
-        }`}>
-          {isActive ? '🔴 الصيانة مفعلة' : '🟢 الصيانة غير مفعلة'}
+    <AdminShell title="إدارة الصيانة" subtitle="الخادم هو من يمنع المستخدمين، وحسابات الإدارة تدخل وتختبر بشكل طبيعي" msg={msg}
+      actions={<a href="/" target="_blank" rel="noopener noreferrer" className={btn2 + " inline-flex items-center gap-1"}>فتح الموقع<ExternalLink className="h-3.5 w-3.5" /></a>}>
+      <section className={`${box} flex flex-wrap items-center justify-between gap-3`}>
+        <div className="space-y-1">
+          <span className={`rounded-full px-3 py-1 text-sm font-bold ${state.c}`}>{state.t}</span>
+          <p className="text-xs text-muted-foreground">التقدم الظاهر للمستخدمين: {status?.progress ?? 0}%{dirty && " • عندك تعديلات غير محفوظة"}</p>
         </div>
-      </div>
-
-      {/* بطاقة التحكم الرئيسية */}
-      <div className="bg-card border border-border rounded-2xl p-6 mb-6">
-        <div className="flex items-center gap-4 flex-wrap">
-          <button
-            onClick={() => setSettings(prev => ({ ...prev, isActive: !prev.isActive }))}
-            className={`px-6 py-3 rounded-xl font-medium transition-all flex items-center gap-2 ${
-              isActive
-                ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30 border border-green-500/30'
-                : 'bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30'
-            }`}
-          >
-            {isActive ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
-            {isActive ? 'إلغاء الصيانة' : 'تفعيل الصيانة'}
+        <div className="flex flex-wrap gap-2">
+          <button disabled={busy} onClick={() => save({ enabled: !s.enabled }, s.enabled ? "أُوقفت الصيانة" : "فُعّلت الصيانة")} className={s.enabled ? btn2 : "rounded-lg bg-red-600 px-4 py-2 text-sm text-white disabled:opacity-50"}>
+            {s.enabled ? "إيقاف الصيانة" : "تفعيل الصيانة"}
           </button>
-          
-          <div className="text-sm text-muted-foreground">
-            {isActive ? '🟢 الصيانة مفعلة حالياً' : '🔴 الصيانة غير مفعلة'}
-          </div>
         </div>
-      </div>
+      </section>
 
-      {/* اختيار الأقسام */}
-      <div className="bg-card border border-border rounded-2xl p-6 mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            🎯 الأقسام الخاضعة للصيانة
-          </h2>
-          <span className="text-sm text-muted-foreground">
-            تم الاختيار: {isFullMode ? 'الكل' : `${selectedCount} قسم`}
-          </span>
+      <section className={`${box} space-y-3`}>
+        <h2 className="font-bold">ما الذي تشمله الصيانة؟</h2>
+        <div className="flex gap-2">
+          {([["full", "كل الموقع"], ["partial", "أقسام محددة"]] as const).map(([v, l]) => (
+            <button key={v} onClick={() => set({ mode: v })} className={`rounded-lg px-4 py-2 text-sm ${s.mode === v ? "bg-primary text-primary-foreground" : "border border-border hover:bg-secondary/40"}`}>{l}</button>
+          ))}
         </div>
-
-        {/* زر الكل */}
-        <button
-          onClick={toggleFullMode}
-          disabled={!isActive}
-          className={`mb-4 px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2 ${
-            isFullMode && isActive
-              ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-              : 'bg-secondary/20 text-muted-foreground border border-transparent hover:bg-secondary/30'
-          } ${!isActive && 'opacity-50 cursor-not-allowed'}`}
-        >
-          <Globe className="w-4 h-4" />
-          {isFullMode ? '✅ الموقع كامل' : '☐ الموقع كامل'}
-        </button>
-
-        {/* الأقسام */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {SECTIONS.map((section) => {
-            const isSelected = isFullMode || settings.sections.includes(section.id);
-            const Icon = section.icon;
-            
-            return (
-              <button
-                key={section.id}
-                onClick={() => toggleSection(section.id)}
-                disabled={!isActive || isFullMode}
-                onMouseEnter={() => setPreviewSection(section.id)}
-                onMouseLeave={() => setPreviewSection(null)}
-                className={`px-4 py-3 rounded-xl text-sm font-medium transition-all flex items-center gap-2 justify-center ${
-                  isSelected && isActive
-                    ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                    : 'bg-secondary/20 text-muted-foreground border border-transparent hover:bg-secondary/30'
-                } ${(!isActive || isFullMode) && 'opacity-50 cursor-not-allowed'}`}
-              >
-                <Icon className="w-4 h-4" />
-                {section.label}
-                {isSelected && isActive && <CheckCircle className="w-3 h-3 text-green-400" />}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* رسالة توضيحية */}
-        {isActive && isFullMode && (
-          <div className="mt-4 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-            <p className="text-yellow-400 text-sm flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" />
-              جميع أقسام الموقع في وضع الصيانة
-            </p>
+        {s.mode === "partial" && (
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+            {sections.map((x) => (
+              <label key={x.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                <input type="checkbox" checked={s.sections.includes(x.id)} onChange={(e) => set({ sections: e.target.checked ? [...s.sections, x.id] : s.sections.filter((i) => i !== x.id) })} />
+                {x.label}
+              </label>
+            ))}
           </div>
         )}
-      </div>
+        <p className="text-xs text-muted-foreground">الأقسام المتأثرة يُمنع الوصول لها من الخادم نفسه وليس من الواجهة فقط، والإدارة مستثناة دائماً.</p>
+      </section>
 
-      {/* مدة الصيانة */}
-      <div className="bg-card border border-border rounded-2xl p-6 mb-6">
-        <h2 className="text-lg font-bold flex items-center gap-2 mb-4">
-          ⏱️ مدة الصيانة
-        </h2>
-        
-        <div className="flex items-center gap-6">
-          <input
-            type="range"
-            min="1"
-            max="24"
-            value={duration}
-            onChange={(e) => setDuration(parseInt(e.target.value))}
-            className="flex-1 accent-primary h-2 rounded-full appearance-none bg-secondary"
-            disabled={!isActive}
-          />
-          <div className="text-center min-w-[80px]">
-            <span className="text-3xl font-bold text-primary">{duration}</span>
-            <span className="text-sm text-muted-foreground block">ساعة</span>
-          </div>
+      <section className={`${box} space-y-3`}>
+        <h2 className="font-bold">الوقت</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">البداية (فارغ = فوراً)<input type="datetime-local" className={inp} value={toLocal(s.startAt)} onChange={(e) => set({ startAt: fromLocal(e.target.value) })} /></label>
+          <label className="text-sm">الانتهاء المتوقع (فارغ = حتى أوقفها يدوياً)<input type="datetime-local" className={inp} value={toLocal(s.endAt)} onChange={(e) => set({ endAt: fromLocal(e.target.value) })} /></label>
         </div>
-
-        <div className="flex justify-between text-xs text-muted-foreground mt-2">
-          <span>1 ساعة</span>
-          <span>12 ساعة</span>
-          <span>24 ساعة</span>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">ابدأ الآن لمدة:</span>
+          {[[30, "30 دقيقة"], [60, "ساعة"], [180, "3 ساعات"], [1440, "يوم"], [4320, "3 أيام"]].map(([m, l]) => <button key={m} onClick={() => fromNow(Number(m))} className={btn2}>{l}</button>)}
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">تمديد (يُحفظ فوراً):</span>
+          {[[30, "+30 دقيقة"], [60, "+ساعة"], [360, "+6 ساعات"], [1440, "+يوم"]].map(([m, l]) => <button key={m} disabled={busy} onClick={() => extend(Number(m))} className={btn2}>{l}</button>)}
+        </div>
+        <p className="text-xs text-muted-foreground">عند وصول وقت الانتهاء يفتح الموقع تلقائياً بدون أي ضغطة. الوقت بتوقيت جهازك.</p>
+      </section>
 
-        {isActive && settings.endTime && (
-          <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg flex items-center gap-2">
-            <Clock className="w-4 h-4 text-blue-400" />
-            <span className="text-sm text-blue-400">
-              تنتهي الصيانة في: {new Date(settings.endTime).toLocaleString('ar-SA')}
-            </span>
-          </div>
+      <section className={`${box} space-y-3`}>
+        <h2 className="font-bold">النص والتقدم</h2>
+        <label className="block text-sm">العنوان (فارغ = «اسم القسم في الصيانة»)<input className={inp} maxLength={80} value={s.title} onChange={(e) => set({ title: e.target.value })} /></label>
+        <label className="block text-sm">الرسالة<textarea className={inp} rows={3} maxLength={500} value={s.message} onChange={(e) => set({ message: e.target.value })} /></label>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span>نسبة الإنجاز:</span>
+          {([["auto", "تلقائية حسب الوقت"], ["manual", "أحددها بنفسي"]] as const).map(([v, l]) => (
+            <button key={v} onClick={() => set({ progressMode: v })} className={`rounded-lg px-3 py-1.5 ${s.progressMode === v ? "bg-primary text-primary-foreground" : "border border-border"}`}>{l}</button>
+          ))}
+        </div>
+        {s.progressMode === "manual" && (
+          <div className="flex items-center gap-3"><input type="range" min={0} max={100} value={s.progress} onChange={(e) => set({ progress: Number(e.target.value) })} className="flex-1" /><b className="w-12 text-center tabular-nums">{s.progress}%</b></div>
         )}
-      </div>
+        {s.progressMode === "auto" && (!s.startAt || !s.endAt) && <p className="text-xs text-amber-400">التقدم التلقائي يحتاج وقت بداية ونهاية، وإلا اختر «أحددها بنفسي».</p>}
+      </section>
 
-      {/* رسالة الصيانة */}
-      <div className="bg-card border border-border rounded-2xl p-6 mb-6">
-        <h2 className="text-lg font-bold flex items-center gap-2 mb-4">
-          📝 رسالة الصيانة
-        </h2>
-        <textarea
-          value={settings.message}
-          onChange={(e) => setSettings(prev => ({ ...prev, message: e.target.value }))}
-          className="w-full px-4 py-3 bg-secondary/20 border border-border rounded-xl text-foreground outline-none focus:ring-2 focus:ring-primary resize-none"
-          rows={3}
-          placeholder="أدخل رسالة الصيانة..."
-          disabled={!isActive}
-        />
-      </div>
+      <section className={`${box} space-y-3`}>
+        <div className="flex items-center justify-between"><h2 className="font-bold">التحديثات الجاري العمل عليها</h2>
+          <button disabled={s.updates.length >= 12} onClick={() => set({ updates: [...s.updates, { text: "", done: false }] })} className={btn2 + " inline-flex items-center gap-1"}><Plus className="h-4 w-4" />إضافة</button></div>
+        {s.updates.length === 0 && <p className="text-sm text-muted-foreground">لا توجد بنود. أضف ما تعمل عليه ليراه المستخدمون في صفحة الصيانة.</p>}
+        {s.updates.map((u, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <input className={inp} maxLength={120} placeholder="مثال: تطوير نظام الدردشات" value={u.text} onChange={(e) => set({ updates: s.updates.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
+            <label className="flex shrink-0 items-center gap-1 text-xs"><input type="checkbox" checked={u.done} onChange={(e) => set({ updates: s.updates.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)) })} />تم</label>
+            <button aria-label="حذف البند" className={danger} onClick={() => set({ updates: s.updates.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
+          </div>
+        ))}
+      </section>
 
-      {/* زر الحفظ */}
-      <button
-        onClick={handleSave}
-        className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2 text-lg"
-      >
-        <Save className="w-5 h-5" />
-        {saved ? '✅ تم الحفظ!' : '💾 حفظ إعدادات الصيانة'}
-      </button>
-
-      {/* ملخص الصيانة */}
-      {isActive && (
-        <div className="mt-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
-          <p className="text-red-400 text-sm flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" />
-            الصيانة مفعلة لـ: {isFullMode 
-              ? '🔴 جميع أقسام الموقع' 
-              : selectedCount > 0 
-                ? settings.sections.map(id => SECTIONS.find(s => s.id === id)?.label).filter(Boolean).join('، ')
-                : '⚠️ لم يتم اختيار أي قسم'
-            }
-          </p>
+      <section className={`${box} space-y-3`}>
+        <h2 className="font-bold">روابط التواصل (تظهر أسفل الصفحة)</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {LINKS.map(([k, l]) => (
+            <label key={k} className="text-sm">{l}<input dir="ltr" className={inp} placeholder="https://..." value={s.links[k] || ""} onChange={(e) => set({ links: { ...s.links, [k]: e.target.value } })} /></label>
+          ))}
         </div>
-      )}
+      </section>
 
-      {/* معاينة سريعة */}
-      {previewSection && !isFullMode && (
-        <div className="mt-4 p-3 bg-secondary/20 border border-border rounded-lg">
-          <p className="text-sm text-muted-foreground">
-            🔍 معاينة: {SECTIONS.find(s => s.id === previewSection)?.label} 
-            {settings.sections.includes(previewSection) 
-              ? ' ✅ في وضع الصيانة' 
-              : ' ❌ غير خاضع للصيانة'}
-          </p>
-        </div>
-      )}
-    </div>
+      <div className="sticky bottom-3 flex justify-end">
+        <button disabled={busy || !dirty} onClick={() => save()} className={btn + " shadow-lg"}>{busy ? "جارٍ الحفظ..." : "حفظ التغييرات"}</button>
+      </div>
+    </AdminShell>
   );
 }

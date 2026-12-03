@@ -16,6 +16,7 @@ import { mountAi } from './ai.js';
 import { makeConfig, DEFAULT_PRIZES } from './pconfig.js';
 import { verify as verifyTotp } from './totp.js';
 import { mountAdmin } from './admin.js';
+import { mountMaintenance } from './maintenance.js';
 import { mountFiles } from './files.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
@@ -85,7 +86,19 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     req.user = rows[0];
     next();
   });
+  // who is calling, without answering or failing: used by the maintenance guard
+  const identify = async (req) => {
+    const h = req.headers.authorization || '';
+    if (!h.startsWith('Bearer ')) return null;
+    try {
+      const payload = jwt.verify(h.slice(7), jwtSecret, { algorithms: ['HS256'] });
+      const u = (await db.query('SELECT * FROM users WHERE id = $1', [payload.sub])).rows[0];
+      return u && payload.pv === pv(u.password_hash) && !u.banned ? u : null;
+    } catch { return null; }
+  };
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'forbidden' }));
+  // registered before every route so that none of them can be reached around it
+  mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
 
   const pconfig = makeConfig(db);
   mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey });
@@ -471,7 +484,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // ---- site-wide config (maintenance mode, site settings): everyone reads, only admins write ----
-  const CONFIG_KEYS = ['maintenance_settings', 'site_settings', 'satool_uploaded_tools', 'satool_plans', 'satool_categories', 'season_tasks', 'weekly_event'];
+  const CONFIG_KEYS = ['site_settings', 'satool_uploaded_tools', 'satool_plans', 'satool_categories', 'season_tasks', 'weekly_event'];
   app.get('/api/config', wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT item_id, data FROM shared_items WHERE key = $1', ['config']);
     const out = {};
@@ -507,14 +520,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       }
       return;
     }
-    if (before === null && name !== 'maintenance_settings') return; // first save is the admin's initial import, not news
+    if (before === null) return; // first save is the admin's initial import, not news
     if (name === 'satool_uploaded_tools') {
       for (const t of newItems(before, after).slice(0, 5)) await notify.broadcast({ kind: 'success', title: 'أداة جديدة', body: itemTitle(t) || 'تمت إضافة أداة جديدة', link: '/tools', actorId });
     } else if (name === 'season_tasks') {
       for (const t of newItems(before, after).slice(0, 5)) await notify.broadcast({ kind: 'info', title: 'مسابقة / مهمة جديدة', body: itemTitle(t) || 'تمت إضافة مهمة جديدة', link: '/challenges', actorId });
-    } else if (name === 'maintenance_settings') {
-      const on = (v) => Boolean(v && (v.enabled || v.isEnabled || v.maintenance));
-      if (on(after) !== on(before)) await notify.broadcast({ kind: on(after) ? 'warning' : 'success', title: on(after) ? 'وضع الصيانة مفعّل' : 'انتهت الصيانة', body: on(after) ? 'قد تتوقف بعض الخدمات مؤقتاً' : 'الموقع يعمل بشكل طبيعي', link: '/', actorId });
     } else if (name === 'satool_plans') {
       for (const t of newItems(before, after).slice(0, 3)) await notify.broadcast({ kind: 'info', title: 'خطة اشتراك جديدة', body: itemTitle(t), link: '/pricing', actorId });
     }

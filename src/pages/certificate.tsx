@@ -63,8 +63,6 @@ import {
 } from "lucide-react";
 
 // ✅ استيراد نظام الصيانة
-import { getMaintenanceSettings } from '@/lib/maintenance';
-import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { readJSON } from "@/lib/safe-storage";
 // بيانات الشهادات
@@ -213,9 +211,6 @@ export default function CertificatePage() {
   const [userCertificates, setUserCertificates] = useState<string[]>([]);
 
   // ✅ التحقق من الصيانة
-  const maintenanceSettings = getMaintenanceSettings();
-  const isUnderMaintenance = maintenanceSettings.isActive && 
-    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('certificates'));
 
   // تطبيق الثيم
   useEffect(() => {
@@ -346,9 +341,6 @@ export default function CertificatePage() {
   };
 
   // ✅ إذا كانت الصيانة مفعلة على الشهادات
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="certificates" />;
-  }
 
   return (
     <div className="relative overflow-hidden min-h-[calc(100vh-200px)]">

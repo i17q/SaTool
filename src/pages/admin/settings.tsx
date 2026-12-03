@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { 
   Save, 
   X, 
@@ -43,7 +43,6 @@ export default function AdminSettingsPage() {
     siteLogo: "",
     siteLanguage: "ar",
     theme: "dark",
-    maintenanceMode: false,
     registrationEnabled: true,
     emailNotifications: true,
     chatEnabled: true,
@@ -66,11 +65,6 @@ export default function AdminSettingsPage() {
   const [tempSettings, setTempSettings] = useState(settings);
   const [isEditing, setIsEditing] = useState(false);
 
-  // ✅ إعدادات الصيانة
-  const [maintenanceSections, setMaintenanceSections] = useState<string[]>(['all']);
-  const [maintenanceDuration, setMaintenanceDuration] = useState({ days: 0, hours: 2, minutes: 0, seconds: 0 });
-  const [maintenanceMessage, setMaintenanceMessage] = useState("🚧 جاري أعمال الصيانة والتطوير، نعتذر عن الإزعاج. سنعود قريباً!");
-
   useEffect(() => {
     if (!isLoading && (!user || user.role !== "admin")) {
       setLocation("/");
@@ -79,7 +73,6 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     loadSettings();
-    loadMaintenanceSettings();
   }, []);
 
   const loadSettings = () => {
@@ -95,59 +88,12 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const loadMaintenanceSettings = () => {
-    try {
-      const saved = localStorage.getItem('maintenance_settings');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setMaintenanceSections(parsed.mode === 'full' ? ['all'] : parsed.sections || []);
-        setMaintenanceMessage(parsed.message || "🚧 جاري أعمال الصيانة والتطوير، نعتذر عن الإزعاج. سنعود قريباً!");
-        if (parsed.duration) {
-          setMaintenanceDuration(parsed.duration);
-        }
-        // إذا كانت الصيانة مفعلة ولم تنته بعد
-        if (parsed.isActive && parsed.endTime) {
-          const now = new Date().getTime();
-          const end = new Date(parsed.endTime).getTime();
-          if (now >= end) {
-            // انتهت الصيانة
-            parsed.isActive = false;
-            parsed.endTime = null;
-            localStorage.setItem('maintenance_settings', JSON.stringify(parsed));
-          }
-        }
-      }
-    } catch (error) {
-      console.error("Error loading maintenance settings:", error);
-    }
-  };
-
   const saveSettings = () => {
     setLoading(true);
     
     // ✅ حفظ إعدادات الموقع
     localStorage.setItem('site_settings', JSON.stringify(tempSettings));
     setSettings(tempSettings);
-    
-    // ✅ حساب الوقت الإجمالي بالثواني
-    const totalSeconds = 
-      (maintenanceDuration.days * 24 * 60 * 60) + 
-      (maintenanceDuration.hours * 60 * 60) + 
-      (maintenanceDuration.minutes * 60) + 
-      maintenanceDuration.seconds;
-    
-    // ✅ حفظ إعدادات الصيانة
-    const maintenanceSettings = {
-      isActive: tempSettings.maintenanceMode,
-      mode: maintenanceSections.includes('all') ? 'full' : 'partial',
-      sections: maintenanceSections.includes('all') ? [] : maintenanceSections,
-      message: maintenanceMessage,
-      endTime: tempSettings.maintenanceMode && totalSeconds > 0
-        ? new Date(Date.now() + totalSeconds * 1000).toISOString()
-        : null,
-      duration: maintenanceDuration,
-    };
-    localStorage.setItem('maintenance_settings', JSON.stringify(maintenanceSettings));
     
     setIsEditing(false);
     setLoading(false);
@@ -157,7 +103,6 @@ export default function AdminSettingsPage() {
   const cancelEdit = () => {
     setTempSettings(settings);
     setIsEditing(false);
-    loadMaintenanceSettings();
   };
 
   const resetToDefault = () => {
@@ -169,7 +114,6 @@ export default function AdminSettingsPage() {
       siteLogo: "",
       siteLanguage: "ar",
       theme: "dark",
-      maintenanceMode: false,
       registrationEnabled: true,
       emailNotifications: true,
       chatEnabled: true,
@@ -193,12 +137,6 @@ export default function AdminSettingsPage() {
     setTempSettings(defaultSettings);
     localStorage.setItem('site_settings', JSON.stringify(defaultSettings));
     setSettings(defaultSettings);
-    
-    // إعادة تعيين إعدادات الصيانة
-    setMaintenanceSections(['all']);
-    setMaintenanceDuration({ days: 0, hours: 2, minutes: 0, seconds: 0 });
-    setMaintenanceMessage("🚧 جاري أعمال الصيانة والتطوير، نعتذر عن الإزعاج. سنعود قريباً!");
-    localStorage.removeItem('maintenance_settings');
     
     alert('✅ تم إعادة الإعدادات إلى الوضع الافتراضي');
   };
@@ -326,13 +264,6 @@ export default function AdminSettingsPage() {
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <ToggleSwitch
-              label="وضع الصيانة"
-              value={tempSettings.maintenanceMode}
-              onChange={(val: any) => setTempSettings({ ...tempSettings, maintenanceMode: val })}
-              disabled={!isEditing}
-              color="red"
-            />
-            <ToggleSwitch
               label="التسجيل مفتوح"
               value={tempSettings.registrationEnabled}
               onChange={(val: any) => setTempSettings({ ...tempSettings, registrationEnabled: val })}
@@ -391,221 +322,13 @@ export default function AdminSettingsPage() {
           </div>
         </div>
 
-        {/* ========== قسم الصيانة المتقدم ========== */}
         <div className="bg-card border border-border rounded-2xl p-6">
-          <h2 className="text-lg font-bold flex items-center gap-2 mb-4">
+          <h2 className="text-lg font-bold flex items-center gap-2 mb-2">
             <Construction className="w-5 h-5 text-red-400" />
-            🔧 إدارة الصيانة المتقدمة
-            {tempSettings.maintenanceMode && (
-              <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded-full">🟡 مفعلة</span>
-            )}
+            وضع الصيانة
           </h2>
-          
-          <div className="flex items-center gap-4 mb-4">
-            <button
-              onClick={() => {
-                const newMode = !tempSettings.maintenanceMode;
-                setTempSettings({ ...tempSettings, maintenanceMode: newMode });
-                if (newMode && maintenanceSections.length === 0) {
-                  setMaintenanceSections(['all']);
-                }
-              }}
-              disabled={!isEditing}
-              className={`px-4 py-2 rounded-xl font-medium transition flex items-center gap-2 ${
-                tempSettings.maintenanceMode
-                  ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                  : 'bg-red-500/20 text-red-400 border border-red-500/30'
-              } disabled:opacity-50`}
-            >
-              {tempSettings.maintenanceMode ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
-              {tempSettings.maintenanceMode ? 'إلغاء الصيانة' : 'تفعيل الصيانة'}
-            </button>
-            <span className="text-sm text-muted-foreground">
-              {tempSettings.maintenanceMode ? '🟢 الصيانة مفعلة' : '🔴 الصيانة غير مفعلة'}
-            </span>
-          </div>
-
-          {tempSettings.maintenanceMode && (
-            <>
-              <div className="mb-4">
-                <label className="text-sm text-muted-foreground block mb-2">🎯 اختر الأقسام الخاضعة للصيانة:</label>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                  {[
-                    { id: 'all', label: '🔴 الموقع كامل' },
-                    { id: 'home', label: '🏠 الرئيسية' },
-                    { id: 'courses', label: '📚 الدورات' },
-                    { id: 'tools', label: '🛠️ الأدوات' },
-                    { id: 'games', label: '🎮 الألعاب' },
-                    { id: 'challenges', label: '🎯 التحديات' },
-                    { id: 'chat', label: '💬 الدردشة' },
-                    { id: 'points', label: '⭐ النقاط' },
-                    { id: 'gifts', label: '🎁 الهدايا' },
-                    { id: 'dashboard', label: '📊 لوحة التحكم' },
-                    { id: 'profile', label: '👤 الملف الشخصي' },
-                    { id: 'submit', label: '📤 المشاركات' },
-                    { id: 'cert-paths', label: '🗺️ المسارات' },
-                    { id: 'tasks', label: '📋 المهام' },
-                    { id: 'support', label: '🆘 الدعم' },
-                    { id: 'community-tools', label: '🌐 المجتمع' },
-                    { id: 'plans', label: '📦 الخطط' },
-                    { id: 'file-creator', label: '📄 منشئ الملفات' },
-                    { id: 'blog', label: '✍️ المدونة' },
-                  ].map((section) => {
-                    const isSelected = maintenanceSections.includes(section.id) || 
-                                      (section.id === 'all' && maintenanceSections.includes('all'));
-                    return (
-                      <button
-                        key={section.id}
-                        onClick={() => {
-                          if (!isEditing) return;
-                          if (section.id === 'all') {
-                            setMaintenanceSections(prev => 
-                              prev.includes('all') ? [] : ['all']
-                            );
-                          } else {
-                            setMaintenanceSections(prev => {
-                              const filtered = prev.filter(s => s !== 'all');
-                              return filtered.includes(section.id)
-                                ? filtered.filter(s => s !== section.id)
-                                : [...filtered, section.id];
-                            });
-                          }
-                        }}
-                        disabled={!isEditing}
-                        className={`px-3 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 justify-center ${
-                          isSelected && tempSettings.maintenanceMode
-                            ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                            : 'bg-secondary/20 text-muted-foreground border border-transparent hover:bg-secondary/30'
-                        } ${(!isEditing || !tempSettings.maintenanceMode) && 'opacity-50 cursor-not-allowed'}`}
-                      >
-                        {section.label}
-                        {isSelected && <CheckCircle className="w-3 h-3 text-green-400" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* مدة الصيانة - أيام، ساعات، دقائق، ثواني */}
-              <div className="mb-4">
-                <label className="text-sm text-muted-foreground block mb-2 flex items-center gap-2">
-                  <Clock className="w-4 h-4" /> ⏱️ مدة الصيانة:
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {/* أيام */}
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">أيام</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="365"
-                      value={maintenanceDuration.days}
-                      onChange={(e) => setMaintenanceDuration(prev => ({ ...prev, days: parseInt(e.target.value) || 0 }))}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 text-center"
-                    />
-                  </div>
-                  {/* ساعات */}
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">ساعات</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="23"
-                      value={maintenanceDuration.hours}
-                      onChange={(e) => setMaintenanceDuration(prev => ({ ...prev, hours: parseInt(e.target.value) || 0 }))}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 text-center"
-                    />
-                  </div>
-                  {/* دقائق */}
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">دقائق</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="59"
-                      value={maintenanceDuration.minutes}
-                      onChange={(e) => setMaintenanceDuration(prev => ({ ...prev, minutes: parseInt(e.target.value) || 0 }))}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 text-center"
-                    />
-                  </div>
-                  {/* ثواني */}
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">ثواني</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="59"
-                      value={maintenanceDuration.seconds}
-                      onChange={(e) => setMaintenanceDuration(prev => ({ ...prev, seconds: parseInt(e.target.value) || 0 }))}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 text-center"
-                    />
-                  </div>
-                </div>
-                <div className="text-xs text-muted-foreground mt-1 text-center">
-                  {maintenanceDuration.days > 0 && `${maintenanceDuration.days} يوم `}
-                  {maintenanceDuration.hours > 0 && `${maintenanceDuration.hours} ساعة `}
-                  {maintenanceDuration.minutes > 0 && `${maintenanceDuration.minutes} دقيقة `}
-                  {maintenanceDuration.seconds > 0 && `${maintenanceDuration.seconds} ثانية `}
-                  {maintenanceDuration.days === 0 && maintenanceDuration.hours === 0 && 
-                   maintenanceDuration.minutes === 0 && maintenanceDuration.seconds === 0 && 
-                   '⚠️ حدد مدة للصيانة'}
-                </div>
-              </div>
-
-              <div className="mb-4">
-                <label className="text-sm text-muted-foreground block mb-2">📝 رسالة الصيانة:</label>
-                <textarea
-                  value={maintenanceMessage}
-                  onChange={(e) => setMaintenanceMessage(e.target.value)}
-                  disabled={!isEditing}
-                  rows={2}
-                  className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 resize-none"
-                />
-              </div>
-
-              <div className={`p-3 rounded-lg ${maintenanceSections.includes('all') ? 'bg-red-500/20 border border-red-500/30' : 'bg-yellow-500/10 border border-yellow-500/20'}`}>
-                <p className={`text-sm flex items-center gap-2 ${maintenanceSections.includes('all') ? 'text-red-400' : 'text-yellow-400'}`}>
-                  <AlertTriangle className="w-4 h-4" />
-                  الصيانة مفعلة لـ: {maintenanceSections.includes('all') 
-                    ? '🔴 جميع أقسام الموقع' 
-                    : maintenanceSections.length > 0 
-                      ? maintenanceSections.map(id => {
-                          const names: Record<string, string> = {
-                            home: '🏠 الرئيسية',
-                            courses: '📚 الدورات',
-                            tools: '🛠️ الأدوات',
-                            games: '🎮 الألعاب',
-                            challenges: '🎯 التحديات',
-                            chat: '💬 الدردشة',
-                            points: '⭐ النقاط',
-                            gifts: '🎁 الهدايا',
-                            dashboard: '📊 لوحة التحكم',
-                            profile: '👤 الملف الشخصي',
-                            submit: '📤 المشاركات',
-                            'cert-paths': '🗺️ المسارات',
-                            tasks: '📋 المهام',
-                            support: '🆘 الدعم',
-                            'community-tools': '🌐 المجتمع',
-                            plans: '📦 الخطط',
-                            'file-creator': '📄 منشئ الملفات',
-                            blog: '✍️ المدونة',
-                          };
-                          return names[id] || id;
-                        }).join('، ')
-                      : '⚠️ لم يتم اختيار أي قسم'
-                  }
-                  {maintenanceDuration.days > 0 && ` | ⏱️ ${maintenanceDuration.days} يوم`}
-                  {maintenanceDuration.hours > 0 && ` ${maintenanceDuration.hours} ساعة`}
-                  {maintenanceDuration.minutes > 0 && ` ${maintenanceDuration.minutes} دقيقة`}
-                  {maintenanceDuration.seconds > 0 && ` ${maintenanceDuration.seconds} ثانية`}
-                </p>
-              </div>
-            </>
-          )}
+          <p className="text-sm text-muted-foreground mb-3">صارت للصيانة صفحة تحكم خاصة: وقت البداية والنهاية، التقدم، الأقسام المتأثرة، وتمديد المدة. الخادم هو من يمنع المستخدمين، والإدارة تدخل بشكل طبيعي.</p>
+          <Link href="/admin/maintenance" className="inline-block rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">فتح إدارة الصيانة</Link>
         </div>
 
         {/* الإعدادات المتقدمة */}

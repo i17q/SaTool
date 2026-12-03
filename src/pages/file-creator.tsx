@@ -3,8 +3,6 @@ import { useSearch } from "wouter";
 import { Copy, Download, FilePlus2, FileText, Save, Search, Trash2, Upload, Wand2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { getMaintenanceSettings } from "@/lib/maintenance";
-import MaintenanceScreen from "@/components/MaintenanceScreen";
 
 type FType = "text" | "json" | "html" | "css" | "javascript" | "python" | "markdown";
 interface FileRow { id: number; name: string; type: FType; size: number; updatedAt: string }
@@ -24,7 +22,6 @@ const typeFromName = (n: string): FType => ({ txt: "text", json: "json", html: "
 export default function FileCreatorPage() {
   const { user } = useAuth() as any;
   const search = useSearch();
-  const maintenance = getMaintenanceSettings();
   const [files, setFiles] = useState<FileRow[]>([]);
   const [limit, setLimit] = useState(15);
   const [maxBytes, setMaxBytes] = useState(200000);
@@ -67,7 +64,6 @@ export default function FileCreatorPage() {
   const upload = (f?: File | null) => { if (!f || !guard()) return; if (f.size > maxBytes) { setMsg("الملف أكبر من الحد المسموح."); return; } f.text().then((t) => { setId(null); setName(f.name); setType(typeFromName(f.name)); setContent(t); setSaved({ name: "", type: "text", content: "" }); }); };
   const pretty = () => { try { setContent(JSON.stringify(JSON.parse(content), null, 2) + "\n"); setMsg(""); } catch { setMsg("JSON غير صالح، تحقق من الفواصل والأقواس."); } };
 
-  if (maintenance.isActive && (maintenance.mode === "full" || maintenance.sections.includes("file-creator"))) return <MaintenanceScreen settings={maintenance} section="file-creator" />;
   if (!user) return <div className="p-10 text-center text-muted-foreground">سجّل الدخول لإنشاء ملفاتك وحفظها في حسابك.</div>;
   const shown = files.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase()));
 

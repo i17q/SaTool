@@ -636,6 +636,15 @@ export default function AdminDashboardPage() {
       href: "/admin/database",
       color: "from-emerald-500/20 to-emerald-600/20",
       borderColor: "border-emerald-500/30"
+    },
+    {
+      id: 17,
+      title: language === 'ar' ? "إدارة الصيانة" : "Maintenance",
+      description: language === 'ar' ? "تفعيل الصيانة، الجدولة، التقدم، والأقسام المتأثرة" : "Schedule and control maintenance mode",
+      icon: <Wrench className="w-6 h-6" />,
+      href: "/admin/maintenance",
+      color: "from-red-500/20 to-red-600/20",
+      borderColor: "border-red-500/30"
     }
   ];
 

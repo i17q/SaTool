@@ -85,8 +85,6 @@ import {
 } from "lucide-react";
 
 // ✅ استيراد نظام الصيانة
-import { getMaintenanceSettings } from '@/lib/maintenance';
-import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { readJSON } from "@/lib/safe-storage";
 // بيانات باقات الشحن
@@ -130,9 +128,6 @@ export default function RechargePage() {
   const [showHistory, setShowHistory] = useState(false);
 
   // ✅ التحقق من الصيانة
-  const maintenanceSettings = getMaintenanceSettings();
-  const isUnderMaintenance = maintenanceSettings.isActive && 
-    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('recharge'));
 
   // تطبيق الثيم
   useEffect(() => {
@@ -183,9 +178,6 @@ export default function RechargePage() {
     }
   }, [user]);
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="recharge" />;
-  }
 
   // شحن النقاط
   const handleRecharge = (pkg: RechargePackage) => {

@@ -1,98 +1,66 @@
-// ============= نظام الصيانة المتقدم =============
+// Maintenance status comes from the server (GET /api/maintenance). The server also refuses API calls
+// from non-admins while it is active; what this file drives is only the page people see.
+import { useEffect, useState, useCallback } from "react";
+import { api } from "@/lib/api";
 
-export interface MaintenanceSettings {
-  isActive: boolean;
-  mode: 'full' | 'partial';
-  sections: string[];
+export interface MaintenanceStatus {
+  active: boolean;
+  upcoming: boolean;
+  bypass?: boolean;
+  mode: "full" | "partial";
+  affected: string[];
+  sections: { id: string; label: string; routes: string[] }[];
+  title: string;
   message: string;
-  endTime: string | null;
-  duration: {
-    days: number;
-    hours: number;
-    minutes: number;
-    seconds: number;
-  };
+  startAt: string | null;
+  endAt: string | null;
+  progress: number;
+  updates: { text: string; done: boolean }[];
+  links: Record<string, string>;
+  updatedAt: string | null;
+  serverTime: string;
 }
 
-const STORAGE_KEY = 'maintenance_settings';
+type Listener = (s: MaintenanceStatus | null) => void;
+let current: MaintenanceStatus | null = null;
+let skew = 0; // server clock minus this device's clock, so the countdown matches for everyone
+const listeners = new Set<Listener>();
 
-const defaultSettings: MaintenanceSettings = {
-  isActive: false,
-  mode: 'partial',
-  sections: [],
-  message: '🚧 جاري أعمال الصيانة والتطوير، نعتذر عن الإزعاج. سنعود قريباً!',
-  endTime: null,
-  duration: { days: 0, hours: 0, minutes: 0, seconds: 0 },
-};
+export const serverNow = () => Date.now() + skew;
 
-// جلب إعدادات الصيانة
-export const getMaintenanceSettings = (): MaintenanceSettings => {
+export async function refreshMaintenance(): Promise<void> {
   try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (data) {
-      const parsed = JSON.parse(data);
-      // التحقق من انتهاء الوقت
-      if (parsed.isActive && parsed.endTime) {
-        const now = new Date().getTime();
-        const end = new Date(parsed.endTime).getTime();
-        if (now >= end) {
-          // ✅ انتهت الصيانة تلقائياً
-          parsed.isActive = false;
-          parsed.endTime = null;
-          saveMaintenanceSettings(parsed);
-          return parsed;
-        }
-      }
-      return { ...defaultSettings, ...parsed };
-    }
-  } catch (e) {
-    console.error('Error loading maintenance settings:', e);
-  }
-  return defaultSettings;
-};
+    const s = await api<MaintenanceStatus>("GET", "/api/maintenance");
+    skew = Date.parse(s.serverTime) - Date.now();
+    current = s;
+    listeners.forEach((l) => l(s));
+  } catch { /* offline: keep what we know */ }
+}
 
-// حفظ إعدادات الصيانة
-export const saveMaintenanceSettings = (settings: MaintenanceSettings): void => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-};
+// which section does this address belong to
+export function sectionOf(s: MaintenanceStatus, firstSegment: string) {
+  return s.sections.find((x) => x.routes.includes(firstSegment));
+}
+export function affectsRoute(s: MaintenanceStatus, firstSegment: string): boolean {
+  if (!s.active) return false;
+  if (s.mode === "full") return true;
+  const sec = sectionOf(s, firstSegment);
+  return Boolean(sec && s.affected.includes(sec.id));
+}
 
-// التحقق من حالة الصيانة لقسم معين
-export const isSectionUnderMaintenance = (section: string): boolean => {
-  const settings = getMaintenanceSettings();
-  if (!settings.isActive) return false;
-  if (settings.mode === 'full') return true;
-  return settings.sections.includes(section);
-};
-
-// حساب الوقت المتبقي (أيام، ساعات، دقائق، ثواني)
-export const getRemainingTime = (endTime: string | null): { days: number; hours: number; minutes: number; seconds: number } | null => {
-  if (!endTime) return null;
-  const now = new Date().getTime();
-  const end = new Date(endTime).getTime();
-  const diff = end - now;
-  if (diff <= 0) return null;
-  
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-  
-  return { days, hours, minutes, seconds };
-};
-
-// حساب المدة الإجمالية بالثواني
-export const getTotalSeconds = (duration: { days: number; hours: number; minutes: number; seconds: number }): number => {
-  return (duration.days * 24 * 60 * 60) + (duration.hours * 60 * 60) + (duration.minutes * 60) + duration.seconds;
-};
-
-// حساب نسبة التقدم
-export const getProgress = (endTime: string | null, totalDuration: number): number => {
-  if (!endTime || totalDuration === 0) return 0;
-  const now = new Date().getTime();
-  const end = new Date(endTime).getTime();
-  const start = end - (totalDuration * 1000);
-  const diff = end - now;
-  if (diff <= 0) return 100;
-  const progress = ((totalDuration * 1000 - diff) / (totalDuration * 1000)) * 100;
-  return Math.min(100, Math.max(0, Math.round(progress)));
-};
+export function useMaintenance(userKey?: number | string | null) {
+  const [status, setStatus] = useState<MaintenanceStatus | null>(current);
+  useEffect(() => {
+    listeners.add(setStatus);
+    refreshMaintenance();
+    const iv = setInterval(refreshMaintenance, 30000);
+    const now = () => refreshMaintenance();
+    window.addEventListener("satool-maintenance", now);
+    window.addEventListener("focus", now);
+    return () => { listeners.delete(setStatus); clearInterval(iv); window.removeEventListener("satool-maintenance", now); window.removeEventListener("focus", now); };
+  }, []);
+  // signing in or out can change whether this person is let through
+  useEffect(() => { refreshMaintenance(); }, [userKey]);
+  const refresh = useCallback(() => refreshMaintenance(), []);
+  return { status, refresh };
+}

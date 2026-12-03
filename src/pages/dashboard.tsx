@@ -86,8 +86,6 @@ import {
 } from "lucide-react";
 
 // ✅ استيراد نظام الصيانة
-import { getMaintenanceSettings } from '@/lib/maintenance';
-import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 import { readJSON } from "@/lib/safe-storage";
 import { readActivity, activityDays, timeAgoAr } from "@/lib/activity";
@@ -125,9 +123,6 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(false);
 
   // ✅ التحقق من الصيانة
-  const maintenanceSettings = getMaintenanceSettings();
-  const isUnderMaintenance = maintenanceSettings.isActive && 
-    (maintenanceSettings.mode === 'full' || maintenanceSettings.sections.includes('dashboard'));
 
   // تحميل إحصائيات المستخدم
   useEffect(() => {
@@ -280,9 +275,6 @@ export default function Dashboard() {
     );
   }
 
-  if (isUnderMaintenance) {
-    return <MaintenanceScreen settings={maintenanceSettings} section="dashboard" />;
-  }
 
   return (
     <div className="relative overflow-hidden min-h-screen">

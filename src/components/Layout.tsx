@@ -37,7 +37,7 @@ import { createPortal } from "react-dom";
 import { Grid2x2, X as CloseIcon } from "lucide-react";
 
 // ✅ نظام الصيانة
-import { getMaintenanceSettings } from '@/lib/maintenance';
+import { useMaintenance, affectsRoute } from '@/lib/maintenance';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 // ✅ إنشاء Context للغة
@@ -279,18 +279,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
   const moreLinks = navLinks.filter((l) => !PRIMARY.includes(l.href));
 
-  // ✅ التحقق من الصيانة
-  const maintenanceSettings = getMaintenanceSettings();
+  // the server decides; here we only choose what to show
+  const { status: maint } = useMaintenance(user?.id ?? null);
   const section = location.split('/')[1] || 'home';
-  
-  // إذا كانت الصيانة مفعلة
-  if (maintenanceSettings.isActive) {
-    const isFullMode = maintenanceSettings.mode === 'full';
-    const isUnderMaintenance = isFullMode || maintenanceSettings.sections.includes(section);
-    
-    if (isUnderMaintenance) {
-      return <MaintenanceScreen settings={maintenanceSettings} section={section} />;
-    }
+  const PUBLIC_ENTRY = ['login', 'register', 'forgot-password', 'reset-password', 'auth-callback'];
+  if (maint && maint.active && !maint.bypass && !PUBLIC_ENTRY.includes(section) && affectsRoute(maint, section)) {
+    return <MaintenanceScreen status={maint} section={section} />;
   }
 
   return (
@@ -420,6 +414,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
           document.body,
         )}
 
+        {maint?.active && maint.bypass && (
+          <div role="status" className="border-b border-red-500/40 bg-red-500/15 px-4 py-2 text-center text-sm text-red-300">
+            وضع الصيانة مفعّل. أنت ترى الموقع لأن حسابك إدارة، أما بقية المستخدمين فتظهر لهم صفحة الصيانة. <Link href="/admin/maintenance" className="underline">إعدادات الصيانة</Link>
+          </div>
+        )}
+        {maint?.upcoming && !maint.active && maint.startAt && (
+          <div role="status" className="border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 text-center text-sm text-amber-300">
+            صيانة مجدولة تبدأ {new Date(maint.startAt).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}. احفظ عملك قبل ذلك الوقت.
+          </div>
+        )}
         <main className="flex-1">{children}</main>
 
         {/* شريط التنقل السفلي للهاتف */}
