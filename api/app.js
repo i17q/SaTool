@@ -17,6 +17,8 @@ import { makeConfig, DEFAULT_PRIZES } from './pconfig.js';
 import { verify as verifyTotp } from './totp.js';
 import { mountAdmin } from './admin.js';
 import { mountMaintenance } from './maintenance.js';
+import { mountAudit } from './audit.js';
+import { mountFeatures } from './features.js';
 import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
 
@@ -38,6 +40,7 @@ const publicUser = (r) => ({
   displayName: r.display_name,
   email: r.email || '',
   emailVerified: r.email_verified !== 0,
+  avatarV: Number(r.avatar_v) || 0,
   role: r.role,
   banned: Boolean(r.banned),
   points: r.points,
@@ -66,7 +69,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   const loginFails = new Map();
   const awardWindow = new Map();
   const awardDay = new Map();
-  const tooMany = (ip, name) => { const e = loginFails.get(`${ip}|${name}`); return e && e.count >= 8 && Date.now() - e.first < 15 * 60_000; };
+  let loginLimit = 8;
+  const tooMany = (ip, name) => { const e = loginFails.get(`${ip}|${name}`); return e && e.count >= loginLimit && Date.now() - e.first < 15 * 60_000; };
   const noteFail = (ip, name) => {
     const k = `${ip}|${name}`; const e = loginFails.get(k);
     if (!e || Date.now() - e.first > 15 * 60_000) loginFails.set(k, { count: 1, first: Date.now() }); else e.count++;
@@ -99,10 +103,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     } catch { return null; }
   };
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'forbidden' }));
+  mountAudit(app, { db, auth, adminOnly, wrap });
   // registered before every route so that none of them can be reached around it
+  const pconfig = makeConfig(db);
+  mountFeatures(app, { pconfig, identify, wrap });
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
 
-  const pconfig = makeConfig(db);
   mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
@@ -128,13 +134,17 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   app.post('/api/auth/register', wrap(async (req, res) => {
     if ((await pconfig.site()).registrationEnabled === false) return res.status(403).json({ error: 'registration_closed' });
+    const maxUsers = Number((await pconfig.site()).maxUsers) || 0;
+    if (maxUsers > 0 && Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n) >= maxUsers) return res.status(403).json({ error: 'registration_full' });
     const nowMs = Date.now();
     const hits = (regByIp.get(req.ip) || []).filter((t) => nowMs - t < 3_600_000);
     if (hits.length >= registerLimitPerHour) return res.status(429).json({ error: 'rate_limited' });
     const { username, password, displayName, email, specializations } = req.body || {};
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) return res.status(400).json({ error: 'invalid_username' });
     if (RESERVED.includes(username.toLowerCase())) return res.status(400).json({ error: 'reserved_username' });
-    if (typeof password !== 'string' || password.length < 8 || password.length > 128) return res.status(400).json({ error: 'weak_password' });
+    const site = await pconfig.site();
+    const minPw = Math.min(64, Math.max(8, Number(site.minPasswordLength) || 8));
+    if (typeof password !== 'string' || password.length < minPw || password.length > 128) return res.status(400).json({ error: 'weak_password', min: minPw });
     const mail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!mail) return res.status(400).json({ error: 'email_required' });
     if (mail.length > 120 || !EMAIL_RE.test(mail)) return res.status(400).json({ error: 'invalid_email' });
@@ -143,11 +153,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const name = (typeof displayName === 'string' && displayName.trim() ? displayName.trim() : username).slice(0, 60);
     const specs = Array.isArray(specializations) ? specializations.filter((s) => typeof s === 'string').slice(0, 20) : [];
     const hash = await bcrypt.hash(password, bcryptRounds);
+    const startPoints = Number.isInteger(Number(site.defaultPoints)) && Number(site.defaultPoints) >= 0 && Number(site.defaultPoints) <= 100000 ? Number(site.defaultPoints) : 100;
     try {
       const { rows } = await db.query(
         `INSERT INTO users (username, username_lower, email, email_verified, display_name, password_hash, points, specializations)
-         VALUES ($1,$2,$3,$4,$5,$6,100,$7) RETURNING *`,
-        [username, username.toLowerCase(), mail, mailer.on ? 0 : 1, name, hash, JSON.stringify(specs)]);
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+        [username, username.toLowerCase(), mail, mailer.on ? 0 : 1, name, hash, startPoints, JSON.stringify(specs)]);
       hits.push(nowMs); regByIp.set(req.ip, hits);
       if (mailer.on) {
         const r = await sendCode(rows[0]);
@@ -198,6 +209,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const { username, password } = req.body || {};
     if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'invalid_request' });
     const key = username.trim().toLowerCase().slice(0, 120);
+    const attempts = Number((await pconfig.site()).maxLoginAttempts);
+    loginLimit = attempts >= 3 && attempts <= 20 ? attempts : 8;
     if (tooMany(req.ip, key)) return res.status(429).json({ error: 'too_many_attempts' });
     // an address (has @) finds the account by email, anything else by username
     const { rows } = key.includes('@')
@@ -230,6 +243,44 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountAdmin(app, { db, auth, adminOnly, wrap, pconfig, notify });
   mountStats(app, { db, wrap, auth, adminOnly });
   mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
+
+  // ---- profile picture: the browser shrinks it to a small square first; the server checks what it really is ----
+  const AV_MAX = 200 * 1024;
+  const avKind = (b) => (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg'
+    : b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'image/png'
+    : b.length > 12 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' ? 'image/webp' : null);
+  const avHits = new Map();
+  app.put('/api/auth/avatar', auth, wrap(async (req, res) => {
+    const t = Date.now();
+    const h = (avHits.get(req.user.id) || []).filter((x) => t - x < 3_600_000);
+    if (h.length >= 10) return res.status(429).json({ error: 'rate_limited' });
+    const b64 = req.body?.data;
+    if (typeof b64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length > 300_000) return res.status(400).json({ error: 'invalid_image' });
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length > AV_MAX) return res.status(413).json({ error: 'attachment_too_large' });
+    const mime = avKind(buf);
+    if (!mime) return res.status(400).json({ error: 'invalid_image' });
+    h.push(t); avHits.set(req.user.id, h);
+    await db.query('DELETE FROM user_avatars WHERE user_id = $1', [req.user.id]);
+    await db.query('INSERT INTO user_avatars (user_id, mime, data) VALUES ($1,$2,$3)', [req.user.id, mime, b64]);
+    await db.query('UPDATE users SET avatar_v = $1 WHERE id = $2', [t, req.user.id]);
+    res.json({ avatarV: t });
+  }));
+  app.delete('/api/auth/avatar', auth, wrap(async (req, res) => {
+    await db.query('DELETE FROM user_avatars WHERE user_id = $1', [req.user.id]);
+    await db.query('UPDATE users SET avatar_v = 0 WHERE id = $1', [req.user.id]);
+    res.json({ avatarV: 0 });
+  }));
+  // public on purpose: an <img> tag cannot send the sign-in token
+  app.get('/api/avatar/:id', wrap(async (req, res) => {
+    const id = Number(req.params.id);
+    const r = Number.isInteger(id) ? (await db.query('SELECT mime, data FROM user_avatars WHERE user_id = $1', [id])).rows[0] : null;
+    if (!r) { res.setHeader('Cache-Control', 'public, max-age=60'); return res.status(404).json({ error: 'not_found' }); }
+    res.setHeader('Content-Type', r.mime);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.send(Buffer.from(r.data, 'base64'));
+  }));
 
   app.get('/api/auth/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));
 
@@ -561,6 +612,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ config: out });
   }));
   app.put('/api/admin/config/:name', auth, adminOnly, wrap(async (req, res) => {
+    pconfig.invalidate();
     const name = req.params.name;
     const value = req.body && req.body.value;
     if (!CONFIG_KEYS.includes(name)) return res.status(404).json({ error: 'unknown_key' });
@@ -571,6 +623,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const before = ex ? safeJson(ex.data, null) : null;
     if (ex) await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [data, 'config', name]);
     else await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['config', name, req.user.id, data]);
+    pconfig.invalidate();
     await announceConfigChange(name, before, value, req.user.id);
     res.json({ ok: true });
   }));

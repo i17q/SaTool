@@ -37,11 +37,17 @@ test('private chats: only the two people, unread counter, read marker, staff can
   assert.equal(ch, `dm:${a.user.id}-${b.user.id}`);
   assert.equal((await call('GET', `/api/chat/dm-with/${a.user.id}`, null, a.token)).status, 400);
   assert.equal((await call('POST', `/api/chat/${ch}`, { content: 'hi bobby' }, a.token)).status, 201);
+  // the other person gets one bell entry, updated while messages stay unread
+  await call('POST', `/api/chat/${ch}`, { content: 'second' }, a.token);
+  await call('POST', `/api/chat/${ch}`, { content: 'third' }, a.token);
+  const bell = (await call('GET', '/api/notifications', null, b.token)).body.items.filter((n) => n.link === `/chat?dm=${a.user.id}`);
+  assert.equal(bell.length, 1); assert.equal(bell[0].body, '3 رسائل جديدة');
+  assert.equal((await call('GET', '/api/notifications', null, a.token)).body.items.filter((n) => n.link.startsWith('/chat?dm=')).length, 0);
   assert.equal((await call('POST', `/api/chat/${ch}`, { content: 'sneaky' }, c.token)).status, 404);
   assert.equal((await call('GET', `/api/chat/${ch}`, null, c.token)).status, 404);
   assert.equal((await call('GET', `/api/chat/${ch}`, null, boss)).status, 404);
   const list = (await call('GET', '/api/chat/dms', null, b.token)).body;
-  assert.equal(list.items.length, 1); assert.equal(list.items[0].unread, 1); assert.equal(list.unread, 1);
+  assert.equal(list.items.length, 1); assert.equal(list.items[0].unread, 3); assert.equal(list.unread, 3);
   assert.equal(list.items[0].user.id, a.user.id);
   assert.equal((await call('GET', '/api/chat/dms', null, a.token)).body.unread, 0); // own message is not unread
   await call('POST', `/api/chat/read/${ch}`, {}, b.token);
@@ -93,5 +99,35 @@ test('chat: pin, search, links tab, stats, edit only text, react needs access', 
   const img = (await call('POST', '/api/chat/general', { attachment: { name: 'p.png', mime: 'image/png', data: png.toString('base64') } }, a.token)).body.message;
   assert.equal((await call('PATCH', `/api/chat/messages/${img.id}`, { content: 'x' }, a.token)).status, 400);
   assert.equal((await call('POST', '/api/chat/messages/' + m1.id + '/react', { emoji: '👍' }, b.token)).status, 200);
+  close();
+});
+
+test('reports reach the admin queue; admin handles them; every admin change is logged', async () => {
+  const { call, boss, reg, close } = await mk();
+  const a = await reg('author_aa'), b = await reg('reader_bb');
+  const bad = (await call('POST', '/api/chat/general', { content: 'something rude' }, a.token)).body.message;
+  assert.equal((await call('POST', `/api/chat/messages/${bad.id}/report`, { reason: 'rude' })).status, 401);
+  assert.equal((await call('POST', `/api/chat/messages/${bad.id}/report`, { reason: 'self' }, a.token)).status, 400);
+  assert.equal((await call('POST', `/api/chat/messages/${bad.id}/report`, { reason: 'rude' }, b.token)).status, 201);
+  assert.equal((await call('POST', `/api/chat/messages/${bad.id}/report`, { reason: 'again' }, b.token)).body.error, 'already_reported');
+  assert.equal((await call('POST', '/api/admin/chat/reports/1', { action: 'delete' }, b.token)).status, 403);
+  const q = (await call('GET', '/api/admin/chat/reports', null, boss)).body.items;
+  assert.equal(q.length, 1); assert.equal(q[0].reportedName, 'author_aa'); assert.equal(q[0].snippet, 'something rude');
+  assert.ok((await call('GET', '/api/notifications', null, boss)).body.items.some((n) => n.title.includes('بلاغ')));
+  assert.equal((await call('POST', `/api/admin/chat/reports/${q[0].id}`, { action: 'nuke' }, boss)).status, 400);
+  assert.equal((await call('POST', `/api/admin/chat/reports/${q[0].id}`, { action: 'mute' }, boss)).status, 200);
+  assert.equal((await call('POST', '/api/chat/general', { content: 'hello' }, a.token)).status, 403); // muted
+  assert.ok(!(await call('GET', '/api/chat/general', null, b.token)).body.messages.some((m) => m.id === bad.id)); // message removed
+  assert.equal((await call('GET', '/api/admin/chat/reports', null, boss)).body.items.length, 0);
+  assert.equal((await call('GET', '/api/admin/chat/reports?status=closed', null, boss)).body.items.length, 1);
+  // the log has what the admin did, never secrets
+  await call('PUT', '/api/admin/maintenance', { enabled: false, links: { discord: 'https://discord.com/x' } }, boss);
+  assert.equal((await call('GET', '/api/admin/audit', null, b.token)).status, 403);
+  await new Promise((r) => setTimeout(r, 100));
+  const log = (await call('GET', '/api/admin/audit', null, boss)).body.items;
+  assert.ok(log.some((l) => l.path === '/api/admin/chat/reports/1' || l.path.startsWith('/api/admin/chat/reports/')));
+  assert.ok(log.some((l) => l.path === '/api/admin/maintenance' && l.method === 'PUT'));
+  assert.ok(!log.some((l) => /Sup3rSecret/.test(l.detail)));
+  assert.ok(!log.some((l) => l.method === 'GET'));
   close();
 });

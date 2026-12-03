@@ -19,23 +19,7 @@ export interface ChatMessage {
   attachment?: Attachment;
 }
 
-const COLORS = ["bg-sky-500/25 text-sky-300", "bg-violet-500/25 text-violet-300", "bg-emerald-500/25 text-emerald-300", "bg-amber-500/25 text-amber-300", "bg-rose-500/25 text-rose-300", "bg-cyan-500/25 text-cyan-300", "bg-fuchsia-500/25 text-fuchsia-300"];
-
-// No profile pictures are stored, so each person gets a coloured circle with their initial.
-export function Avatar({ id, name, size = 36, online }: { id: number; name: string; size?: number; online?: boolean }) {
-  return (
-    <span
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full font-bold ring-1 ring-white/10 ${COLORS[Math.abs(id) % COLORS.length]}`}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
-      aria-hidden
-    >
-      {(name || "?").trim().slice(0, 1).toUpperCase()}
-      {online !== undefined && (
-        <span className={`absolute -bottom-0.5 -end-0.5 rounded-full border-2 border-card ${online ? "bg-green-500" : "bg-muted-foreground/50"}`} style={{ width: Math.max(9, size * 0.3), height: Math.max(9, size * 0.3) }} />
-      )}
-    </span>
-  );
-}
+export { Avatar } from "@/components/Avatar";
 
 export const roleBadge = (role: string) =>
   role === "admin" ? { text: "الإدارة", cls: "bg-red-500/15 text-red-400" }

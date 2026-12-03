@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import { Calendar, Award, ShoppingBag, Plus, Edit2, Shield, Crown, Coins, Flame, Camera, Trash2, Eye, EyeOff, LogOut, BookOpen, Trophy, Wrench, Rocket, Check, Lock } from "lucide-react";
 import { exportAllData, importAllData } from "@/lib/sync";
 import { api, errorMessage } from "@/lib/api";
+import { Avatar, avatarChanged, shrinkImage } from "@/components/Avatar";
 import { readJSON } from "@/lib/safe-storage";
 import { readActivity, activityDays } from "@/lib/activity";
 import { myCertificates, type StoredCert } from "@/lib/learn";
@@ -56,6 +57,7 @@ const reasonLabel = (r: string) => {
 
 export default function ProfilePage() {
   const { user, logout, refreshUser } = useAuth();
+  const [avBusy, setAvBusy] = useState(false);
   const [, setLocation] = useLocation();
   const [tab, setTab] = useState<Tab>("overview");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -118,7 +120,6 @@ export default function ProfilePage() {
   const totalLessons = Math.max(learnDone.total, 1);
   const isPro = Boolean(d.plan?.isPro);
   const planName = d.plan?.planName === "elite" ? "النخبة" : d.plan?.planName === "pro" ? "احترافي" : d.plan?.planName === "basic" ? "أساسي" : "مجاني";
-  const avatar = localStorage.getItem("profile_avatar") || "";
   const [roleName, roleCls] = ROLE[user.role] || ROLE.user;
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString("ar-AE", { year: "numeric", month: "long", day: "numeric" }) : "";
 
@@ -148,6 +149,23 @@ export default function ProfilePage() {
     try { await api("PATCH", "/api/auth/profile", { displayName: name }); await refreshUser(); flash(true, "تم حفظ الاسم"); } catch (e) { flash(false, errorMessage(e)); }
   };
   const saveBio = () => { try { localStorage.setItem("profile_bio", form.bio.trim().slice(0, 160)); flash(true, "تم حفظ النبذة"); } catch { flash(false, "تعذر الحفظ"); } };
+  const uploadAvatar = async (f?: File) => {
+    if (!f || !user) return;
+    setAvBusy(true);
+    try {
+      const data = await shrinkImage(f);
+      const r = await api<{ avatarV: number }>("PUT", "/api/auth/avatar", { data });
+      avatarChanged(user.id, r.avatarV); await refreshUser(); flash(true, "تم تحديث الصورة");
+    } catch (e) { flash(false, e instanceof Error && e.message === "encode_failed" ? "تعذر معالجة الصورة" : errorMessage(e)); }
+    finally { setAvBusy(false); }
+  };
+  const removeAvatar = async () => {
+    if (!user) return;
+    setAvBusy(true);
+    try { await api("DELETE", "/api/auth/avatar"); avatarChanged(user.id, 0); await refreshUser(); flash(true, "حُذفت الصورة"); }
+    catch (e) { flash(false, errorMessage(e)); }
+    finally { setAvBusy(false); }
+  };
   const saveEmail = async () => {
     try { await api("PATCH", "/api/auth/profile", { email: form.email.trim() }); await refreshUser(); flash(true, "تم حفظ البريد"); } catch (e) { flash(false, errorMessage(e)); }
   };
@@ -157,21 +175,6 @@ export default function ProfilePage() {
     try { await api("POST", "/api/auth/change-password", { currentPassword: pw.current, newPassword: pw.next }); setPw({ current: "", next: "", confirm: "" }); flash(true, "تم تغيير كلمة المرور"); }
     catch (e) { flash(false, errorMessage(e)); }
   };
-  const pickAvatar = (file?: File) => {
-    if (!file || !file.type.startsWith("image/")) return flash(false, "اختر صورة");
-    if (file.size > 8_000_000) return flash(false, "الصورة كبيرة جداً");
-    const img = new Image(); const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const S = 160, c = document.createElement("canvas"); c.width = c.height = S;
-      const g = c.getContext("2d")!; const m = Math.min(img.width, img.height);
-      g.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
-      URL.revokeObjectURL(url);
-      try { localStorage.setItem("profile_avatar", c.toDataURL("image/jpeg", 0.82)); refresh(); flash(true, "تم تحديث الصورة"); } catch { flash(false, "تعذر حفظ الصورة"); }
-    };
-    img.onerror = () => flash(false, "تعذر قراءة الصورة");
-    img.src = url;
-  };
-  const removeAvatar = () => { localStorage.removeItem("profile_avatar"); refresh(); };
 
   const toggleToolPublic = (tid: any) => {
     const all = arr("satool_user_tools").map((t) => (t.id === tid && t.userId === user.id ? { ...t, isPublic: !t.isPublic } : t));
@@ -211,10 +214,9 @@ export default function ProfilePage() {
       <section className="rounded-2xl p-5 md:p-7 mb-6 border border-border" style={{ background: "linear-gradient(135deg, rgba(59,130,246,.18), rgba(139,92,246,.14))" }}>
         <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
           <div className="relative shrink-0">
-            {avatar ? <img src={avatar} alt="" className="w-24 h-24 md:w-28 md:h-28 rounded-full object-cover border-2 border-primary/50" />
-              : <div className="w-24 h-24 md:w-28 md:h-28 rounded-full flex items-center justify-center text-4xl font-extrabold text-white" style={{ background: "linear-gradient(135deg,#3b82f6,#8b5cf6)" }}>{(user.displayName || user.username).slice(0, 1).toUpperCase()}</div>}
+            <Avatar id={user.id} name={user.displayName || user.username} size={112} className="border-2 border-primary/50" />
             <button onClick={() => fileRef.current?.click()} className="absolute -bottom-1 -end-1 w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shadow" aria-label="تغيير الصورة"><Camera className="w-4 h-4" /></button>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pickAvatar(e.target.files?.[0]); e.target.value = ""; }} />
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" disabled={avBusy} onChange={(e) => { uploadAvatar(e.target.files?.[0]); e.target.value = ""; }} />
           </div>
           <div className="flex-1 min-w-0 text-center sm:text-start">
             <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start">
@@ -350,7 +352,7 @@ export default function ProfilePage() {
             <label className="block text-sm"><span className="block mb-1.5">الاسم الظاهر</span><span className="flex gap-2"><input className={input} value={form.displayName} maxLength={60} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /><button onClick={saveName} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
             <label className="block text-sm"><span className="block mb-1.5">نبذة قصيرة</span><span className="flex gap-2"><input className={input} value={form.bio} maxLength={160} placeholder="اكتب سطراً عن نفسك" onChange={(e) => setForm({ ...form, bio: e.target.value })} /><button onClick={saveBio} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
             <label className="block text-sm"><span className="block mb-1.5">البريد الإلكتروني</span><span className="flex gap-2"><input className={input} type="email" dir="ltr" inputMode="email" value={form.email} placeholder="name@example.com" onChange={(e) => setForm({ ...form, email: e.target.value })} /><button onClick={saveEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span><span className="block text-xs text-muted-foreground mt-1">لاستعادة كلمة المرور وتذكيرات المسابقات.</span></label>
-            {avatar && <button onClick={removeAvatar} className="text-sm text-red-400">إزالة الصورة الشخصية</button>}
+            {user.avatarV ? <button onClick={removeAvatar} disabled={avBusy} className="text-sm text-red-400">إزالة الصورة الشخصية</button> : null}
           </div>
           <div className={`${card} p-5`}>
             <h2 className="font-bold mb-3">تغيير كلمة المرور</h2>

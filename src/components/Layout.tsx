@@ -1,5 +1,6 @@
 import { setDomLanguage } from "@/lib/i18n-dom";
 import { Link, useLocation } from "wouter";
+import { Avatar } from "@/components/Avatar";
 import { useAuth } from "@/lib/auth";
 import Notifications from "@/components/Notifications";
 import { 
@@ -279,12 +280,36 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
   const moreLinks = navLinks.filter((l) => !PRIMARY.includes(l.href));
 
+  // admin settings page: the name and description go on the browser tab
+  useEffect(() => {
+    try {
+      const st = JSON.parse(localStorage.getItem('site_settings') || '{}');
+      if (typeof st.siteName === 'string' && st.siteName.trim()) document.title = st.siteName.trim();
+      if (typeof st.siteDescription === 'string' && st.siteDescription.trim()) document.querySelector('meta[name="description"]')?.setAttribute('content', st.siteDescription.trim());
+    } catch { /* settings not readable: keep the page's own title */ }
+  }, [location]);
+
   // the server decides; here we only choose what to show
   const { status: maint } = useMaintenance(user?.id ?? null);
   const section = location.split('/')[1] || 'home';
   const PUBLIC_ENTRY = ['login', 'register', 'forgot-password', 'reset-password', 'auth-callback'];
   if (maint && maint.active && !maint.bypass && !PUBLIC_ENTRY.includes(section) && affectsRoute(maint, section)) {
     return <MaintenanceScreen status={maint} section={section} />;
+  }
+
+  // switches from the admin settings page; the server refuses the calls as well, and admins are exempt
+  const OFF: Record<string, [string, string]> = { chat: ['chatEnabled', 'الدردشة'], tools: ['toolsEnabled', 'الأدوات'], 'community-tools': ['toolsEnabled', 'الأدوات'], games: ['gamesEnabled', 'الألعاب'], challenges: ['challengesEnabled', 'التحديات'] };
+  const off = OFF[section];
+  let featureOff = false;
+  if (off && user?.role !== 'admin') { try { featureOff = JSON.parse(localStorage.getItem('site_settings') || '{}')[off[0]] === false; } catch { featureOff = false; } }
+  if (featureOff && off) {
+    return (
+      <div dir="rtl" className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+        <h1 className="text-2xl font-bold">{off[1]} متوقفة مؤقتاً</h1>
+        <p className="max-w-md text-muted-foreground">أوقفت الإدارة هذا القسم حالياً. باقي الموقع يعمل بشكل طبيعي.</p>
+        <Link href="/" className="rounded-lg bg-primary px-5 py-2 text-primary-foreground">العودة للرئيسية</Link>
+      </div>
+    );
   }
 
   return (
@@ -333,7 +358,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                         className="sat-chip flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full text-sm"
                       >
-                        <span className="sat-avatar">{(user.displayName || user.username || 'S').charAt(0).toUpperCase()}</span>
+                        <Avatar id={user.id} name={user.displayName || user.username || 'S'} size={32} />
                         <span className="hidden sm:inline text-foreground">{user.displayName || user.username}</span>
                         <ChevronDown className="w-3 h-3 text-muted-foreground" />
                       </button>

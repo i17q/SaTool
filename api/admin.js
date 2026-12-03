@@ -13,6 +13,7 @@ const EXPORTS = {
   learn_exams: 'SELECT user_id, scope, best, passed, attempts, passed_at, cert_no FROM learn_exams',
   user_files: 'SELECT id, user_id, name, type, created_at, updated_at FROM user_files',
   event_entries: 'SELECT id, event_id, user_id, status, created_at FROM event_entries',
+  shared_items: "SELECT key, item_id, owner_id, audience_id, data, updated_at FROM shared_items WHERE key <> 'config' OR item_id <> 'weekly_event_secret'",
 };
 
 export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
@@ -54,6 +55,12 @@ export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
       try { tables.push({ name: t, rows: await n(`SELECT COUNT(*) AS n FROM ${t}`), exportable: t in EXPORTS }); } catch { /* table missing on an old database */ }
     }
     res.json({ tables, exportable: Object.keys(EXPORTS) });
+  }));
+  // everything exportable in one file: for the owner's records, not a restore point (hashes and 2FA secrets are left out)
+  app.get('/api/admin/database/backup', auth, adminOnly, wrap(async (_req, res) => {
+    const tables = {};
+    for (const [t, sql] of Object.entries(EXPORTS)) { try { tables[t] = (await db.query(sql)).rows; } catch { tables[t] = null; } }
+    res.json({ exportedAt: new Date().toISOString(), tables });
   }));
   app.get('/api/admin/database/export/:table', auth, adminOnly, wrap(async (req, res) => {
     const sql = EXPORTS[req.params.table];

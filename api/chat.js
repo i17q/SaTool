@@ -258,7 +258,6 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     }
     const name = req.user.display_name || req.user.username;
     const dm = dmParts(channel);
-    const firstDm = dm ? Number((await db.query('SELECT COUNT(*) AS n FROM chat_messages WHERE channel = $1', [channel])).rows[0].n) === 0 : false;
     let attachId = null;
     if (file) {
       attachId = (await db.query('INSERT INTO chat_attachments (user_id, name, mime, size, data) VALUES ($1,$2,$3,$4,$5) RETURNING id', [req.user.id, file.name, file.mime, file.size, file.b64])).rows[0].id;
@@ -270,9 +269,15 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       'DELETE FROM chat_messages WHERE channel = $1 AND id <= COALESCE((SELECT id FROM chat_messages WHERE channel = $1 ORDER BY id DESC LIMIT 1 OFFSET $2), 0)',
       [channel, KEEP]);
     if (file) await db.query('DELETE FROM chat_attachments WHERE id NOT IN (SELECT attach_id FROM chat_messages WHERE attach_id IS NOT NULL)');
-    if (firstDm && notify) {
+    if (dm && notify) {
+      // one bell entry per run of unread messages from the same person, updated as more arrive
       const other = dm[0] === req.user.id ? dm[1] : dm[0];
-      await notify.toUser(other, { kind: 'info', title: 'رسالة خاصة جديدة', body: `${name} بدأ محادثة معك`, link: `/chat?dm=${req.user.id}`, actorId: req.user.id });
+      const link = `/chat?dm=${req.user.id}`;
+      const lastRead = (await db.query('SELECT last_id FROM chat_reads WHERE user_id = $1 AND channel = $2', [other, channel])).rows[0]?.last_id || 0;
+      const unread = Number((await db.query('SELECT COUNT(*) AS n FROM chat_messages WHERE channel = $1 AND id > $2 AND user_id = $3', [channel, lastRead, req.user.id])).rows[0].n);
+      const snippet = content ? content.slice(0, 80) : (file.kind === 'image' ? 'أرسل صورة' : 'أرسل ملفاً');
+      if (unread <= 1) await notify.toUser(other, { kind: 'info', title: `رسالة من ${name}`, body: snippet, link, actorId: req.user.id });
+      else await db.query('UPDATE notifications SET body = $1, created_at = $2 WHERE id = (SELECT MAX(id) FROM notifications WHERE user_id = $3 AND link = $4)', [`${unread} رسائل جديدة`, new Date().toISOString(), other, link]);
     }
     touch(req.user);
     res.status(201).json({ message: (await present(ins.rows))[0] });
@@ -326,5 +331,58 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const pinned = m.pinned ? 0 : 1;
     await db.query('UPDATE chat_messages SET pinned = $1 WHERE id = $2', [pinned, m.id]);
     res.json({ pinned: Boolean(pinned) });
+  }));
+
+  // ---- reports: anyone in a conversation can flag a message for the admins ----
+  const repHits = new Map();
+  app.post('/api/chat/messages/:id/report', auth, wrap(async (req, res) => {
+    const t = Date.now();
+    const h = (repHits.get(req.user.id) || []).filter((x) => t - x < 3_600_000);
+    if (h.length >= 10) return res.status(429).json({ error: 'rate_limited' });
+    const m = (await db.query('SELECT * FROM chat_messages WHERE id = $1', [Number(req.params.id)])).rows[0];
+    if (!m || !(await channelOk(req, m.channel))) return res.status(404).json({ error: 'not_found' });
+    if (m.user_id === req.user.id) return res.status(400).json({ error: 'invalid_request' });
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 200) : '';
+    const dup = (await db.query('SELECT id FROM chat_reports WHERE message_id = $1 AND reporter_id = $2', [m.id, req.user.id])).rows[0];
+    if (dup) return res.status(409).json({ error: 'already_reported' });
+    await db.query('INSERT INTO chat_reports (message_id, channel, reporter_id, reported_id, reported_name, snippet, reason) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [m.id, m.channel, req.user.id, m.user_id, m.user_name, (m.content || (m.kind === 'image' ? '[صورة]' : '[ملف]')).slice(0, 200), reason]);
+    h.push(t); repHits.set(req.user.id, h);
+    if (notify) await notify.toAdmins({ kind: 'warning', title: 'بلاغ جديد في الدردشة', body: `${m.user_name}: ${(m.content || 'مرفق').slice(0, 60)}`, link: '/admin/chat', actorId: req.user.id });
+    res.status(201).json({ ok: true });
+  }));
+
+  app.get('/api/admin/chat/reports', auth, adminOnly, wrap(async (req, res) => {
+    const status = req.query.status === 'closed' ? 'closed' : 'open';
+    const { rows } = await db.query(
+      `SELECT r.*, u.username AS reporter FROM chat_reports r LEFT JOIN users u ON u.id = r.reporter_id
+        WHERE r.status ${status === 'open' ? "= 'open'" : "<> 'open'"} ORDER BY r.id DESC LIMIT 100`);
+    res.json({ items: rows.map((r) => ({ id: r.id, messageId: r.message_id, channel: r.channel.startsWith('dm:') ? 'محادثة خاصة' : r.channel, reporter: r.reporter, reportedId: r.reported_id, reportedName: r.reported_name, snippet: r.snippet, reason: r.reason, status: r.status, at: toISO(r.created_at) })) });
+  }));
+
+  // delete = remove the message; mute = silence the author for muteMinutes; dismiss = nothing wrong
+  app.post('/api/admin/chat/reports/:id', auth, adminOnly, wrap(async (req, res) => {
+    const r = (await db.query('SELECT * FROM chat_reports WHERE id = $1', [Number(req.params.id)])).rows[0];
+    if (!r) return res.status(404).json({ error: 'not_found' });
+    const action = req.body?.action;
+    if (!['delete', 'mute', 'dismiss'].includes(action)) return res.status(400).json({ error: 'invalid_request' });
+    if (action === 'delete' || action === 'mute') {
+      const m = (await db.query('SELECT * FROM chat_messages WHERE id = $1', [r.message_id])).rows[0];
+      if (m) {
+        await db.query('DELETE FROM chat_messages WHERE id = $1', [m.id]);
+        if (m.attach_id) await db.query('DELETE FROM chat_attachments WHERE id = $1', [m.attach_id]);
+      }
+    }
+    if (action === 'mute') {
+      const target = (await db.query('SELECT role FROM users WHERE id = $1', [r.reported_id])).rows[0];
+      if (target && target.role !== 'admin') {
+        const until = new Date(Date.now() + (await filterCfg()).muteMinutes * 60_000).toISOString();
+        await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [r.reported_id]);
+        await db.query('INSERT INTO chat_mutes (user_id, until, reason, by_id) VALUES ($1,$2,$3,$4)', [r.reported_id, until, 'بلاغ من عضو', req.user.id]);
+      }
+    }
+    // every report about the same message is settled together
+    await db.query('UPDATE chat_reports SET status = $1, handled_by = $2 WHERE message_id = $3 AND status = $4', [action === 'dismiss' ? 'dismissed' : action === 'delete' ? 'deleted' : 'muted', req.user.id, r.message_id, 'open']);
+    res.json({ ok: true });
   }));
 }

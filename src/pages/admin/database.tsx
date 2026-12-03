@@ -8,6 +8,12 @@ export default function AdminDatabasePage() {
   const [tables, setTables] = useState<{ name: string; rows: number; exportable: boolean }[] | null>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { api<{ tables: any[] }>("GET", "/api/admin/database").then((r) => setTables(r.tables)).catch((e) => setMsg(errorMessage(e))); }, []);
+  const backup = async () => {
+    try {
+      const r = await api<any>("GET", "/api/admin/database/backup");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: "application/json" })); a.download = `satool-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+    } catch (e) { setMsg(errorMessage(e)); }
+  };
   const download = async (t: string) => {
     try {
       const r = await api<any>("GET", `/api/admin/database/export/${t}`);
@@ -16,7 +22,7 @@ export default function AdminDatabasePage() {
   };
   const total = tables?.reduce((s, t) => s + t.rows, 0) ?? 0;
   return (
-    <AdminShell title="قاعدة البيانات" subtitle="أرقام حقيقية من قاعدة بيانات السيرفر. التصدير لا يتضمن كلمات المرور ولا مفاتيح المصادقة." msg={msg}>
+    <AdminShell title="قاعدة البيانات" subtitle="أرقام حقيقية من قاعدة بيانات السيرفر. التصدير لا يتضمن كلمات المرور ولا مفاتيح المصادقة." msg={msg} actions={<button onClick={backup} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">نسخة احتياطية كاملة</button>}>
       <div className={`${box} text-sm text-muted-foreground`}>النسخ الاحتياطي الكامل لقاعدة Supabase يتم من لوحة Supabase نفسها (Database، ثم Backups). التصدير هنا للمراجعة والتحليل.</div>
       <div className={`${box} p-0`}>
         {tables === null ? <p className="p-6 text-center text-muted-foreground">جارٍ التحميل</p> : (

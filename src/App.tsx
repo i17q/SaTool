@@ -63,6 +63,7 @@ const AdminRechargeCodesPage = lazy(() => import("@/pages/admin/recharge-codes")
 const AdminBotSettings = lazy(() => import("@/pages/admin/bot"));
 const AdminStatsPage = lazy(() => import("@/pages/admin/stats"));
 const Admin2FAPage = lazy(() => import("@/pages/admin/2fa"));
+const AdminAuditPage = lazy(() => import("@/pages/admin/audit"));
 const AdminReportsPage = lazy(() => import("@/pages/admin/reports"));
 const AdminDatabasePage = lazy(() => import("@/pages/admin/database"));
 const AdminSettingsPage = lazy(() => import("@/pages/admin/settings"));
@@ -161,6 +162,7 @@ function App() {
               <Route path="/admin/bot" component={AdminBotSettings} />
               <Route path="/admin/stats" component={AdminStatsPage} />
               <Route path="/admin/2fa" component={Admin2FAPage} />
+              <Route path="/admin/audit" component={AdminAuditPage} />
               <Route path="/admin/reports" component={AdminReportsPage} />
               <Route path="/admin/database" component={AdminDatabasePage} />
               <Route path="/admin/settings" component={AdminSettingsPage} />

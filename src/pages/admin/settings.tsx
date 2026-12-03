@@ -44,23 +44,17 @@ export default function AdminSettingsPage() {
     siteLanguage: "ar",
     theme: "dark",
     registrationEnabled: true,
-    emailNotifications: true,
     chatEnabled: true,
     toolsEnabled: true,
     gamesEnabled: true,
     challengesEnabled: true,
-    pointsEnabled: true,
     giftsEnabled: true,
-    treasuryEnabled: true,
     maxUsers: 0,
     minPasswordLength: 6,
     maxLoginAttempts: 5,
-    sessionTimeout: 60,
     defaultPoints: 100,
-    referralPoints: 50,
     chatRules: "1. لا تشارك روابط\n2. احترم الأعضاء\n3. لا تستخدم ألفاظ غير لائقة",
     welcomeMessage: "👋 مرحباً بك في SaTool!",
-    botName: "🤖 Bot"
   });
   const [tempSettings, setTempSettings] = useState(settings);
   const [isEditing, setIsEditing] = useState(false);
@@ -115,23 +109,17 @@ export default function AdminSettingsPage() {
       siteLanguage: "ar",
       theme: "dark",
       registrationEnabled: true,
-      emailNotifications: true,
       chatEnabled: true,
       toolsEnabled: true,
       gamesEnabled: true,
       challengesEnabled: true,
-      pointsEnabled: true,
       giftsEnabled: true,
-      treasuryEnabled: true,
       maxUsers: 0,
       minPasswordLength: 6,
       maxLoginAttempts: 5,
-      sessionTimeout: 60,
       defaultPoints: 100,
-      referralPoints: 50,
       chatRules: "1. لا تشارك روابط\n2. احترم الأعضاء\n3. لا تستخدم ألفاظ غير لائقة",
       welcomeMessage: "👋 مرحباً بك في SaTool!",
-      botName: "🤖 Bot"
     };
     
     setTempSettings(defaultSettings);
@@ -209,18 +197,6 @@ export default function AdminSettingsPage() {
                 className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               />
             </div>
-            <div>
-              <label className="text-sm text-muted-foreground block mb-1">لغة الموقع</label>
-              <select
-                value={tempSettings.siteLanguage}
-                onChange={(e) => setTempSettings({ ...tempSettings, siteLanguage: e.target.value })}
-                disabled={!isEditing}
-                className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              >
-                <option value="ar">العربية</option>
-                <option value="en">English</option>
-              </select>
-            </div>
             <div className="md:col-span-2">
               <label className="text-sm text-muted-foreground block mb-1">وصف الموقع</label>
               <textarea
@@ -229,28 +205,6 @@ export default function AdminSettingsPage() {
                 disabled={!isEditing}
                 rows={2}
                 className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 resize-none"
-              />
-            </div>
-            <div>
-              <label className="text-sm text-muted-foreground block mb-1">المظهر</label>
-              <select
-                value={tempSettings.theme}
-                onChange={(e) => setTempSettings({ ...tempSettings, theme: e.target.value })}
-                disabled={!isEditing}
-                className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              >
-                <option value="dark">داكن</option>
-                <option value="light">فاتح</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-sm text-muted-foreground block mb-1">اسم البوت</label>
-              <input
-                type="text"
-                value={tempSettings.botName}
-                onChange={(e) => setTempSettings({ ...tempSettings, botName: e.target.value })}
-                disabled={!isEditing}
-                className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               />
             </div>
           </div>
@@ -299,25 +253,11 @@ export default function AdminSettingsPage() {
               color="orange"
             />
             <ToggleSwitch
-              label="النقاط"
-              value={tempSettings.pointsEnabled}
-              onChange={(val: any) => setTempSettings({ ...tempSettings, pointsEnabled: val })}
-              disabled={!isEditing}
-              color="amber"
-            />
-            <ToggleSwitch
               label="الهدايا"
               value={tempSettings.giftsEnabled}
               onChange={(val: any) => setTempSettings({ ...tempSettings, giftsEnabled: val })}
               disabled={!isEditing}
               color="pink"
-            />
-            <ToggleSwitch
-              label="الخزنة"
-              value={tempSettings.treasuryEnabled}
-              onChange={(val: any) => setTempSettings({ ...tempSettings, treasuryEnabled: val })}
-              disabled={!isEditing}
-              color="emerald"
             />
           </div>
         </div>
@@ -370,31 +310,11 @@ export default function AdminSettingsPage() {
               />
             </div>
             <div>
-              <label className="text-sm text-muted-foreground block mb-1">مدة الجلسة (دقيقة)</label>
-              <input
-                type="number"
-                value={tempSettings.sessionTimeout}
-                onChange={(e) => setTempSettings({ ...tempSettings, sessionTimeout: parseInt(e.target.value) || 60 })}
-                disabled={!isEditing}
-                className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              />
-            </div>
-            <div>
               <label className="text-sm text-muted-foreground block mb-1">النقاط الافتراضية للمستخدم الجديد</label>
               <input
                 type="number"
                 value={tempSettings.defaultPoints}
                 onChange={(e) => setTempSettings({ ...tempSettings, defaultPoints: parseInt(e.target.value) || 100 })}
-                disabled={!isEditing}
-                className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              />
-            </div>
-            <div>
-              <label className="text-sm text-muted-foreground block mb-1">نقاط الإحالة</label>
-              <input
-                type="number"
-                value={tempSettings.referralPoints}
-                onChange={(e) => setTempSettings({ ...tempSettings, referralPoints: parseInt(e.target.value) || 50 })}
                 disabled={!isEditing}
                 className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               />
@@ -409,16 +329,6 @@ export default function AdminSettingsPage() {
             رسائل الموقع
           </h2>
           <div className="space-y-4">
-            <div>
-              <label className="text-sm text-muted-foreground block mb-1">رسالة الترحيب</label>
-              <input
-                type="text"
-                value={tempSettings.welcomeMessage}
-                onChange={(e) => setTempSettings({ ...tempSettings, welcomeMessage: e.target.value })}
-                disabled={!isEditing}
-                className="w-full px-4 py-2 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              />
-            </div>
             <div>
               <label className="text-sm text-muted-foreground block mb-1">قوانين الدردشة</label>
               <textarea

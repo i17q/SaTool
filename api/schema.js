@@ -6,6 +6,7 @@ export const SCHEMA = [
      username_lower TEXT NOT NULL UNIQUE,
      email TEXT,
      email_verified INTEGER NOT NULL DEFAULT 1,
+     avatar_v BIGINT NOT NULL DEFAULT 0,
      display_name TEXT NOT NULL,
      password_hash TEXT NOT NULL,
      role TEXT NOT NULL DEFAULT 'user',
@@ -269,11 +270,41 @@ export const SCHEMA = [
      attempts INTEGER NOT NULL DEFAULT 0,
      sent_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  `CREATE TABLE IF NOT EXISTS user_avatars (
+     user_id INTEGER PRIMARY KEY,
+     mime TEXT NOT NULL,
+     data TEXT NOT NULL,
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS admin_audit (
+     id SERIAL PRIMARY KEY,
+     actor_id INTEGER,
+     method TEXT NOT NULL,
+     path TEXT NOT NULL,
+     status INTEGER NOT NULL,
+     detail TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_reports (
+     id SERIAL PRIMARY KEY,
+     message_id INTEGER NOT NULL,
+     channel TEXT NOT NULL,
+     reporter_id INTEGER NOT NULL,
+     reported_id INTEGER NOT NULL,
+     reported_name TEXT NOT NULL,
+     snippet TEXT NOT NULL DEFAULT '',
+     reason TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'open',
+     handled_by INTEGER,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     UNIQUE (message_id, reporter_id)
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_v BIGINT NOT NULL DEFAULT 0`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS pinned INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attach_id INTEGER`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'text'`,

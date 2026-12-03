@@ -645,6 +645,15 @@ export default function AdminDashboardPage() {
       href: "/admin/maintenance",
       color: "from-red-500/20 to-red-600/20",
       borderColor: "border-red-500/30"
+    },
+    {
+      id: 18,
+      title: language === 'ar' ? "سجل نشاط الإدارة" : "Admin activity log",
+      description: language === 'ar' ? "من غيّر ماذا ومتى" : "Who changed what and when",
+      icon: <Shield className="w-6 h-6" />,
+      href: "/admin/audit",
+      color: "from-slate-500/20 to-slate-600/20",
+      borderColor: "border-slate-500/30"
     }
   ];
 

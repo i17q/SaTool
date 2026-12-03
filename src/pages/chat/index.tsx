@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useLocation } from "wouter";
 import {
   Send, Image as ImageIcon, Paperclip, Code2, Smile, Pin, PinOff, Reply, Pencil, Trash2, Search, X, Plus, Users, MessageSquare,
-  Headphones, BookOpen, Shield, Laptop, Layers, Lightbulb, Crown, Star, GraduationCap, Link2, FileText, BarChart3, Info, Hash,
+  Flag, Headphones, BookOpen, Shield, Laptop, Layers, Lightbulb, Crown, Star, GraduationCap, Link2, FileText, BarChart3, Info, Hash,
 } from "lucide-react";
 import { logActivity } from "@/lib/activity";
 import { useAuth } from "@/lib/auth";
@@ -51,6 +51,8 @@ export default function ChatPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [dms, setDms] = useState<DmItem[]>([]);
   const [picker, setPicker] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const rules = useMemo(() => { try { return String(JSON.parse(localStorage.getItem("site_settings") || "{}").chatRules || "").trim(); } catch { return ""; } }, []);
   const [directory, setDirectory] = useState<Person[]>([]);
   const [pickQ, setPickQ] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -166,6 +168,11 @@ export default function ChatPage() {
   const remove = (m: ChatMessage) => { if (confirm("حذف هذه الرسالة؟")) act(() => api("DELETE", `/api/chat/messages/${m.id}`), "تم حذف الرسالة"); };
   const react = (m: ChatMessage, emoji: string) => { setReactFor(null); act(() => api("POST", `/api/chat/messages/${m.id}/react`, { emoji })); };
   const pin = (m: ChatMessage) => act(() => api("POST", `/api/chat/messages/${m.id}/pin`, {}), m.pinned ? "أُلغي التثبيت" : "تم تثبيت الرسالة");
+  const report = (m: ChatMessage) => {
+    const reason = prompt("سبب البلاغ (اختياري)");
+    if (reason === null) return;
+    act(() => api("POST", `/api/chat/messages/${m.id}/report`, { reason }), "وصل بلاغك للإدارة");
+  };
   const canPin = active.kind === "dm" || staff;
 
   const onlineIds = useMemo(() => new Set(online.onlineIds ?? online.users.map((u) => u.id)), [online]);
@@ -224,6 +231,7 @@ export default function ChatPage() {
               </div>
               {canPin && <button aria-label={m.pinned ? "إلغاء التثبيت" : "تثبيت"} title={m.pinned ? "إلغاء التثبيت" : "تثبيت"} onClick={() => pin(m)} className="rounded p-1.5 hover:bg-secondary hover:text-foreground">{m.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}</button>}
               {mine && (!m.kind || m.kind === "text") && <button aria-label="تعديل" title="تعديل" onClick={() => { setEditing(m); setReplyTo(null); setInput(m.content); }} className="rounded p-1.5 hover:bg-secondary hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
+              {!mine && user && <button aria-label="إبلاغ" title="إبلاغ" onClick={() => report(m)} className="rounded p-1.5 hover:bg-secondary hover:text-amber-400"><Flag className="h-4 w-4" /></button>}
               {canDelete && <button aria-label="حذف" title="حذف" onClick={() => remove(m)} className="rounded p-1.5 hover:bg-secondary hover:text-red-400"><Trash2 className="h-4 w-4" /></button>}
             </div>
           </div>
@@ -313,9 +321,16 @@ export default function ChatPage() {
               <h1 className="truncate text-lg font-bold">{active.kind === "dm" ? active.user.name : meta?.name}</h1>
               <p className="truncate text-xs text-muted-foreground">{active.kind === "dm" ? (onlineIds.has(active.user.id) ? "متصل الآن" : "غير متصل") + " • محادثة خاصة" : meta?.description}</p>
             </div>
-            <span title="القنوات العامة يراها الجميع، والخاصة تراها أنت والطرف الآخر فقط" className="hidden text-muted-foreground sm:block"><Info className="h-4 w-4" /></span>
+            <button onClick={() => setRulesOpen((v) => !v)} aria-expanded={rulesOpen} aria-label="قوانين الدردشة" title="قوانين الدردشة" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"><Info className="h-5 w-5" /></button>
           </header>
 
+          {rulesOpen && (
+            <div className="border-b border-border bg-secondary/20 px-4 py-3 text-sm">
+              <b className="mb-1 block">قوانين الدردشة</b>
+              {rules ? <p className="whitespace-pre-line text-muted-foreground">{rules}</p> : null}
+              <p className="mt-1 text-xs text-muted-foreground">القنوات العامة يراها الجميع، والمحادثات الخاصة يراها طرفاها فقط.</p>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
             {tabs.map(({ id, label, Icon }) => (
               <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${tab === id ? "bg-primary text-primary-foreground" : "border border-border hover:bg-secondary"}`}><Icon className="h-3.5 w-3.5" />{label}</button>

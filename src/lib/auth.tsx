@@ -12,6 +12,7 @@ interface User {
   displayName: string;
   specializations?: string[];
   createdAt?: string;
+  avatarV?: number;
 }
 
 interface AuthContextType {
