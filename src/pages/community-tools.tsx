@@ -5,7 +5,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { loadEconomy, type EconomyConfig } from "@/lib/economy";
 
-interface Tool { id: number | string; name: string; description?: string; language?: string; price?: number; userId: number; username?: string; uses?: number; createdAt?: string; isPublic?: boolean; locked?: boolean }
+interface Tool { id: number | string; name: string; description?: string; language?: string; price?: number; userId: number; username?: string; uses?: number; createdAt?: string; isPublic?: boolean; locked?: boolean; featured?: boolean; fileName?: string }
 type Sort = "new" | "popular" | "cheap";
 
 export default function CommunityToolsPage() {
@@ -31,7 +31,7 @@ export default function CommunityToolsPage() {
   const list = useMemo(() => {
     let l = (tools ?? []).filter((t) => (t.name + " " + (t.description || "")).toLowerCase().includes(q.trim().toLowerCase()));
     if (price === "free") l = l.filter((t) => !t.price); else if (price === "paid") l = l.filter((t) => (t.price || 0) > 0);
-    return [...l].sort((a, b) => sort === "popular" ? (b.uses || 0) - (a.uses || 0) : sort === "cheap" ? (a.price || 0) - (b.price || 0) : String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    return [...l].sort((a, b) => (Number(!!b.featured) - Number(!!a.featured)) || (sort === "popular" ? (b.uses || 0) - (a.uses || 0) : sort === "cheap" ? (a.price || 0) - (b.price || 0) : String(b.createdAt || "").localeCompare(String(a.createdAt || ""))));
   }, [tools, q, sort, price]);
 
   const open = (t: Tool) => nav(`/tool/community_${t.id}`);
@@ -50,7 +50,7 @@ export default function CommunityToolsPage() {
           <h1 className="text-2xl font-bold">أدوات المجتمع</h1>
           <p className="text-sm text-muted-foreground">أدوات نشرها أعضاء المنصة. المجانية تفتحها مباشرة، والمدفوعة تشتريها بالنقاط.</p>
         </div>
-        <Link href="/my-tools" className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />انشر أداتك</Link>
+        <Link href="/publish" className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />انشر أداتك</Link>
       </header>
 
       <div className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">
@@ -79,7 +79,7 @@ export default function CommunityToolsPage() {
           return (
             <div key={String(t.id)} className="flex flex-col rounded-xl border border-border bg-card p-4">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="flex items-center gap-2 font-semibold"><Wrench className="h-4 w-4 text-primary" />{t.name}</h3>
+                <h3 className="flex items-center gap-2 font-semibold"><Wrench className="h-4 w-4 text-primary" />{t.name}{t.featured && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-400">مميزة</span>}</h3>
                 <span className={`flex items-center gap-1 rounded px-2 py-0.5 text-xs ${paid ? "bg-amber-500/15 text-amber-400" : "bg-emerald-500/15 text-emerald-400"}`}>{paid ? <><Coins className="h-3 w-3" />{t.price} نقطة</> : "مجانية"}</span>
               </div>
               <p className="mt-1 line-clamp-3 flex-1 text-sm text-muted-foreground">{t.description || "بدون وصف"}</p>

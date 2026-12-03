@@ -169,6 +169,7 @@ export default function AdminUploadTool() {
             ← العودة
           </Link>
           <h1 className="text-3xl font-bold text-white">نشر أداة جديدة (كود نصي)</h1>
+          <Link href="/publish" className="mt-1 inline-block text-sm text-primary">لرفع ملف (py, zip, rar, 7z) استخدم صفحة النشر الموحدة</Link>
         </div>
         {!showForm ? (
           <button

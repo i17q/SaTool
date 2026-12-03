@@ -41,6 +41,7 @@ const Dashboard = lazy(() => import("@/pages/dashboard"));
 const SearchPage = lazy(() => import("@/pages/search"));
 const RoadmapPage = lazy(() => import("@/pages/roadmap"));
 const SpecializationPage = lazy(() => import("@/pages/specialization"));
+const PublishPage = lazy(() => import("@/pages/publish"));
 const PythonLabPage = lazy(() => import("@/pages/python-lab"));
 const RoadmapTrackPage = lazy(() => import("@/pages/roadmap-track"));
 const RoadmapLessonPage = lazy(() => import("@/pages/roadmap-lesson"));
@@ -144,6 +145,7 @@ function App() {
               <Route path="/search" component={SearchPage} />
               <Route path="/roadmap" component={RoadmapPage} />
               <Route path="/specialization/:id" component={SpecializationPage} />
+              <Route path="/publish" component={PublishPage} />
               <Route path="/python-lab" component={PythonLabPage} />
               <Route path="/roadmap/:trackId/exam/:scope" component={RoadmapExamPage} />
               <Route path="/roadmap/:trackId/:lessonId" component={RoadmapLessonPage} />

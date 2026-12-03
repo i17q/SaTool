@@ -21,6 +21,7 @@ import { mountAudit } from './audit.js';
 import { mountFeatures } from './features.js';
 import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
+import { mountToolFiles } from './toolfiles.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -466,6 +467,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit });
+  mountToolFiles(app, { db, auth, wrap, safeJson });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson });
 
@@ -573,6 +575,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         audience = t.owner_id;
       }
       if (key === 'satool_user_tools' && !isAdmin) {
+        delete item.featured; // only admins can feature a tool
         if (!(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
       }
       const ins = await db.query(
@@ -588,6 +591,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(item.id)])).rows[0];
       if (!row || !canChange(row)) continue;
       item[cfg.ownerField] = row.owner_id; // ownership can't be transferred
+      if (key === 'satool_user_tools' && !isAdmin) { const was = safeJson(row.data, {}); if (was.featured) item.featured = true; else delete item.featured; }
       await notifyShared('update', key, item, safeJson(row.data, null), me, row.owner_id, row.owner_id);
       await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [JSON.stringify(item), key, String(item.id)]);
     }

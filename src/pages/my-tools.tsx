@@ -142,9 +142,9 @@ export default function MyTools() {
           <p className="text-muted-foreground">أضف أدواتك الخاصة وشاركها مع المجتمع</p>
         </div>
         {!showForm ? (
-          <button onClick={() => setShowForm(true)} className="px-4 py-2 bg-primary text-white rounded-lg flex items-center gap-2">
+          <Link href="/publish" className="px-4 py-2 bg-primary text-white rounded-lg flex items-center gap-2">
             <Plus className="w-4 h-4" /> أداة جديدة
-          </button>
+          </Link>
         ) : (
           <button onClick={resetForm} className="px-4 py-2 bg-secondary text-white rounded-lg">إلغاء</button>
         )}

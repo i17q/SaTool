@@ -1,6 +1,7 @@
 import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import { useParams, Link } from "wouter";
+import { downloadToolFile } from "@/lib/upload";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Copy, CheckCircle, Coins, ArrowRight, Download, Eye, Lock } from "lucide-react";
@@ -294,6 +295,16 @@ export default function ToolRunner() {
           </>
         )}
 
+        {tool.community && tool.fileId && (hasPurchased || !tool.isPremium) && (
+          <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Download className="w-5 h-5 text-amber-400" />
+              <div className="flex-1 min-w-0"><div className="font-medium truncate" dir="ltr" style={{ textAlign: "right" }}>{tool.fileName}</div>{tool.fileSize ? <div className="text-xs text-muted-foreground">{(tool.fileSize / 1048576).toFixed(1)} MB</div> : null}</div>
+              <button onClick={async () => { try { await downloadToolFile(tool.fileId, tool.fileName || "tool"); } catch { alert("تعذر تحميل الملف"); } }} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">تحميل الملف</button>
+            </div>
+            <p className="mt-2 text-xs text-amber-300">هذا الملف رفعه مستخدم ولم تفحصه المنصة. افحصه وشغّله في بيئة آمنة فقط.</p>
+          </div>
+        )}
         {!canViewCode && !isPurchasable && (
           <div className="text-center py-8">
             <Lock className="w-16 h-16 text-muted-foreground mx-auto mb-4" />

@@ -75,6 +75,15 @@ export const SCHEMA = [
      PRIMARY KEY (user_id, scope)
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS learn_exams_cert_no ON learn_exams (cert_no) WHERE cert_no IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS tool_files (
+     id SERIAL PRIMARY KEY,
+     owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     mime TEXT NOT NULL,
+     size INTEGER NOT NULL,
+     data BYTEA NOT NULL,
+     created_at TEXT NOT NULL
+   )`,
   `CREATE TABLE IF NOT EXISTS user_specs (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      spec_id TEXT NOT NULL,
