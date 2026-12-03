@@ -27,7 +27,7 @@ let base, server, db;
 before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
-  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: ['https://ok.example'], bcryptRounds: 4, registerLimitPerHour: 1000,
     geminiKey: 'fake-key',
     fetchImpl: async (_u, o) => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'echo:' + JSON.parse(o.body).contents[0].parts[0].text.slice(-4) }] } }] }) }) });
@@ -44,27 +44,27 @@ const call = async (method, path, body, token) => {
 let alice, bob, boss;
 
 test('register validates and creates user with server-set role/points', async () => {
-  assert.equal((await call('POST', '/api/auth/register', { username: 'ab', password: 'longenough1' })).status, 400);
-  assert.equal((await call('POST', '/api/auth/register', { username: 'alice', password: 'short' })).status, 400);
-  assert.equal((await call('POST', '/api/auth/register', { username: 'Admin', password: 'longenough1' })).status, 400);
+  assert.equal((await call('POST', '/api/auth/register', { username: 'ab', email: `${'ab'}@t.example`, password: 'longenough1' })).status, 400);
+  assert.equal((await call('POST', '/api/auth/register', { username: 'alice', email: `${'alice'}@t.example`, password: 'short' })).status, 400);
+  assert.equal((await call('POST', '/api/auth/register', { username: 'Admin', email: `${'Admin'}@t.example`, password: 'longenough1' })).status, 400);
   const r = await call('POST', '/api/auth/register', { username: 'alice', password: 'longenough1', role: 'admin', points: 99999, email: 'a@x.io' });
   assert.equal(r.status, 201);
   assert.equal(r.body.user.role, 'user');
   assert.equal(r.body.user.points, 100);
   assert.equal(r.body.user.password_hash, undefined);
   alice = r.body;
-  bob = (await call('POST', '/api/auth/register', { username: 'bob', password: 'longenough2' })).body;
-  assert.equal((await call('POST', '/api/auth/register', { username: 'ALICE', password: 'longenough1' })).status, 409);
+  bob = (await call('POST', '/api/auth/register', { username: 'bob', email: `${'bob'}@t.example`, password: 'longenough2' })).body;
+  assert.equal((await call('POST', '/api/auth/register', { username: 'ALICE', email: `${'ALICE'}@t.example`, password: 'longenough1' })).status, 409);
   assert.equal((await call('POST', '/api/auth/register', { username: 'carol', password: 'longenough1', email: 'a@x.io' })).status, 409);
 });
 
 test('login works, rejects bad passwords, throttles', async () => {
-  const ok = await call('POST', '/api/auth/login', { username: 'Alice', password: 'longenough1' });
+  const ok = await call('POST', '/api/auth/login', { username: 'Alice', email: `${'Alice'}@t.example`, password: 'longenough1' });
   assert.equal(ok.status, 200);
-  boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body;
+  boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body;
   assert.equal(boss.user.role, 'admin');
-  for (let i = 0; i < 8; i++) assert.equal((await call('POST', '/api/auth/login', { username: 'bob', password: 'nope' })).status, 401);
-  assert.equal((await call('POST', '/api/auth/login', { username: 'bob', password: 'longenough2' })).status, 429);
+  for (let i = 0; i < 8; i++) assert.equal((await call('POST', '/api/auth/login', { username: 'bob', email: `${'bob'}@t.example`, password: 'nope' })).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'bob', email: `${'bob'}@t.example`, password: 'longenough2' })).status, 429);
 });
 
 test('me requires a valid token', async () => {
@@ -127,7 +127,7 @@ test('public directory hides emails; password change works', async () => {
   assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'wrong', newPassword: 'newlongpass1' }, alice.token)).status, 401);
   assert.equal((await call('POST', '/api/auth/change-password', { currentPassword: 'longenough1', newPassword: 'newlongpass1' }, alice.token)).status, 200);
   assert.equal((await call('GET', '/api/auth/me', undefined, alice.token)).status, 401); // old session revoked after password change
-  assert.equal((await call('POST', '/api/auth/login', { username: 'alice', password: 'newlongpass1' })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'alice', email: `${'alice'}@t.example`, password: 'newlongpass1' })).status, 200);
 });
 
 test('CORS only allows listed origins; ensureAdmin does not overwrite', async () => {
@@ -135,11 +135,11 @@ test('CORS only allows listed origins; ensureAdmin does not overwrite', async ()
   assert.equal(ok.headers.get('access-control-allow-origin'), 'https://ok.example');
   const bad = await fetch(base + '/healthz', { headers: { Origin: 'https://evil.example' } });
   assert.equal(bad.headers.get('access-control-allow-origin'), null);
-  assert.equal(await ensureAdmin(db, { username: 'x', password: 'y' }, 4), 'exists');
+  assert.equal(await ensureAdmin(db, { username: 'x', email: `${'x'}@t.example`, password: 'y' }, 4), 'exists');
 });
 
 test('ai proxy requires login and validates input', async () => {
-  const u = (await call('POST', '/api/auth/register', { username: 'aiuser', password: 'longenough1' })).body;
+  const u = (await call('POST', '/api/auth/register', { username: 'aiuser', email: `${'aiuser'}@t.example`, password: 'longenough1' })).body;
   assert.equal((await call('POST', '/api/ai/ask', { question: 'hi' })).status, 401);
   assert.equal((await call('POST', '/api/ai/ask', { question: '' }, u.token)).status, 400);
   const ok = await call('POST', '/api/ai/ask', { question: 'ping' }, u.token);
@@ -150,7 +150,7 @@ test('ai proxy requires login and validates input', async () => {
 test('register is throttled per IP', async () => {
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 2 });
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
-  const post = (n) => fetch(`http://127.0.0.1:${srv.address().port}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: n, password: 'longenough1' }) }).then((r) => r.status);
+  const post = (n) => fetch(`http://127.0.0.1:${srv.address().port}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: n, email: `${n}@t.example`, password: 'longenough1' }) }).then((r) => r.status);
   assert.equal(await post('thr_a'), 201);
   assert.equal(await post('thr_b'), 201);
   assert.equal(await post('thr_c'), 429);
@@ -158,8 +158,8 @@ test('register is throttled per IP', async () => {
 });
 
 test('site config: public read, admin-only write', async () => {
-  const admin = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body;
-  const u = (await call('POST', '/api/auth/register', { username: 'cfguser', password: 'longenough1' })).body;
+  const admin = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body;
+  const u = (await call('POST', '/api/auth/register', { username: 'cfguser', email: `${'cfguser'}@t.example`, password: 'longenough1' })).body;
   const v = { isActive: true, mode: 'full', sections: [], message: 'x', endTime: null };
   assert.equal((await call('PUT', '/api/admin/config/site_settings', { value: v })).status, 401);
   assert.equal((await call('PUT', '/api/admin/config/site_settings', { value: v }, u.token)).status, 403);
@@ -172,9 +172,9 @@ test('site config: public read, admin-only write', async () => {
 });
 
 test('ensureAdmin reset replaces the admin password only when asked', async () => {
-  assert.match(await ensureAdmin(db, { username: 'x', password: 'BrandNewPass123', reset: true }, 4), /^reset:boss$/);
-  assert.equal((await call('POST', '/api/auth/login', { username: 'boss', password: 'BrandNewPass123' })).status, 200);
-  assert.equal((await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).status, 401);
+  assert.match(await ensureAdmin(db, { username: 'x', email: `${'x'}@t.example`, password: 'BrandNewPass123', reset: true }, 4), /^reset:boss$/);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'BrandNewPass123' })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).status, 401);
 });
 
 test('password reset by email and provider discovery', async () => {
@@ -188,7 +188,19 @@ test('password reset by email and provider discovery', async () => {
   const post = (p, body) => fetch(b + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
     assert.deepEqual(await (await fetch(b + '/api/auth/providers')).json(), { google: true, github: false, email: true });
-    await post('/api/auth/register', { username: 'resetme', password: 'oldpassword1', email: 'Reset@Example.com' });
+    // with mail on, sign-up sends a code and gives no token until it is confirmed
+    const reg = await post('/api/auth/register', { username: 'resetme', password: 'oldpassword1', email: 'Reset@Example.com' });
+    const regBody = await reg.json();
+    assert.equal(reg.status, 201); assert.equal(regBody.verify, true); assert.equal(regBody.token, undefined);
+    assert.equal((await post('/api/auth/login', { username: 'reset@example.com', password: 'oldpassword1' })).status, 403); // not verified yet
+    const code = /letter-spacing:6px">(\d{6})</.exec(JSON.parse(sent[0][1].body).htmlContent)[1];
+    assert.equal((await post('/api/auth/verify-email', { email: 'reset@example.com', code: code === '000000' ? '111111' : '000000' })).status, 400);
+    const ok = await post('/api/auth/verify-email', { email: 'RESET@example.com', code });
+    assert.equal(ok.status, 200); assert.ok((await ok.json()).token);
+    assert.equal((await post('/api/auth/verify-email', { email: 'reset@example.com', code })).status, 400); // single use
+    assert.equal((await post('/api/auth/login', { username: 'Reset@Example.com', password: 'oldpassword1' })).status, 200); // sign in with the email
+    assert.equal((await post('/api/auth/login', { username: 'resetme', password: 'oldpassword1' })).status, 200); // or the username
+    sent.length = 0;
     assert.equal((await post('/api/auth/forgot', { email: 'nobody@example.com' })).status, 200);
     assert.equal(sent.length, 0);
     assert.equal((await post('/api/auth/forgot', { email: 'reset@example.com' })).status, 200);
@@ -198,8 +210,8 @@ test('password reset by email and provider discovery', async () => {
     assert.equal((await post('/api/auth/reset', { token, password: 'short' })).status, 400);
     assert.equal((await post('/api/auth/reset', { token, password: 'newpassword1' })).status, 200);
     assert.equal((await post('/api/auth/reset', { token, password: 'another-pass1' })).status, 400); // single use
-    assert.equal((await post('/api/auth/login', { username: 'resetme', password: 'oldpassword1' })).status, 401);
-    assert.equal((await post('/api/auth/login', { username: 'resetme', password: 'newpassword1' })).status, 200);
+    assert.equal((await post('/api/auth/login', { username: 'resetme', email: `${'resetme'}@t.example`, password: 'oldpassword1' })).status, 401);
+    assert.equal((await post('/api/auth/login', { username: 'resetme', email: `${'resetme'}@t.example`, password: 'newpassword1' })).status, 200);
     const start = await fetch(b + '/api/auth/oauth/google/start', { redirect: 'manual' });
     assert.equal(start.status, 302);
     assert.match(start.headers.get('location'), /accounts\.google\.com/);
@@ -218,8 +230,8 @@ test('chat: shared messages, edit/delete permissions, reactions, presence', asyn
     return { status: r.status, data: await r.json().catch(() => ({})) };
   };
   try {
-    const a = (await call('POST', '/api/auth/register', { username: 'chatter1', password: 'password123' })).data.token;
-    const c = (await call('POST', '/api/auth/register', { username: 'chatter2', password: 'password123' })).data.token;
+    const a = (await call('POST', '/api/auth/register', { username: 'chatter1', email: `${'chatter1'}@t.example`, password: 'password123' })).data.token;
+    const c = (await call('POST', '/api/auth/register', { username: 'chatter2', email: `${'chatter2'}@t.example`, password: 'password123' })).data.token;
     assert.equal((await call('GET', '/api/chat/general')).status, 401);
     assert.equal((await call('GET', '/api/chat/nope', null, a)).status, 404);
     assert.equal((await call('POST', '/api/chat/general', { content: '   ' }, a)).status, 400);
@@ -257,12 +269,12 @@ test('stats counters and new shared keys', async () => {
     assert.equal((await post('/api/stats/ping', { deviceId: 'device-def-456' })).status, 200);
     const st = await (await fetch(b + '/api/stats')).json();
     assert.ok(st.visitors >= 2 && st.online >= 2 && st.members >= 1);
-    const t1 = (await (await post('/api/auth/register', { username: 'shareA', password: 'password123' })).json()).token;
+    const t1 = (await (await post('/api/auth/register', { username: 'shareA', email: `${'shareA'}@t.example`, password: 'password123' })).json()).token;
     const me = await (await fetch(b + '/api/auth/me', { headers: { Authorization: `Bearer ${t1}` } })).json();
     const uid = me.user.id;
     const ops = await post('/api/shared/satool_user_tools/ops', { add: [{ id: 'tool-1', userId: uid, name: 'x' }] }, t1);
     assert.equal((await ops.json()).items.length, 1);
-    const t2 = (await (await post('/api/auth/register', { username: 'shareB', password: 'password123' })).json()).token;
+    const t2 = (await (await post('/api/auth/register', { username: 'shareB', email: `${'shareB'}@t.example`, password: 'password123' })).json()).token;
     const other = await (await fetch(b + '/api/shared/satool_user_tools', { headers: { Authorization: `Bearer ${t2}` } })).json();
     assert.equal(other.items.length, 1); // community tools are visible to everyone
     const sub = await post('/api/shared/event_submissions/ops', { add: [{ id: 's1', userId: uid }] }, t1);
@@ -282,11 +294,11 @@ test('notifications: server events reach the right people and read state is per 
   };
   try {
     assert.equal((await call('GET', '/api/notifications')).status, 401);
-    const u1 = await call('POST', '/api/auth/register', { username: 'notif1', password: 'password123' });
-    const u2 = await call('POST', '/api/auth/register', { username: 'notif2', password: 'password123' });
-    await call('POST', '/api/auth/register', { username: 'notifboss', password: 'password123' });
+    const u1 = await call('POST', '/api/auth/register', { username: 'notif1', email: `${'notif1'}@t.example`, password: 'password123' });
+    const u2 = await call('POST', '/api/auth/register', { username: 'notif2', email: `${'notif2'}@t.example`, password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'notifboss', email: `${'notifboss'}@t.example`, password: 'password123' });
     await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'notifboss'`);
-    const admin = (await call('POST', '/api/auth/login', { username: 'notifboss', password: 'password123' })).data.token;
+    const admin = (await call('POST', '/api/auth/login', { username: 'notifboss', email: `${'notifboss'}@t.example`, password: 'password123' })).data.token;
     assert.ok(admin);
     // community tool by u1 -> broadcast to others, not to u1
     await call('POST', '/api/shared/satool_user_tools/ops', { add: [{ id: 'nt1', userId: u1.data.user.id, name: 'My tool' }], update: [], remove: [] }, u1.data.token);
@@ -321,10 +333,10 @@ test('weekly event: admin publishes, users submit once, server pays, admin revie
   };
   try {
     assert.equal((await call('GET', '/api/events/weekly')).data.event, null);
-    const u = await call('POST', '/api/auth/register', { username: 'evuser', password: 'password123' });
-    await call('POST', '/api/auth/register', { username: 'evboss', password: 'password123' });
+    const u = await call('POST', '/api/auth/register', { username: 'evuser', email: `${'evuser'}@t.example`, password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'evboss', email: `${'evboss'}@t.example`, password: 'password123' });
     await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'evboss'`);
-    const admin = (await call('POST', '/api/auth/login', { username: 'evboss', password: 'password123' })).data.token;
+    const admin = (await call('POST', '/api/auth/login', { username: 'evboss', email: `${'evboss'}@t.example`, password: 'password123' })).data.token;
     const day = 86_400_000;
     const ev = (id, s, e) => ({ id, title: 'T', startsAt: new Date(Date.now() + s).toISOString(), endsAt: new Date(Date.now() + e).toISOString(), rewardPoints: 500, participationPoints: 150, submissionPoints: 100, steps: [] });
     assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: ev('w-up', day, 2 * day) }, u.data.token)).status, 403);
@@ -352,7 +364,7 @@ test('weekly event: admin publishes, users submit once, server pays, admin revie
     const top = (await call('GET', '/api/events/weekly')).data.leaderboard;
     assert.equal(top[0].score, 90);
     await call('PUT', '/api/admin/config/weekly_event', { value: ev('w-1', -3 * day, -day) }, admin);
-    assert.equal((await call('POST', '/api/events/weekly/submit', { code: 'late' }, (await call('POST', '/api/auth/register', { username: 'evlate', password: 'password123' })).data.token)).data.error, 'event_ended');
+    assert.equal((await call('POST', '/api/events/weekly/submit', { code: 'late' }, (await call('POST', '/api/auth/register', { username: 'evlate', email: `${'evlate'}@t.example`, password: 'password123' })).data.token)).data.error, 'event_ended');
     const n = (await call('GET', '/api/notifications', null, u.data.token)).data.items;
     assert.ok(n.some((i) => /قبول مشاركتك/.test(i.title)));
   } finally { srv.close(); }
@@ -367,11 +379,11 @@ test('weekly event: file upload, admin download, reminders reach non-participant
     return { status: r.status, data: await r.json().catch(() => ({})) };
   };
   try {
-    const up = await call('POST', '/api/auth/register', { username: 'fileuser', password: 'password123' });
-    const idle = await call('POST', '/api/auth/register', { username: 'idleuser', password: 'password123' });
-    await call('POST', '/api/auth/register', { username: 'fileboss', password: 'password123' });
+    const up = await call('POST', '/api/auth/register', { username: 'fileuser', email: `${'fileuser'}@t.example`, password: 'password123' });
+    const idle = await call('POST', '/api/auth/register', { username: 'idleuser', email: `${'idleuser'}@t.example`, password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'fileboss', email: `${'fileboss'}@t.example`, password: 'password123' });
     await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'fileboss'`);
-    const admin = (await call('POST', '/api/auth/login', { username: 'fileboss', password: 'password123' })).data.token;
+    const admin = (await call('POST', '/api/auth/login', { username: 'fileboss', email: `${'fileboss'}@t.example`, password: 'password123' })).data.token;
     const day = 86_400_000;
     await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'w-file', title: 'DB', startsAt: new Date(Date.now() - day).toISOString(), endsAt: new Date(Date.now() + 3 * day).toISOString(), participationPoints: 0, submissionPoints: 0 } }, admin);
     assert.equal((await call('POST', '/api/events/weekly/submit', { fileName: 'a.sql', fileData: '!!notbase64!!' }, up.data.token)).data.error, 'invalid_file');
@@ -401,10 +413,10 @@ test('stats: public counters carry tool opens, admin overview is server-computed
     return { status: r.status, data: await r.json().catch(() => ({})) };
   };
   try {
-    const u = await call('POST', '/api/auth/register', { username: 'statuser', password: 'password123' });
-    await call('POST', '/api/auth/register', { username: 'statboss', password: 'password123' });
+    const u = await call('POST', '/api/auth/register', { username: 'statuser', email: `${'statuser'}@t.example`, password: 'password123' });
+    await call('POST', '/api/auth/register', { username: 'statboss', email: `${'statboss'}@t.example`, password: 'password123' });
     await db.query(`UPDATE users SET role = 'admin' WHERE username_lower = 'statboss'`);
-    const admin = (await call('POST', '/api/auth/login', { username: 'statboss', password: 'password123' })).data.token;
+    const admin = (await call('POST', '/api/auth/login', { username: 'statboss', email: `${'statboss'}@t.example`, password: 'password123' })).data.token;
     await call('PUT', '/api/data/satool_purchased_tools_' + u.data.user.id, { value: JSON.stringify([7, 9]) }, u.data.token);
     assert.equal((await call('GET', '/api/admin/stats', null, u.data.token)).status, 403);
     const st = (await call('GET', '/api/admin/stats', null, admin)).data;
@@ -426,8 +438,8 @@ test('profile: email can be changed (validated, unique) and points log lists mov
     return { status: r.status, data: await r.json().catch(() => ({})) };
   };
   try {
-    const a = await call('POST', '/api/auth/register', { username: 'profa', password: 'password123' });
-    const c = await call('POST', '/api/auth/register', { username: 'profc', password: 'password123' });
+    const a = await call('POST', '/api/auth/register', { username: 'profa', email: `${'profa'}@t.example`, password: 'password123' });
+    const c = await call('POST', '/api/auth/register', { username: 'profc', email: `${'profc'}@t.example`, password: 'password123' });
     assert.equal((await call('PATCH', '/api/auth/profile', {}, a.data.token)).status, 400);
     assert.equal((await call('PATCH', '/api/auth/profile', { email: 'bad' }, a.data.token)).data.error, 'invalid_email');
     assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com' }, a.data.token)).data.email, 'prof@example.com');
@@ -435,11 +447,25 @@ test('profile: email can be changed (validated, unique) and points log lists mov
     const dup = await call('PATCH', '/api/auth/profile', { email: 'prof@example.com' }, c.data.token);
     assert.equal(dup.status, 409);
     assert.equal(dup.data.error, 'email_taken');
-    assert.equal((await call('PATCH', '/api/auth/profile', { email: '' }, a.data.token)).status, 200);
+    assert.equal((await call('PATCH', '/api/auth/profile', { email: '' }, a.data.token)).data.error, 'email_required'); // an account cannot drop its email
     await call('POST', '/api/points/delta', { delta: 5, reason: 'x' }, a.data.token);
     const log = await call('GET', '/api/points/log', null, a.data.token);
     assert.equal(log.status, 200);
     assert.ok(Array.isArray(log.data.items));
     assert.equal((await call('GET', '/api/points/log')).status, 401);
   } finally { srv.close(); }
+});
+
+test('sign-up needs a real, unused email', async () => {
+  const r = (b) => call('POST', '/api/auth/register', b);
+  assert.equal((await r({ username: 'noemail1', password: 'longenough1' })).body.error, 'email_required');
+  assert.equal((await r({ username: 'noemail1', password: 'longenough1', email: '   ' })).body.error, 'email_required');
+  assert.equal((await r({ username: 'noemail1', password: 'longenough1', email: 'not-an-email' })).body.error, 'invalid_email');
+  assert.equal((await r({ username: 'noemail1', password: 'longenough1', email: 'x@mailinator.com' })).body.error, 'disposable_email');
+  const a = await r({ username: 'mailer1', password: 'longenough1', email: 'Mailer@Example.com' });
+  assert.equal(a.status, 201); assert.equal(a.body.user.email, 'mailer@example.com');
+  assert.equal((await r({ username: 'mailer2', password: 'longenough1', email: 'MAILER@example.com' })).body.error, 'email_taken');
+  assert.equal((await call('POST', '/api/auth/login', { username: 'MAILER@example.com', password: 'longenough1' })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'mailer@example.com', password: 'wrong-password' })).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'nobody@example.com', password: 'longenough1' })).status, 401);
 });

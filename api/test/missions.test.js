@@ -30,7 +30,7 @@ let base, server, db, app;
 before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
-  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: [], bcryptRounds: 4, registerLimitPerHour: 1000 });
   await app.locals.learn.seed([cyber]);
   await new Promise((r) => { server = app.listen(0, r); });
@@ -63,7 +63,7 @@ test('period windows follow Dubai time', () => {
 });
 
 test('missions: progress comes from server records and each pays once per period', async () => {
-  const u = (await call('POST', '/api/auth/register', { username: 'grinder', password: 'longenough1' })).body; const t = u.token;
+  const u = (await call('POST', '/api/auth/register', { username: 'grinder', email: `${'grinder'}@t.example`, password: 'longenough1' })).body; const t = u.token;
   const list = async () => (await call('GET', '/api/missions', undefined, t)).body.missions;
   const get = async (id) => (await list()).find((m) => m.id === id);
   assert.equal((await call('POST', '/api/missions/d-claim/claim', undefined, t)).status, 400); // nothing done yet

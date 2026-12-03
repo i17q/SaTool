@@ -19,7 +19,7 @@ const mk = async (opts) => {
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
-  const token = (await call('POST', '/api/auth/register', { username: 'asker', password: 'Passw0rd!long' })).body.token;
+  const token = (await call('POST', '/api/auth/register', { username: 'asker', email: `${'asker'}@t.example`, password: 'Passw0rd!long' })).body.token;
   return { call, token, srv };
 };
 
@@ -46,7 +46,7 @@ test('anthropic provider gets site facts, history and the user question', async 
 
 test('files: private per user, validated, quota by plan', async () => {
   const { call, token, srv } = await mk({ geminiKey: null, authEnv: {} });
-  const other = (await call('POST', '/api/auth/register', { username: 'other1', password: 'Passw0rd!long' })).body.token;
+  const other = (await call('POST', '/api/auth/register', { username: 'other1', email: `${'other1'}@t.example`, password: 'Passw0rd!long' })).body.token;
   const c = await call('POST', '/api/files', { name: 'a/b:c.txt', type: 'weird', content: 'hi' }, token);
   assert.equal(c.status, 201); assert.equal(c.body.file.name, 'a_b_c.txt'); assert.equal(c.body.file.type, 'text');
   const id = c.body.file.id;

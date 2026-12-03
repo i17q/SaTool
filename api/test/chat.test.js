@@ -17,13 +17,13 @@ function sqliteDb() {
 const mk = async () => {
   const db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
-  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
-  const boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body.token;
-  const reg = async (u) => (await call('POST', '/api/auth/register', { username: u, password: 'Passw0rd!long' })).body;
+  const boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body.token;
+  const reg = async (u) => (await call('POST', '/api/auth/register', { username: u, email: `${u}@t.example`, password: 'Passw0rd!long' })).body;
   return { call, boss, reg, db, close: () => { srv.closeAllConnections?.(); srv.close(); } };
 };
 

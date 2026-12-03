@@ -27,7 +27,7 @@ let base, server, db, app;
 before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
-  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: [], bcryptRounds: 4, registerLimitPerHour: 1000 });
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -37,7 +37,7 @@ const call = async (method, path, body, token) => {
   const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
-const mk = async (name, points = 0) => { const r = (await call('POST', '/api/auth/register', { username: name, password: 'longenough1' })).body; await db.query('UPDATE users SET points = $1 WHERE id = $2', [points, r.user.id]); return { id: r.user.id, token: r.token }; };
+const mk = async (name, points = 0) => { const r = (await call('POST', '/api/auth/register', { username: name, email: `${name}@t.example`, password: 'longenough1' })).body; await db.query('UPDATE users SET points = $1 WHERE id = $2', [points, r.user.id]); return { id: r.user.id, token: r.token }; };
 const pts = async (id) => (await db.query('SELECT points FROM users WHERE id = $1', [id])).rows[0].points;
 
 test('point packs: discounts are computed from the 1000-point rate', async () => {

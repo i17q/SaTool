@@ -30,7 +30,7 @@ let base, server, db, app;
 before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
-  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: [], bcryptRounds: 4, registerLimitPerHour: 1000 });
   await app.locals.learn.seed([cyber]);
   await new Promise((r) => { server = app.listen(0, r); });
@@ -54,7 +54,7 @@ test('every bundled lesson passes the publishing quality gate', () => {
 });
 
 test('learning flow: locking, server grading, one-time rewards, unit exams, final exam and certificate', async () => {
-  const u = (await call('POST', '/api/auth/register', { username: 'learner', password: 'longenough1' })).body;
+  const u = (await call('POST', '/api/auth/register', { username: 'learner', email: `${'learner'}@t.example`, password: 'longenough1' })).body;
   const t = u.token;
   assert.equal((await call('GET', '/api/learn/tracks')).status, 401);
   const list = (await call('GET', '/api/learn/tracks', undefined, t)).body.tracks;
@@ -114,7 +114,7 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
   assert.equal(Object.values(prog.lessons).filter((l) => l.done).length, 6);
   assert.equal((await call('GET', '/api/learn/tracks', undefined, t)).body.tracks[0].certified, true);
   // admin: stats, certificate list, revoke (non-admins are refused)
-  const boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body.token;
+  const boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body.token;
   assert.equal((await call('GET', '/api/admin/learn/stats', undefined, t)).status, 403);
   const st = (await call('GET', '/api/admin/learn/stats', undefined, boss)).body;
   assert.equal(st.certificates, 1); assert.ok(st.learners >= 1 && st.lessonsCompleted >= 6);
@@ -126,8 +126,8 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
 });
 
 test('admin content management: only admins write, incomplete lessons cannot be published, drafts stay hidden', async () => {
-  const user = (await call('POST', '/api/auth/register', { username: 'plain', password: 'longenough1' })).body.token;
-  const boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body.token;
+  const user = (await call('POST', '/api/auth/register', { username: 'plain', email: `${'plain'}@t.example`, password: 'longenough1' })).body.token;
+  const boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body.token;
   assert.equal((await call('GET', '/api/admin/learn', undefined, user)).status, 403);
   assert.equal((await call('PUT', '/api/admin/learn/lessons/x1', { lesson: { trackId: 'cyber-basics' } }, user)).status, 403);
   const thin = { trackId: 'cyber-basics', title: 'درس فارغ', intro: 'قصير', published: true, quiz: [{ q: 'س', options: ['أ', 'ب'], answer: 0 }] };

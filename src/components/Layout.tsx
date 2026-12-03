@@ -419,6 +419,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
             وضع الصيانة مفعّل. أنت ترى الموقع لأن حسابك إدارة، أما بقية المستخدمين فتظهر لهم صفحة الصيانة. <Link href="/admin/maintenance" className="underline">إعدادات الصيانة</Link>
           </div>
         )}
+        {user && !user.email && (
+          <div role="status" className="border-b border-sky-500/40 bg-sky-500/10 px-4 py-2 text-center text-sm text-sky-300">
+            حسابك بلا بريد إلكتروني، وبدونه لا يمكنك استعادة كلمة المرور. <Link href="/profile" className="underline">أضف بريدك الآن</Link>
+          </div>
+        )}
         {maint?.upcoming && !maint.active && maint.startAt && (
           <div role="status" className="border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 text-center text-sm text-amber-300">
             صيانة مجدولة تبدأ {new Date(maint.startAt).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}. احفظ عملك قبل ذلك الوقت.

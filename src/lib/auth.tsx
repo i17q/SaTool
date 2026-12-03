@@ -17,6 +17,7 @@ interface User {
 interface AuthContextType {
   login: (username: string, password: string, code?: string) => Promise<boolean>;
   register: (username: string, password: string, displayName?: string, email?: string, specializations?: string[]) => Promise<boolean>;
+  verifyEmail: (email: string, code: string) => Promise<boolean>;
   logout: () => void;
   addPoints: (amount: number) => Promise<boolean>;
   removePoints: (amount: number) => Promise<boolean>;
@@ -29,6 +30,8 @@ interface AuthContextType {
 
 let lastError = '';
 let lastCode = '';
+let pendingVerify = ''; // set when sign-up or sign-in needs the emailed code
+export const getPendingVerify = () => pendingVerify;
 export const getAuthError = () => lastError;
 export const getAuthErrorCode = () => lastCode;
 
@@ -122,7 +125,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [user]);
 
   const login = async (username: string, password: string, code?: string): Promise<boolean> => {
-    lastError = ''; lastCode = '';
+    lastError = ''; lastCode = ''; pendingVerify = '';
     try {
       const r = await api<{ token: string; user: User }>('POST', '/api/auth/login', { username, password, ...(code ? { code } : {}) });
       setToken(r.token);
@@ -130,6 +133,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return true;
     } catch (e) {
       lastError = errorMessage(e); lastCode = e instanceof ApiError ? e.code : '';
+      if (lastCode === 'email_not_verified') pendingVerify = (e instanceof ApiError && e.data?.email) || '1';
       return false;
     }
   };
@@ -137,9 +141,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const register = async (
     username: string, password: string, displayName?: string, email?: string, specializations?: string[]
   ): Promise<boolean> => {
+    lastError = ''; pendingVerify = '';
+    try {
+      const r = await api<{ token?: string; user?: User; verify?: boolean; email?: string }>('POST', '/api/auth/register', { username, password, displayName, email, specializations });
+      if (r.verify) { pendingVerify = r.email || email || ''; return false; } // the account exists; the code comes next
+      setToken(r.token!);
+      await startSession(r.user!);
+      return true;
+    } catch (e) {
+      lastError = errorMessage(e);
+      return false;
+    }
+  };
+
+  const verifyEmail = async (email: string, code: string): Promise<boolean> => {
     lastError = '';
     try {
-      const r = await api<{ token: string; user: User }>('POST', '/api/auth/register', { username, password, displayName, email, specializations });
+      const r = await api<{ token: string; user: User }>('POST', '/api/auth/verify-email', { email, code });
       setToken(r.token);
       await startSession(r.user);
       return true;
@@ -165,6 +183,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       value={{
         login,
         register,
+        verifyEmail,
         logout: endSession,
         refreshUser: async () => {
           try {

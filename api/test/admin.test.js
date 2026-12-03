@@ -17,13 +17,13 @@ function sqliteDb() {
 const mk = async () => {
   const db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
-  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
-  const boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body.token;
-  const reg = async (u) => (await call('POST', '/api/auth/register', { username: u, password: 'Passw0rd!long' })).body;
+  const boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body.token;
+  const reg = async (u) => (await call('POST', '/api/auth/register', { username: u, email: `${u}@t.example`, password: 'Passw0rd!long' })).body;
   return { call, boss, reg, db, close: () => { srv.closeAllConnections?.(); srv.close(); } };
 };
 
@@ -34,7 +34,7 @@ test('two-factor sign-in: setup, enable, required at login, replay refused, disa
   const step = Math.floor(Date.now() / 30000);
   assert.equal((await call('POST', '/api/auth/2fa/enable', { code: '000000' }, boss)).status, 400);
   assert.equal((await call('POST', '/api/auth/2fa/enable', { code: codeAt(setup.secret, step) }, boss)).body.enabled, true);
-  const pw = { username: 'boss', password: 'Sup3rSecret!pw' };
+  const pw = { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' };
   assert.equal((await call('POST', '/api/auth/login', pw)).body.error, 'code_required');
   assert.equal((await call('POST', '/api/auth/login', { ...pw, code: '123456' })).body.error, 'invalid_code');
   assert.equal((await call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step) })).status, 401); // same step already used when enabling
@@ -51,12 +51,12 @@ test('ban blocks access, registration can be closed, admin-only endpoints refuse
   assert.equal((await call('PATCH', `/api/admin/users/${u.user.id}`, { banned: true }, u.token)).status, 403);
   assert.equal((await call('PATCH', `/api/admin/users/${u.user.id}`, { banned: true }, boss)).status, 200);
   assert.equal((await call('GET', '/api/auth/me', null, u.token)).body.error, 'banned');
-  assert.equal((await call('POST', '/api/auth/login', { username: 'member1', password: 'Passw0rd!long' })).body.error, 'banned');
+  assert.equal((await call('POST', '/api/auth/login', { username: 'member1', email: `${'member1'}@t.example`, password: 'Passw0rd!long' })).body.error, 'banned');
   await call('PATCH', `/api/admin/users/${u.user.id}`, { banned: false }, boss);
   assert.equal((await call('GET', '/api/auth/me', null, u.token)).status, 200);
   assert.equal((await call('PATCH', `/api/admin/users/1`, { banned: true }, boss)).status, 400); // cannot ban an admin
   await call('PUT', '/api/admin/config/site_settings', { value: { registrationEnabled: false } }, boss);
-  assert.equal((await call('POST', '/api/auth/register', { username: 'late1', password: 'Passw0rd!long' })).body.error, 'registration_closed');
+  assert.equal((await call('POST', '/api/auth/register', { username: 'late1', email: `${'late1'}@t.example`, password: 'Passw0rd!long' })).body.error, 'registration_closed');
   close();
 });
 

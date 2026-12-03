@@ -17,6 +17,7 @@ import { makeConfig, DEFAULT_PRIZES } from './pconfig.js';
 import { verify as verifyTotp } from './totp.js';
 import { mountAdmin } from './admin.js';
 import { mountMaintenance } from './maintenance.js';
+import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
@@ -36,6 +37,7 @@ const publicUser = (r) => ({
   username: r.username,
   displayName: r.display_name,
   email: r.email || '',
+  emailVerified: r.email_verified !== 0,
   role: r.role,
   banned: Boolean(r.banned),
   points: r.points,
@@ -106,7 +108,24 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
   // ---- auth ----
+  const mailer = makeMailer(authEnv, fetchImpl);
+  const sha = (x) => createHash('sha256').update(x).digest('hex');
   const regByIp = new Map();
+
+  // six-digit code by email; fresh code replaces the old one, at most one per minute
+  async function sendCode(user) {
+    const row = (await db.query('SELECT sent_at FROM email_codes WHERE user_id = $1', [user.id])).rows[0];
+    if (row && Date.now() - new Date(row.sent_at).getTime() < 60_000) return 'wait';
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await db.query('DELETE FROM email_codes WHERE user_id = $1', [user.id]);
+    await db.query('INSERT INTO email_codes (user_id, code_hash, expires_at, sent_at) VALUES ($1,$2,$3,$4)', [user.id, sha(`${user.id}:${code}`), new Date(Date.now() + 15 * 60_000).toISOString(), new Date().toISOString()]);
+    const ok = await mailer.send({
+      to: user.email, subject: `رمز التحقق ${code} - SaTool`,
+      html: `<div dir="rtl" style="font-family:Arial,sans-serif"><p>مرحباً ${String(user.display_name || user.username).replace(/[<>&]/g, '')}،</p><p>رمز تأكيد بريدك الإلكتروني في SaTool:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p><p>الرمز صالح لمدة 15 دقيقة. إذا لم تنشئ حساباً فتجاهل هذه الرسالة.</p></div>`,
+    });
+    return ok ? 'sent' : 'failed';
+  }
+
   app.post('/api/auth/register', wrap(async (req, res) => {
     if ((await pconfig.site()).registrationEnabled === false) return res.status(403).json({ error: 'registration_closed' });
     const nowMs = Date.now();
@@ -116,35 +135,83 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) return res.status(400).json({ error: 'invalid_username' });
     if (RESERVED.includes(username.toLowerCase())) return res.status(400).json({ error: 'reserved_username' });
     if (typeof password !== 'string' || password.length < 8 || password.length > 128) return res.status(400).json({ error: 'weak_password' });
-    const mail = typeof email === 'string' ? email.trim() : '';
-    if (mail && !EMAIL_RE.test(mail)) return res.status(400).json({ error: 'invalid_email' });
+    const mail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (!mail) return res.status(400).json({ error: 'email_required' });
+    if (mail.length > 120 || !EMAIL_RE.test(mail)) return res.status(400).json({ error: 'invalid_email' });
+    if (DISPOSABLE.has(mail.split('@')[1])) return res.status(400).json({ error: 'disposable_email' });
+    if ((await db.query('SELECT id FROM users WHERE LOWER(email) = $1', [mail])).rows[0]) return res.status(409).json({ error: 'email_taken' });
     const name = (typeof displayName === 'string' && displayName.trim() ? displayName.trim() : username).slice(0, 60);
     const specs = Array.isArray(specializations) ? specializations.filter((s) => typeof s === 'string').slice(0, 20) : [];
     const hash = await bcrypt.hash(password, bcryptRounds);
     try {
       const { rows } = await db.query(
-        `INSERT INTO users (username, username_lower, email, display_name, password_hash, points, specializations)
-         VALUES ($1,$2,$3,$4,$5,100,$6) RETURNING *`,
-        [username, username.toLowerCase(), mail || null, name, hash, JSON.stringify(specs)]);
+        `INSERT INTO users (username, username_lower, email, email_verified, display_name, password_hash, points, specializations)
+         VALUES ($1,$2,$3,$4,$5,$6,100,$7) RETURNING *`,
+        [username, username.toLowerCase(), mail, mailer.on ? 0 : 1, name, hash, JSON.stringify(specs)]);
       hits.push(nowMs); regByIp.set(req.ip, hits);
+      if (mailer.on) {
+        const r = await sendCode(rows[0]);
+        if (r === 'sent') return res.status(201).json({ verify: true, email: mail });
+        // the mail service is failing: do not lock the new person out
+        console.error('verification email could not be sent; account activated without it');
+        await db.query('UPDATE users SET email_verified = 1 WHERE id = $1', [rows[0].id]);
+      }
       return res.status(201).json({ token: sign(rows[0]), user: publicUser(rows[0]) });
     } catch (e) {
-      if (/unique|duplicate/i.test(String(e.message))) return res.status(409).json({ error: 'already_exists' });
+      if (/unique|duplicate/i.test(String(e.message))) return res.status(409).json({ error: /email/i.test(String(e.message)) ? 'email_taken' : 'already_exists' });
       throw e;
     }
+  }));
+
+  const verifyHits = new Map();
+  app.post('/api/auth/verify-email', wrap(async (req, res) => {
+    const t0 = Date.now();
+    const vh = (verifyHits.get(req.ip) || []).filter((t) => t0 - t < 3_600_000);
+    if (vh.length >= 30) return res.status(429).json({ error: 'rate_limited' });
+    vh.push(t0); verifyHits.set(req.ip, vh);
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    const u = email ? (await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [email])).rows[0] : null;
+    const c = u ? (await db.query('SELECT * FROM email_codes WHERE user_id = $1', [u.id])).rows[0] : null;
+    if (!u || !c || new Date(c.expires_at).getTime() < Date.now()) return res.status(400).json({ error: 'invalid_code' });
+    if (c.attempts >= 5) return res.status(429).json({ error: 'too_many_attempts' });
+    if (!/^\d{6}$/.test(code) || sha(`${u.id}:${code}`) !== c.code_hash) {
+      await db.query('UPDATE email_codes SET attempts = attempts + 1 WHERE user_id = $1', [u.id]);
+      return res.status(400).json({ error: 'invalid_code' });
+    }
+    await db.query('UPDATE users SET email_verified = 1 WHERE id = $1', [u.id]);
+    await db.query('DELETE FROM email_codes WHERE user_id = $1', [u.id]);
+    if (u.banned) return res.status(403).json({ error: 'banned' });
+    res.json({ token: sign(u), user: publicUser({ ...u, email_verified: 1 }) });
+  }));
+
+  app.post('/api/auth/resend-code', wrap(async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const u = email ? (await db.query('SELECT * FROM users WHERE LOWER(email) = $1 AND email_verified = 0', [email])).rows[0] : null;
+    let state = 'sent';
+    if (u && mailer.on) state = await sendCode(u);
+    // the same answer for unknown or already-verified addresses
+    res.json({ ok: true, wait: state === 'wait' });
   }));
 
   app.post('/api/auth/login', wrap(async (req, res) => {
     const { username, password } = req.body || {};
     if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'invalid_request' });
-    const key = username.toLowerCase().slice(0, 64);
+    const key = username.trim().toLowerCase().slice(0, 120);
     if (tooMany(req.ip, key)) return res.status(429).json({ error: 'too_many_attempts' });
-    const { rows } = await db.query('SELECT * FROM users WHERE username_lower = $1', [key]);
+    // an address (has @) finds the account by email, anything else by username
+    const { rows } = key.includes('@')
+      ? await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [key])
+      : await db.query('SELECT * FROM users WHERE username_lower = $1', [key]);
     // compare against a dummy hash when the user is missing to keep timing similar
     const hash = rows[0]?.password_hash || '$2a$10$CwTycUXWue0Thq9StjUM0uJ8.4wZ1JkG0yR8v6v3r0KQwF3xX6bAe';
     const ok = await bcrypt.compare(password.slice(0, 128), hash);
     if (!rows[0] || !ok) { noteFail(req.ip, key); return res.status(401).json({ error: 'invalid_credentials' }); }
     if (rows[0].banned) return res.status(403).json({ error: 'banned' });
+    if (mailer.on && Number(rows[0].email_verified) === 0) {
+      await sendCode(rows[0]);
+      return res.status(403).json({ error: 'email_not_verified', email: rows[0].email });
+    }
     // second factor, when the account has turned it on
     const f = (await db.query('SELECT secret, enabled, last_step FROM user_2fa WHERE user_id = $1', [rows[0].id])).rows[0];
     if (f && f.enabled) {
@@ -184,7 +251,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (email !== undefined) {
       if (typeof email !== 'string') return res.status(400).json({ error: 'invalid_email' });
       const e = email.trim().toLowerCase();
-      if (e && (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e))) return res.status(400).json({ error: 'invalid_email' });
+      if (!e) return res.status(400).json({ error: 'email_required' });
+      if (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return res.status(400).json({ error: 'invalid_email' });
+      if (DISPOSABLE.has(e.split('@')[1])) return res.status(400).json({ error: 'disposable_email' });
       if (e) {
         const taken = (await db.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [e, req.user.id])).rows[0];
         if (taken) return res.status(409).json({ error: 'email_taken' });

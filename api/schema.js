@@ -5,6 +5,7 @@ export const SCHEMA = [
      username TEXT NOT NULL,
      username_lower TEXT NOT NULL UNIQUE,
      email TEXT,
+     email_verified INTEGER NOT NULL DEFAULT 1,
      display_name TEXT NOT NULL,
      password_hash TEXT NOT NULL,
      role TEXT NOT NULL DEFAULT 'user',
@@ -261,10 +262,18 @@ export const SCHEMA = [
      last_id INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (user_id, channel)
    )`,
+  `CREATE TABLE IF NOT EXISTS email_codes (
+     user_id INTEGER PRIMARY KEY,
+     code_hash TEXT NOT NULL,
+     expires_at TIMESTAMPTZ NOT NULL,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     sent_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS pinned INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attach_id INTEGER`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'text'`,

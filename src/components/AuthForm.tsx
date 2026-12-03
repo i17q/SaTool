@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { readAccounts, rememberAccount, forgetAccount, type KnownAccount } from "@/lib/accounts";
 import { Link, useLocation } from "wouter";
-import { useAuth, getAuthError, getAuthErrorCode } from "@/lib/auth";
+import { useAuth, getAuthError, getAuthErrorCode, getPendingVerify } from "@/lib/auth";
 import { api, API_BASE } from "@/lib/api";
 import { User, Lock, Eye, EyeOff, Mail, AtSign, AlertCircle, CheckCircle, Loader2, Map, Award, Trophy, MessageSquare } from "lucide-react";
 
@@ -55,7 +55,7 @@ function Field(props: { icon: any; label: string; hint?: string; error?: string;
 }
 
 export default function AuthForm({ initial }: { initial: "login" | "register" }) {
-  const { login, register, user } = useAuth();
+  const { login, register, verifyEmail, user } = useAuth();
   const [, setLocation] = useLocation();
   const [mode, setMode] = useState<"login" | "register">(initial);
   const [providers, setProviders] = useState({ google: false, github: false });
@@ -65,6 +65,10 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
   const [showPw, setShowPw] = useState(false);
   const [touched, setTouched] = useState(false);
   const [needCode, setNeedCode] = useState(false);
+  const [verifying, setVerifying] = useState<string | null>(null); // the address a code was sent to
+  const [vcode, setVcode] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  const [info, setInfo] = useState("");
   const [code, setCode] = useState("");
   const [known, setKnown] = useState<KnownAccount[]>(() => readAccounts());
   const pwRef = useRef<HTMLInputElement>(null);
@@ -72,6 +76,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   useEffect(() => { if (user && !done) setLocation("/"); }, [user, done, setLocation]);
+  useEffect(() => { if (cooldown <= 0) return; const t = setTimeout(() => setCooldown((c) => c - 1), 1000); return () => clearTimeout(t); }, [cooldown]);
   useEffect(() => {
     api<{ google: boolean; github: boolean }>("GET", "/api/auth/providers").then((r) => setProviders({ google: !!r.google, github: !!r.github })).catch(() => {});
     const err = new URLSearchParams(window.location.search).get("oauth_error");
@@ -99,7 +104,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
     e.preventDefault();
     setTouched(true); setError("");
     if (mode === "login") {
-      if (!f.username.trim() || !f.password) return setError("أدخل اسم المستخدم وكلمة المرور");
+      if (!f.username.trim() || !f.password) return setError("أدخل البريد الإلكتروني وكلمة المرور");
       setBusy(true);
       const ok = await login(f.username.trim(), f.password, needCode ? code.trim() : undefined);
       setBusy(false);
@@ -109,24 +114,50 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
         try { const PC = (window as any).PasswordCredential; if (PC) await (navigator as any).credentials.store(new PC({ id: f.username.trim(), password: f.password, name: f.username.trim() })); } catch { /* ignore */ }
         setLocation("/");
       } else {
+        if (getAuthErrorCode() === "email_not_verified") {
+          const pv = getPendingVerify();
+          const addr = pv.includes("@") ? pv : f.username.trim().includes("@") ? f.username.trim().toLowerCase() : "";
+          if (addr) { setVerifying(addr); setVcode(""); setCooldown(60); setInfo("أرسلنا رمزاً جديداً إلى بريدك."); return; }
+        }
         if (["code_required", "invalid_code"].includes(getAuthErrorCode())) setNeedCode(true);
-        setError(getAuthError() || "اسم المستخدم أو كلمة المرور غير صحيحة");
+        setError(getAuthError() || "البريد الإلكتروني أو كلمة المرور غير صحيحة");
       }
       return;
     }
     if (!f.displayName.trim()) return setError("أدخل الاسم الظاهر");
     if (!USERNAME_RE.test(f.username)) return setError(errs.username || "أدخل اسم مستخدم صحيحاً");
-    if (f.email && !EMAIL_RE.test(f.email)) return setError("صيغة البريد غير صحيحة");
+    if (!f.email.trim()) return setError("البريد الإلكتروني مطلوب");
+    if (!EMAIL_RE.test(f.email.trim())) return setError("صيغة البريد غير صحيحة");
     if (f.password.length < 8) return setError("كلمة المرور 8 أحرف على الأقل");
     if (f.password !== f.confirm) return setError("كلمتا المرور غير متطابقتين");
     setBusy(true);
     setDone(false);
-    const ok = await register(f.username.trim(), f.password, f.displayName.trim(), f.email.trim() || undefined);
+    const ok = await register(f.username.trim(), f.password, f.displayName.trim(), f.email.trim());
     setBusy(false);
+    const pv = getPendingVerify();
+    if (!ok && pv) { setVerifying(pv); setVcode(""); setCooldown(60); setInfo(""); return; }
     if (!ok) return setError(getAuthError() || "تعذر إنشاء الحساب، حاول مرة أخرى");
     rememberAccount(f.username.trim());
     setDone(true);
     setTimeout(() => setLocation("/"), 900);
+  };
+
+  const submitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifying || vcode.length !== 6) return setError("أدخل الرمز المكوّن من 6 أرقام");
+    setBusy(true); setError("");
+    const ok = await verifyEmail(verifying, vcode);
+    setBusy(false);
+    if (!ok) return setError(getAuthError() || "الرمز غير صحيح");
+    rememberAccount(f.username.trim() || verifying);
+    setDone(true);
+    setTimeout(() => setLocation("/"), 700);
+  };
+  const resend = async () => {
+    if (!verifying || cooldown > 0) return;
+    setCooldown(60); setError("");
+    try { const r = await api<{ wait?: boolean }>("POST", "/api/auth/resend-code", { email: verifying }); setInfo(r.wait ? "انتظر قليلاً قبل طلب رمز جديد." : "أرسلنا رمزاً جديداً إلى بريدك."); }
+    catch { setError("تعذر إرسال الرمز الآن، حاول بعد قليل"); }
   };
 
   const providerBtn = "w-full min-h-[48px] rounded-xl border border-border bg-secondary/30 hover:bg-secondary/60 transition flex items-center justify-center gap-3 font-medium text-sm";
@@ -168,6 +199,8 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
             <span className="text-2xl font-extrabold tracking-wide">SaTool</span>
           </div>
 
+          {!verifying && (
+          <>
           <div role="tablist" className="grid grid-cols-2 p-1 rounded-xl bg-secondary/40 mb-6">
             {(["login", "register"] as const).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchTo(m)}
@@ -178,7 +211,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
           </div>
 
           <h2 className="text-2xl font-extrabold">{mode === "login" ? "مرحباً بعودتك" : "أنشئ حسابك مجاناً"}</h2>
-          <p className="text-sm text-muted-foreground mt-1 mb-5">{mode === "login" ? "ادخل لمتابعة تعلّمك ونقاطك." : "ثلاث خانات تكفي، وتبدأ مباشرة."}</p>
+          <p className="text-sm text-muted-foreground mt-1 mb-5">{mode === "login" ? "ادخل لمتابعة تعلّمك ونقاطك." : "بريدك الإلكتروني لتأكيد الحساب، واسم وكلمة مرور."}</p>
 
           {hasProviders && (
             <>
@@ -196,10 +229,30 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
                   </a>
                 )}
               </div>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground my-5"><span className="flex-1 h-px bg-border" />أو بالبريد واسم المستخدم<span className="flex-1 h-px bg-border" /></div>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground my-5"><span className="flex-1 h-px bg-border" />أو بالبريد الإلكتروني<span className="flex-1 h-px bg-border" /></div>
             </>
           )}
 
+          </>
+          )}
+
+          {verifying ? (
+            <form onSubmit={submitCode} className="space-y-4" noValidate>
+              <h2 className="text-2xl font-extrabold">أكّد بريدك الإلكتروني</h2>
+              <p className="text-sm text-muted-foreground">أرسلنا رمزاً من 6 أرقام إلى <b dir="ltr" className="text-foreground">{verifying}</b>. الرمز صالح 15 دقيقة، وراجع مجلد الرسائل غير المرغوبة إن لم يصل.</p>
+              {info && <div role="status" className="rounded-xl border border-primary/30 bg-primary/10 text-sm p-3">{info}</div>}
+              {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 text-sm p-3"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /><span>{error}</span></div>}
+              {done && <div role="status" className="flex items-center gap-2 rounded-xl border border-green-500/30 bg-green-500/10 text-green-400 text-sm p-3"><CheckCircle className="w-4 h-4 shrink-0" /> تم تأكيد حسابك، جاري التوجيه...</div>}
+              <Field icon={Lock} label="رمز التحقق" name="otp" value={vcode} onChange={(e) => setVcode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="000000" autoFocus />
+              <button type="submit" disabled={busy || done} className="w-full min-h-[48px] rounded-xl bg-primary text-white font-bold flex items-center justify-center gap-2 disabled:opacity-60 hover:brightness-110 transition">
+                {busy ? <><Loader2 className="w-4 h-4 animate-spin" /> لحظة...</> : "تأكيد"}
+              </button>
+              <div className="flex items-center justify-between text-sm">
+                <button type="button" onClick={resend} disabled={cooldown > 0} className="text-primary hover:underline disabled:text-muted-foreground disabled:no-underline">{cooldown > 0 ? `إعادة الإرسال بعد ${cooldown} ثانية` : "إعادة إرسال الرمز"}</button>
+                <button type="button" onClick={() => { setVerifying(null); setError(""); setInfo(""); }} className="text-muted-foreground hover:text-foreground">رجوع</button>
+              </div>
+            </form>
+          ) : (
           <form onSubmit={submit} className="space-y-4" noValidate>
             {error && (
               <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 text-sm p-3">
@@ -231,11 +284,16 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
             {mode === "register" && (
               <Field icon={User} label="الاسم الظاهر" value={f.displayName} onChange={set("displayName")} placeholder="كما تحب أن يظهر للآخرين" autoComplete="name" maxLength={60} />
             )}
-            <Field icon={AtSign} label="اسم المستخدم" name="username" value={f.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr"
-              error={mode === "register" ? errs.username : ""} hint={mode === "register" ? "يُستخدم لتسجيل الدخول، ولا يمكن تكراره" : undefined} />
-            {mode === "register" && (
-              <Field icon={Mail} label="البريد الإلكتروني (اختياري)" type="email" inputMode="email" value={f.email} onChange={set("email")} autoComplete="email" dir="ltr"
-                error={errs.email} hint="لاستعادة كلمة المرور وتذكيرات المسابقات" />
+            {mode === "login" ? (
+              <Field icon={Mail} label="البريد الإلكتروني" name="username" value={f.username} onChange={set("username")} autoComplete="username" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr" placeholder="name@example.com"
+                hint="الحسابات القديمة بلا بريد تدخل باسم المستخدم" />
+            ) : (
+              <>
+                <Field icon={Mail} label="البريد الإلكتروني" name="email" type="email" inputMode="email" value={f.email} onChange={set("email")} autoComplete="email" autoCapitalize="none" dir="ltr" placeholder="name@example.com" required
+                  error={errs.email} hint="لتأكيد حسابك واستعادة كلمة المرور" />
+                <Field icon={AtSign} label="اسم المستخدم" name="reg-username" value={f.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr"
+                  error={errs.username} hint="يظهر للآخرين، ولا يمكن تكراره" />
+              </>
             )}
             <Field icon={Lock} label="كلمة المرور" name="password" inputRef={pwRef} type={showPw ? "text" : "password"} value={f.password} onChange={set("password")} dir="ltr"
               autoComplete={mode === "login" ? "current-password" : "new-password"} error={mode === "register" ? errs.password : ""}
@@ -261,6 +319,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
               {busy ? <><Loader2 className="w-4 h-4 animate-spin" /> لحظة...</> : mode === "login" ? "دخول" : "إنشاء الحساب"}
             </button>
           </form>
+          )}
 
           <p className="text-center text-sm text-muted-foreground mt-5">
             {mode === "login" ? "ليس لديك حساب؟" : "لديك حساب بالفعل؟"}{" "}

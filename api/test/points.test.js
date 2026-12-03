@@ -23,13 +23,13 @@ let base, server, db, boss, a, b;
 before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
-  await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
+  await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: [], bcryptRounds: 4 });
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
-  boss = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body;
-  a = (await call('POST', '/api/auth/register', { username: 'amal', password: 'longenough1' })).body;
-  b = (await call('POST', '/api/auth/register', { username: 'basil', password: 'longenough2' })).body;
+  boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body;
+  a = (await call('POST', '/api/auth/register', { username: 'amal', email: `${'amal'}@t.example`, password: 'longenough1' })).body;
+  b = (await call('POST', '/api/auth/register', { username: 'basil', email: `${'basil'}@t.example`, password: 'longenough2' })).body;
 });
 test.after(() => server.close());
 

@@ -14,7 +14,7 @@ export const setToken = (t: string | null) => {
 };
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string) { super(code); }
+  constructor(public status: number, public code: string, public data?: any) { super(code); }
 }
 
 let onUnauthorized: (() => void) | null = null;
@@ -37,7 +37,7 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   if (!res.ok) {
     if (res.status === 503 && data?.error === "maintenance" && typeof window !== "undefined") window.dispatchEvent(new Event("satool-maintenance"));
     if (res.status === 401 && token && !path.startsWith("/api/auth/login")) onUnauthorized?.();
-    throw new ApiError(res.status, data?.error || "request_failed");
+    throw new ApiError(res.status, data?.error || "request_failed", data);
   }
   if (method === "POST") trackActivity(path);
   return data as T;
@@ -72,11 +72,14 @@ export const errorMessage = (e: unknown): string => {
     already_exists: "اسم المستخدم أو البريد مستخدم بالفعل",
     rate_limited: "محاولات كثيرة، حاول لاحقاً",
     invalid_name: "الاسم مطلوب",
+    email_required: "البريد الإلكتروني مطلوب",
+    disposable_email: "لا نقبل البريد المؤقت، استخدم بريداً حقيقياً",
+    email_not_verified: "أكّد بريدك الإلكتروني أولاً",
     email_taken: "هذا البريد مستخدم في حساب آخر",
     invalid_token: "الرابط غير صالح أو منتهي، اطلب رابطاً جديداً",
     mail_unavailable: "خدمة البريد غير مفعلة حالياً، افتح تذكرة دعم",
     code_required: "أدخل رمز المصادقة الثنائية من تطبيق المصادقة",
-    invalid_code: "رمز المصادقة غير صحيح أو منتهٍ",
+    invalid_code: "الرمز غير صحيح أو منتهٍ",
     banned: "هذا الحساب محظور. تواصل مع الإدارة",
     attachment_too_large: "المرفق كبير: الحد 600 ك.ب للصور و500 ك.ب للملفات",
     attachment_type_blocked: "هذا النوع من الملفات غير مسموح",
