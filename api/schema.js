@@ -101,7 +101,8 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS spec_settings (
      spec_id TEXT PRIMARY KEY,
      published INTEGER NOT NULL DEFAULT 0,
-     track_ids TEXT NOT NULL DEFAULT '[]'
+     track_ids TEXT NOT NULL DEFAULT '[]',
+     maintenance INTEGER
    )`,
   `CREATE TABLE IF NOT EXISTS user_plans (
      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -331,6 +332,7 @@ export const SCHEMA = [
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
+  `ALTER TABLE spec_settings ADD COLUMN IF NOT EXISTS maintenance INTEGER`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_v BIGINT NOT NULL DEFAULT 0`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS pinned INTEGER NOT NULL DEFAULT 0`,

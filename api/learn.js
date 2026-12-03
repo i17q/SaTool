@@ -103,7 +103,7 @@ export function cleanTrack(t) {
   };
 }
 
-export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson }) {
+export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify }) {
   const loadTracks = async (all) => {
     const { rows } = await db.query(`SELECT id, sort, published, data FROM learn_tracks ${all ? '' : 'WHERE published = 1'} ORDER BY sort, id`);
     return rows.map((r) => ({ ...safeJson(r.data, {}), id: r.id, sort: r.sort, published: Boolean(r.published) }));
@@ -154,6 +154,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson })
     if (q.type === 'order') return Array.isArray(given) && given.length === q.options.length && given.every((v, i) => v === i);
     return Number.isInteger(given) && given === q.answer;
   };
+
+  mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf });
 
   // ---- learner endpoints ----
   app.get('/api/learn/tracks', auth, wrap(async (req, res) => {
@@ -398,8 +400,6 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson })
     await db.query('DELETE FROM learn_lessons WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   }));
-
-  mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTracks, outline, progressOf });
 
   // bundled starter content is imported once; later admin edits are never overwritten
   return {

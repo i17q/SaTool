@@ -4,14 +4,19 @@
 import { SPECS, CATEGORIES, CORE_ID } from './content/specializations.js';
 
 export const MAX_OPTIONAL = 2;
+// Only these are open; every other specialization is under maintenance until the admin opens it.
+export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing']);
 const DEFAULTS = { 'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] } };
 const byId = new Map(SPECS.map((s) => [s.id, s]));
 
-export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTracks, outline, progressOf }) {
+export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf }) {
   const settings = async () => {
-    const rows = (await db.query('SELECT spec_id, published, track_ids FROM spec_settings')).rows;
-    const m = new Map(rows.map((r) => [r.spec_id, { published: Boolean(r.published), trackIds: safeJson(r.track_ids, []) }]));
-    return (id) => m.get(id) || DEFAULTS[id] || { published: false, trackIds: [] };
+    const rows = (await db.query('SELECT spec_id, published, track_ids, maintenance FROM spec_settings')).rows;
+    const m = new Map(rows.map((r) => [r.spec_id, { published: Boolean(r.published), trackIds: safeJson(r.track_ids, []), maintenance: r.maintenance === null || r.maintenance === undefined ? undefined : Boolean(r.maintenance) }]));
+    return (id) => {
+      const x = m.get(id) || DEFAULTS[id] || { published: false, trackIds: [] };
+      return { ...x, maintenance: x.maintenance ?? !OPEN_BY_DEFAULT.has(id) };
+    };
   };
 
   // counts and learner progress for every spec, from the real tracks
@@ -34,13 +39,29 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTrack
         done += ls.filter((l) => prog.lessons[l.id]?.done).length;
         if (prog.exams[`final:${t.id}`]?.passed) certified++;
       }
-      out[s.id] = { published: cfg.published, trackIds: cfg.trackIds, tracks: attached, available: cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
+      out[s.id] = { published: cfg.published, maintenance: cfg.maintenance, trackIds: cfg.trackIds, tracks: attached, available: !cfg.maintenance && cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
     }
     return out;
   };
+  // lessons of a track whose every specialization is under maintenance are closed to learners, enforced here and not just hidden
+  const closedTracks = async () => {
+    const st = await settings(); const attachedTo = new Map();
+    for (const sp of SPECS) for (const tid of st(sp.id).trackIds) { const a = attachedTo.get(tid) || []; a.push(st(sp.id).maintenance); attachedTo.set(tid, a); }
+    return new Set([...attachedTo].filter(([, a]) => a.every(Boolean)).map(([t]) => t));
+  };
+  app.use('/api/learn', wrap(async (req, res, next) => {
+    let m, track = null;
+    if ((m = /^\/tracks\/([^/]+)$/.exec(req.path))) track = m[1];
+    else if ((m = /^\/lessons\/([^/]+)/.exec(req.path))) track = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [m[1]])).rows[0]?.track_id;
+    else if ((m = /^\/exams\/(?:final:([^:/]+)|unit:([^:/]+):)/.exec(decodeURIComponent(req.path)))) track = m[1] || m[2];
+    if (!track || !(await closedTracks()).has(track)) return next();
+    const u = await (async () => { try { return req.headers.authorization ? await identify(req) : null; } catch { return null; } })();
+    if (u && u.role === 'admin') return next();
+    return res.status(503).json({ error: 'spec_maintenance' });
+  }));
   const planOf = async (userId) => (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => byId.has(id) && id !== CORE_ID);
 
-  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, lessons: x.lessons, done: x.done });
+  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done });
 
   app.get('/api/learn/specs', auth, wrap(async (req, res) => {
     const sum = await summarize(req.user.id, false);
@@ -73,7 +94,9 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTrack
     const id = String(req.body?.specId || '');
     const s = byId.get(id);
     if (!s || id === CORE_ID) return res.status(400).json({ error: 'invalid_request' });
-    if (!(await summarize(req.user.id, false))[id].available) return res.status(403).json({ error: 'spec_not_available' });
+    const sp = (await summarize(req.user.id, false))[id];
+    if (sp.maintenance) return res.status(503).json({ error: 'spec_maintenance' });
+    if (!sp.available) return res.status(403).json({ error: 'spec_not_available' });
     const plan = await planOf(req.user.id);
     if (plan.includes(id)) return res.json({ plan });
     if (plan.length >= MAX_OPTIONAL) return res.status(409).json({ error: 'plan_full' });
@@ -114,10 +137,11 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, loadTrack
   app.put('/api/admin/learn/specs/:id', auth, adminOnly, wrap(async (req, res) => {
     if (!byId.has(req.params.id)) return res.status(404).json({ error: 'not_found' });
     const published = req.body?.published ? 1 : 0;
+    const maint = req.body?.maintenance === undefined ? null : req.body.maintenance ? 1 : 0;
     const trackIds = (Array.isArray(req.body?.trackIds) ? req.body.trackIds : []).map((x) => String(x).slice(0, 60)).slice(0, 10);
     const ex = (await db.query('SELECT 1 AS x FROM spec_settings WHERE spec_id = $1', [req.params.id])).rows[0];
-    if (ex) await db.query('UPDATE spec_settings SET published = $1, track_ids = $2 WHERE spec_id = $3', [published, JSON.stringify(trackIds), req.params.id]);
-    else await db.query('INSERT INTO spec_settings (spec_id, published, track_ids) VALUES ($1,$2,$3)', [req.params.id, published, JSON.stringify(trackIds)]);
+    if (ex) await db.query('UPDATE spec_settings SET published = $1, track_ids = $2, maintenance = COALESCE($3, maintenance) WHERE spec_id = $4', [published, JSON.stringify(trackIds), maint, req.params.id]);
+    else await db.query('INSERT INTO spec_settings (spec_id, published, track_ids, maintenance) VALUES ($1,$2,$3,$4)', [req.params.id, published, JSON.stringify(trackIds), maint]);
     res.json({ ok: true });
   }));
 }

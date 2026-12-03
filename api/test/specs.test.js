@@ -51,6 +51,7 @@ test('catalog: python core + 29 optional, only content-backed ones are available
   assert.equal(r.specs.length, 30);
   assert.equal(r.max, 2);
   assert.deepEqual(r.specs.filter((s) => s.available).map((s) => s.id), ['cyber-fundamentals']);
+  assert.deepEqual(r.specs.filter((s) => !s.maintenance).map((s) => s.id).sort(), ['ai', 'cloud-computing', 'cyber-fundamentals', 'python', 'web-dev']);
   assert.equal(r.specs.find((s) => s.id === 'cyber-fundamentals').lessons, 6);
 });
 
@@ -62,8 +63,8 @@ test('plan: only available specs, python cannot be added or removed, limit of tw
   assert.equal((await call('DELETE', '/api/learn/plan/python', null, t)).body.error, 'core_required');
   assert.equal((await call('POST', '/api/learn/plan', { specId: 'cyber-fundamentals' }, t)).status, 201);
   // a second extra needs the admin to publish it with a real track
-  assert.equal((await call('PUT', '/api/admin/learn/specs/network-security', { published: true, trackIds: ['cyber-basics'] }, boss)).status, 200);
-  assert.equal((await call('PUT', '/api/admin/learn/specs/web-security', { published: true, trackIds: ['cyber-basics'] }, boss)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/learn/specs/network-security', { published: true, trackIds: ['cyber-basics'], maintenance: false }, boss)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/learn/specs/web-security', { published: true, trackIds: ['cyber-basics'], maintenance: false }, boss)).status, 200);
   assert.equal((await call('POST', '/api/learn/plan', { specId: 'network-security' }, t)).status, 201);
   assert.equal((await call('POST', '/api/learn/plan', { specId: 'web-security' }, t)).body.error, 'plan_full');
   assert.equal((await call('DELETE', '/api/learn/plan/network-security', null, t)).body.plan.length, 1);
@@ -72,8 +73,9 @@ test('plan: only available specs, python cannot be added or removed, limit of tw
 
 test('published without a real track stays unavailable; admin-only endpoints', async () => {
   const t = await reg('spec_c');
-  await call('PUT', '/api/admin/learn/specs/devops', { published: true, trackIds: ['missing-track'] }, boss);
+  await call('PUT', '/api/admin/learn/specs/devops', { published: true, trackIds: ['missing-track'], maintenance: false }, boss);
   assert.equal((await call('POST', '/api/learn/plan', { specId: 'devops' }, t)).body.error, 'spec_not_available');
+  assert.equal((await call('POST', '/api/learn/plan', { specId: 'virtualization' }, t)).body.error, 'spec_maintenance');
   assert.equal((await call('PUT', '/api/admin/learn/specs/devops', { published: true }, t)).status, 403);
   assert.equal((await call('GET', '/api/admin/learn/specs', null, t)).status, 403);
   const d = (await call('GET', '/api/learn/specs/cyber-fundamentals', null, t)).body;
@@ -90,4 +92,17 @@ test('python lab: saves code, completion sticks', async () => {
   assert.equal(r.hello.code, 'print(2)');
   assert.equal((await call('PUT', '/api/learn/pylab/BAD ID', { code: 'x' }, t)).status, 400);
   assert.equal((await call('GET', '/api/learn/pylab')).status, 401);
+});
+
+test('a track used only by maintenance specializations is closed to learners but open to admins', async () => {
+  const t = await reg('spec_m');
+  for (const id of ['network-security', 'web-security']) await call('PUT', `/api/admin/learn/specs/${id}`, { published: true, trackIds: ['cyber-basics'], maintenance: true }, boss);
+  // cyber-basics belongs to cyber-fundamentals, which is open
+  assert.equal((await call('GET', '/api/learn/tracks/cyber-basics', null, t)).status, 200);
+  await call('PUT', '/api/admin/learn/specs/cyber-fundamentals', { published: true, trackIds: ['cyber-basics'], maintenance: true }, boss);
+  assert.equal((await call('GET', '/api/learn/tracks/cyber-basics', null, t)).body.error, 'spec_maintenance');
+  assert.equal((await call('GET', '/api/learn/lessons/cb-what-is', null, t)).body.error, 'spec_maintenance');
+  assert.equal((await call('GET', '/api/learn/tracks/cyber-basics', null, boss)).status, 200);
+  await call('PUT', '/api/admin/learn/specs/cyber-fundamentals', { published: true, trackIds: ['cyber-basics'], maintenance: false }, boss);
+  assert.equal((await call('GET', '/api/learn/tracks/cyber-basics', null, t)).status, 200);
 });

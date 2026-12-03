@@ -21,6 +21,14 @@ export default function SpecializationPage() {
   if (err) return <div className="p-10 text-center text-rose-400">{err}</div>;
   if (!d) return <div className="p-10 text-center text-muted-foreground">جارٍ التحميل...</div>;
   const { spec: s, stats: st } = d;
+  if (s.maintenance) return (
+    <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4" dir="rtl">
+      <div className="text-5xl">{s.icon}</div><h1 className="text-xl font-bold">{s.ar}</h1>
+      <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 text-amber-400 px-4 py-1.5 text-sm"><Wrench className="w-4 h-4" />هذا التخصص تحت الصيانة</div>
+      <p className="text-sm text-muted-foreground">نعمل على تجهيز محتواه، وسيُفتح فور اكتماله.</p>
+      <Link href="/roadmap" className="inline-block rounded-lg border px-5 py-2 text-sm hover:bg-secondary/40">العودة إلى خريطة التعلم</Link>
+    </div>
+  );
   const toggle = async () => {
     setMsg("");
     try { d.inPlan ? await api("DELETE", `/api/learn/plan/${s.id}`) : await api("POST", "/api/learn/plan", { specId: s.id }); load(); }
@@ -45,7 +53,7 @@ export default function SpecializationPage() {
               <button onClick={toggle} disabled={!d.inPlan && d.planFull} className={`w-full rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 ${d.inPlan ? "border hover:bg-secondary/40" : "bg-primary text-primary-foreground"}`}>
                 {d.inPlan ? "إزالة من خطتي" : "أضف إلى خطتي"}
               </button>
-            ) : <div className="rounded-xl bg-secondary text-sm px-4 py-2.5 text-center">قريباً: المحتوى قيد التجهيز</div>}
+            ) : <div className="rounded-xl bg-secondary text-sm px-4 py-2.5 text-center">المحتوى قيد التجهيز</div>}
           {!d.inPlan && d.planFull && s.available && <p className="text-xs text-amber-400">خطتك ممتلئة (تخصصان إضافيان). أزل أحدهما أولاً.</p>}
           {msg && <p className="text-xs text-rose-400">{msg}</p>}
         </div>

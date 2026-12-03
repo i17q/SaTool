@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { CheckCircle2, Clock, Lock, Rocket, Search, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, Lock, Rocket, Search, Sparkles, Wrench } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { LEVEL_COLOR, LEVEL_NAME, type SpecCard, type SpecList } from "@/lib/learn";
@@ -32,7 +32,7 @@ export default function RoadmapPage() {
       <header className="rounded-3xl border bg-gradient-to-br from-primary/20 via-card to-card p-6">
         <div className="flex items-center gap-3"><Rocket className="w-7 h-7 text-primary" /><h1 className="text-2xl font-bold">خريطة التعلم</h1></div>
         <p className="mt-2 text-sm text-muted-foreground max-w-2xl">
-          مسارك يبدأ ببايثون كأساس لكل المستخدمين، ثم تختار تخصصين إضافيين من القائمة. التخصصات المعلّمة «قريباً» قيد إعداد محتواها ولن تُفتح قبل اكتمالها واعتمادها.
+          مسارك يبدأ ببايثون كأساس لكل المستخدمين، ثم تختار تخصصين إضافيين من القائمة. التخصصات المعلّمة «تحت الصيانة» مغلقة مؤقتاً، وتُفتح فور اكتمال محتواها واعتماده.
         </p>
       </header>
 
@@ -93,7 +93,7 @@ export default function RoadmapPage() {
 
 function SpecTile({ s, inPlan }: { s: SpecCard; inPlan: boolean }) {
   return (
-    <Link href={`/specialization/${s.id}`} className={`rounded-2xl border bg-card p-5 flex flex-col hover:border-primary transition ${s.available ? "" : "opacity-80"}`}>
+    <Link href={`/specialization/${s.id}`} className={`rounded-2xl border bg-card p-5 flex flex-col hover:border-primary transition ${s.maintenance ? "opacity-60" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="text-4xl">{s.icon}</div>
         <span className={`text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[s.level]}`}>{LEVEL_NAME[s.level]}</span>
@@ -104,8 +104,9 @@ function SpecTile({ s, inPlan }: { s: SpecCard; inPlan: boolean }) {
       <div className="mt-auto pt-4 flex items-center justify-between text-xs">
         <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="w-3.5 h-3.5" />≈ {s.hours} ساعة</span>
         {inPlan ? <span className="inline-flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-4 h-4" />في خطتك</span>
+          : s.maintenance ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-400 px-2.5 py-1"><Wrench className="w-3.5 h-3.5" />تحت الصيانة</span>
           : s.available ? <span className="inline-flex items-center gap-1 text-primary"><Sparkles className="w-4 h-4" />متاح الآن</span>
-          : <span className="rounded-full bg-secondary px-2.5 py-1">قريباً</span>}
+          : <span className="rounded-full bg-secondary px-2.5 py-1">المحتوى قيد التجهيز</span>}
       </div>
     </Link>
   );
