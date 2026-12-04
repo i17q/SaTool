@@ -6,7 +6,10 @@ import { SPECS, CATEGORIES, CORE_ID } from './content/specializations.js';
 export const MAX_OPTIONAL = 2;
 // Only these are open; every other specialization is under maintenance until the admin opens it.
 export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing']);
-const DEFAULTS = { 'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] } };
+const DEFAULTS = {
+  'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] },
+  python: { published: true, trackIds: ['python-core'] },
+};
 const byId = new Map(SPECS.map((s) => [s.id, s]));
 
 export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf }) {

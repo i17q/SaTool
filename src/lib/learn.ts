@@ -29,6 +29,7 @@ export interface Lesson {
   id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[];
   sections: Section[]; terms: { term: string; def: string }[]; summary: string[]; cards: { front: string; back: string }[];
   activity?: Activity; lab?: { title: string; scenario: string; steps: LabStep[] };
+  exercises?: { title: string; task: string; starter: string; expected: string; hint: string }[];
 }
 export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct: string | string[] }
 export interface GradeResult { score: number; passed: boolean; passPercent: number; detail: GradeDetail[]; reward: number; points?: number; certNo?: string | null }

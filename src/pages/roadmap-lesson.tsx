@@ -4,6 +4,7 @@ import { ChevronLeft, Lightbulb } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Quiz from "@/components/learn/Quiz";
+import CodeExercises from "@/components/learn/CodeExercises";
 import { ActivityView, FlipCards, LabView } from "@/components/learn/Activities";
 import type { GradeResult, Lesson, Question } from "@/lib/learn";
 
@@ -32,6 +33,7 @@ export default function RoadmapLessonPage() {
     const s = ["التهيئة", "الشرح"];
     if (l.cards.length || l.activity) s.push("التفاعل");
     if (l.lab) s.push("التطبيق");
+    if (l.exercises?.length) s.push("التدريب");
     s.push("الاختبار");
     return s;
   }, [d]);
@@ -98,6 +100,10 @@ export default function RoadmapLessonPage() {
 
       {name === "التطبيق" && l.lab && (
         <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView lab={l.lab} onDone={setLabScore} /></section>
+      )}
+
+      {name === "التدريب" && l.exercises && (
+        <section className="space-y-3"><h2 className="text-lg font-bold">تدريب عملي</h2><CodeExercises items={l.exercises} onAllDone={() => setLabScore(100)} /></section>
       )}
 
       {name === "الاختبار" && (

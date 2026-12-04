@@ -66,6 +66,11 @@ export function cleanLesson(l, trackId) {
     const steps = (Array.isArray(lb.steps) ? lb.steps : []).map(cleanQuestion).filter(Boolean).filter((s) => s.type !== 'order').slice(0, 10);
     if (steps.length >= 2) lab = { title: str(lb.title, 160), scenario: str(lb.scenario, 2000), steps };
   }
+  // code exercises: the learner's code runs in their own browser and its printed output is compared with `expected`
+  const exercises = (Array.isArray(l.exercises) ? l.exercises : []).map((x) => ({
+    title: str(x?.title, 120), task: str(x?.task, 800), starter: typeof x?.starter === 'string' ? x.starter.slice(0, 3000) : '',
+    expected: typeof x?.expected === 'string' ? x.expected.trim().slice(0, 1000) : '', hint: str(x?.hint, 800),
+  })).filter((x) => x.title && x.task && x.expected).slice(0, 6);
   return {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
@@ -73,7 +78,7 @@ export function cleanLesson(l, trackId) {
     sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
     summary: strList(l.summary, 400, 10),
     cards: (Array.isArray(l.cards) ? l.cards : []).map((c) => ({ front: str(c?.front, 200), back: str(c?.back, 400) })).filter((c) => c.front && c.back).slice(0, 20),
-    activity, lab, quiz,
+    activity, lab, exercises, quiz,
   };
 }
 
@@ -184,7 +189,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({
       track: { ...track, units: undefined },
       units: units.map((u) => ({ id: u.id, title: u.title, state: g.unitState[u.id], exam: prog.exams[`unit:${track.id}:${u.id}`] || null,
-        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab),
+        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab) || Boolean(l.exercises?.length),
           unlocked: g.open.has(l.id), progress: prog.lessons[l.id] || null })) })),
       final: { open: g.finalOpen, ...(prog.exams[`final:${track.id}`] || {}) },
       passPercent: PASS_PERCENT,
