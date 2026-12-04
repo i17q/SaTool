@@ -10,6 +10,8 @@ const DEFAULTS = {
   'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] },
   python: { published: true, trackIds: ['python-core'] },
   'web-dev': { published: true, trackIds: ['web-basics'] },
+  ai: { published: true, trackIds: ['ai-basics'] },
+  'cloud-computing': { published: true, trackIds: ['cloud-basics'] },
 };
 const byId = new Map(SPECS.map((s) => [s.id, s]));
 
