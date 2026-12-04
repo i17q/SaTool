@@ -57,7 +57,8 @@ test('profile summary: level, rank, counts, specializations', async () => {
   assert.equal(s.specs.main.id, 'python');
   assert.deepEqual(s.specs.extra, []);
   assert.equal(s.stats.certificates, 0);
-  assert.equal(s.badges.length, 8);
+  assert.equal(s.badges.filter((b) => !b.id.startsWith("spec:")).length, 8);
+  assert.ok(s.badges.some((b) => b.id === "spec:cyber-fundamentals" && b.on === false));
   await call('POST', '/api/learn/plan', { specId: 'cyber-fundamentals' }, t);
   assert.equal((await call('GET', '/api/profile/summary', null, t)).body.specs.extra[0].id, 'cyber-fundamentals');
 });

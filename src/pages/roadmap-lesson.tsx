@@ -5,6 +5,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Quiz from "@/components/learn/Quiz";
 import CodeExercises from "@/components/learn/CodeExercises";
+import WebExercises from "@/components/learn/WebExercises";
 import { ActivityView, FlipCards, LabView } from "@/components/learn/Activities";
 import type { GradeResult, Lesson, Question } from "@/lib/learn";
 
@@ -103,7 +104,7 @@ export default function RoadmapLessonPage() {
       )}
 
       {name === "التدريب" && l.exercises && (
-        <section className="space-y-3"><h2 className="text-lg font-bold">تدريب عملي</h2><CodeExercises items={l.exercises} onAllDone={() => setLabScore(100)} /></section>
+        <section className="space-y-3"><h2 className="text-lg font-bold">تدريب عملي</h2>{l.exercises[0]?.kind === "web" ? <WebExercises items={l.exercises} onAllDone={() => setLabScore(100)} /> : <CodeExercises items={l.exercises} onAllDone={() => setLabScore(100)} />}</section>
       )}
 
       {name === "الاختبار" && (

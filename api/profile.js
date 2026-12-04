@@ -44,6 +44,11 @@ export function mountProfile(app, { db, auth, wrap, safeJson, identify }) {
       { id: 'maker', icon: '🧩', name: 'مساهم بأداة', on: tools >= 1 }, { id: 'talk', icon: '💬', name: 'مشارك في الدردشة', on: messages >= 25 },
       { id: 'contest', icon: '🏁', name: 'مشارك في المسابقات', on: contests >= 1 }, { id: 'p1000', icon: '💎', name: '1000 نقطة', on: xp >= 1000 },
     ];
+    // one badge per specialization whose published lessons the learner has finished
+    for (const [id, x] of Object.entries(sum)) {
+      const sp = byId.get(id); if (!sp || !x.lessons || x.maintenance) continue;
+      badges.push({ id: `spec:${id}`, icon: sp.icon, name: `أتممت تخصص ${sp.ar}`, on: x.done >= x.lessons });
+    }
     const out = {
       id: u.id, username: u.username, displayName: u.display_name, bio: u.bio || '', role: u.role, avatarV: Number(u.avatar_v) || 0, joinedAt: u.created_at,
       level: lv, tier: { name: tier[1], icon: tier[2] }, rank: ahead + 1, members: total,

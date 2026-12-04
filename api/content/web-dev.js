@@ -4,7 +4,57 @@ const mcq = (q, options, answer, why) => ({ type: 'mcq', q, options, answer, why
 const tf = (q, truth, why) => ({ type: 'tf', q, options: ['صح', 'خطأ'], answer: truth ? 0 : 1, why });
 const order = (q, options, why) => ({ type: 'order', q, options, why });
 
-export default {
+// Hands-on exercises: checked in the learner's sandboxed preview (src/lib/webcheck.js). `solution` is used only by the
+// tests and never sent to learners.
+const wex = (title, task, starter, checks, solution, hint) => ({ kind: 'web', title, task, starter, checks, solution, hint });
+const page = (head, body) => `<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="UTF-8">\n${head}\n</head>\n<body>\n${body}\n</body>\n</html>`;
+
+const EXERCISES = {
+  'web-html': [
+    wex('عنوان وفقرة', 'أضف عنوان h1 نصه "مرحباً بك" وفقرة p تحتوي كلمة "SaTool".', page('', '<!-- اكتب هنا -->'),
+      [{ sel: 'h1', text: 'مرحباً بك', msg: 'عنوان h1 نصه: مرحباً بك' }, { sel: 'p', text: 'SaTool', msg: 'فقرة p تحتوي SaTool' }],
+      page('', '<h1>مرحباً بك</h1>\n<p>أهلاً في SaTool</p>'), 'استخدم الوسمين h1 وp وأغلق كلاً منهما.'),
+    wex('رابط وصورة', 'أضف رابطاً a وجهته https://satool.onrender.com ونصه "SaTool"، وصورة img لها السمة alt بقيمة "شعار".', page('', '<!-- اكتب هنا -->'),
+      [{ sel: 'a', text: 'SaTool', attr: { href: 'https://satool.onrender.com' }, msg: 'رابط a بوجهة https://satool.onrender.com ونص SaTool' }, { sel: 'img', attr: { alt: 'شعار' }, msg: 'صورة img بسمة alt قيمتها: شعار' }],
+      page('', '<a href="https://satool.onrender.com">SaTool</a>\n<img src="logo.png" alt="شعار">'), 'الوجهة في href، والوصف في alt.'),
+    wex('قائمة', 'أنشئ قائمة نقطية ul فيها ثلاثة عناصر li.', page('', '<!-- اكتب هنا -->'),
+      [{ sel: 'ul', msg: 'قائمة ul موجودة' }, { sel: 'ul > li', count: 3, msg: 'ثلاثة عناصر li داخل القائمة' }],
+      page('', '<ul>\n<li>HTML</li>\n<li>CSS</li>\n<li>JavaScript</li>\n</ul>'), 'كل عنصر داخل وسم li.'),
+  ],
+  'web-css': [
+    wex('لون النص', 'اجعل لون عنوان h1 أحمر (red) باستخدام CSS.', page('<style>\n/* اكتب هنا */\n</style>', '<h1>عنوان</h1>'),
+      [{ sel: 'h1', css: { color: 'rgb(255, 0, 0)' }, msg: 'لون h1 أحمر' }],
+      page('<style>\nh1 { color: red; }\n</style>', '<h1>عنوان</h1>'), 'استخدم الخاصية color داخل قاعدة h1.'),
+    wex('محدد الصنف', 'أعطِ العنصر ذا الصنف card خلفية #f4f4f4 وحشوة 16px.', page('<style>\n/* اكتب هنا */\n</style>', '<div class="card">بطاقة</div>'),
+      [{ sel: '.card', css: { backgroundColor: 'rgb(244, 244, 244)' }, msg: 'خلفية .card هي #f4f4f4' }, { sel: '.card', css: { paddingTop: '16px' }, msg: 'حشوة .card تساوي 16px' }],
+      page('<style>\n.card { background: #f4f4f4; padding: 16px; }\n</style>', '<div class="card">بطاقة</div>'), 'محدد الصنف يبدأ بنقطة.'),
+    wex('حدود وهامش', 'أعطِ .box حدوداً 2px solid وهامشاً خارجياً 20px.', page('<style>\n/* اكتب هنا */\n</style>', '<div class="box">صندوق</div>'),
+      [{ sel: '.box', css: { borderTopWidth: '2px', borderTopStyle: 'solid' }, msg: 'حدود .box بسمك 2px ونمط solid' }, { sel: '.box', css: { marginTop: '20px' }, msg: 'هامش .box العلوي 20px' }],
+      page('<style>\n.box { border: 2px solid #333; margin: 20px; }\n</style>', '<div class="box">صندوق</div>'), 'الخاصيتان border وmargin.'),
+  ],
+  'web-layout': [
+    wex('صف مرن', 'اجعل .bar صفاً مرناً (flex) يوزع أبناءه بـ space-between.', page('<style>\n/* اكتب هنا */\n</style>', '<div class="bar"><span>أ</span><span>ب</span><span>ج</span></div>'),
+      [{ sel: '.bar', css: { display: 'flex' }, msg: '.bar بعرض flex' }, { sel: '.bar', css: { justifyContent: 'space-between' }, msg: 'justify-content: space-between' }],
+      page('<style>\n.bar { display: flex; justify-content: space-between; }\n</style>', '<div class="bar"><span>أ</span><span>ب</span><span>ج</span></div>'), 'اكتب القيمتين على .bar.'),
+    wex('شبكة', 'اجعل .gallery شبكة grid بثلاثة أعمدة متساوية ومسافة 16px بينها.', page('<style>\n/* اكتب هنا */\n</style>', '<div class="gallery"><p>1</p><p>2</p><p>3</p></div>'),
+      [{ sel: '.gallery', css: { display: 'grid' }, msg: '.gallery بعرض grid' }, { sel: '.gallery', css: { gap: '16px' }, msg: 'gap بقيمة 16px' }],
+      page('<style>\n.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }\n</style>', '<div class="gallery"><p>1</p><p>2</p><p>3</p></div>'), 'grid-template-columns: repeat(3, 1fr).'),
+  ],
+  'web-js': [
+    wex('تغيير النص', 'اجعل الضغط على الزر #btn يكتب "تم الضغط!" داخل #out.', page('', '<button id="btn">اضغط</button>\n<p id="out"></p>\n<script>\n// اكتب هنا\n</script>'),
+      [{ click: '#btn', sel: '#out', text: 'تم الضغط!', msg: 'بعد الضغط يظهر: تم الضغط!' }],
+      page('', '<button id="btn">اضغط</button>\n<p id="out"></p>\n<script>\ndocument.querySelector("#btn").addEventListener("click", () => { document.querySelector("#out").textContent = "تم الضغط!"; });\n</script>'), 'addEventListener("click", ...) ثم textContent.'),
+    wex('عدّاد', 'اجعل كل ضغطة على #plus تزيد الرقم داخل #count بمقدار 1 (يبدأ من 0). تُفحص ضغطتان.', page('', '<button id="plus">+1</button>\n<span id="count">0</span>\n<script>\n// اكتب هنا\n</script>'),
+      [{ sel: '#count', text: '0', msg: 'يبدأ العداد من 0' }, { click: '#plus', sel: '#count', text: '1', msg: 'بعد الضغطة الأولى يصبح 1' }, { click: '#plus', sel: '#count', text: '2', msg: 'بعد الضغطة الثانية يصبح 2' }],
+      page('', '<button id="plus">+1</button>\n<span id="count">0</span>\n<script>\nlet n = 0;\ndocument.querySelector("#plus").addEventListener("click", () => { n++; document.querySelector("#count").textContent = n; });\n</script>'), 'خزّن الرقم في متغير let وحدّث textContent.'),
+    wex('إضافة عناصر لقائمة', 'عند الضغط على #add أضف عنصر li جديداً إلى القائمة #list.', page('', '<button id="add">أضف</button>\n<ul id="list"></ul>\n<script>\n// اكتب هنا\n</script>'),
+      [{ click: '#add', sel: '#list li', count: 1, msg: 'بعد ضغطة واحدة يوجد عنصر li واحد' }],
+      page('', '<button id="add">أضف</button>\n<ul id="list"></ul>\n<script>\ndocument.querySelector("#add").addEventListener("click", () => { const li = document.createElement("li"); li.textContent = "عنصر"; document.querySelector("#list").append(li); });\n</script>'), 'createElement("li") ثم append.'),
+  ],
+};
+export { EXERCISES };
+
+const web = {
   track: {
     id: 'web-basics', sort: 10, icon: '🌐', level: 'beginner', category: 'programming', points: 250,
     title: 'أساسيات تطوير الويب',
@@ -189,3 +239,5 @@ export default {
     },
   ],
 };
+for (const l of web.lessons) if (EXERCISES[l.id]) l.exercises = EXERCISES[l.id];
+export default web;

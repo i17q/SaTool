@@ -67,10 +67,22 @@ export function cleanLesson(l, trackId) {
     if (steps.length >= 2) lab = { title: str(lb.title, 160), scenario: str(lb.scenario, 2000), steps };
   }
   // code exercises: the learner's code runs in their own browser and its printed output is compared with `expected`
-  const exercises = (Array.isArray(l.exercises) ? l.exercises : []).map((x) => ({
-    title: str(x?.title, 120), task: str(x?.task, 800), starter: typeof x?.starter === 'string' ? x.starter.slice(0, 3000) : '',
-    expected: typeof x?.expected === 'string' ? x.expected.trim().slice(0, 1000) : '', hint: str(x?.hint, 800),
-  })).filter((x) => x.title && x.task && x.expected).slice(0, 6);
+  const exercises = (Array.isArray(l.exercises) ? l.exercises : []).map((x) => {
+    const web = x?.kind === 'web';
+    const base = { kind: web ? 'web' : 'py', title: str(x?.title, 120), task: str(x?.task, 800), hint: str(x?.hint, 800) };
+    if (!web) return { ...base, starter: typeof x?.starter === 'string' ? x.starter.slice(0, 3000) : '', expected: typeof x?.expected === 'string' ? x.expected.trim().slice(0, 1000) : '' };
+    // web exercises are checked in the learner's sandboxed preview against these declarative checks (see src/lib/webcheck.js)
+    const checks = (Array.isArray(x.checks) ? x.checks : []).map((c) => {
+      if (!c || typeof c.sel !== 'string' || !c.sel || !str(c.msg, 160)) return null;
+      const o = { sel: c.sel.slice(0, 120), msg: str(c.msg, 160) };
+      if (Number.isInteger(c.count) && c.count >= 0 && c.count <= 50) o.count = c.count;
+      if (typeof c.text === 'string') o.text = c.text.slice(0, 200);
+      if (typeof c.click === 'string') o.click = c.click.slice(0, 120);
+      for (const k of ['css', 'attr']) if (c[k] && typeof c[k] === 'object') o[k] = Object.fromEntries(Object.entries(c[k]).slice(0, 6).map(([a, b]) => [String(a).slice(0, 40), String(b).slice(0, 120)]));
+      return o;
+    }).filter(Boolean).slice(0, 10);
+    return { ...base, starter: typeof x?.starter === 'string' ? x.starter.slice(0, 6000) : '', expected: '', checks };
+  }).filter((x) => x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected)).slice(0, 6);
   return {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
