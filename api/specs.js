@@ -9,6 +9,7 @@ export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals
 const DEFAULTS = {
   'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] },
   python: { published: true, trackIds: ['python-core'] },
+  'web-dev': { published: true, trackIds: ['web-basics'] },
 };
 const byId = new Map(SPECS.map((s) => [s.id, s]));
 
