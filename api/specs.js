@@ -61,6 +61,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   }));
   const planOf = async (userId) => (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => byId.has(id) && id !== CORE_ID);
 
+  app.locals.specs = { summarize, planOf };
   const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done });
 
   app.get('/api/learn/specs', auth, wrap(async (req, res) => {

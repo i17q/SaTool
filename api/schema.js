@@ -7,6 +7,9 @@ export const SCHEMA = [
      email TEXT,
      email_verified INTEGER NOT NULL DEFAULT 1,
      avatar_v BIGINT NOT NULL DEFAULT 0,
+     bio TEXT NOT NULL DEFAULT '',
+     privacy TEXT NOT NULL DEFAULT 'members',
+     show_activity INTEGER NOT NULL DEFAULT 1,
      display_name TEXT NOT NULL,
      password_hash TEXT NOT NULL,
      role TEXT NOT NULL DEFAULT 'user',
@@ -83,6 +86,14 @@ export const SCHEMA = [
      size INTEGER NOT NULL,
      data BYTEA NOT NULL,
      created_at TEXT NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS user_sessions (
+     id TEXT PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     device TEXT NOT NULL DEFAULT '',
+     ip TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL,
+     last_seen TEXT NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS user_specs (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -332,6 +343,9 @@ export const SCHEMA = [
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy TEXT NOT NULL DEFAULT 'members'`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS show_activity INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE spec_settings ADD COLUMN IF NOT EXISTS maintenance INTEGER`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_v BIGINT NOT NULL DEFAULT 0`,

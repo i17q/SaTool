@@ -46,3 +46,13 @@ export interface SpecDetail {
     units: { id: string; title: string; lessons: { id: string; title: string; minutes: number; done: boolean; hasLab: boolean; quiz: number }[] }[] }[];
   inPlan: boolean; core: boolean; planFull: boolean;
 }
+
+export interface ProfileData {
+  id: number; username: string; displayName: string; bio: string; role: string; avatarV: number; joinedAt: string;
+  level: { level: number; xp: number; from: number; to: number; pct: number }; tier: { name: string; icon: string }; rank: number; members: number;
+  stats: { points: number; certificates: number; messages: number; contests: number; tools: number; lessons: number; pyTasks: number };
+  specs: { main: { id: string; ar: string; icon: string; lessons: number; done: number; maintenance: boolean }; extra: { id: string; ar: string; icon: string; lessons: number; done: number; maintenance: boolean }[] };
+  skills: string[]; badges: { id: string; icon: string; name: string; on: boolean }[]; certificates: { no: string; title: string; at: string }[];
+  activity?: { messages: { text: string; at: string }[]; tools: { name: string; at: string; hasFile: boolean }[]; contests: { event: string; status: string; at: string }[]; certificates: { no: string; title: string; at: string }[] };
+  privacy?: string; isMe?: boolean;
+}

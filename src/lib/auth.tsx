@@ -13,6 +13,9 @@ interface User {
   specializations?: string[];
   createdAt?: string;
   avatarV?: number;
+  bio?: string;
+  privacy?: "public" | "members" | "private";
+  showActivity?: boolean;
 }
 
 interface AuthContextType {

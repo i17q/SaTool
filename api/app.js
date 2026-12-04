@@ -22,6 +22,7 @@ import { mountFeatures } from './features.js';
 import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
 import { mountToolFiles } from './toolfiles.js';
+import { mountProfile } from './profile.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -35,6 +36,11 @@ const MAX_AWARD = 500;          // max points a single client-initiated award ma
 const MAX_AWARD_PER_HOUR = 2000;
 const MAX_AWARD_PER_DAY = 5000;
 
+const deviceOf = (ua = '') => {
+  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'جهاز غير معروف';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'متصفح';
+  return `${br} على ${os}`.slice(0, 60);
+};
 const publicUser = (r) => ({
   id: r.id,
   username: r.username,
@@ -42,6 +48,9 @@ const publicUser = (r) => ({
   email: r.email || '',
   emailVerified: r.email_verified !== 0,
   avatarV: Number(r.avatar_v) || 0,
+  bio: r.bio || '',
+  privacy: r.privacy || 'members',
+  showActivity: r.show_activity !== 0,
   role: r.role,
   banned: Boolean(r.banned),
   points: r.points,
@@ -79,7 +88,21 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
   const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
-  const sign = (u) => jwt.sign({ sub: u.id, pv: pv(u.password_hash) }, jwtSecret, { algorithm: 'HS256', expiresIn: '7d' });
+  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: '7d' });
+  // every sign-in is a listed session the owner can end; tokens issued before sessions existed carry no sid and keep working until they expire
+  const issue = async (u, req) => {
+    const sid = randomBytes(16).toString('hex'), now = new Date().toISOString();
+    await db.query('INSERT INTO user_sessions (id, user_id, device, ip, created_at, last_seen) VALUES ($1,$2,$3,$4,$5,$6)', [sid, u.id, deviceOf(req.headers['user-agent']), String(req.ip || '').slice(0, 64), now, now]);
+    await db.query('DELETE FROM user_sessions WHERE user_id = $1 AND id NOT IN (SELECT id FROM user_sessions WHERE user_id = $1 ORDER BY last_seen DESC LIMIT 20)', [u.id]);
+    return sign(u, sid);
+  };
+  const sessionOk = async (payload) => {
+    if (!payload.sid) return true;
+    const s = (await db.query('SELECT user_id, last_seen FROM user_sessions WHERE id = $1', [payload.sid])).rows[0];
+    if (!s || s.user_id !== payload.sub) return false;
+    if (Date.now() - new Date(s.last_seen).getTime() > 300_000) await db.query('UPDATE user_sessions SET last_seen = $1 WHERE id = $2', [new Date().toISOString(), payload.sid]);
+    return true;
+  };
   const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => { console.error(e); res.status(500).json({ error: 'server_error' }); });
 
   const auth = wrap(async (req, res, next) => {
@@ -88,7 +111,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     let payload;
     try { payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }); } catch { return res.status(401).json({ error: 'unauthorized' }); }
     const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [payload.sub]);
-    if (!rows[0] || payload.pv !== pv(rows[0].password_hash)) return res.status(401).json({ error: 'unauthorized' });
+    if (!rows[0] || payload.pv !== pv(rows[0].password_hash) || !(await sessionOk(payload))) return res.status(401).json({ error: 'unauthorized' });
+    req.sid = payload.sid || null;
     if (rows[0].banned) return res.status(403).json({ error: 'banned' });
     req.user = rows[0];
     next();
@@ -100,7 +124,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     try {
       const payload = jwt.verify(h.slice(7), jwtSecret, { algorithms: ['HS256'] });
       const u = (await db.query('SELECT * FROM users WHERE id = $1', [payload.sub])).rows[0];
-      return u && payload.pv === pv(u.password_hash) && !u.banned ? u : null;
+      return u && payload.pv === pv(u.password_hash) && !u.banned && (await sessionOk(payload)) ? u : null;
     } catch { return null; }
   };
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'forbidden' }));
@@ -168,7 +192,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         console.error('verification email could not be sent; account activated without it');
         await db.query('UPDATE users SET email_verified = 1 WHERE id = $1', [rows[0].id]);
       }
-      return res.status(201).json({ token: sign(rows[0]), user: publicUser(rows[0]) });
+      return res.status(201).json({ token: await issue(rows[0], req), user: publicUser(rows[0]) });
     } catch (e) {
       if (/unique|duplicate/i.test(String(e.message))) return res.status(409).json({ error: /email/i.test(String(e.message)) ? 'email_taken' : 'already_exists' });
       throw e;
@@ -194,7 +218,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     await db.query('UPDATE users SET email_verified = 1 WHERE id = $1', [u.id]);
     await db.query('DELETE FROM email_codes WHERE user_id = $1', [u.id]);
     if (u.banned) return res.status(403).json({ error: 'banned' });
-    res.json({ token: sign(u), user: publicUser({ ...u, email_verified: 1 }) });
+    res.json({ token: await issue(u, req), user: publicUser({ ...u, email_verified: 1 }) });
   }));
 
   app.post('/api/auth/resend-code', wrap(async (req, res) => {
@@ -235,7 +259,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       await db.query('UPDATE user_2fa SET last_step = $1 WHERE user_id = $2', [step, rows[0].id]);
     }
     loginFails.delete(`${req.ip}|${key}`);
-    res.json({ token: sign(rows[0]), user: publicUser(rows[0]) });
+    res.json({ token: await issue(rows[0], req), user: publicUser(rows[0]) });
   }));
 
   const notify = makeNotifier(db);
@@ -469,6 +493,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountTeams(app, { db, auth, wrap, credit });
   mountToolFiles(app, { db, auth, wrap, safeJson });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
+  mountProfile(app, { db, auth, wrap, safeJson, identify });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify });
 
   // ---- daily-limited rewards (the server decides the amount) ----

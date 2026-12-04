@@ -9,8 +9,10 @@ import { readJSON } from "@/lib/safe-storage";
 import { readActivity, activityDays } from "@/lib/activity";
 import { myCertificates, type StoredCert } from "@/lib/learn";
 import LearnCertificate from "@/components/LearnCertificate";
+import ProfileSummary, { LevelBar } from "@/components/profile/ProfileSummary";
+import type { ProfileData } from "@/lib/learn";
 
-type Tab = "overview" | "purchases" | "tools" | "files" | "certs" | "achievements" | "points" | "settings";
+type Tab = "overview" | "privacy" | "purchases" | "tools" | "files" | "certs" | "achievements" | "points" | "settings";
 function MyFiles({ card }: { card: string }) {
   const [files, setFiles] = useState<{ id: number; name: string; type: string; size: number; updatedAt: string }[] | null>(null);
   const [limit, setLimit] = useState(0);
@@ -27,7 +29,7 @@ function MyFiles({ card }: { card: string }) {
   );
 }
 
-const TABS: [Tab, string][] = [["overview", "نظرة عامة"], ["purchases", "المشتريات"], ["tools", "أدواتي"], ["files", "ملفاتي"], ["certs", "الشهادات"], ["achievements", "الإنجازات"], ["points", "سجل النقاط"], ["settings", "الإعدادات"]];
+const TABS: [Tab, string][] = [["overview", "نظرة عامة"], ["privacy", "الخصوصية والأجهزة"], ["purchases", "المشتريات"], ["tools", "أدواتي"], ["files", "ملفاتي"], ["certs", "الشهادات"], ["achievements", "الإنجازات"], ["points", "سجل النقاط"], ["settings", "الإعدادات"]];
 const ROLE: Record<string, [string, string]> = {
   admin: ["الإدارة", "bg-red-500/20 text-red-400"], moderator: ["مشرف", "bg-amber-500/20 text-amber-400"],
   trainer: ["مدرب", "bg-sky-500/20 text-sky-400"], user: ["عضو", "bg-slate-500/20 text-slate-300"],
@@ -60,6 +62,8 @@ export default function ProfilePage() {
   const [avBusy, setAvBusy] = useState(false);
   const [, setLocation] = useLocation();
   const [tab, setTab] = useState<Tab>("overview");
+  const [sum, setSum] = useState<ProfileData | null>(null);
+  const [sessions, setSessions] = useState<{ id: string; device: string; ip: string; lastSeen: string; current: boolean }[] | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [tick, setTick] = useState(0);
   const [form, setForm] = useState({ displayName: "", bio: "", email: "" });
@@ -82,10 +86,15 @@ export default function ProfilePage() {
   }, [user?.id]);
   useEffect(() => {
     if (!user) return;
-    setForm({ displayName: user.displayName || user.username, bio: localStorage.getItem("profile_bio") || "", email: user.email || "" });
+    // the bio used to live only in this browser; carry it to the account once
+    const old = (() => { try { return localStorage.getItem("profile_bio") || ""; } catch { return ""; } })();
+    if (old && !user.bio) api("PATCH", "/api/profile/settings", { bio: old }).then(() => { try { localStorage.removeItem("profile_bio"); } catch { /* ignore */ } return refreshUser(); }).catch(() => {});
+    setForm({ displayName: user.displayName || user.username, bio: user.bio || old, email: user.email || "" });
+    api<ProfileData>("GET", "/api/profile/summary").then(setSum).catch(() => {});
     api<{ entry: any }>("GET", "/api/events/weekly/mine").then((r) => setEntry(r.entry)).catch(() => {});
   }, [user?.id]);
   useEffect(() => {
+    if (tab === "privacy" && sessions === null) api<{ sessions: any[] }>("GET", "/api/auth/sessions").then((r) => setSessions(r.sessions)).catch(() => setSessions([]));
     if (tab === "points" && plog === null) api<{ items: any[] }>("GET", "/api/points/log").then((r) => setPlog(r.items)).catch(() => setPlog([]));
   }, [tab]);
 
@@ -148,7 +157,10 @@ export default function ProfilePage() {
     if (!name) return flash(false, "الاسم مطلوب");
     try { await api("PATCH", "/api/auth/profile", { displayName: name }); await refreshUser(); flash(true, "تم حفظ الاسم"); } catch (e) { flash(false, errorMessage(e)); }
   };
-  const saveBio = () => { try { localStorage.setItem("profile_bio", form.bio.trim().slice(0, 160)); flash(true, "تم حفظ النبذة"); } catch { flash(false, "تعذر الحفظ"); } };
+  const saveBio = async () => { try { await api("PATCH", "/api/profile/settings", { bio: form.bio }); await refreshUser(); flash(true, "تم حفظ النبذة"); } catch (e) { flash(false, errorMessage(e)); } };
+  const setPrivacy = async (patch: { privacy?: string; showActivity?: boolean }) => { try { await api("PATCH", "/api/profile/settings", patch); await refreshUser(); flash(true, "تم حفظ إعدادات الخصوصية"); } catch (e) { flash(false, errorMessage(e)); } };
+  const endSession = async (id: string) => { try { await api("DELETE", `/api/auth/sessions/${id}`); setSessions((v) => (v || []).filter((x) => x.id !== id)); } catch (e) { flash(false, errorMessage(e)); } };
+  const endOthers = async () => { try { await api("POST", "/api/auth/sessions/revoke-others"); setSessions((v) => (v || []).filter((x) => x.current)); flash(true, "تم تسجيل الخروج من الأجهزة الأخرى"); } catch (e) { flash(false, errorMessage(e)); } };
   const uploadAvatar = async (f?: File) => {
     if (!f || !user) return;
     setAvBusy(true);
@@ -225,7 +237,9 @@ export default function ProfilePage() {
               <span className={`px-2.5 py-0.5 rounded-full text-xs flex items-center gap-1 ${isPro ? "bg-amber-500/20 text-amber-400" : "bg-green-500/15 text-green-400"}`}><Crown className="w-3 h-3" />{planName}</span>
             </div>
             <p className="text-sm text-muted-foreground mt-1"><bdi>@{user.username}</bdi></p>
-            {localStorage.getItem("profile_bio") && <p className="text-sm mt-2 max-w-xl">{localStorage.getItem("profile_bio")}</p>}
+            {user.bio && <p className="text-sm mt-2 max-w-xl">{user.bio}</p>}
+            {sum && <div className="mt-3 flex justify-center sm:justify-start"><LevelBar p={sum} /></div>}
+            <Link href={`/u/${user.username}`} className="inline-block mt-2 text-xs text-primary">عرض ملفي العام</Link>
             <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-muted-foreground justify-center sm:justify-start">
               <span className="flex items-center gap-1.5"><Coins className="w-4 h-4 text-amber-400" />{user.points || 0} نقطة</span>
               {since && <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" />عضو منذ {since}</span>}
@@ -235,17 +249,14 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-        {stats.map(([v, l, Icon]) => (
-          <div key={l} className={`${card} p-4 text-center`}><Icon className="w-5 h-5 mx-auto text-primary mb-1" /><p className="text-xl font-extrabold">{v}</p><p className="text-xs text-muted-foreground">{l}</p></div>
-        ))}
-      </section>
 
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border mb-5">
         {TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`shrink-0 px-4 min-h-[44px] text-sm font-medium border-b-2 transition ${tab === k ? "text-primary border-primary" : "text-muted-foreground border-transparent hover:text-foreground"}`}>{l}</button>
         ))}
       </div>
+
+      {tab === "overview" && sum && <div className="mb-5"><ProfileSummary p={sum} /></div>}
 
       {tab === "overview" && (
         <div className="grid md:grid-cols-2 gap-4">
@@ -270,6 +281,30 @@ export default function ProfilePage() {
                 : <p className="text-sm text-muted-foreground">لم تشارك بعد.</p>}
               <Link href="/contests" className="inline-block mt-2 text-sm text-primary">افتح المسابقة</Link>
             </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "privacy" && (
+        <div className="space-y-5">
+          <div className={`${card} p-5 space-y-3`}>
+            <h2 className="font-bold">خصوصية الملف الشخصي</h2>
+            {([["public", "عام", "يراه أي شخص حتى بدون حساب"], ["members", "للأعضاء", "يراه المسجلون في SaTool فقط"], ["private", "خاص", "أنت والإدارة فقط"]] as const).map(([v, l, h]) => (
+              <label key={v} className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer ${(user.privacy || "members") === v ? "border-primary bg-primary/5" : ""}`}>
+                <input type="radio" name="privacy" className="mt-1" checked={(user.privacy || "members") === v} onChange={() => setPrivacy({ privacy: v })} /><span><span className="block text-sm font-medium">{l}</span><span className="block text-xs text-muted-foreground">{h}</span></span>
+              </label>
+            ))}
+            <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={user.showActivity !== false} onChange={(e) => setPrivacy({ showActivity: e.target.checked })} />إظهار سجل نشاطي للزوار (يبقى ظاهراً لك دائماً)</label>
+          </div>
+          <div className={`${card} p-5`}>
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-3"><h2 className="font-bold">الأجهزة المسجلة</h2>
+              {sessions && sessions.length > 1 && <button onClick={endOthers} className="rounded-lg border px-3 py-1.5 text-xs hover:bg-secondary/40">تسجيل الخروج من كل الأجهزة الأخرى</button>}</div>
+            {sessions === null ? <p className="text-sm text-muted-foreground">جارٍ التحميل...</p> : sessions.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد جلسات مسجلة. الجلسات التي بدأت قبل هذا التحديث لا تظهر هنا، وتنتهي تلقائياً، وتسجيل دخول جديد يضيف الجهاز للقائمة.</p> : (
+              <ul className="space-y-2">{sessions.map((x) => (
+                <li key={x.id} className="flex items-center gap-3 rounded-xl border p-3"><div className="flex-1 min-w-0"><div className="text-sm font-medium">{x.device || "جهاز"}{x.current && <span className="ms-2 rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] text-green-400">هذا الجهاز</span>}</div><div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{x.ip} · {new Date(x.lastSeen).toLocaleString("ar-AE")}</div></div>
+                  {!x.current && <button onClick={() => endSession(x.id)} className="rounded-lg border px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10">إنهاء</button>}</li>
+              ))}</ul>
+            )}
           </div>
         </div>
       )}
