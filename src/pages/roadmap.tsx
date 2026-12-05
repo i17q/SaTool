@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { CheckCircle2, Clock, Lock, Rocket, Search, Sparkles, Wrench } from "lucide-react";
+import { Award, CheckCircle2, Clock, Flame, Lock, PlayCircle, Rocket, Search, Sparkles, Star, Wrench } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { LEVEL_COLOR, LEVEL_NAME, type SpecCard, type SpecList } from "@/lib/learn";
+import { LEVEL_COLOR, LEVEL_NAME, type ProfileData, type SpecCard, type SpecList } from "@/lib/learn";
 
 const norm = (s: string) => s.toLowerCase().trim();
 
@@ -15,14 +15,22 @@ export default function RoadmapPage() {
   const [cat, setCat] = useState("all");
   const [level, setLevel] = useState("all");
   const [only, setOnly] = useState(false);
+  const [me, setMe] = useState<ProfileData | null>(null);
 
   useEffect(() => {
     if (!user) { setData(null); return; }
     api<SpecList>("GET", "/api/learn/specs").then(setData).catch((e) => setErr(errorMessage(e)));
+    api<ProfileData>("GET", "/api/profile/summary").then(setMe).catch(() => {});
   }, [user]);
 
   const core = data?.specs.find((s) => s.id === data.core);
   const mine = useMemo(() => (data ? data.specs.filter((s) => data.plan.includes(s.id)) : []), [data]);
+  // where to continue: a started specialization first, otherwise the first one in the plan that has a lesson left
+  const resume = useMemo(() => {
+    if (!data) return null;
+    const mineAll = data.specs.filter((s) => s.id === data.core || data.plan.includes(s.id)).filter((s) => s.next && s.available);
+    return mineAll.find((s) => s.done > 0 && s.done < s.lessons) || mineAll[0] || null;
+  }, [data]);
   const shown = useMemo(() => (data?.specs || []).filter((s) => s.id !== data?.core
     && (cat === "all" || s.cat === cat) && (level === "all" || s.level === level) && (!only || s.available)
     && (!q || norm(`${s.ar} ${s.en} ${s.desc}`).includes(norm(q)))), [data, q, cat, level, only]);
@@ -39,6 +47,30 @@ export default function RoadmapPage() {
       {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
       {err && <div className="text-sm text-rose-400">{err}</div>}
       {user && !data && !err && <div className="text-center text-muted-foreground py-10">جارٍ التحميل...</div>}
+
+      {data && (
+        <section className="grid gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2 rounded-2xl border border-primary/40 bg-gradient-to-l from-primary/15 via-card to-card p-5">
+            {resume && resume.next ? (
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="text-5xl">{resume.icon}</div>
+                <div className="flex-1 min-w-[220px]">
+                  <div className="text-xs text-primary font-medium">{resume.done > 0 ? "تابع من حيث توقفت" : "ابدأ رحلتك"}</div>
+                  <div className="font-bold text-lg mt-0.5">{resume.ar}</div>
+                  <div className="text-sm text-muted-foreground mt-0.5">الغرفة التالية: {resume.next.title} ({resume.next.minutes} دقيقة)</div>
+                  <div className="mt-3 flex items-center gap-3"><div className="flex-1 h-2 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${resume.lessons ? (resume.done / resume.lessons) * 100 : 0}%` }} /></div><span className="text-xs text-muted-foreground" dir="ltr">{resume.done}/{resume.lessons}</span></div>
+                </div>
+                <Link href={`/roadmap/${resume.next.trackId}`} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold"><PlayCircle className="w-5 h-5" />{resume.done > 0 ? "تابع" : "ابدأ"}</Link>
+              </div>
+            ) : <p className="text-sm text-muted-foreground">أكملت كل الدروس المتاحة في خطتك. اختر تخصصاً جديداً من الأسفل.</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {[[Star, me ? `المستوى ${me.level.level}` : "...", me ? `${me.level.pct}% للتالي` : ""], [Award, me ? `${me.stats.points}` : "...", "نقطة"], [Flame, me ? `#${me.rank}` : "...", me ? `من ${me.members}` : ""], [CheckCircle2, me ? `${me.stats.lessons}` : "...", "درس مكتمل"]].map(([I, v, l]: any, i) => (
+              <div key={i} className="rounded-2xl border bg-card p-3 text-center"><I className="w-4 h-4 mx-auto text-primary" /><div className="font-bold mt-1">{v}</div><div className="text-[11px] text-muted-foreground">{l}</div></div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {data && core && (
         <section className="rounded-2xl border border-primary/40 bg-card p-5 flex flex-wrap items-center gap-4">

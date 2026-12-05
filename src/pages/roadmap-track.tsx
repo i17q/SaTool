@@ -58,39 +58,64 @@ export default function RoadmapTrackPage() {
           <p className="text-sm text-muted-foreground mt-2">شرط النجاح في كل اختبار: {d.passPercent}%. الشهادة بعد إتمام كل الدروس والوحدات والاختبار النهائي.</p></div>
       </section>
 
-      <section className="space-y-4">
-        {d.units.map((u, ui) => (
-          <div key={u.id} className="rounded-2xl border bg-card overflow-hidden">
-            <div className="px-5 py-3 bg-secondary/40 font-bold flex items-center justify-between"><span>{u.title}</span>
-              <span className="text-xs text-muted-foreground">{u.lessons.filter((l) => l.progress?.done).length}/{u.lessons.length}</span></div>
-            <ul className="divide-y">
-              {u.lessons.map((l) => (
-                <li key={l.id}>
-                  {l.unlocked ? (
-                    <Link href={`/roadmap/${t.id}/${l.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-accent/40">
-                      {l.progress?.done ? <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" /> : <PlayCircle className="w-5 h-5 text-primary shrink-0" />}
-                      <div className="flex-1 min-w-0"><div className="font-medium truncate">{l.title}</div>
-                        <div className="text-xs text-muted-foreground">{l.minutes} دقيقة · {l.quiz} أسئلة{l.hasLab ? " · مختبر عملي" : ""}{l.progress?.best ? ` · أفضل نتيجة ${l.progress.best}%` : ""}</div></div>
-                      {l.hasLab && <FlaskConical className="w-4 h-4 text-violet-400 shrink-0" />}
-                    </Link>
-                  ) : (
-                    <div className="flex items-center gap-3 px-5 py-3 opacity-50"><Lock className="w-5 h-5 shrink-0" /><div><div className="font-medium">{l.title}</div><div className="text-xs">أكمل الدرس السابق لفتحه</div></div></div>
-                  )}
-                </li>
-              ))}
-              {u.lessons.length >= 2 && (
-                <li>{u.state.examOpen ? (
-                  <Link href={`/roadmap/${t.id}/exam/unit:${t.id}:${u.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-accent/40 text-amber-300">
-                    {u.exam?.passed ? <CheckCircle2 className="w-5 h-5 text-emerald-400" /> : <Trophy className="w-5 h-5" />}<span className="font-medium">اختبار الوحدة</span>
-                    <span className="text-xs text-muted-foreground">{u.exam ? `أفضل نتيجة ${u.exam.best}%` : "10 أسئلة عشوائية"}</span></Link>
+      <section className="space-y-2">
+        {d.units.map((u, ui) => {
+          const doneN = u.lessons.filter((l) => l.progress?.done).length;
+          const state = doneN === u.lessons.length ? "done" : doneN > 0 ? "active" : "idle";
+          return (
+            <div key={u.id} className="relative pr-9 sm:pr-12">
+              {/* path rail: a node per unit joined by a line, like a room path */}
+              <span aria-hidden className="absolute right-[15px] sm:right-[21px] top-8 bottom-[-8px] w-0.5 bg-border" />
+              <span className={`absolute right-0 top-1 w-8 h-8 sm:w-11 sm:h-11 rounded-full grid place-items-center text-sm font-bold border-2 ${state === "done" ? "bg-emerald-500/20 border-emerald-400 text-emerald-300" : state === "active" ? "bg-primary/20 border-primary text-primary" : "bg-card border-border text-muted-foreground"}`}>
+                {state === "done" ? <CheckCircle2 className="w-5 h-5" /> : ui + 1}
+              </span>
+              <div className="flex items-center justify-between gap-3 min-h-8 sm:min-h-11 mb-2">
+                <h3 className="font-bold">{u.title}</h3>
+                <span className="text-xs text-muted-foreground shrink-0">{doneN}/{u.lessons.length} غرف</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 pb-6">
+                {u.lessons.map((l) => {
+                  const done = Boolean(l.progress?.done);
+                  const body = (
+                    <>
+                      <div className="flex items-start gap-3">
+                        <span className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${done ? "bg-emerald-500/15 text-emerald-300" : l.unlocked ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground"}`}>
+                          {done ? <CheckCircle2 className="w-5 h-5" /> : l.unlocked ? <PlayCircle className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium leading-6">{l.title}</div>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                            <span className={`rounded-full border px-2 py-0.5 ${LEVEL_COLOR[l.level]}`}>{LEVEL_NAME[l.level]}</span>
+                            <span className="rounded-full bg-secondary px-2 py-0.5">{l.minutes} دقيقة</span>
+                            <span className="rounded-full bg-secondary px-2 py-0.5">{l.quiz} أسئلة</span>
+                            {l.hasLab && <span className="rounded-full bg-violet-500/15 text-violet-300 px-2 py-0.5 inline-flex items-center gap-1"><FlaskConical className="w-3 h-3" />تدريب عملي</span>}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between text-xs">
+                        <span className={done ? "text-emerald-300" : "text-muted-foreground"}>{done ? "مكتملة" : l.unlocked ? (l.progress?.best ? `أفضل نتيجة ${l.progress.best}%` : "لم تبدأ بعد") : "مقفلة. أكمل ما قبلها"}</span>
+                        <span className={`rounded-full px-2 py-0.5 ${done ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>{done ? "أُنجزت" : "+15 نقطة"}</span>
+                      </div>
+                    </>
+                  );
+                  return l.unlocked
+                    ? <Link key={l.id} href={`/roadmap/${t.id}/${l.id}`} className="rounded-2xl border bg-card p-4 hover:border-primary hover:-translate-y-0.5 transition">{body}</Link>
+                    : <div key={l.id} className="rounded-2xl border bg-card/60 p-4 opacity-60">{body}</div>;
+                })}
+                {u.lessons.length >= 2 && (u.state.examOpen ? (
+                  <Link href={`/roadmap/${t.id}/exam/unit:${t.id}:${u.id}`} className="sm:col-span-2 rounded-2xl border border-amber-400/40 bg-gradient-to-l from-amber-500/10 to-card p-4 flex items-center gap-3 hover:border-amber-400 transition">
+                    {u.exam?.passed ? <CheckCircle2 className="w-6 h-6 text-emerald-400" /> : <Trophy className="w-6 h-6 text-amber-300" />}
+                    <div className="flex-1"><div className="font-bold text-amber-200">تحدي الوحدة</div>
+                      <div className="text-xs text-muted-foreground">{u.exam ? `أفضل نتيجة ${u.exam.best}%${u.exam.passed ? " (اجتزته)" : ""}` : "10 أسئلة عشوائية من دروس الوحدة. اجتزه لفتح الوحدة التالية"}</div></div>
+                    <span className="text-xs rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5">{u.exam?.passed ? "أُنجز" : "ابدأ"}</span>
+                  </Link>
                 ) : (
-                  <div className="flex items-center gap-3 px-5 py-3 opacity-50"><Lock className="w-5 h-5" /><span>اختبار الوحدة (يفتح بعد إكمال دروسها)</span></div>
-                )}</li>
-              )}
-            </ul>
-            {ui < d.units.length - 1 && !u.state.examPassed && u.lessons.length >= 2 && <div className="px-5 py-2 text-xs text-muted-foreground bg-secondary/20">اجتز اختبار هذه الوحدة لفتح الوحدة التالية</div>}
-          </div>
-        ))}
+                  <div className="sm:col-span-2 rounded-2xl border border-dashed p-4 flex items-center gap-3 opacity-60"><Lock className="w-5 h-5" /><span className="text-sm">تحدي الوحدة (يفتح بعد إكمال كل غرفها)</span></div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
         <div className="rounded-2xl border bg-card p-5 flex items-center gap-3">
           {d.final.open ? <Trophy className="w-6 h-6 text-amber-400" /> : <Lock className="w-6 h-6 text-muted-foreground" />}
           <div className="flex-1"><div className="font-bold">الاختبار النهائي والشهادة</div>

@@ -33,7 +33,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const out = {};
     for (const s of SPECS) {
       const cfg = st(s.id);
-      let units = 0, lessons = 0, done = 0, minutes = 0, certified = 0;
+      let units = 0, lessons = 0, done = 0, minutes = 0, certified = 0, next = null;
       const attached = [];
       for (const tid of cfg.trackIds) {
         const t = tracks.get(tid); if (!t) continue;
@@ -43,9 +43,10 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
         attached.push(t.id);
         units += o.units.length; lessons += ls.length; minutes += ls.reduce((n, l) => n + (l.minutes || 0), 0);
         done += ls.filter((l) => prog.lessons[l.id]?.done).length;
+        if (!next) { const n = ls.find((l) => !prog.lessons[l.id]?.done); if (n) next = { trackId: t.id, lessonId: n.id, title: n.title, minutes: n.minutes || 0 }; }
         if (prog.exams[`final:${t.id}`]?.passed) certified++;
       }
-      out[s.id] = { published: cfg.published, maintenance: cfg.maintenance, trackIds: cfg.trackIds, tracks: attached, available: !cfg.maintenance && cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
+      out[s.id] = { next, published: cfg.published, maintenance: cfg.maintenance, trackIds: cfg.trackIds, tracks: attached, available: !cfg.maintenance && cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
     }
     return out;
   };
@@ -68,7 +69,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   const planOf = async (userId) => (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => byId.has(id) && id !== CORE_ID);
 
   app.locals.specs = { summarize, planOf };
-  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done });
+  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done, next: x.next });
 
   app.get('/api/learn/specs', auth, wrap(async (req, res) => {
     const sum = await summarize(req.user.id, false);
