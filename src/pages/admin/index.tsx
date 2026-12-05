@@ -663,6 +663,15 @@ export default function AdminDashboardPage() {
       href: "/admin/specializations",
       color: "from-violet-500/20 to-violet-600/20",
       borderColor: "border-violet-500/30"
+    },
+    {
+      id: 20,
+      title: language === 'ar' ? "أداء التعلم" : "Learning performance",
+      description: language === 'ar' ? "المسجلون ونسب الإكمال وأصعب الدروس ونتائج الاختبارات" : "Enrolment, completion, hardest lessons and exam results",
+      icon: <Shield className="w-6 h-6" />,
+      href: "/admin/learning",
+      color: "from-emerald-500/20 to-emerald-600/20",
+      borderColor: "border-emerald-500/30"
     }
   ];
 

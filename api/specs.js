@@ -26,6 +26,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   };
 
   // counts and learner progress for every spec, from the real tracks
+  const hasLab = (l) => Boolean(l.lab) || Boolean(l.exercises?.length);
   const summarize = async (userId, admin) => {
     const st = await settings();
     const tracks = new Map((await loadTracks(admin)).map((t) => [t.id, t]));
@@ -33,7 +34,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const out = {};
     for (const s of SPECS) {
       const cfg = st(s.id);
-      let units = 0, lessons = 0, done = 0, minutes = 0, certified = 0, next = null;
+      let units = 0, lessons = 0, done = 0, minutes = 0, certified = 0, next = null, practiceTotal = 0, practiceDone = 0;
       const attached = [];
       for (const tid of cfg.trackIds) {
         const t = tracks.get(tid); if (!t) continue;
@@ -43,10 +44,11 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
         attached.push(t.id);
         units += o.units.length; lessons += ls.length; minutes += ls.reduce((n, l) => n + (l.minutes || 0), 0);
         done += ls.filter((l) => prog.lessons[l.id]?.done).length;
+        practiceTotal += ls.filter(hasLab).length; practiceDone += ls.filter((l) => hasLab(l) && prog.lessons[l.id]?.lab).length;
         if (!next) { const n = ls.find((l) => !prog.lessons[l.id]?.done); if (n) next = { trackId: t.id, lessonId: n.id, title: n.title, minutes: n.minutes || 0 }; }
         if (prog.exams[`final:${t.id}`]?.passed) certified++;
       }
-      out[s.id] = { next, published: cfg.published, maintenance: cfg.maintenance, trackIds: cfg.trackIds, tracks: attached, available: !cfg.maintenance && cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
+      out[s.id] = { next, practice: { done: practiceDone, total: practiceTotal }, published: cfg.published, maintenance: cfg.maintenance, trackIds: cfg.trackIds, tracks: attached, available: !cfg.maintenance && cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
     }
     return out;
   };
@@ -69,7 +71,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   const planOf = async (userId) => (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => byId.has(id) && id !== CORE_ID);
 
   app.locals.specs = { summarize, planOf };
-  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done, next: x.next });
+  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done, next: x.next, practice: x.practice });
 
   app.get('/api/learn/specs', auth, wrap(async (req, res) => {
     const sum = await summarize(req.user.id, false);
@@ -92,7 +94,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const plan = await planOf(req.user.id);
     res.json({
       spec: { ...card(s, sum), goals: s.goals, skills: s.skills, prereqs: s.prereqs.map((p) => ({ id: p, ar: byId.get(p)?.ar || p })) },
-      stats: { units: sum.units, lessons: sum.lessons, done: sum.done, minutes: sum.minutes, labs: curriculum.flatMap((c) => c.units.flatMap((u) => u.lessons)).filter((l) => l.hasLab).length,
+      stats: { practice: sum.practice, units: sum.units, lessons: sum.lessons, done: sum.done, minutes: sum.minutes, labs: curriculum.flatMap((c) => c.units.flatMap((u) => u.lessons)).filter((l) => l.hasLab).length,
         quizzes: curriculum.flatMap((c) => c.units.flatMap((u) => u.lessons)).reduce((n, l) => n + l.quiz, 0), exams: curriculum.length },
       curriculum, inPlan: s.id === CORE_ID || plan.includes(s.id), core: s.id === CORE_ID, planFull: plan.length >= MAX_OPTIONAL,
     });
@@ -141,6 +143,42 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const users = (await db.query('SELECT spec_id, COUNT(*) AS n FROM user_specs GROUP BY spec_id')).rows;
     const n = Object.fromEntries(users.map((r) => [r.spec_id, Number(r.n)]));
     res.json({ specs: SPECS.map((s) => ({ id: s.id, ar: s.ar, en: s.en, icon: s.icon, cat: s.cat, ...sum[s.id], learners: n[s.id] || 0 })), tracks: (await loadTracks(true)).map((t) => ({ id: t.id, title: t.title, published: t.published })) });
+  }));
+  // Learning performance for admins: aggregates only, no learner names or per-person data.
+  app.get('/api/admin/learn/performance', auth, adminOnly, wrap(async (_req, res) => {
+    const sum = await summarize(null, true);
+    const tracks = new Map((await loadTracks(true)).map((t) => [t.id, t]));
+    const bag = (rows, k) => new Map(rows.map((r) => [r[k], r]));
+    const prog = bag((await db.query('SELECT lesson_id, COUNT(*) AS started, SUM(passed) AS done, SUM(lab_done) AS labs, AVG(seconds) AS secs FROM learn_progress GROUP BY lesson_id')).rows, 'lesson_id');
+    const att = bag((await db.query('SELECT scope, COUNT(*) AS n, SUM(passed) AS p, AVG(score) AS a FROM learn_attempts GROUP BY scope')).rows, 'scope');
+    const num = (v) => Number(v) || 0;
+    const specs = []; const lessonRows = [];
+    for (const s of SPECS) {
+      const x = sum[s.id]; if (!x || !x.tracks.length) continue;
+      const ids = []; let examN = 0, examSum = 0, examPass = 0, examAtt = 0;
+      for (const tid of x.tracks) {
+        const o = await outline(tracks.get(tid), true);
+        for (const u of o.units) {
+          for (const l of u.lessons) { ids.push(l.id); const a = att.get(`lesson:${l.id}`), p = prog.get(l.id); lessonRows.push({ spec: s.ar, track: tid, id: l.id, title: l.title, started: num(p?.started), done: num(p?.done), attempts: num(a?.n), failRate: a && num(a.n) ? Math.round(((num(a.n) - num(a.p)) / num(a.n)) * 100) : null, avgScore: a ? Math.round(num(a.a)) : null, avgMinutes: p ? Math.round(num(p.secs) / 60) : null, labs: num(p?.labs), hasLab: hasLab(l) }); }
+          const ua = att.get(`unit:${tid}:${u.id}`); if (ua) { examAtt += num(ua.n); examPass += num(ua.p); examN += num(ua.n); examSum += num(ua.a) * num(ua.n); }
+        }
+        const fa = att.get(`final:${tid}`); if (fa) { examAtt += num(fa.n); examPass += num(fa.p); examN += num(fa.n); examSum += num(fa.a) * num(fa.n); }
+      }
+      const ph = ids.map((_, i) => `$${i + 1}`).join(',');
+      const perUser = (await db.query(`SELECT user_id, COUNT(*) AS c FROM learn_progress WHERE passed = 1 AND lesson_id IN (${ph}) GROUP BY user_id`, ids)).rows;
+      const started = (await db.query(`SELECT COUNT(DISTINCT user_id) AS n FROM learn_progress WHERE lesson_id IN (${ph})`, ids)).rows[0];
+      const finished = perUser.filter((r) => num(r.c) >= ids.length).length;
+      const enrolled = s.id === CORE_ID ? num((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n) : num((await db.query('SELECT COUNT(*) AS n FROM user_specs WHERE spec_id = $1', [s.id])).rows[0].n);
+      specs.push({ id: s.id, ar: s.ar, icon: s.icon, lessons: ids.length, enrolled, started: num(started.n), finished, completionRate: num(started.n) ? Math.round((finished / num(started.n)) * 100) : 0,
+        lessonsCompleted: perUser.reduce((n, r) => n + num(r.c), 0), examAttempts: examAtt, examPassRate: examAtt ? Math.round((examPass / examAtt) * 100) : null, avgExamScore: examN ? Math.round(examSum / examN) : null });
+    }
+    const hardest = lessonRows.filter((l) => l.attempts >= 1 && l.failRate !== null).sort((a, b) => b.failRate - a.failRate || b.attempts - a.attempts).slice(0, 8);
+    const labs = lessonRows.filter((l) => l.labs > 0).sort((a, b) => b.labs - a.labs).slice(0, 5).map((l) => ({ name: `تدريب: ${l.title}`, count: l.labs }));
+    const py = (await db.query('SELECT task_id, SUM(done) AS n FROM py_progress GROUP BY task_id ORDER BY n DESC LIMIT 5')).rows.filter((r) => num(r.n) > 0).map((r) => ({ name: `مختبر بايثون: ${r.task_id}`, count: num(r.n) }));
+    const exams = [...att.entries()].filter(([k]) => !k.startsWith('lesson:')).map(([k, v]) => ({ name: k.startsWith('final:') ? `الاختبار النهائي: ${k.slice(6)}` : `اختبار وحدة: ${k.split(':').slice(1).join(' / ')}`, count: num(v.n) })).sort((a, b) => b.count - a.count).slice(0, 5);
+    const quizzes = lessonRows.filter((l) => l.attempts > 0).sort((a, b) => b.attempts - a.attempts).slice(0, 5).map((l) => ({ name: `اختبار درس: ${l.title}`, count: l.attempts }));
+    const activities = [...labs, ...py, ...exams, ...quizzes].sort((a, b) => b.count - a.count).slice(0, 8);
+    res.json({ specs, hardest, activities, generatedAt: new Date().toISOString() });
   }));
   app.put('/api/admin/learn/specs/:id', auth, adminOnly, wrap(async (req, res) => {
     if (!byId.has(req.params.id)) return res.status(404).json({ error: 'not_found' });

@@ -24,6 +24,7 @@ export default function RoadmapTrackPage() {
 
   const lessons = d.units.flatMap((u) => u.lessons);
   const done = lessons.filter((l) => l.progress?.done).length;
+  const practiceDone = lessons.filter((l) => l.hasLab && l.progress?.lab).length;
   const pct = lessons.length ? Math.round((done / lessons.length) * 100) : 0;
   const minutes = lessons.reduce((n, l) => n + l.minutes, 0);
   const labs = lessons.filter((l) => l.hasLab).length;
@@ -42,8 +43,12 @@ export default function RoadmapTrackPage() {
           {[[d.units.length, "وحدات"], [lessons.length, "دروس"], [Math.round(minutes / 6) / 10, "ساعة تقريباً"], [labs, "مختبرات"]].map(([v, l]) => (
             <div key={String(l)} className="rounded-xl bg-background/50 border py-3"><div className="text-xl font-bold">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>))}
         </div>
-        <div className="mt-4"><div className="flex justify-between text-xs mb-1"><span>تقدمك</span><span>{pct}%</span></div>
-          <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div></div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div><div className="flex justify-between text-xs mb-1"><span>النظري (اختبارات الدروس، موثّق)</span><span>{done}/{lessons.length}</span></div>
+            <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div></div>
+          <div><div className="flex justify-between text-xs mb-1"><span>العملي (تدريب ومختبرات، للتعلم فقط)</span><span>{practiceDone}/{labs}</span></div>
+            <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-violet-400 transition-all" style={{ width: `${labs ? Math.round((practiceDone / labs) * 100) : 0}%` }} /></div></div>
+        </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {next && <Link href={`/roadmap/${t.id}/${next.id}`} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold"><PlayCircle className="w-5 h-5" />{done ? "تابع التعلم" : "ابدأ المسار"}</Link>}
           {d.final.passed && <button onClick={() => myCertificates().then((l) => setCert(l.find((c) => c.trackId === t.id) || null))} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-amber-500/50 text-amber-400 font-bold"><Award className="w-5 h-5" />عرض الشهادة</button>}
