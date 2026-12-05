@@ -64,3 +64,23 @@ print(json.dumps(out))`;
     assert.ok(!o.starter.every(Boolean), `${o.id}: starter already passes`);
   }
 });
+
+import web2 from '../content/web-dev.js';
+
+test('web track: every lesson is deep (3+ extra sections of real text, 10+ quiz questions, 4+ terms/cards)', () => {
+  for (const l of web2.lessons) {
+    assert.ok(l.quiz.length >= 10, `${l.id}: quiz ${l.quiz.length}`);
+    assert.ok(l.terms.length >= 5 && l.cards.length >= 5, `${l.id}: terms/cards`);
+    assert.ok(l.sections.length >= 6, `${l.id}: sections ${l.sections.length}`);
+    const total = l.sections.reduce((n, s) => n + s.body.join(' ').length, 0);
+    assert.ok(total >= 2400, `${l.id}: body text ${total}`);
+  }
+});
+
+test('web track: the new plain JavaScript samples print what the lessons say', () => {
+  const run = (code) => spawnSync('node', ['-e', code], { encoding: 'utf8' });
+  const sec = (lid, title) => web2.lessons.find((l) => l.id === lid).sections.find((s) => s.title === title).code;
+  const a = run(sec('web-how', 'طرق HTTP والبيانات بصيغة JSON')); assert.equal(a.stdout.trim(), 'Saeed\n130');
+  const b = run(sec('web-js', 'الشروط والحلقات والكائنات')); assert.equal(b.stdout.trim(), 'Saeed متقدم\n1\n4\n9\n60');
+  const c = run(sec('web-js', 'أنواع القيم والأخطاء الشائعة')); assert.equal(c.stdout.trim(), '51\n6\nstring');
+});

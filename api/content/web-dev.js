@@ -247,5 +247,171 @@ const web = {
     },
   ],
 };
+// ---- Deeper material, merged into the lessons below ----
+const EXTRA = {
+  'web-how': {
+    sections: [
+      { title: 'رحلة الطلب خطوة بخطوة',
+        body: ['عندما تكتب عنوان موقع وتضغط Enter يمر الطلب بسلسلة خطوات في أجزاء من الثانية. أولاً يسأل المتصفح نظام DNS عن عنوان IP الخاص بالنطاق. ثم يفتح اتصالاً مع الخادم، وإذا كان العنوان https فيتفق الطرفان على مفتاح تشفير قبل أي تبادل للبيانات. بعد ذلك يرسل المتصفح طلب GET يحدد المسار المطلوب، مثل الصفحة الرئيسية.',
+          'يرد الخادم بملف HTML ورمز حالة. يقرأ المتصفح الملف من الأعلى إلى الأسفل، وكلما وجد مورداً مرتبطاً به، كصورة أو ملف CSS أو ملف JavaScript، أرسل طلباً جديداً له. ثم يبني شجرة DOM من HTML وشجرة تنسيق من CSS، ويحسب موضع كل عنصر وحجمه، ويرسمه على الشاشة. وعندما يصل ملف JavaScript ينفّذه وقد يعدّل الصفحة بعد ذلك.',
+          'فهم هذا التسلسل يفسر لماذا تبطئ الصفحة إذا كانت ملفاتها كثيرة أو كبيرة، ولماذا قد يظهر النص قبل الصور، ولماذا يفضّل تحميل السكربتات الثقيلة بعد المحتوى.'] },
+      { title: 'طرق HTTP والبيانات بصيغة JSON',
+        body: ['لكل طلب طريقة تدل على نيته. GET لقراءة شيء دون تغييره، وPOST لإرسال بيانات جديدة مثل نموذج تسجيل، وPUT أو PATCH للتعديل، وDELETE للحذف. اختيار الطريقة الصحيحة يجعل الخادم والمتصفح والأدوات الوسيطة تتعامل مع الطلب بالشكل المتوقع، فلا يصح مثلاً تغيير بيانات عبر رابط GET لأن المتصفحات ومحركات البحث قد تفتح الروابط تلقائياً.',
+          'المواقع الحديثة كثيراً ما لا تعيد صفحات كاملة، بل بيانات بصيغة JSON يعرضها كود JavaScript في الصفحة. JSON نص منظم بأزواج مفتاح وقيمة، وتحوّله JavaScript إلى كائن بالدالة JSON.parse. المثال التالي يوضح قراءة استجابة بسيطة.'],
+        code: `const response = '{"name":"Saeed","points":120}';\nconst data = JSON.parse(response);\nconsole.log(data.name);\nconsole.log(data.points + 10);`,
+        example: 'الناتج: Saeed ثم 130. لاحظ أن JSON.parse حوّلت النص إلى كائن يمكن قراءة خصائصه، والرقم 120 صار رقماً فعلياً قابلاً للجمع.' },
+      { title: 'أدوات المطور والأمان الأساسي',
+        body: ['افتح أدوات المطور في المتصفح بالمفتاح F12. تبويب Network يعرض كل طلب وحجمه وزمنه ورمز حالته، وتبويب Console يعرض أخطاء JavaScript، وتبويب Elements يعرض شجرة الصفحة الحالية ويسمح لك بتجربة تغيير CSS مباشرة. ستعتمد على هذه الأدوات يومياً لفهم سبب سلوك الصفحة.',
+          'ومن ناحية الأمان: كل ما يصل المتصفح يستطيع المستخدم رؤيته وتعديله، فلا تثق بأي تحقق يتم في الواجهة وحدها. وتأكد أن الموقع يستخدم https حتى لا تُقرأ البيانات أثناء النقل، ولا تضع كلمات مرور أو مفاتيح خدمات داخل ملفات الواجهة. وتذكّر أن قفل https يثبت أن الاتصال مشفر، لا أن الموقع نفسه موثوق.'] },
+    ],
+    terms: [{ term: 'JSON', def: 'صيغة نصية منظمة لتبادل البيانات بأزواج مفتاح وقيمة.' }, { term: 'HTTPS', def: 'نسخة مشفرة من HTTP تحمي البيانات أثناء النقل.' }, { term: 'GET وPOST', def: 'GET لقراءة البيانات وPOST لإرسال بيانات جديدة للخادم.' }],
+    cards: [{ front: 'ماذا يفعل المتصفح بعد وصول HTML؟', back: 'يبني شجرة DOM ويطلب الموارد المرتبطة ثم يرسم الصفحة.' }, { front: 'أي تبويب يعرض الطلبات وأحجامها؟', back: 'Network في أدوات المطور.' }, { front: 'هل قفل https يعني أن الموقع موثوق؟', back: 'لا، يعني أن الاتصال مشفر فقط.' }],
+    quiz: [
+      mcq('أي طريقة HTTP تُستخدم عادة لقراءة صفحة دون تغيير شيء؟', ['GET', 'POST', 'DELETE', 'PUT'], 0, 'GET للقراءة فقط.'),
+      tf('كل ما يصل متصفح المستخدم يمكنه رؤيته وتعديله، فلا يجوز وضع الأسرار في كود الواجهة.', true, 'ملفات الواجهة تُنزَّل كاملة على جهاز الزائر.'),
+      mcq('ما ناتج JSON.parse على النص {"a":5}؟', ['نص كما هو', 'كائن له الخاصية a بقيمة 5', 'خطأ دائماً', 'رقم 5'], 1, 'تحول النص المنسق إلى كائن.'),
+      order('رتب ما يفعله المتصفح بعد استلام ملف HTML:', ['يرسم الصفحة على الشاشة', 'يبني شجرة DOM', 'يطلب الصور وملفات CSS وJavaScript', 'يقرأ الملف من الأعلى'], 'يقرأ ثم يبني الشجرة ثم يطلب الموارد ثم يرسم.'),
+    ],
+  },
+  'web-html': {
+    sections: [
+      { title: 'بناء بطاقة تعريف خطوة بخطوة',
+        body: ['لنبنِ بطاقة تعريف بمستخدم. أولاً نسأل: ما نوع هذا المحتوى؟ هو وحدة مستقلة يمكن أن تُعرض في أي مكان، فالوسم المناسب هو article. بداخلها صورة، واسم، ووصف، ورابط. نختار لكل جزء الوسم الذي يطابق معناه: img للصورة مع alt وصفي، وh2 للاسم لأنه عنوان فرعي داخل الصفحة، وp للوصف، وa للرابط.',
+          'لاحظ أننا لم نفكر بالشكل إطلاقاً. هذه الخطوة تحدد المعنى والبنية فقط، وبعدها يأتي دور CSS. ولو كانت لديك عشر بطاقات فكل واحدة article مستقلة، فيفهم المتصفح وقارئ الشاشة أنها عناصر متكررة من النوع نفسه.'],
+        code: `<article class="profile">\n  <img src="saeed.jpg" alt="صورة سعيد">\n  <h2>سعيد</h2>\n  <p>مطوّر ويب مبتدئ يتعلم في SaTool.</p>\n  <a href="/u/saeed">عرض الملف</a>\n</article>`,
+        note: 'اكتب alt بما يفيد من لا يرى الصورة. وإذا كانت الصورة للزينة فقط فاترك alt فارغة (alt="") لتتجاهلها قارئات الشاشة.' },
+      { title: 'النماذج: الأنواع والتحقق',
+        body: ['حقل input له سمة type تغيّر سلوكه: email يتحقق من شكل البريد، وnumber يقبل أرقاماً فقط، وpassword يخفي ما يُكتب، وdate يعرض منتقي تاريخ. استخدام النوع الصحيح يعطي المستخدم لوحة مفاتيح مناسبة على الجوال، ويفعّل تحققاً مبدئياً مجانياً.',
+          'السمة required تمنع إرسال النموذج وهو فارغ، وminlength وpattern تحددان شروطاً أدق. وكل حقل يُرسل للخادم يجب أن يحمل سمة name، فهي اسم القيمة في الطلب. وتذكّر أن التحقق في المتصفح تسهيل للمستخدم فقط ولا يحمي النظام، فيجب أن يتحقق الخادم من كل شيء من جديد.'],
+        code: `<form method="post" action="/register">\n  <label for="email">البريد الإلكتروني</label>\n  <input id="email" name="email" type="email" required>\n  <label for="age">العمر</label>\n  <input id="age" name="age" type="number" min="10" max="99">\n  <button type="submit">تسجيل</button>\n</form>` },
+      { title: 'كيف يقرأ المتصفح وقارئ الشاشة صفحتك',
+        body: ['يحوّل المتصفح HTML إلى شجرة DOM، وتبني التقنيات المساعدة من هذه الشجرة قائمة بالعناصر المهمة: العناوين، والروابط، والأزرار، والحقول. مستخدم قارئ الشاشة كثيراً ما يتنقل بين العناوين فقط ليفهم هيكل الصفحة، لذلك العناوين المرتبة h1 ثم h2 ثم h3 دون قفز تُعدّ جزءاً أساسياً من سهولة الاستخدام.',
+          'وتنطبق القاعدة نفسها على لوحة المفاتيح: الأزرار والروابط الحقيقية تُفتح بالمفتاح Tab وتُفعّل بـ Enter تلقائياً، أما div الذي جعلته زراً بالكود فلا يعمل هكذا. استخدم button لما يقوم بإجراء، واستخدم a لما ينقل إلى مكان. وإذا فعلت ذلك فقد حصلت على جزء كبير من الوصول دون جهد إضافي.'] },
+    ],
+    terms: [{ term: 'DOM', def: 'شجرة كائنات يبنيها المتصفح من HTML ويعدّلها JavaScript.' }, { term: 'قارئ الشاشة', def: 'برنامج يقرأ محتوى الصفحة بصوت مسموع لمن لا يرى الشاشة.' }, { term: 'name', def: 'سمة تحدد اسم قيمة الحقل عند إرسال النموذج.' }],
+    cards: [{ front: 'متى أستخدم article؟', back: 'لمحتوى مستقل يصلح للعرض في أي مكان، مثل بطاقة أو مقال.' }, { front: 'الفرق بين button وa؟', back: 'button لتنفيذ إجراء وa للانتقال إلى مكان.' }, { front: 'هل يغني التحقق في المتصفح عن الخادم؟', back: 'لا، يجب أن يتحقق الخادم دائماً.' }],
+    quiz: [
+      mcq('أي type يعطي تحققاً مبدئياً من شكل البريد؟', ['text', 'email', 'number', 'search'], 1, 'type="email" يتحقق من وجود @ وشكل البريد.'),
+      tf('يكفي التحقق من النموذج في المتصفح ولا حاجة للتحقق في الخادم.', false, 'يمكن تجاوز المتصفح، والخادم هو الحماية الحقيقية.'),
+      mcq('لماذا نفضّل button على div يحاكي زراً؟', ['لأن الشكل أجمل', 'لأن button يعمل بلوحة المفاتيح وقارئ الشاشة تلقائياً', 'لأن div ممنوع', 'لا فرق'], 1, 'الوسم الدلالي يحمل السلوك والمعنى.'),
+      order('رتّب العناوين بالتسلسل الصحيح من الأهم:', ['h3', 'h1', 'h2'], 'h1 ثم h2 ثم h3 دون قفز.'),
+    ],
+  },
+  'web-css': {
+    sections: [
+      { title: 'التتالي والوراثة والقيم المحسوبة',
+        body: ['اسم CSS يعني أوراق الأنماط المتتالية، والتتالي هو آلية اختيار القاعدة الفائزة عندما تتعارض عدة قواعد. يقارن المتصفح الأهمية أولاً، ثم التحديد (معرّف أقوى من صنف وهو أقوى من وسم)، ثم الترتيب. تعلّم هذه الآلية يوفر ساعات من الحيرة عندما لا ينطبق تنسيق كتبته.',
+          'وهناك الوراثة: بعض الخصائص مثل color وfont-family تنتقل من العنصر إلى أبنائه تلقائياً، فتكتبها مرة على body فيرثها كل شيء. أما خصائص مثل margin وborder فلا تُورَّث. والقيمة النهائية التي يستخدمها المتصفح تسمى القيمة المحسوبة، وتراها في تبويب Computed في أدوات المطور.',
+          'ولا تكتب الأحجام كلها بالبكسل. الوحدة rem نسبة إلى حجم خط الصفحة فتتناسب مع تفضيلات المستخدم، والنسبة المئوية نسبة إلى الحاوية.'],
+        code: `body { font-family: Tahoma, sans-serif; color: #222; }\nh1 { font-size: 2rem; }\n.note { color: #555; }\n#intro { color: #c00; }` },
+      { title: 'بناء بطاقة منسقة خطوة بخطوة',
+        body: ['نأخذ البطاقة التي بنيناها في HTML ونعطيها شكلاً. نبدأ بالحاوية: حدود ناعمة بـ border وزوايا مدورة بـ border-radius وحشوة بـ padding وخلفية فاتحة. ثم الصورة: نجعلها تملأ عرض البطاقة بـ max-width: 100% حتى لا تتجاوزها أبداً، ونستخدم object-fit: cover لتقص بدل أن تتشوه.',
+          'ثم نضيف تفاعلاً خفيفاً: عند مرور المؤشر نرفع البطاقة قليلاً ونُظهر ظلاً، مع transition ليكون الانتقال سلساً. التأثيرات يجب أن تخدم المعنى ولا تشتّت. وتأكد دائماً من تباين اللون بين النص والخلفية بحيث يقرأ الجميع النص بسهولة.',
+          'وأخيراً جرّب البطاقة بعرض الجوال في أدوات المطور: إذا خرج نص أو صورة خارج حدودها فراجع max-width وword-break، وإذا كانت الحشوة كبيرة جداً فقلّلها على الشاشات الصغيرة.'],
+        code: `.profile {\n  border: 1px solid #ddd;\n  border-radius: 12px;\n  padding: 16px;\n  background: #fafafa;\n  transition: box-shadow 0.2s, transform 0.2s;\n}\n.profile:hover {\n  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);\n  transform: translateY(-2px);\n}\n.profile img { max-width: 100%; object-fit: cover; }` },
+      { title: 'المتغيرات وأخطاء CSS الشائعة',
+        body: ['المتغيرات المخصصة تسمح لك بتعريف قيمة مرة واحدة واستخدامها في كل مكان: تكتبها بشرطتين مثل --primary وتقرأها بـ var(--primary). فإذا أردت تغيير لون الموقع كله غيّرت سطراً واحداً، وهذا أساس الوضع الداكن وتبديل السمات.',
+          'ومن الأخطاء المتكررة نسيان الفاصلة المنقوطة بين الخصائص فتتعطل التي بعدها، وكتابة اسم خاصية خاطئاً دون ملاحظة لأن CSS لا تعرض أخطاء بل تتجاهل. وكذلك الإفراط في !important ثم الحاجة لـ !important آخر لتجاوزه. الأفضل أن تجعل محدداتك بسيطة ومتسقة، وأن تستخدم الأصناف بدل المعرّفات للتنسيق. وعند الشك افتح أدوات المطور وانظر أي قاعدة طُبقت وأيها شُطبت.'],
+        code: `:root {\n  --primary: #1e90ff;\n  --radius: 12px;\n}\n.btn {\n  background: var(--primary);\n  border-radius: var(--radius);\n  color: #fff;\n}` },
+    ],
+    terms: [{ term: 'الوراثة', def: 'انتقال بعض الخصائص مثل color من العنصر إلى أبنائه تلقائياً.' }, { term: 'rem', def: 'وحدة نسبة إلى حجم خط العنصر الجذر.' }, { term: 'المتغير المخصص', def: 'قيمة تُعرَّف بـ --name وتُستخدم بـ var(--name).' }],
+    cards: [{ front: 'ما ترتيب أولوية المحددات؟', back: 'المعرّف أقوى من الصنف وهو أقوى من الوسم.' }, { front: 'هل تُورَّث الخاصية margin؟', back: 'لا، أما color وfont-family فتُورَّث.' }, { front: 'كيف أعرّف متغير CSS؟', back: 'بشرطتين مثل --primary: #1e90ff داخل محدد.' }],
+    quiz: [
+      mcq('أي خاصية تنتقل من الأب إلى الأبناء تلقائياً؟', ['margin', 'border', 'color', 'padding'], 2, 'color من الخصائص الموروثة.'),
+      mcq('كيف تقرأ متغيراً اسمه --primary؟', ['var(--primary)', '$primary', 'get(primary)', '@primary'], 0, 'الدالة var تقرأ المتغيرات المخصصة.'),
+      tf('تعرض CSS رسالة خطأ واضحة إذا كتبت اسم خاصية خاطئاً.', false, 'تتجاهل CSS القاعدة غير المفهومة بصمت.'),
+      mcq('أي وحدة تتناسب مع حجم خط الصفحة وتفضيلات المستخدم؟', ['px ثابتة دائماً', 'rem', 'pt فقط', 'cm'], 1, 'rem نسبة إلى حجم الخط الجذر.'),
+    ],
+  },
+  'web-layout': {
+    sections: [
+      { title: 'شريط علوي متجاوب خطوة بخطوة',
+        body: ['نبني شريط تنقل: شعار على جانب وروابط على الجانب الآخر. نكتب HTML دلالياً بوسم nav يحوي قائمة روابط. ثم نجعل الحاوية display: flex مع justify-content: space-between ليتباعد الشعار والروابط، وalign-items: center ليتحاذى الجميع عمودياً. وفي القائمة نفسها نستخدم flex مع gap بين الروابط.',
+          'على الجوال لا تتسع الروابط، فنضيف flex-wrap: wrap لتنتقل لسطر جديد عند الضيق، أو نستخدم استعلام وسائط يحول القائمة إلى عمود. المهم أن تبدأ بتصميم الجوال ثم تضيف التعديلات للشاشات الأعرض.'],
+        code: `.nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }\n.nav ul { display: flex; gap: 16px; list-style: none; margin: 0; padding: 0; }\n@media (max-width: 600px) {\n  .nav ul { flex-direction: column; width: 100%; }\n}` },
+      { title: 'Grid بتفصيل: auto-fit وminmax ومناطق',
+        body: ['بدل تحديد عدد الأعمدة بنفسك يمكنك أن تترك المتصفح يقرر. التعبير repeat(auto-fit, minmax(220px, 1fr)) يعني: ضع أكبر عدد ممكن من الأعمدة بعرض أدنى 220 بكسل، ووزع المساحة المتبقية بالتساوي. فيعرض الجوال عموداً واحداً، والتابلت عمودين، والحاسوب أربعة، دون أي استعلام وسائط.',
+          'وللتخطيطات الكاملة تسمح grid-template-areas بتسمية المناطق ورسمها نصياً: رأس، وجانب، ومحتوى، وتذييل. ثم تسند كل عنصر لمنطقته بـ grid-area. هذا يجعل التخطيط مقروءاً كأنه رسم، ويسهل إعادة ترتيبه على الشاشات الصغيرة.'],
+        code: `.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }\n.page {\n  display: grid;\n  grid-template-areas: "head head" "side main" "foot foot";\n  grid-template-columns: 200px 1fr;\n}\n.head { grid-area: head; }\n.side { grid-area: side; }\n.main { grid-area: main; }\n.foot { grid-area: foot; }` },
+      { title: 'التخطيط من اليمين لليسار ومشاكل شائعة',
+        body: ['عندما تكون الصفحة dir="rtl" ينعكس اتجاه Flexbox وGrid تلقائياً: أول عنصر يظهر على اليمين. لذلك لا تكتب right وleft في الهوامش إن أردت أن تعمل الصفحة بالاتجاهين. استخدم الخصائص المنطقية مثل margin-inline-start وpadding-inline-end وtext-align: start، فتعني بداية السطر ونهايته أياً كان الاتجاه.',
+          'ومن المشاكل الشائعة ظهور شريط تمرير أفقي بسبب عنصر أعرض من الشاشة، كصورة بلا max-width: 100% أو جدول واسع أو عرض ثابت بالبكسل. افتح أدوات المطور وانظر أي عنصر يتجاوز الحاوية. ومن مشاكل Flexbox أن نصاً طويلاً يمنع العنصر من التقلص، وحله min-width: 0 على العنصر الابن.'],
+        code: `.item {\n  margin-inline-start: 16px;\n  padding-inline: 12px;\n  text-align: start;\n  min-width: 0;\n}\nimg { max-width: 100%; height: auto; }` },
+    ],
+    terms: [{ term: 'auto-fit', def: 'قيمة في Grid تضع أكبر عدد ممكن من الأعمدة حسب المساحة.' }, { term: 'الخصائص المنطقية', def: 'خصائص مثل margin-inline-start تتبع اتجاه الكتابة بدل اليمين واليسار.' }, { term: 'flex-wrap', def: 'تسمح لعناصر Flexbox بالانتقال لسطر جديد عند الضيق.' }],
+    cards: [{ front: 'ماذا يفعل minmax(220px, 1fr)؟', back: 'عرض أدنى 220px ثم توزيع المساحة المتبقية بالتساوي.' }, { front: 'لماذا أفضّل margin-inline-start؟', back: 'لأنها تعمل بالاتجاهين RTL وLTR دون تعديل.' }, { front: 'ما حل ظهور شريط تمرير أفقي؟', back: 'إيجاد العنصر الأعرض من الشاشة وإعطاؤه max-width: 100%.' }],
+    quiz: [
+      mcq('أي خاصية تسمح لعناصر Flexbox بالنزول لسطر جديد عند الضيق؟', ['flex-wrap: wrap', 'gap', 'align-items', 'order'], 0, 'wrap تمنع الانضغاط وتفتح سطراً جديداً.'),
+      tf('في صفحة dir="rtl" يظهر أول عنصر Flexbox على اليمين تلقائياً.', true, 'يتبع Flexbox اتجاه الكتابة.'),
+      mcq('أي خاصية تناسب هامشاً في بداية السطر أياً كان الاتجاه؟', ['margin-left', 'margin-inline-start', 'margin-top', 'float'], 1, 'الخصائص المنطقية تتبع اتجاه الكتابة.'),
+      mcq('أي سبب شائع لظهور شريط تمرير أفقي على الجوال؟', ['استخدام rem', 'عنصر بعرض ثابت أكبر من الشاشة', 'استخدام gap', 'وجود title'], 1, 'العرض الثابت يتجاوز الشاشة الصغيرة.'),
+    ],
+  },
+  'web-js': {
+    sections: [
+      { title: 'الشروط والحلقات والكائنات',
+        body: ['الكائن يجمع بيانات مترابطة تحت أسماء: user = { name: "Saeed", points: 120 } وتقرأ خصائصه بالنقطة. والشرط if يختار مساراً حسب نتيجة مقارنة، والحلقة for...of تمر على عناصر مصفوفة، والدالة reduce تجمع المصفوفة في قيمة واحدة مثل المجموع.',
+          'هذه الأدوات الأربع تغطي معظم المنطق الذي ستكتبه: تفحص حالة، وتكرر عملاً، وتجمّع نتائج. والمثال التالي يعمل في Node أو في وحدة التحكم في المتصفح، فجرّبه وغيّر الأرقام لترى كيف يتغير الناتج.',
+          'وتذكّر أن الكائنات والمصفوفات تُمرَّر بالإشارة: إذا أعطيت كائناً لدالة وعدّلته داخلها تغيّر الكائن الأصلي أيضاً، وهذا مصدر أخطاء مفاجئة للمبتدئين. لتجنبه انسخ الكائن أولاً بالنقاط الثلاث {...user} قبل تعديله.'],
+        code: `const user = { name: "Saeed", points: 120 };\nif (user.points >= 100) {\n  console.log(user.name + " متقدم");\n} else {\n  console.log("مبتدئ");\n}\nfor (const n of [1, 2, 3]) {\n  console.log(n * n);\n}\nconst total = [10, 20, 30].reduce((sum, n) => sum + n, 0);\nconsole.log(total);`,
+        example: 'الناتج: Saeed متقدم ثم 1 و4 و9 كل واحد في سطر، ثم 60. الشرط تحقق لأن 120 أكبر من 100.' },
+      { title: 'قائمة مهام خطوة بخطوة',
+        body: ['لنبنِ قائمة مهام صغيرة. أولاً الهيكل: حقل إدخال وزر وقائمة ul فارغة. ثانياً نختار العناصر الثلاثة بـ querySelector. ثالثاً نربط حدث click بالزر. وفي الدالة نقرأ قيمة الحقل ونتأكد أنها ليست فارغة، وننشئ li بـ createElement، ونضع النص بـ textContent، ثم نضيفه للقائمة بـ append، وأخيراً نفرغ الحقل ونعيد التركيز إليه.',
+          'لاحظ أننا استخدمنا textContent وليس innerHTML، فلو كتب المستخدم وسماً خبيثاً ظهر كنص لا ينفَّذ. وهذا النمط، اقرأ ثم تحقق ثم أنشئ ثم أضف، هو أساس معظم الواجهات التفاعلية.'],
+        code: `<input id="task" placeholder="مهمة جديدة">\n<button id="add">أضف</button>\n<ul id="list"></ul>\n<script>\n  const input = document.querySelector("#task");\n  const list = document.querySelector("#list");\n  document.querySelector("#add").addEventListener("click", () => {\n    const text = input.value.trim();\n    if (!text) return;\n    const li = document.createElement("li");\n    li.textContent = text;\n    list.append(li);\n    input.value = "";\n    input.focus();\n  });\n</script>` },
+      { title: 'أنواع القيم والأخطاء الشائعة',
+        body: ['قيمة حقل الإدخال نص دائماً حتى لو كتب المستخدم رقماً. وعامل + مع النص يدمج بدل أن يجمع، فتكون "5" + 1 تساوي "51". حوّل بـ Number قبل الحساب، وتحقق من الناتج لأن Number("abc") تعطي NaN وهي قيمة تعني ليس رقماً.',
+          'ومن الأخطاء الشائعة اختيار عنصر غير موجود فتحصل على null ويتعطل الكود عند استخدامه. تأكد من صحة المحدد، وضع السكربت في نهاية body. وعند العمل مع النماذج استخدم event.preventDefault() لمنع إعادة تحميل الصفحة. وللعمليات التي تستغرق وقتاً، كطلب بيانات من خادم، تستخدم async وawait داخل try/catch حتى لا ينهار البرنامج عند فشل الطلب.'],
+        code: `console.log("5" + 1);\nconsole.log(Number("5") + 1);\nconsole.log(typeof "5");` },
+    ],
+    terms: [{ term: 'الكائن', def: 'بنية تجمع بيانات مترابطة في أزواج اسم وقيمة.' }, { term: 'NaN', def: 'قيمة تعني ليس رقماً، تظهر عند تحويل نص غير رقمي.' }, { term: 'async/await', def: 'صيغة للتعامل مع العمليات التي تستغرق وقتاً دون تجميد الصفحة.' }],
+    cards: [{ front: 'ما نوع قيمة حقل input؟', back: 'نص دائماً، فحوّلها بـ Number عند الحساب.' }, { front: 'لماذا نستخدم preventDefault؟', back: 'لمنع السلوك الافتراضي مثل إعادة تحميل الصفحة عند إرسال نموذج.' }, { front: 'ماذا تفعل reduce؟', back: 'تجمّع عناصر المصفوفة في قيمة واحدة.' }],
+    quiz: [
+      mcq('ما ناتج "5" + 1 في JavaScript؟', ['6', '"51"', 'خطأ', 'NaN'], 1, 'عامل + مع نص يدمج النصوص.'),
+      mcq('ما نوع قيمة حقل input.value؟', ['number', 'string', 'boolean', 'object'], 1, 'القيمة نص دائماً.'),
+      tf('يمنع event.preventDefault() السلوك الافتراضي للحدث مثل إرسال النموذج.', true, 'فلا تُعاد تحميل الصفحة.'),
+      mcq('ماذا تعطي Number("abc")؟', ['0', 'null', 'NaN', 'خطأ يوقف البرنامج'], 2, 'NaN تعني ليس رقماً.'),
+    ],
+  },
+};
+for (const l of web.lessons) {
+  const x = EXTRA[l.id]; if (!x) continue;
+  l.sections.push(...x.sections); l.terms.push(...x.terms); l.cards.push(...x.cards); l.quiz.push(...x.quiz);
+}
+export { EXTRA };
+
+EXERCISES['web-html'].push(
+  wex('نموذج تسجيل', 'أنشئ نموذجاً form فيه label مرتبط (for="email") بحقل input#email من نوع email وهو إلزامي (required)، وزر button.', page('', '<!-- اكتب هنا -->'),
+    [{ sel: 'form', msg: 'نموذج form موجود' }, { sel: 'label[for="email"]', msg: 'label مرتبط بالحقل email' }, { sel: 'input#email', attr: { type: 'email', required: '' }, msg: 'حقل email إلزامي من النوع email' }, { sel: 'form button', msg: 'زر داخل النموذج' }],
+    page('', '<form>\n<label for="email">البريد</label>\n<input id="email" type="email" required>\n<button type="submit">إرسال</button>\n</form>'), 'السمة required بلا قيمة تكفي.'),
+  wex('بطاقة دلالية', 'أنشئ article يحوي عنوان h2 وفقرة p وصورة img لها alt بقيمة "صورة".', page('', '<!-- اكتب هنا -->'),
+    [{ sel: 'article h2', msg: 'h2 داخل article' }, { sel: 'article p', msg: 'p داخل article' }, { sel: 'article img', attr: { alt: 'صورة' }, msg: 'img داخل article بسمة alt: صورة' }],
+    page('', '<article>\n<h2>عنوان</h2>\n<p>وصف</p>\n<img src="a.png" alt="صورة">\n</article>'), 'ضع الثلاثة داخل وسم article.'),
+);
+EXERCISES['web-css'].push(
+  wex('رابط بلا خط سفلي', 'اجعل لون الرابط a هو #1e90ff وأزل الخط السفلي منه.', page('<style>\n/* اكتب هنا */\n</style>', '<a href="#">رابط</a>'),
+    [{ sel: 'a', css: { color: 'rgb(30, 144, 255)' }, msg: 'لون الرابط #1e90ff' }, { sel: 'a', css: { textDecorationLine: 'none' }, msg: 'بلا خط سفلي (text-decoration: none)' }],
+    page('<style>\na { color: #1e90ff; text-decoration: none; }\n</style>', '<a href="#">رابط</a>'), 'الخاصية text-decoration.'),
+  wex('حواف وخط للبطاقة', 'أعطِ .card زوايا مدورة 12px، وأعطِ الفقرة p داخلها حجم خط 18px.', page('<style>\n/* اكتب هنا */\n</style>', '<div class="card"><h2>عنوان</h2><p>نص</p></div>'),
+    [{ sel: '.card', css: { borderTopLeftRadius: '12px' }, msg: 'زوايا .card مدورة 12px' }, { sel: '.card p', css: { fontSize: '18px' }, msg: 'حجم خط الفقرة 18px' }],
+    page('<style>\n.card { border-radius: 12px; }\n.card p { font-size: 18px; }\n</style>', '<div class="card"><h2>عنوان</h2><p>نص</p></div>'), 'استخدم border-radius وfont-size.'),
+);
+EXERCISES['web-layout'].push(
+  wex('عمود مرن', 'اجعل .stack عموداً مرناً (flex-direction: column) بمسافة 8px بين عناصره.', page('<style>\n/* اكتب هنا */\n</style>', '<div class="stack"><p>1</p><p>2</p><p>3</p></div>'),
+    [{ sel: '.stack', css: { display: 'flex' }, msg: '.stack بعرض flex' }, { sel: '.stack', css: { flexDirection: 'column' }, msg: 'الاتجاه عمودي' }, { sel: '.stack', css: { gap: '8px' }, msg: 'gap بقيمة 8px' }],
+    page('<style>\n.stack { display: flex; flex-direction: column; gap: 8px; }\n</style>', '<div class="stack"><p>1</p><p>2</p><p>3</p></div>'), 'flex-direction: column.'),
+  wex('توسيط بالـFlexbox', 'وسّط محتوى .center أفقياً وعمودياً باستخدام Flexbox، وأعطه ارتفاعاً 200px.', page('<style>\n/* اكتب هنا */\n</style>', '<div class="center"><span>وسط</span></div>'),
+    [{ sel: '.center', css: { display: 'flex' }, msg: '.center بعرض flex' }, { sel: '.center', css: { justifyContent: 'center', alignItems: 'center' }, msg: 'توسيط أفقي وعمودي' }, { sel: '.center', css: { height: '200px' }, msg: 'الارتفاع 200px' }],
+    page('<style>\n.center { display: flex; justify-content: center; align-items: center; height: 200px; }\n</style>', '<div class="center"><span>وسط</span></div>'), 'justify-content وalign-items بقيمة center.'),
+);
+EXERCISES['web-js'].push(
+  wex('تبديل صنف', 'اجعل الضغط على #toggle يضيف الصنف on إلى #box، والضغط مرة ثانية يزيله (classList.toggle).', page('', '<button id="toggle">بدّل</button>\n<div id="box">صندوق</div>\n<script>\n// اكتب هنا\n</script>'),
+    [{ click: '#toggle', sel: '#box.on', msg: 'بعد الضغطة الأولى يحمل #box الصنف on' }, { click: '#toggle', sel: '#box.on', count: 0, msg: 'بعد الضغطة الثانية يزول الصنف' }],
+    page('', '<button id="toggle">بدّل</button>\n<div id="box">صندوق</div>\n<script>\ndocument.querySelector("#toggle").addEventListener("click", () => { document.querySelector("#box").classList.toggle("on"); });\n</script>'), 'classList.toggle("on").'),
+  wex('تحية من الحقل', 'عند الضغط على #go اكتب في #msg العبارة "مرحباً " متبوعة بقيمة الحقل #name.', page('', '<input id="name" value="سعيد">\n<button id="go">حيّني</button>\n<p id="msg"></p>\n<script>\n// اكتب هنا\n</script>'),
+    [{ click: '#go', sel: '#msg', text: 'مرحباً سعيد', msg: 'بعد الضغط يظهر: مرحباً سعيد' }],
+    page('', '<input id="name" value="سعيد">\n<button id="go">حيّني</button>\n<p id="msg"></p>\n<script>\ndocument.querySelector("#go").addEventListener("click", () => { document.querySelector("#msg").textContent = "مرحباً " + document.querySelector("#name").value; });\n</script>'), 'اقرأ input.value واستخدم textContent.'),
+);
+
 for (const l of web.lessons) if (EXERCISES[l.id]) l.exercises = EXERCISES[l.id];
 export default web;
