@@ -1,31 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Loader2, Play, RotateCcw } from "lucide-react";
 
-const CDNS = ["https://cdn.jsdelivr.net/pyodide/v0.26.4/full/", "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/"];
 const TIMEOUT_MS = 10000;
 
 // Code runs in a Web Worker in the learner's own browser, so it can be stopped and cannot touch the page or the account.
-// Loading problems are reported from inside the worker with the real reason instead of a generic worker error.
-const WORKER_SRC = `
-const CDNS = ${JSON.stringify(CDNS)};
-let py, loadError = "";
-const ready = (async () => {
-  for (const base of CDNS) {
-    try { importScripts(base + "pyodide.js"); py = await loadPyodide({ indexURL: base }); return; }
-    catch (err) { loadError = String(err && err.message || err); }
-  }
-  throw new Error(loadError || "load failed");
-})();
-ready.catch(() => {});
-self.onmessage = async (e) => {
-  const { id, code } = e.data;
-  try { await ready; } catch (err) { postMessage({ id, ok: false, out: "", error: "تعذر تحميل بيئة بايثون. تحقق من اتصالك بالإنترنت أو من حظر الإعلانات/المحتوى لموقع cdn.jsdelivr.net. التفاصيل: " + loadError.slice(0, 160), fatal: true }); return; }
-  let out = "";
-  py.setStdout({ batched: (s) => { out += s + "\\n"; } });
-  py.setStderr({ batched: (s) => { out += s + "\\n"; } });
-  try { await py.runPythonAsync(code, { globals: py.globals.get("dict")() }); postMessage({ id, ok: true, out }); }
-  catch (err) { postMessage({ id, ok: false, out, error: String(err && err.message || err) }); }
-};`;
+// The worker is a same-origin file (public/py-worker.js); load problems are reported from inside it with the real reason.
 
 export interface RunResult { ok: boolean; out: string; error?: string }
 export interface RunnerHandle { run: () => Promise<RunResult | null> }
@@ -45,14 +24,8 @@ const PythonRunner = forwardRef<RunnerHandle, { code: string; onChange: (c: stri
     const seq = useRef(0);
     const warm = useRef(false); // the first run also downloads the interpreter, so it gets a longer limit
 
-    const blobUrl = useRef<string | null>(null);
-    const drop = () => { worker.current?.terminate(); worker.current = null; if (blobUrl.current) { URL.revokeObjectURL(blobUrl.current); blobUrl.current = null; } };
-    // the URL stays valid until the worker is replaced: revoking it right away makes some Safari versions fail to start the worker
-    const spawn = () => {
-      drop();
-      blobUrl.current = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
-      worker.current = new Worker(blobUrl.current);
-    };
+    const drop = () => { worker.current?.terminate(); worker.current = null; };
+    const spawn = () => { drop(); worker.current = new Worker("/py-worker.js"); };
     useEffect(() => drop, []);
 
     const run = () => new Promise<RunResult | null>((resolve) => {
