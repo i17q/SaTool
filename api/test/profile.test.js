@@ -1,3 +1,4 @@
+import { streakOf } from '../profile.js';
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -99,4 +100,16 @@ test('sessions: listed per sign-in, can be ended one by one or all others', asyn
   assert.equal((await call('GET', '/api/auth/sessions', null, c)).status, 401);
   assert.equal((await call('GET', '/api/auth/sessions', null, a)).status, 200);
   assert.equal((await call('GET', '/api/auth/sessions', null, a)).body.sessions.length, 1);
+});
+
+test('streakOf counts consecutive UAE days and expires after a missed day', () => {
+  const at = (d, h = 12) => new Date(Date.UTC(2026, 11, d, h - 4, 0, 0)).toISOString(); // h is UAE local hour
+  const now = Date.UTC(2026, 11, 10, 8, 0, 0); // 10 Dec, 12:00 UAE
+  assert.deepEqual(streakOf([], now), { current: 0, best: 0 });
+  assert.equal(streakOf([at(10), at(9), at(8)], now).current, 3);
+  assert.equal(streakOf([at(9), at(8)], now).current, 2, 'yesterday keeps the streak alive');
+  assert.equal(streakOf([at(8), at(7)], now).current, 0, 'a missed day resets it');
+  assert.equal(streakOf([at(8), at(7), at(6), at(10)], now).best, 3);
+  assert.equal(streakOf([at(10, 1), at(9, 23)], now).current, 2, 'UAE midnight boundary: 01:00 on the 10th and 23:00 on the 9th are two days');
+  assert.equal(streakOf([at(10, 9), at(10, 20)], now).current, 1, 'several attempts in a day count once');
 });

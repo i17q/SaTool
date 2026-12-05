@@ -50,6 +50,7 @@ export interface SpecDetail {
 
 export interface ProfileData {
   id: number; username: string; displayName: string; bio: string; role: string; avatarV: number; joinedAt: string;
+  streak?: { current: number; best: number };
   level: { level: number; xp: number; from: number; to: number; pct: number }; tier: { name: string; icon: string }; rank: number; members: number;
   stats: { points: number; certificates: number; messages: number; contests: number; tools: number; lessons: number; pyTasks: number };
   specs: { main: { id: string; ar: string; icon: string; lessons: number; done: number; maintenance: boolean }; extra: { id: string; ar: string; icon: string; lessons: number; done: number; maintenance: boolean }[] };

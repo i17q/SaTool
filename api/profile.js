@@ -9,6 +9,18 @@ export const levelOf = (xp) => {
   return { level, xp, from, to, pct: Math.min(100, Math.round(((xp - from) / (to - from)) * 100)) };
 };
 const TIERS = [[1, 'مبتدئ', '🌱'], [3, 'برونزي', '🥉'], [5, 'فضي', '🥈'], [8, 'ذهبي', '🥇'], [12, 'ماسي', '💎']];
+// Consecutive days with at least one learning attempt (lesson quiz or exam). Days are counted in UAE time (UTC+4).
+// The streak is still alive if the last active day was yesterday; it is 0 once a full day has been missed.
+export const streakOf = (times, now = Date.now()) => {
+  const day = (t) => Math.floor((t + 4 * 3600 * 1000) / 86400000);
+  const days = [...new Set(times.map((t) => day(Date.parse(t))).filter((n) => Number.isFinite(n)))].sort((a, b) => b - a);
+  const today = day(now);
+  if (!days.length || days[0] < today - 1) return { current: 0, best: bestRun(days) };
+  let cur = 1;
+  for (let i = 1; i < days.length && days[i] === days[i - 1] - 1; i++) cur++;
+  return { current: cur, best: Math.max(cur, bestRun(days)) };
+};
+const bestRun = (daysDesc) => { let best = 0, run = 0, prev = null; for (const d of daysDesc) { run = prev !== null && d === prev - 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; } return best; };
 export const tierOf = (level) => [...TIERS].reverse().find((t) => level >= t[0]) || TIERS[0];
 
 export function mountProfile(app, { db, auth, wrap, safeJson, identify }) {
@@ -52,6 +64,7 @@ export function mountProfile(app, { db, auth, wrap, safeJson, identify }) {
     const out = {
       id: u.id, username: u.username, displayName: u.display_name, bio: u.bio || '', role: u.role, avatarV: Number(u.avatar_v) || 0, joinedAt: u.created_at,
       level: lv, tier: { name: tier[1], icon: tier[2] }, rank: ahead + 1, members: total,
+      streak: streakOf((await db.query('SELECT at FROM learn_attempts WHERE user_id = $1 ORDER BY at DESC LIMIT 800', [u.id])).rows.map((r) => r.at)),
       stats: { points: u.points, certificates: certs.length, messages, contests, tools, lessons, pyTasks: pyDone },
       specs, skills: [...new Set(skills)], badges, certificates: certs.slice(0, 6),
     };

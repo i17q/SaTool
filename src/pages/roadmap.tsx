@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Award, CheckCircle2, Clock, Flame, Lock, PlayCircle, Rocket, Search, Sparkles, Star, Wrench } from "lucide-react";
+import { Award, CheckCircle2, Clock, Flame, GraduationCap, Lock, PlayCircle, Rocket, Search, Sparkles, Star, Trophy, Wrench } from "lucide-react";
+import ProgressRing from "@/components/learn/ProgressRing";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { LEVEL_COLOR, LEVEL_NAME, type ProfileData, type SpecCard, type SpecList } from "@/lib/learn";
@@ -53,20 +54,34 @@ export default function RoadmapPage() {
           <div className="lg:col-span-2 rounded-2xl border border-primary/40 bg-gradient-to-l from-primary/15 via-card to-card p-5">
             {resume && resume.next ? (
               <div className="flex flex-wrap items-center gap-4">
-                <div className="text-5xl">{resume.icon}</div>
-                <div className="flex-1 min-w-[220px]">
+                <ProgressRing value={resume.lessons ? (resume.done / resume.lessons) * 100 : 0} size={72} stroke={7} label={resume.ar} />
+                <div className="text-4xl">{resume.icon}</div>
+                <div className="flex-1 min-w-[200px]">
                   <div className="text-xs text-primary font-medium">{resume.done > 0 ? "تابع من حيث توقفت" : "ابدأ رحلتك"}</div>
                   <div className="font-bold text-lg mt-0.5">{resume.ar}</div>
                   <div className="text-sm text-muted-foreground mt-0.5">الغرفة التالية: {resume.next.title} ({resume.next.minutes} دقيقة)</div>
-                  <div className="mt-3 flex items-center gap-3"><div className="flex-1 h-2 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${resume.lessons ? (resume.done / resume.lessons) * 100 : 0}%` }} /></div><span className="text-xs text-muted-foreground" dir="ltr">{resume.done}/{resume.lessons}</span></div>
+                  <div className="mt-2 text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{resume.done}/{resume.lessons}</div>
                 </div>
                 <Link href={`/roadmap/${resume.next.trackId}`} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold"><PlayCircle className="w-5 h-5" />{resume.done > 0 ? "تابع" : "ابدأ"}</Link>
               </div>
             ) : <p className="text-sm text-muted-foreground">أكملت كل الدروس المتاحة في خطتك. اختر تخصصاً جديداً من الأسفل.</p>}
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {[[Star, me ? `المستوى ${me.level.level}` : "...", me ? `${me.level.pct}% للتالي` : ""], [Award, me ? `${me.stats.points}` : "...", "نقطة"], [Flame, me ? `#${me.rank}` : "...", me ? `من ${me.members}` : ""], [CheckCircle2, me ? `${me.stats.lessons}` : "...", "درس مكتمل"]].map(([I, v, l]: any, i) => (
+          <div className="grid grid-cols-3 lg:grid-cols-2 gap-3">
+            {[[Star, me ? `المستوى ${me.level.level}` : "...", me ? `${me.level.pct}% للتالي` : ""], [Award, me ? `${me.stats.points}` : "...", "نقطة"], [Flame, me ? `${me.streak?.current ?? 0} ${(me.streak?.current ?? 0) === 1 ? "يوم" : "أيام"}` : "...", me ? `سلسلة التعلم (الأفضل ${me.streak?.best ?? 0})` : ""], [Trophy, me ? `#${me.rank}` : "...", me ? `ترتيبك من ${me.members}` : ""], [CheckCircle2, me ? `${me.stats.lessons}` : "...", "درس مكتمل"], [GraduationCap, me ? `${me.stats.certificates}` : "...", "شهادة"]].map(([I, v, l]: any, i) => (
               <div key={i} className="rounded-2xl border bg-card p-3 text-center"><I className="w-4 h-4 mx-auto text-primary" /><div className="font-bold mt-1">{v}</div><div className="text-[11px] text-muted-foreground">{l}</div></div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {me && me.badges.length > 0 && (
+        <section className="rounded-2xl border bg-card p-4">
+          <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-sm">شاراتي</h2><span className="text-xs text-muted-foreground">{me.badges.filter((b) => b.on).length} من {me.badges.length}</span></div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {me.badges.map((b) => (
+              <div key={b.id} title={b.name} className={`shrink-0 w-24 rounded-xl border p-2 text-center ${b.on ? "border-amber-400/40 bg-amber-500/10" : "opacity-45 grayscale"}`}>
+                <div className="text-2xl">{b.icon}</div><div className="text-[11px] leading-4 mt-1 line-clamp-2">{b.name}</div>
+              </div>
             ))}
           </div>
         </section>
@@ -91,6 +106,7 @@ export default function RoadmapPage() {
           {mine.length === 0 ? <p className="text-sm text-muted-foreground mt-2">لم تختر تخصصات إضافية بعد. افتح أي تخصص «متاح» واضغط «أضف إلى خطتي».</p> : (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">{mine.map((s) => (
               <Link key={s.id} href={`/specialization/${s.id}`} className="rounded-xl border p-3 flex items-center gap-3 hover:border-primary">
+                <ProgressRing value={s.lessons ? (s.done / s.lessons) * 100 : 0} size={48} stroke={5} label={s.ar} />
                 <span className="text-2xl">{s.icon}</span>
                 <div className="flex-1 min-w-0"><div className="font-medium truncate">{s.ar}</div>
                   <div className="h-1.5 rounded-full bg-secondary mt-1.5 overflow-hidden"><div className="h-full bg-primary" style={{ width: `${s.lessons ? (s.done / s.lessons) * 100 : 0}%` }} /></div></div>
