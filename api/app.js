@@ -61,7 +61,7 @@ const listUser = (r) => ({ id: r.id, username: r.username, displayName: r.displa
 function safeJson(s, d) { try { return JSON.parse(s); } catch { return d; } }
 const isInt = (n) => Number.isInteger(n) && Math.abs(n) < 1e9;
 
-export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10, geminiKey = process.env.GEMINI_API_KEY, registerLimitPerHour = 5, fetchImpl = globalThis.fetch, authEnv = process.env }) {
+export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 10, geminiKey = process.env.GEMINI_API_KEY, registerLimitPerHour = 5, fetchImpl = globalThis.fetch, authEnv = process.env, learnTiming }) {
   if (!jwtSecret || jwtSecret.length < 16) throw new Error('JWT secret is missing or too short');
   const app = express();
   app.set('trust proxy', 1);
@@ -494,7 +494,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountToolFiles(app, { db, auth, wrap, safeJson });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
   mountProfile(app, { db, auth, wrap, safeJson, identify });
-  app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify });
+  app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming });
 
   // ---- daily-limited rewards (the server decides the amount) ----
   app.get('/api/claims', auth, wrap(async (req, res) => {

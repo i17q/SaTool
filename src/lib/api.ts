@@ -59,6 +59,15 @@ function trackActivity(path: string) {
   if (hit) logActivity(null, hit[0], hit[1]);
 }
 
+// "wait N seconds" suffix for errors that carry retryAfter
+export const waitSuffix = (e: unknown): string => {
+  const n = e instanceof ApiError ? Number((e.data as any)?.retryAfter) : 0;
+  if (!n || n < 1) return "";
+  if (n < 120) return ` (بعد ${n} ثانية)`;
+  const m = Math.ceil(n / 60);
+  return ` (بعد ${m} ${m <= 10 ? "دقائق" : "دقيقة"} تقريباً)`;
+};
+
 // Arabic messages for server error codes.
 export const errorMessage = (e: unknown): string => {
   const code = e instanceof ApiError ? e.code : "";
@@ -97,7 +106,6 @@ export const errorMessage = (e: unknown): string => {
     registration_closed: "التسجيل مغلق حالياً",
     roulette_disabled: "العجلة متوقفة مؤقتاً",
     already_enabled: "المصادقة الثنائية مفعلة بالفعل",
-    cooldown: "انتظر قليلاً قبل المحاولة التالية",
     locked: "أكمل المهمة السابقة أولاً",
     spec_not_available: "هذا التخصص لم يُطلق بعد، محتواه قيد التجهيز",
     plan_full: "خطتك ممتلئة: الحد الأقصى تخصصان إضافيان، أزل أحدهما أولاً",
@@ -105,6 +113,12 @@ export const errorMessage = (e: unknown): string => {
     file_too_large: "حجم الملف يتجاوز 25 ميغابايت",
     file_quota: "تجاوزت مساحة ملفاتك (100 ميغابايت). احذف أدوات قديمة أولاً",
     spec_maintenance: "هذا التخصص تحت الصيانة حالياً",
+    invalid_session: "انتهت جلسة الاختبار أو غير صالحة. افتح الاختبار من جديد",
+    session_used: "أُرسلت إجابات هذه الجلسة من قبل. افتح الاختبار من جديد",
+    session_expired: "انتهت مدة الاختبار. افتحه من جديد",
+    too_fast: "أرسلت الإجابات بسرعة كبيرة. اقرأ الدرس جيداً ثم أرسل",
+    cooldown: "لم تنته فترة الانتظار بعد الاختبار السابق",
+    daily_limit: "وصلت للحد اليومي لمحاولات هذا الاختبار. حاول غداً بعد مراجعة الدروس",
     core_required: "بايثون تخصص أساسي ولا يمكن إزالته",
     part_taken: "هذا الجزء حلّه عضو آخر، اختر جزءاً آخر",
     already_contributed: "ساهمت في هذه المهمة بالفعل، المهمة الجماعية تحتاج أعضاء مختلفين",

@@ -67,25 +67,30 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
   assert.ok(l1.questions.every((q) => q.options.every((o) => o.i !== undefined) && q.answer === undefined));
 
   // wrong answers fail and pay nothing; right answers pay once
-  const bad = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { answers: solve(l1.questions, true) }, t)).body;
+  const bad = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l1.sessionId, answers: solve(l1.questions, true) }, t)).body;
   assert.equal(bad.passed, false); assert.equal(bad.reward, 0);
   assert.equal((await call('GET', '/api/learn/lessons/cb-threats', undefined, t)).status, 403);
-  const ok = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { answers: solve(l1.questions), seconds: 120 }, t)).body;
+  const l1c = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, t)).body;
+  assert.equal(bad.detail.some((d) => 'correct' in d), false, 'a failed attempt does not reveal the answer key');
+  assert.equal((await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l1.sessionId, answers: solve(l1.questions) }, t)).status, 409, 'a session is single-use');
+  const ok = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l1c.sessionId, answers: solve(l1c.questions), seconds: 120 }, t)).body;
   assert.equal(ok.passed, true); assert.equal(ok.score, 100); assert.equal(ok.reward, 15);
-  const again = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { answers: solve(l1.questions) }, t)).body;
+  const l1b = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, t)).body;
+  assert.equal(ok.detail.every((d) => 'correct' in d), true, 'a passed attempt shows the answers');
+  const again = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l1b.sessionId, answers: solve(l1b.questions) }, t)).body;
   assert.equal(again.reward, 0);
   assert.equal((await call('GET', '/api/auth/me', undefined, t)).body.user.points, 115);
 
   // unit exam stays closed until both lessons are done
   assert.equal((await call('GET', '/api/learn/exams/unit:cyber-basics:u-concepts', undefined, t)).status, 403);
   const l2 = (await call('GET', '/api/learn/lessons/cb-threats', undefined, t)).body;
-  await call('POST', '/api/learn/lessons/cb-threats/submit', { answers: solve(l2.questions) }, t);
+  await call('POST', '/api/learn/lessons/cb-threats/submit', { sessionId: l2.sessionId, answers: solve(l2.questions) }, t);
   // the next unit is still locked until the unit exam is passed
   assert.equal((await call('GET', '/api/learn/lessons/cb-passwords', undefined, t)).status, 403);
   const ex = (await call('GET', '/api/learn/exams/unit:cyber-basics:u-concepts', undefined, t)).body;
   assert.equal(ex.questions.length, 10);
   assert.equal((await call('POST', '/api/learn/exams/unit:cyber-basics:u-concepts', { answers: { 'x:1': 0 } }, t)).status, 400);
-  const exr = (await call('POST', '/api/learn/exams/unit:cyber-basics:u-concepts', { answers: solve(ex.questions) }, t)).body;
+  const exr = (await call('POST', '/api/learn/exams/unit:cyber-basics:u-concepts', { sessionId: ex.sessionId, answers: solve(ex.questions) }, t)).body;
   assert.equal(exr.passed, true); assert.equal(exr.reward, 30);
   assert.equal((await call('GET', '/api/learn/lessons/cb-passwords', undefined, t)).status, 200);
 
@@ -93,15 +98,15 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
   for (const [unit, ids] of [['u-accounts', ['cb-passwords', 'cb-phishing']], ['u-devices', ['cb-malware', 'cb-network']]]) {
     for (const id of ids) {
       const l = (await call('GET', `/api/learn/lessons/${id}`, undefined, t)).body;
-      assert.equal((await call('POST', `/api/learn/lessons/${id}/submit`, { answers: solve(l.questions) }, t)).body.passed, true);
+      { const rr = await call('POST', `/api/learn/lessons/${id}/submit`, { sessionId: l.sessionId, answers: solve(l.questions) }, t); assert.equal(rr.body.passed, true, JSON.stringify(rr.body)); }
     }
     assert.equal((await call('GET', '/api/learn/exams/final:cyber-basics', undefined, t)).status, 403);
     const e = (await call('GET', `/api/learn/exams/unit:cyber-basics:${unit}`, undefined, t)).body;
-    assert.equal((await call('POST', `/api/learn/exams/unit:cyber-basics:${unit}`, { answers: solve(e.questions) }, t)).body.passed, true);
+    assert.equal((await call('POST', `/api/learn/exams/unit:cyber-basics:${unit}`, { sessionId: e.sessionId, answers: solve(e.questions) }, t)).body.passed, true);
   }
   const fin = (await call('GET', '/api/learn/exams/final:cyber-basics', undefined, t)).body;
   assert.equal(fin.questions.length, 20);
-  const fr = (await call('POST', '/api/learn/exams/final:cyber-basics', { answers: solve(fin.questions) }, t)).body;
+  const fr = (await call('POST', '/api/learn/exams/final:cyber-basics', { sessionId: fin.sessionId, answers: solve(fin.questions) }, t)).body;
   assert.equal(fr.passed, true); assert.equal(fr.reward, 200); assert.match(fr.certNo, /^SAT-\d{4}-[0-9A-F]{8}$/);
   // owner vault + public verification by number
   const mine = (await call('GET', '/api/learn/certificates', undefined, t)).body.certificates;

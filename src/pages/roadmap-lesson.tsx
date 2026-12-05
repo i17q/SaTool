@@ -9,7 +9,7 @@ import WebExercises from "@/components/learn/WebExercises";
 import { ActivityView, FlipCards, LabView } from "@/components/learn/Activities";
 import type { GradeResult, Lesson, Question } from "@/lib/learn";
 
-interface Payload { lesson: Lesson; questions: Question[]; next: string | null; trackTitle: string; passPercent: number }
+interface Payload { sessionId: string; retryAfter?: number; lesson: Lesson; questions: Question[]; next: string | null; trackTitle: string; passPercent: number }
 
 export default function RoadmapLessonPage() {
   const [, p] = useRoute("/roadmap/:trackId/:lessonId");
@@ -26,7 +26,7 @@ export default function RoadmapLessonPage() {
     if (!p?.lessonId || !user) return;
     setD(null); setErr(""); setStage(0); setLabScore(null); setPassed(false); started.current = Date.now(); window.scrollTo(0, 0);
     api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e)));
-  }, [p?.lessonId, user]);
+  }, [p?.lessonId, user?.id]);
 
   const stages = useMemo(() => {
     if (!d) return [];
@@ -47,7 +47,7 @@ export default function RoadmapLessonPage() {
   const go = (n: number) => { setStage(n); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const submit = async (answers: Record<string, number | number[]>): Promise<GradeResult> => {
-    const r = await api<GradeResult>("POST", `/api/learn/lessons/${l.id}/submit`, { answers, seconds: Math.round((Date.now() - started.current) / 1000), labDone: labScore !== null });
+    const r = await api<GradeResult>("POST", `/api/learn/lessons/${l.id}/submit`, { sessionId: d!.sessionId, answers, labDone: labScore !== null });
     if (r.passed) { setPassed(true); refreshUser?.(); }
     return r;
   };

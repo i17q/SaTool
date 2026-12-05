@@ -77,10 +77,10 @@ test('missions: progress comes from server records and each pays once per period
   assert.equal((await get('d-claim')).claimed, true);
   assert.ok((await call('GET', '/api/auth/me', undefined, t)).body.user.points >= before + 10);
   // "sharp" needs two different quizzes passed at 90%+ today; retaking the same one does not count twice
-  for (const id of ['cb-what-is', 'cb-what-is']) { const l = (await call('GET', `/api/learn/lessons/${id}`, undefined, t)).body; await call('POST', `/api/learn/lessons/${id}/submit`, { answers: solve(l.questions) }, t); }
+  for (const id of ['cb-what-is', 'cb-what-is']) { const l = (await call('GET', `/api/learn/lessons/${id}`, undefined, t)).body; await call('POST', `/api/learn/lessons/${id}/submit`, { sessionId: l.sessionId, answers: solve(l.questions) }, t); }
   assert.equal((await get('d-sharp')).progress, 1);
   assert.equal((await call('POST', '/api/missions/d-sharp/claim', undefined, t)).status, 400);
-  const l2 = (await call('GET', '/api/learn/lessons/cb-threats', undefined, t)).body; await call('POST', '/api/learn/lessons/cb-threats/submit', { answers: solve(l2.questions) }, t);
+  const l2 = (await call('GET', '/api/learn/lessons/cb-threats', undefined, t)).body; await call('POST', '/api/learn/lessons/cb-threats/submit', { sessionId: l2.sessionId, answers: solve(l2.questions) }, t);
   assert.equal((await get('d-sharp')).done, true);
   assert.equal((await call('POST', '/api/missions/d-sharp/claim', undefined, t)).body.reward, 60);
   assert.equal((await get('w-lessons')).progress, 2); // two lessons completed this week

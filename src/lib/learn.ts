@@ -31,7 +31,7 @@ export interface Lesson {
   activity?: Activity; lab?: { title: string; scenario: string; steps: LabStep[] };
   exercises?: { kind?: "py" | "web"; title: string; task: string; starter: string; expected: string; hint: string; checks?: { sel: string; msg: string; count?: number; text?: string; css?: Record<string, string>; attr?: Record<string, string>; click?: string }[] }[];
 }
-export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct: string | string[] }
+export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct?: string | string[] }
 export interface GradeResult { score: number; passed: boolean; passPercent: number; detail: GradeDetail[]; reward: number; points?: number; certNo?: string | null }
 import { api } from "./api";
 import type { CertInfo } from "@/components/LearnCertificate";

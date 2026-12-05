@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, CheckCircle2, XCircle } from "lucide-react";
 import type { GradeResult, Question } from "@/lib/learn";
+import { errorMessage, waitSuffix } from "@/lib/api";
 
 // Renders server-served questions (options carry their original index) and submits {questionId: answer}.
 export default function Quiz({ questions, onSubmit, retryLabel = "حاول مرة أخرى", onRetry }: {
@@ -29,7 +30,7 @@ export default function Quiz({ questions, onSubmit, retryLabel = "حاول مر�
       const full = { ...answers };
       for (const q of questions) if (q.type === "order" && !Array.isArray(full[q.id])) full[q.id] = q.options.map((o) => o.i);
       setResult(await onSubmit(full));
-    } catch { setErr("تعذر إرسال الإجابات. تحقق من الاتصال وحاول مجدداً."); }
+    } catch (e) { setErr(`${errorMessage(e)}${waitSuffix(e)}`); }
     setBusy(false);
   };
 
@@ -47,12 +48,13 @@ export default function Quiz({ questions, onSubmit, retryLabel = "حاول مر�
               <div className="flex items-start gap-2">
                 {d.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" /> : <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />}
                 <div className="min-w-0"><div className="font-medium">{n + 1}. {d.q}</div>
-                  {!d.ok && <div className="mt-1 text-muted-foreground">الإجابة الصحيحة: {Array.isArray(d.correct) ? d.correct.join(" ← ") : d.correct}</div>}
+                  {!d.ok && d.correct != null && <div className="mt-1 text-muted-foreground">الإجابة الصحيحة: {Array.isArray(d.correct) ? d.correct.join(" ← ") : d.correct}</div>}
                   {d.why && <div className="mt-1 text-muted-foreground">{d.why}</div>}</div>
               </div>
             </div>
           ))}
         </div>
+        {!result.passed && <p className="text-sm text-muted-foreground text-center">لا تُعرض الإجابات الصحيحة إلا بعد النجاح. راجع الشرح وتوضيح كل سؤال ثم حاول مرة أخرى.</p>}
         {!result.passed && onRetry && <button onClick={() => { setResult(null); setAnswers({}); onRetry(); }} className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-bold">{retryLabel}</button>}
       </div>
     );

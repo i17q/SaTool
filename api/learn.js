@@ -120,7 +120,53 @@ export function cleanTrack(t) {
   };
 }
 
-export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify }) {
+export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing }) {
+  // Anti-farming limits. Relaxed automatically inside the node test runner (so unrelated suites stay fast); the
+  // security tests pass `timing` explicitly to exercise the real rules.
+  const relaxed = process.env.LEARN_TIMING === 'off' || (process.env.NODE_TEST_CONTEXT && process.env.LEARN_TIMING !== 'strict');
+  const T = {
+    lessonReadFactor: 0.2, lessonReadFloor: 45, lessonReadCap: 240, examSecondsPerQuestion: 4,
+    lessonFailCooldown: 60, examFailCooldown: 600, examDailyAttempts: 5, lessonTtl: 3 * 3600, examTtl: 45 * 60,
+    ...(relaxed ? { lessonReadFloor: 0, lessonReadFactor: 0, examSecondsPerQuestion: 0, lessonFailCooldown: 0, examFailCooldown: 0, examDailyAttempts: 1000 } : {}),
+    ...(timing || {}),
+  };
+  const nowIso = () => new Date().toISOString();
+  const plus = (sec) => new Date(Date.now() + sec * 1000).toISOString();
+  // A session is the server's record of exactly which questions one learner was shown. It can be used once, and only
+  // after a minimum time has passed, so answers cannot be read off one response and replayed in the next.
+  const openSession = async (userId, scope, qids, ttl, readSec) => {
+    const open = (await db.query('SELECT id FROM exam_sessions WHERE user_id = $1 AND scope = $2 AND used = 0 AND expires_at > $3 ORDER BY issued_at DESC LIMIT 1', [userId, scope, nowIso()])).rows[0];
+    if (open && scope.startsWith('lesson:')) return open.id; // reloading a lesson page keeps the same session (and its clock)
+    const id = randomBytes(16).toString('hex');
+    await db.query('INSERT INTO exam_sessions (id, user_id, scope, qids, issued_at, ready_at, expires_at, used) VALUES ($1,$2,$3,$4,$5,$6,$7,0)',
+      [id, userId, scope, JSON.stringify(qids), nowIso(), plus(readSec), plus(ttl)]);
+    return id;
+  };
+  const takeSession = async (userId, scope, id) => {
+    const row = typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? (await db.query('SELECT id, user_id, scope, qids, issued_at, ready_at, expires_at, used FROM exam_sessions WHERE id = $1', [id])).rows[0] : null;
+    if (!row || row.user_id !== userId || row.scope !== scope) return { status: 400, error: 'invalid_session' };
+    if (row.used) return { status: 409, error: 'session_used' };
+    if (row.expires_at <= nowIso()) return { status: 410, error: 'session_expired' };
+    if (row.ready_at > nowIso()) return { status: 429, error: 'too_fast', retryAfter: Math.ceil((Date.parse(row.ready_at) - Date.now()) / 1000) };
+    const took = await db.query('UPDATE exam_sessions SET used = 1 WHERE id = $1 AND used = 0 RETURNING id', [id]);
+    if (!took.rows.length) return { status: 409, error: 'session_used' };
+    return { qids: safeJson(row.qids, []), seconds: Math.max(0, Math.round((Date.now() - Date.parse(row.issued_at)) / 1000)) };
+  };
+  // after a failed attempt the learner waits; exams are also capped per day
+  const attemptGate = async (req, scope, cooldown, daily) => {
+    if (req.user.role === 'admin') return null;
+    const last = (await db.query('SELECT at, passed FROM learn_attempts WHERE user_id = $1 AND scope = $2 ORDER BY at DESC LIMIT 1', [req.user.id, scope])).rows[0];
+    if (last && !last.passed && cooldown > 0) {
+      const wait = Math.ceil((Date.parse(last.at) + cooldown * 1000 - Date.now()) / 1000);
+      if (wait > 0) return { status: 429, error: 'cooldown', retryAfter: wait };
+    }
+    if (daily) {
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const n = Number((await db.query('SELECT COUNT(*) AS n FROM learn_attempts WHERE user_id = $1 AND scope = $2 AND at > $3', [req.user.id, scope, since])).rows[0].n);
+      if (n >= daily) return { status: 429, error: 'daily_limit', retryAfter: 3600 };
+    }
+    return null;
+  };
   const loadTracks = async (all) => {
     const { rows } = await db.query(`SELECT id, sort, published, data FROM learn_tracks ${all ? '' : 'WHERE published = 1'} ORDER BY sort, id`);
     return rows.map((r) => ({ ...safeJson(r.data, {}), id: r.id, sort: r.sort, published: Boolean(r.published) }));
@@ -221,7 +267,12 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     await db.query(`INSERT INTO learn_progress (user_id, lesson_id, started_at) VALUES ($1,$2,$3) ON CONFLICT (user_id, lesson_id) DO NOTHING`, [req.user.id, lesson.id, new Date().toISOString()]);
     const flat = units.flatMap((u) => u.lessons.map((l) => l.id));
     const i = flat.indexOf(lesson.id);
+    const gateErr = await attemptGate(req, `lesson:${lesson.id}`, T.lessonFailCooldown, 0);
+    const seen = (await db.query('SELECT COUNT(*) AS n FROM learn_attempts WHERE user_id = $1 AND scope = $2', [req.user.id, `lesson:${lesson.id}`])).rows[0].n;
+    const readSec = Number(seen) > 0 ? 0 : Math.min(Math.max((lesson.minutes || 10) * 60 * T.lessonReadFactor, T.lessonReadFloor), T.lessonReadCap);
+    const sessionId = await openSession(req.user.id, `lesson:${lesson.id}`, lesson.quiz.map((_, n) => `${lesson.id}:${n}`), T.lessonTtl, T.lessonReadFloor || T.lessonReadFactor ? readSec : 0);
     res.json({
+      sessionId, retryAfter: gateErr?.retryAfter || 0,
       lesson: publicLesson(lesson), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
       next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : null, trackTitle: track.title, passPercent: PASS_PERCENT,
     });
@@ -237,13 +288,16 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const prog = await progressOf(req.user.id);
     if (!gate(units, prog, row.track_id).open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
     const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
-    const detail = lesson.quiz.map((q, n) => {
-      const ok = grade(q, answers[`${lesson.id}:${n}`]);
-      return { id: `${lesson.id}:${n}`, ok, why: q.why, correct: q.type === 'order' ? q.options : q.options[q.answer], q: q.q };
-    });
-    const score = Math.round((detail.filter((d) => d.ok).length / Math.max(detail.length, 1)) * 100);
+    const blocked = await attemptGate(req, `lesson:${lesson.id}`, T.lessonFailCooldown, 0);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error, retryAfter: blocked.retryAfter });
+    const sess = await takeSession(req.user.id, `lesson:${lesson.id}`, req.body?.sessionId);
+    if (sess.error) return res.status(sess.status).json({ error: sess.error, retryAfter: sess.retryAfter });
+    const results = lesson.quiz.map((q, n) => ({ q, id: `${lesson.id}:${n}`, ok: grade(q, answers[`${lesson.id}:${n}`]) }));
+    const score = Math.round((results.filter((d) => d.ok).length / Math.max(results.length, 1)) * 100);
     const passed = score >= PASS_PERCENT;
-    const seconds = Math.min(Math.max(Number(req.body?.seconds) || 0, 0), 3600);
+    // correct answers are shown only after a pass; a failed attempt gets the explanation but not the answer key
+    const detail = results.map(({ q, id, ok }) => ({ id, ok, why: q.why, q: q.q, ...(passed ? { correct: q.type === 'order' ? q.options : q.options[q.answer] } : {}) }));
+    const seconds = Math.min(sess.seconds, 3600);
     const now = new Date().toISOString();
     const prev = prog.lessons[lesson.id];
     await db.query(
@@ -286,21 +340,33 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   app.get('/api/learn/exams/:scope', auth, wrap(async (req, res) => {
     const c = await examContext(req, req.params.scope);
     if (c.error) return res.status(c.error).json({ error: c.error === 403 ? 'locked' : 'not_found' });
+    const scopeKey = `${c.kind}:${c.ref}`;
+    const blocked = await attemptGate(req, scopeKey, T.examFailCooldown, T.examDailyAttempts);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error, retryAfter: blocked.retryAfter });
     const picked = shuffle(c.bank).slice(0, c.size);
-    res.json({ questions: serveQuestions(picked), passPercent: PASS_PERCENT, total: picked.length });
+    const sessionId = await openSession(req.user.id, scopeKey, picked.map((q) => q.id), T.examTtl, picked.length * T.examSecondsPerQuestion);
+    res.json({ sessionId, questions: serveQuestions(picked), passPercent: PASS_PERCENT, total: picked.length, expiresInSec: T.examTtl });
   }));
 
   app.post('/api/learn/exams/:scope', auth, wrap(async (req, res) => {
     const c = await examContext(req, req.params.scope);
     if (c.error) return res.status(c.error).json({ error: c.error === 403 ? 'locked' : 'not_found' });
     const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
-    const ids = Object.keys(answers).slice(0, c.size);
+    const scopeKey = `${c.kind}:${c.ref}`;
+    const blocked = await attemptGate(req, scopeKey, T.examFailCooldown, T.examDailyAttempts);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error, retryAfter: blocked.retryAfter });
+    const sess = await takeSession(req.user.id, scopeKey, req.body?.sessionId);
+    if (sess.error) return res.status(sess.status).json({ error: sess.error, retryAfter: sess.retryAfter });
+    // grade exactly the questions this session served; anything unanswered counts as wrong
     const byId = new Map(c.bank.map((q) => [q.id, q]));
-    const detail = ids.map((id) => byId.get(id)).filter(Boolean).map((q) => ({ id: q.id, ok: grade(q, answers[q.id]), why: q.why, q: q.q, correct: q.type === 'order' ? q.options : q.options[q.answer] }));
-    if (detail.length < Math.min(c.size, c.bank.length)) return res.status(400).json({ error: 'incomplete' });
+    const served = sess.qids.map((id) => byId.get(id)).filter(Boolean);
+    if (!served.length) return res.status(400).json({ error: 'invalid_session' });
+    const graded = served.map((q) => ({ q, ok: grade(q, answers[q.id]) }));
+    const passScore = Math.round((graded.filter((d) => d.ok).length / graded.length) * 100);
+    const detail = graded.map(({ q, ok }) => ({ id: q.id, ok, why: q.why, q: q.q, ...(passScore >= PASS_PERCENT ? { correct: q.type === 'order' ? q.options : q.options[q.answer] } : {}) }));
     const score = Math.round((detail.filter((d) => d.ok).length / detail.length) * 100);
     const passed = score >= PASS_PERCENT;
-    const scope = `${c.kind}:${c.ref}`;
+    const scope = scopeKey;
     const was = c.prog.exams[scope]?.passed;
     const now = new Date().toISOString();
     let certNo = null; let certData = null;

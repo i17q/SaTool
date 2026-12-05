@@ -133,6 +133,17 @@ export const SCHEMA = [
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      at TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS exam_sessions (
+     id TEXT PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     scope TEXT NOT NULL,
+     qids TEXT NOT NULL,
+     issued_at TEXT NOT NULL,
+     ready_at TEXT NOT NULL,
+     expires_at TEXT NOT NULL,
+     used INTEGER NOT NULL DEFAULT 0
+   )`,
+  `CREATE INDEX IF NOT EXISTS exam_sessions_user ON exam_sessions (user_id, scope)`,
   `CREATE TABLE IF NOT EXISTS learn_attempts (
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      scope TEXT NOT NULL,
