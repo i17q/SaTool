@@ -5,7 +5,7 @@ import { SPECS, CATEGORIES, CORE_ID } from './content/specializations.js';
 
 export const MAX_OPTIONAL = 2;
 // Only these are open; every other specialization is under maintenance until the admin opens it.
-export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing', 'ethical-hacking', 'network-security', 'web-security', 'blue-team']);
+export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing', 'ethical-hacking', 'network-security', 'web-security', 'blue-team', 'forensics', 'incident-response', 'cryptography']);
 const DEFAULTS = {
   'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] },
   python: { published: true, trackIds: ['python-core'] },
@@ -16,6 +16,9 @@ const DEFAULTS = {
   'network-security': { published: true, trackIds: ['network-security-track'] },
   'web-security': { published: true, trackIds: ['web-security-track'] },
   'blue-team': { published: true, trackIds: ['blue-team-track'] },
+  forensics: { published: true, trackIds: ['forensics-track'] },
+  'incident-response': { published: true, trackIds: ['incident-response-track'] },
+  cryptography: { published: true, trackIds: ['cryptography-track'] },
 };
 const BUILTIN = new Set(SPECS.map((s) => s.id));
 const SPEC_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
