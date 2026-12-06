@@ -413,7 +413,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (!bank || !practiceNames[id]) return res.status(404).json({ error: 'not_found' });
     const scope = `practice:${id}`;
     const picked = shuffle(bank);
-    const sessionId = await openSession(req.user.id, scope, picked.map((q) => q.id), 45 * 60, 60);
+    const sessionId = await openSession(req.user.id, scope, picked.map((q) => q.id), 45 * 60, Math.min(60, picked.length * T.examSecondsPerQuestion));
     res.json({ sessionId, questions: picked.map((q) => ({ id: q.id, text: q.text, options: shuffle(q.options) })), total: picked.length, durationSec: 30 * 60, passPercent: 70 });
   }));
   app.post('/api/practice-exams/:id/submit', auth, wrap(async (req, res) => {
