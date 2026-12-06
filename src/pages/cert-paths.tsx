@@ -460,10 +460,7 @@ export default function CertPathsPage() {
                   </div>
                   <span className="text-xs bg-gray-500/20 text-gray-400 px-2 py-0.5 rounded">🔒 قريباً</span>
                 </div>
-                <div className="flex justify-between items-center mt-3">
-                  <span className="text-xs text-primary">{cert.examPrice}</span>
-                  <span className="text-xs text-muted-foreground">اختبار تدريبي</span>
-                </div>
+                <div className="mt-3 text-xs text-muted-foreground">هذا المسار قيد الإعداد</div>
               </div>
             );
           }
@@ -476,10 +473,7 @@ export default function CertPathsPage() {
                   <p className="text-xs text-muted-foreground mt-1">{cert.description.substring(0, 80)}...</p>
                 </div>
               </div>
-              <div className="flex justify-between items-center mt-3">
-                <span className="text-xs text-primary">{cert.examPrice}</span>
-                <span className="text-xs text-muted-foreground">اختبار تدريبي فقط</span>
-              </div>
+              <div className="mt-3 text-xs text-muted-foreground">اختبار تدريبي فقط</div>
               <p className="text-xs text-muted-foreground mt-2">📝 {cert.questions.length} سؤالاً | ⏱️ 90 دقيقة</p>
             </div>
           );
