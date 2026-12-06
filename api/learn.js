@@ -217,7 +217,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   };
 
   const premiumAccess = async (userId) => { const p = planOf ? await planOf(userId) : { plan: 'free' }; return ['basic', 'pro', 'elite'].includes(p.plan); };
-  const publicLesson = (l, hasPremium) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
+  const publicLesson = (l, hasPremium) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
   // questions for the client never carry the answer; options are shuffled with their original index
   const serveQuestions = (qs) => qs.map((q) => ({
     id: q.id, type: q.type, q: q.q,
