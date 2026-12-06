@@ -185,7 +185,6 @@ function App() {
               <Route path="/terms">{() => <LegalPage kind="terms" />}</Route>
               <Route path="/roulette" component={RoulettePage} />
               <Route path="/contests" component={ContestsPage} />
-              <Route path="/coach" component={AiBotPage} />
               <Route path="/ai-bot" component={AiBotPage} />
               <Route path="/submit" component={SubmitPage} />
               <Route path="/admin/learn">{() => <AdminOnly><AdminLearnPage /></AdminOnly>}</Route>
