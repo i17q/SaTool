@@ -1,9 +1,9 @@
 // Server-owned practice exam bank. Correct answers never need to be trusted from the browser.
-const q = (id: number, text: string, correctAnswer: string, wrong: string[], explanation: string): ExamQuestion => ({
+const q = (id: number, text: string, correctAnswer: string, wrong: string[], explanation: string) => ({
   id, text, type: "multiple", options: [correctAnswer, ...wrong], correctAnswer, explanation
 });
 
-export const CERT_QUESTION_BANKS: Record<string, ExamQuestion[]> = {
+export const CERT_QUESTION_BANKS = {
   itf: [
     q(1,"ما الوظيفة الأساسية لنظام التشغيل؟","إدارة موارد الجهاز وتشغيل التطبيقات",["تصميم صفحات الويب فقط","استبدال مكونات الجهاز","توفير اتصال الإنترنت وحده"],"نظام التشغيل يدير المعالج والذاكرة والملفات والأجهزة والتطبيقات."),
     q(2,"أي مكوّن يحتفظ بالبيانات مؤقتاً أثناء تشغيل البرامج؟","ذاكرة RAM",["SSD","ROM","مزود الطاقة"],"ذاكرة RAM مساحة عمل مؤقتة وتفقد محتواها عادة عند إيقاف الطاقة."),
