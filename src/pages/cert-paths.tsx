@@ -138,7 +138,7 @@ function CertDetails({ cert, onBack }: any) {
   const [certificate, setCertificate] = useState<CertInfo | null>(null);
   const [certificateOpen, setCertificateOpen] = useState(false);
   const { user } = useAuth();
-  const [qs, setQs] = useState<any[]>(cert.questions);
+  const [qs, setQs] = useState<any[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // المؤقت
@@ -192,7 +192,7 @@ function CertDetails({ cert, onBack }: any) {
   };
 
   const copyResult = async () => {
-    const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questionCount)} من ${cert.questions.length}\nالتاريخ: ${new Date().toLocaleDateString()}`;
+    const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questionCount)} من ${cert.questionCount}\nالتاريخ: ${new Date().toLocaleDateString()}`;
     try {
       if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
       await navigator.clipboard.writeText(resultText);
@@ -265,7 +265,7 @@ function CertDetails({ cert, onBack }: any) {
           <div className="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-6 mb-6">
             <p className="text-yellow-400 text-lg mb-2">⚠️ تعليمات الاختبار</p>
             <p className="text-muted-foreground">• مدة الاختبار: <strong>30 دقيقة</strong></p>
-            <p className="text-muted-foreground">• عدد الأسئلة: <strong>{cert.questions.length} سؤالاً</strong></p>
+            <p className="text-muted-foreground">• عدد الأسئلة: <strong>{cert.questionCount} سؤالاً</strong></p>
             <p className="text-muted-foreground">• درجة النجاح: <strong>70%</strong></p>
           </div>
           <div className="text-center">
@@ -287,7 +287,7 @@ function CertDetails({ cert, onBack }: any) {
           <h1 className="text-2xl font-bold mb-4">{cert.name}</h1>
           <div className="text-6xl mb-4">{passed ? "🎉" : "📚"}</div>
           <p className="text-xl mb-2">نتيجتك: {score}%</p>
-          <p className="text-sm text-muted-foreground mb-4">الإجابات الصحيحة: {Math.round((score / 100) * cert.questions.length)} من {cert.questions.length}</p>
+          <p className="text-sm text-muted-foreground mb-4">الإجابات الصحيحة: {Math.round((score / 100) * cert.questionCount)} من {cert.questionCount}</p>
           
           <button onClick={copyResult} className="mb-4 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg text-sm hover:bg-blue-500/30">
             📋 نسخ النتيجة
@@ -448,7 +448,7 @@ export default function CertPathsPage() {
                 </div>
               </div>
               <div className="mt-3 text-xs text-muted-foreground">اختبار تدريبي فقط</div>
-              <p className="text-xs text-muted-foreground mt-2">📝 {cert.questions.length} سؤالاً | ⏱️ 30 دقيقة</p>
+              <p className="text-xs text-muted-foreground mt-2">📝 {cert.questionCount} سؤالاً | ⏱️ 30 دقيقة</p>
             </div>
           );
         })}
