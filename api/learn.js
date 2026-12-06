@@ -95,7 +95,7 @@ export function cleanLesson(l, trackId) {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
     intro: str(l.intro, 3000), goals: strList(l.goals, 240, 8), prereqs: strList(l.prereqs, 200, 6),
-    labPremium: Boolean(l.labPremium), contentPremium: Boolean(l.contentPremium),
+    labPremium: Boolean(l.labPremium), contentPremium: Boolean(l.contentPremium || l.level === 'advanced'),
     sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
     summary: strList(l.summary, 400, 10),
     cards: (Array.isArray(l.cards) ? l.cards : []).map((c) => ({ front: str(c?.front, 200), back: str(c?.back, 400) })).filter((c) => c.front && c.back).slice(0, 20),
