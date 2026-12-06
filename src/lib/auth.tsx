@@ -58,21 +58,37 @@ const getUser = (): User | null => {
   }
 };
 
+// Shown only when there is no cached profile and the server must answer first (e.g. the API is waking up).
+function BootScreen() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 4000); return () => clearTimeout(t); }, []);
+  return (
+    <div id="boot" dir="rtl" role="status" aria-live="polite">
+      <img src="/icon.png" alt="" />
+      <div className="bar"><i /></div>
+      <p style={{ margin: 0, fontSize: 14, minHeight: 20, opacity: slow ? 1 : 0, transition: 'opacity .3s' }}>الخادم يستيقظ، قد يستغرق الأمر حتى دقيقة في أول زيارة</p>
+    </div>
+  );
+}
+
 // ===== السياق والمزود =====
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(!!getToken());
+  // A returning user is shown the app at once from the cached profile; the session is verified in the background.
+  // The server still decides everything (a bad token is dropped on the first 401).
+  const [user, setUser] = useState<User | null>(() => (getToken() ? getUser() : null));
+  const [isLoading, setIsLoading] = useState<boolean>(() => !!getToken() && !getUser());
 
   const startSession = useCallback(async (u: User) => {
     setActivityUser(u.id);
     await hydrate(u.id, (p) => setUser((cur) => (cur ? { ...cur, points: p } : cur)));
     cacheUser(u);
     setBalance(u.points);
-    await refreshDirectory();
-    await applyGifts(u.id); void import('./economy').then((m) => m.syncPlan(u.id));
     setUser(toLocalUser(u));
+    // the rest is not needed to show the page
+    void refreshDirectory().catch(() => {});
+    void applyGifts(u.id).catch(() => {}); void import('./economy').then((m) => m.syncPlan(u.id));
   }, []);
 
   const endSession = useCallback(() => {
@@ -203,9 +219,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         isLoading,
       }}
     >
-      {isLoading ? (
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>...</div>
-      ) : children}
+      {isLoading ? <BootScreen /> : children}
     </AuthContext.Provider>
   );
 };
