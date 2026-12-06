@@ -95,7 +95,7 @@ export function cleanLesson(l, trackId) {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
     intro: str(l.intro, 3000), goals: strList(l.goals, 240, 8), prereqs: strList(l.prereqs, 200, 6),
-    labPremium: Boolean(l.labPremium), contentPremium: Boolean(l.contentPremium), contentPremium: Boolean(l.contentPremium),
+    labPremium: Boolean(l.labPremium), contentPremium: Boolean(l.contentPremium),
     sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
     summary: strList(l.summary, 400, 10),
     cards: (Array.isArray(l.cards) ? l.cards : []).map((c) => ({ front: str(c?.front, 200), back: str(c?.back, 400) })).filter((c) => c.front && c.back).slice(0, 20),
@@ -217,7 +217,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   };
 
   const premiumAccess = async (userId) => { const p = planOf ? await planOf(userId) : { plan: 'free' }; return ['basic', 'pro', 'elite'].includes(p.plan); };
-  const publicLesson = (l, hasPremium) => ({ ...l, quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined, labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: l.labPremium ? 'basic' : null });
+  const publicLesson = (l, hasPremium) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
   // questions for the client never carry the answer; options are shuffled with their original index
   const serveQuestions = (qs) => qs.map((q) => ({
     id: q.id, type: q.type, q: q.q,
