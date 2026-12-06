@@ -46,9 +46,11 @@ export function mountTeams(app, { db, auth, wrap, credit, transaction }) {
       const entry = ranked.get(r.user_id) || { name: nameOf(r), team: r.team, points: 0, tasks: 0 };
       entry.points += Number(r.points) || 0; entry.tasks += 1; ranked.set(r.user_id, entry);
     }
+    const groupCounts = new Map();
+    for (const r of groupRows) groupCounts.set(`${r.team}:${r.task_id}`, (groupCounts.get(`${r.team}:${r.task_id}`) || 0) + 1);
     for (const r of groupRows) {
       const task = taskOf(r.task_id);
-      if (!task) continue;
+      if (!task || (groupCounts.get(`${r.team}:${r.task_id}`) || 0) < task.parts.length) continue;
       const entry = ranked.get(r.user_id) || { name: nameOf(r), team: r.team, points: 0, tasks: 0 };
       entry.points += task.points; entry.tasks += 1; ranked.set(r.user_id, entry);
     }
