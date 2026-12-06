@@ -95,6 +95,7 @@ export function cleanLesson(l, trackId) {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
     intro: str(l.intro, 3000), goals: strList(l.goals, 240, 8), prereqs: strList(l.prereqs, 200, 6),
+    labPremium: Boolean(l.labPremium),
     sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
     summary: strList(l.summary, 400, 10),
     cards: (Array.isArray(l.cards) ? l.cards : []).map((c) => ({ front: str(c?.front, 200), back: str(c?.back, 400) })).filter((c) => c.front && c.back).slice(0, 20),
@@ -128,7 +129,7 @@ export function cleanTrack(t) {
   };
 }
 
-export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing }) {
+export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing, planOf }) {
   // Anti-farming limits. Relaxed automatically inside the node test runner (so unrelated suites stay fast); the
   // security tests pass `timing` explicitly to exercise the real rules.
   const relaxed = process.env.LEARN_TIMING === 'off' || (process.env.NODE_TEST_CONTEXT && process.env.LEARN_TIMING !== 'strict');
@@ -215,7 +216,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     return { open, unitState, finalOpen: units.length > 0 && prevAllDone };
   };
 
-  const publicLesson = (l) => ({ ...l, quiz: undefined, quizCount: l.quiz.length, lab: l.lab ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined });
+  const premiumAccess = async (userId) => { const p = planOf ? await planOf(userId) : { plan: 'free' }; return ['basic', 'pro', 'elite'].includes(p.plan); };
+  const publicLesson = (l, hasPremium) => ({ ...l, quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined, labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: l.labPremium ? 'basic' : null });
   // questions for the client never carry the answer; options are shuffled with their original index
   const serveQuestions = (qs) => qs.map((q) => ({
     id: q.id, type: q.type, q: q.q,
@@ -251,11 +253,12 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const track = { ...safeJson(row.data, {}), id: row.id };
     const { units } = await outline(track);
     const prog = await progressOf(req.user.id);
+    const hasPremium = await premiumAccess(req.user.id);
     const g = gate(units, prog, track.id);
     res.json({
       track: { ...track, units: undefined },
       units: units.map((u) => ({ id: u.id, title: u.title, state: g.unitState[u.id], exam: prog.exams[`unit:${track.id}:${u.id}`] || null,
-        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab) || Boolean(l.exercises?.length),
+        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab) || Boolean(l.exercises?.length), labPremium: Boolean(l.labPremium), labLocked: Boolean(l.labPremium && !hasPremium),
           unlocked: g.open.has(l.id), progress: prog.lessons[l.id] || null })) })),
       final: { open: g.finalOpen, ...(prog.exams[`final:${track.id}`] || {}) },
       passPercent: PASS_PERCENT,
@@ -273,6 +276,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const g = gate(units, prog, track.id);
     if (req.user.role !== 'admin' && !g.open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
     await db.query(`INSERT INTO learn_progress (user_id, lesson_id, started_at) VALUES ($1,$2,$3) ON CONFLICT (user_id, lesson_id) DO NOTHING`, [req.user.id, lesson.id, new Date().toISOString()]);
+    const hasPremium = await premiumAccess(req.user.id);
     const flat = units.flatMap((u) => u.lessons.map((l) => l.id));
     const i = flat.indexOf(lesson.id);
     const gateErr = await attemptGate(req, `lesson:${lesson.id}`, T.lessonFailCooldown, 0);
@@ -281,7 +285,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const sessionId = await openSession(req.user.id, `lesson:${lesson.id}`, lesson.quiz.map((_, n) => `${lesson.id}:${n}`), T.lessonTtl, T.lessonReadFloor || T.lessonReadFactor ? readSec : 0);
     res.json({
       sessionId, retryAfter: gateErr?.retryAfter || 0,
-      lesson: publicLesson(lesson), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
+      lesson: publicLesson(lesson, hasPremium), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
       next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : null, trackTitle: track.title, passPercent: PASS_PERCENT,
     });
   }));

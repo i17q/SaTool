@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRoute, useLocation } from "wouter";
-import { ChevronLeft, Lightbulb } from "lucide-react";
+import { ChevronLeft, Lightbulb, LockKeyhole, Crown } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Quiz from "@/components/learn/Quiz";
@@ -25,7 +25,7 @@ export default function RoadmapLessonPage() {
   useEffect(() => {
     if (!p?.lessonId || !user) return;
     setD(null); setErr(""); setStage(0); setLabScore(null); setPassed(false); started.current = Date.now(); window.scrollTo(0, 0);
-    api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e)));
+    api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e) === "plan_required" ? "هذا المختبر يحتاج إلى اشتراك أساسي أو أعلى." : errorMessage(e)));
   }, [p?.lessonId, user?.id]);
 
   const stages = useMemo(() => {
@@ -33,7 +33,7 @@ export default function RoadmapLessonPage() {
     const l = d.lesson;
     const s = ["التهيئة", "الشرح"];
     if (l.cards.length || l.activity) s.push("التفاعل");
-    if (l.lab) s.push("التطبيق");
+    if (l.lab || l.labLocked) s.push("التطبيق");
     if (l.exercises?.length) s.push("التدريب");
     s.push("الاختبار");
     return s;
@@ -101,6 +101,14 @@ export default function RoadmapLessonPage() {
 
       {name === "التطبيق" && l.lab && (
         <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView lab={l.lab} onDone={setLabScore} /></section>
+      )}
+      {name === "التطبيق" && l.labLocked && (
+        <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 grid place-items-center"><Crown className="w-7 h-7 text-amber-300" /></div>
+          <h2 className="text-lg font-bold">مختبر عملي ضمن الاشتراك</h2>
+          <p className="text-sm text-muted-foreground">هذا المختبر المتقدم متاح لمشتركي الخطة الأساسية أو أعلى. الشرح والاختبار النظري لهذا الدرس متاحان للجميع.</p>
+          <Link href="/plans" className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-2.5 font-bold"><LockKeyhole className="w-4 h-4" />عرض الخطط</Link>
+        </section>
       )}
 
       {name === "التدريب" && l.exercises && (

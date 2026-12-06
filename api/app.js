@@ -494,7 +494,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountToolFiles(app, { db, auth, wrap, safeJson });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
   mountProfile(app, { db, auth, wrap, safeJson, identify });
-  app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming });
+  app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming, planOf: app.locals.economy.planOf });
 
   // ---- daily-limited rewards (the server decides the amount) ----
   app.get('/api/claims', auth, wrap(async (req, res) => {

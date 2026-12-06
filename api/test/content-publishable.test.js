@@ -8,9 +8,10 @@ import py from '../content/python-core.js';
 import web from '../content/web-dev.js';
 import ai from '../content/ai-basics.js';
 import cloud from '../content/cloud-basics.js';
+import { SPECIALTY_TRACKS } from '../content/specialty-tracks.js';
 
 test('every shipped lesson satisfies the publishing rules', () => {
-  for (const pack of [cyber, py, web, ai, cloud]) for (const l of pack.lessons) {
+  for (const pack of [cyber, py, web, ai, cloud, ...SPECIALTY_TRACKS]) for (const l of pack.lessons) {
     assert.deepEqual(lessonProblems(cleanLesson(l, pack.track.id)), [], `${pack.track.id}/${l.id}`);
   }
 });

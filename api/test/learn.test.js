@@ -26,6 +26,7 @@ function sqliteDb() {
 import cyber from '../content/cyber-basics.js';
 import { cleanLesson, lessonProblems } from '../learn.js';
 import { CERT_QUESTION_BANKS } from '../certification-exams.js';
+import { SPECIALTY_TRACKS } from '../content/specialty-tracks.js';
 
 let base, server, db, app;
 before(async () => {
@@ -33,7 +34,7 @@ before(async () => {
   for (const stmt of SCHEMA) await db.query(stmt);
   await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   app = createApp({ db, jwtSecret: 'test-secret-test-secret', allowedOrigins: [], bcryptRounds: 4, registerLimitPerHour: 1000 });
-  await app.locals.learn.seed([cyber]);
+  await app.locals.learn.seed([cyber, ...SPECIALTY_TRACKS]);
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -43,9 +44,10 @@ const call = async (method, path, body, token) => {
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
 // answers the quiz correctly using the bundled content (ids come back shuffled from the API)
-const bank = new Map(cyber.lessons.flatMap((l) => l.quiz.map((q, n) => [`${l.id}:${n}`, q])));
+const allLessons = [...cyber.lessons, ...SPECIALTY_TRACKS.flatMap((t) => t.lessons)];
+const allBank = new Map(allLessons.flatMap((l) => l.quiz.map((q, n) => [`${l.id}:${n}`, q])));
 const solve = (questions, wrong = false) => Object.fromEntries(questions.map((q) => {
-  const src = bank.get(q.id);
+  const src = allBank.get(q.id);
   const right = src.type === 'order' ? src.options.map((_, i) => i) : src.answer;
   return [q.id, wrong ? (src.type === 'order' ? [...right].reverse() : (right + 1) % src.options.length) : right];
 }));
@@ -170,3 +172,24 @@ test('practice exams are server graded and issue one verifiable certificate per 
 });
 
 
+
+test('specialty curricula pass publishing quality checks and premium labs enforce plan access', async () => {
+  for (const pack of SPECIALTY_TRACKS) {
+    assert.ok(pack.lessons.length >= 3, pack.track.id);
+    for (const lesson of pack.lessons) assert.deepEqual(lessonProblems(cleanLesson(lesson, pack.track.id)), [], `${pack.track.id}/${lesson.id}`);
+  }
+  const u = (await call('POST', '/api/auth/register', { username: 'specialist', email: 'specialist@t.example', password: 'longenough1' })).body;
+  const start = (await call('GET', '/api/learn/lessons/eh-scope', undefined, u.token)).body;
+  assert.equal(start.lesson.labLocked, false);
+  const answers = solve(start.questions);
+  const passed = await call('POST', '/api/learn/lessons/eh-scope/submit', { sessionId: start.sessionId, answers }, u.token);
+  assert.equal(passed.body.passed, true);
+  const freeLesson = (await call('GET', '/api/learn/lessons/eh-risk', undefined, u.token)).body;
+  assert.equal(freeLesson.lesson.lab, undefined);
+  assert.equal(freeLesson.lesson.labLocked, true);
+  assert.equal(freeLesson.lesson.requiredPlan, 'basic');
+  await db.query('INSERT INTO user_plans (user_id, plan, expires_at) VALUES ($1,$2,$3)', [u.user.id, 'basic', new Date(Date.now() + 30 * 86400000).toISOString()]);
+  const paidLesson = (await call('GET', '/api/learn/lessons/eh-risk', undefined, u.token)).body;
+  assert.ok(paidLesson.lesson.lab, 'basic plan unlocks the premium practical lab');
+  assert.equal(paidLesson.lesson.labLocked, false);
+});

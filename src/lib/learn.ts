@@ -14,7 +14,7 @@ export interface ExamProgress { best: number; passed: boolean; attempts: number;
 export interface TrackDetail {
   track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number };
   units: { id: string; title: string; state: { lessonsDone: boolean; examOpen: boolean; examPassed: boolean }; exam: ExamProgress | null;
-    lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
+    lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; labPremium?: boolean; labLocked?: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
   final: { open: boolean; best?: number; passed?: boolean; attempts?: number; certNo?: string | null; at?: string | null };
   passPercent: number;
 }
@@ -28,7 +28,7 @@ export interface LabStep { type: string; q: string; options: string[]; answer: n
 export interface Lesson {
   id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[];
   sections: Section[]; terms: { term: string; def: string }[]; summary: string[]; cards: { front: string; back: string }[];
-  activity?: Activity; lab?: { title: string; scenario: string; steps: LabStep[] };
+  activity?: Activity; labLocked?: boolean; requiredPlan?: string | null; lab?: { title: string; scenario: string; steps: LabStep[] };
   exercises?: { kind?: "py" | "web"; title: string; task: string; starter: string; expected: string; hint: string; hints?: string[]; solution?: string; checks?: { sel: string; msg: string; count?: number; text?: string; css?: Record<string, string>; attr?: Record<string, string>; click?: string }[] }[];
 }
 export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct?: string | string[] }
