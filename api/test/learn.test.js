@@ -25,6 +25,7 @@ function sqliteDb() {
 
 import cyber from '../content/cyber-basics.js';
 import { cleanLesson, lessonProblems } from '../learn.js';
+import { CERT_QUESTION_BANKS } from '../certification-exams.js';
 
 let base, server, db, app;
 before(async () => {
@@ -142,3 +143,30 @@ test('admin content management: only admins write, incomplete lessons cannot be 
   assert.equal((await call('GET', '/api/learn/lessons/thin-lesson', undefined, user)).status, 404);
   assert.equal((await call('GET', '/api/admin/learn/lessons/thin-lesson', undefined, boss)).status, 200);
 });
+
+test('practice exams are server graded and issue one verifiable certificate per user and exam', async () => {
+  const u = (await call('POST', '/api/auth/register', { username: 'practicer', email: 'practicer@t.example', password: 'longenough1' })).body;
+  const t = u.token;
+  const exam = await call('GET', '/api/practice-exams/aplus', undefined, t);
+  assert.equal(exam.status, 200);
+  assert.equal(exam.body.questions.length, 15);
+  const answers = Object.fromEntries(exam.body.questions.map((q) => [q.id, CERT_QUESTION_BANKS.aplus.find((x) => x.id === q.id).correctAnswer]));
+  const result = await call('POST', '/api/practice-exams/aplus/submit', { sessionId: exam.body.sessionId, answers }, t);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.passed, true);
+  assert.equal(result.body.score, 100);
+  assert.match(result.body.certificate.no, /^SAT-\d{4}-[0-9A-F]{8}$/);
+  assert.equal(result.body.certificate.name, 'practicer');
+  assert.equal(result.body.certificate.kind, 'practice');
+  const mine = (await call('GET', '/api/learn/certificates', undefined, t)).body.certificates;
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].no, result.body.certificate.no);
+  const publicCheck = await call('GET', '/api/certificates/' + result.body.certificate.no);
+  assert.equal(publicCheck.status, 200);
+  assert.equal(publicCheck.body.certificate.title, 'CompTIA A+');
+  const replay = await call('POST', '/api/practice-exams/aplus/submit', { sessionId: exam.body.sessionId, answers }, t);
+  assert.equal(replay.status, 409);
+  assert.equal((await call('GET', '/api/practice-exams/not-a-real-exam', undefined, t)).status, 404);
+});
+
+

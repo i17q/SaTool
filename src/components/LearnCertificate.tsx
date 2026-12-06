@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { qrMatrix } from "@/lib/qr";
 import { LEVEL_NAME, type Level } from "@/lib/learn";
 
-export interface CertInfo { no: string; name: string; title: string; level: Level; minutes: number; lessons: number; completed: number; completion: number; score?: number; issuedAt: string }
+export interface CertInfo { no: string; name: string; title: string; level: Level; minutes: number; lessons: number; completed: number; completion: number; score?: number; correct?: number; total?: number; kind?: 'practice'; issuedAt: string }
 export const verifyUrl = (no: string) => `${window.location.origin}/verify/${no}`;
 const LEVEL_EN: Record<string, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced", expert: "Expert" };
 const FONT = "Tahoma, 'Segoe UI', Arial, sans-serif";
@@ -30,7 +30,7 @@ export function drawLearnCertificate(c: HTMLCanvasElement, i: CertInfo) {
   g.fillStyle = lg; rr(90, 70, 84, 84, 20); g.fill(); txt("S", 132, 133, 64, "#fff", "bold");
   txt("SaTool", 196, 116, 54, "#fff", "bold", "left"); txt("Learning Platform", 196, 150, 24, "#9fb0e0", "normal", "left");
   // kind (top right)
-  txt("شهادة إتمام مسار تعليمي", W - 130, 108, 40, "#fff", "bold", "right"); txt("Certificate of Learning Path Completion", W - 130, 146, 24, "#9fb0e0", "normal", "right");
+  txt(i.kind === "practice" ? "شهادة إكمال اختبار تدريبي" : "شهادة إتمام مسار تعليمي", W - 130, 108, 40, "#fff", "bold", "right"); txt(i.kind === "practice" ? "Practice Exam Completion Certificate" : "Certificate of Learning Path Completion", W - 130, 146, 24, "#9fb0e0", "normal", "right");
   g.fillStyle = "#6a5cff"; g.fillRect(W - 108, 84, 4, 66);
   // title
   txt("شهادة إتمام", W / 2, 262, 100, "#c9b8ff", "bold"); txt("Certificate of Completion", W / 2, 330, 42, "#fff");
@@ -38,13 +38,18 @@ export function drawLearnCertificate(c: HTMLCanvasElement, i: CertInfo) {
   // name
   pill(330, 465, W - 660, 120, "#27b6ff", "rgba(20,40,90,.45)");
   txt(i.name, W / 2, 546, i.name.length > 28 ? 56 : 72, "#fff", "bold", "center", W - 820);
-  txt("لإكمال بنجاح متطلبات مسار التعلم", W / 2, 650, 34, "#d7ddf5"); txt("For successfully completing the learning path", W / 2, 686, 26, "#9fb0e0");
+  txt(i.kind === "practice" ? "لاجتياز الاختبار التدريبي بنجاح" : "لإكمال بنجاح متطلبات مسار التعلم", W / 2, 650, 34, "#d7ddf5"); txt(i.kind === "practice" ? "For successfully passing the practice exam" : "For successfully completing the learning path", W / 2, 686, 26, "#9fb0e0");
   // path
   const pg = g.createLinearGradient(380, 0, W - 380, 0); pg.addColorStop(0, "rgba(40,110,255,.35)"); pg.addColorStop(1, "rgba(160,70,255,.45)");
   pill(380, 712, W - 760, 104, "#7a5cff", pg as any);
   txt(i.title, W / 2, 785, i.title.length > 30 ? 52 : 64, "#fff", "bold", "center", W - 900);
   // stats
-  const stats: [string, string, string][] = [
+  const stats: [string, string, string][] = i.kind === "practice" ? [
+    ["نتيجة الاختبار", `${i.score ?? 0}%`, "Exam Score"],
+    ["الإجابات الصحيحة", `${i.correct ?? 0} / ${i.total ?? i.lessons}`, "Correct Answers"],
+    ["عدد الأسئلة", String(i.total ?? i.lessons), "Total Questions"],
+    ["حالة الاختبار", "ناجح", "Passed"],
+  ] : [
     ["مستوى المتعلم", LEVEL_NAME[i.level] || "", `Level: ${LEVEL_EN[i.level] || ""}`],
     ["المدة التدريبية", `${Math.max(1, Math.round(i.minutes / 60))} ساعة`, "Training Duration"],
     ["الدروس المكتملة", `${i.completed} / ${i.lessons}`, "Completed Lessons"],

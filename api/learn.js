@@ -2,6 +2,7 @@
 // Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
 import { randomInt, randomBytes } from 'node:crypto';
 import { mountSpecs } from './specs.js';
+import { CERT_QUESTION_BANKS } from './certification-exams.js';
 
 export const PASS_PERCENT = 70;
 const LESSON_POINTS = 15;
@@ -398,6 +399,63 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       if (reward) points = await credit(req.user.id, reward, `exam ${scope}`);
     }
     res.json({ score, passed, passPercent: PASS_PERCENT, detail, reward, points, certNo: certNo || c.prog.exams[scope]?.certNo || null });
+  }));
+
+
+  // ---- standalone practice exams: grading and certificate issuance are server-authoritative ----
+  const practiceNames = {
+    itf: "ITF+ (أساسيات تقنية المعلومات)", aplus: "CompTIA A+", networkplus: "Network+",
+    securityplus: "Security+", cysa: "CySA+", ejpt: "eJPT", pentest: "PenTest+", oscp: "OSCP",
+  };
+  app.get('/api/practice-exams/:id', auth, wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const bank = CERT_QUESTION_BANKS[id];
+    if (!bank || !practiceNames[id]) return res.status(404).json({ error: 'not_found' });
+    const scope = `practice:${id}`;
+    const picked = shuffle(bank);
+    const sessionId = await openSession(req.user.id, scope, picked.map((q) => q.id), 45 * 60, Math.min(60, picked.length * T.examSecondsPerQuestion));
+    res.json({ sessionId, questions: picked.map((q) => ({ id: q.id, text: q.text, options: shuffle(q.options) })), total: picked.length, durationSec: 30 * 60, passPercent: 70 });
+  }));
+  app.post('/api/practice-exams/:id/submit', auth, wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const bank = CERT_QUESTION_BANKS[id];
+    if (!bank || !practiceNames[id]) return res.status(404).json({ error: 'not_found' });
+    const scope = `practice:${id}`;
+    const sess = await takeSession(req.user.id, scope, req.body?.sessionId);
+    if (sess.error) return res.status(sess.status).json({ error: sess.error, retryAfter: sess.retryAfter });
+    const byId = new Map(bank.map((q) => [q.id, q]));
+    const served = sess.qids.map((qid) => byId.get(qid)).filter(Boolean);
+    if (served.length !== bank.length) return res.status(400).json({ error: 'invalid_session' });
+    const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
+    const detail = served.map((q) => ({ id: q.id, text: q.text, userAnswer: typeof answers[q.id] === 'string' ? answers[q.id] : '', correctAnswer: q.correctAnswer, explanation: q.explanation,
+      ok: answers[q.id] === q.correctAnswer }));
+    const correct = detail.filter((q) => q.ok).length;
+    const score = Math.round(correct / served.length * 100);
+    const passed = score >= 70;
+    const now = new Date().toISOString();
+    const previous = (await db.query('SELECT cert_no, cert_data, best FROM learn_exams WHERE user_id = $1 AND scope = $2', [req.user.id, scope])).rows[0];
+    let certNo = previous?.cert_no || null;
+    let certData = previous?.cert_data ? safeJson(previous.cert_data, {}) : null;
+    if (passed && !certNo) {
+      certNo = `SAT-${now.slice(0, 4)}-${randomBytes(4).toString('hex').toUpperCase()}`;
+      certData = { kind: 'practice', name: req.user.display_name || req.user.username, title: practiceNames[id], level: 'beginner',
+        minutes: 30, lessons: served.length, completed: served.length, completion: 100, score, correct, total: served.length, issuedAt: now };
+    } else if (passed && certData && score > Number(certData.score || 0)) {
+      certData = { ...certData, score, correct, total: served.length };
+    }
+    await db.query(
+      `INSERT INTO learn_exams (user_id, scope, best, passed, attempts, passed_at, cert_no, cert_data)
+       VALUES ($1,$2,$3,$4,1,$5,$6,$7)
+       ON CONFLICT (user_id, scope) DO UPDATE SET best = GREATEST(learn_exams.best, EXCLUDED.best),
+         passed = GREATEST(learn_exams.passed, EXCLUDED.passed), attempts = learn_exams.attempts + 1,
+         passed_at = COALESCE(learn_exams.passed_at, EXCLUDED.passed_at),
+         cert_no = COALESCE(learn_exams.cert_no, EXCLUDED.cert_no),
+         cert_data = CASE WHEN learn_exams.cert_data IS NULL THEN EXCLUDED.cert_data ELSE learn_exams.cert_data END`,
+      [req.user.id, scope, score, passed ? 1 : 0, passed ? now : null, certNo, certData ? JSON.stringify(certData) : null]);
+    await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, scope, score, passed ? 1 : 0, now]);
+    const stored = (await db.query('SELECT cert_no, cert_data FROM learn_exams WHERE user_id = $1 AND scope = $2', [req.user.id, scope])).rows[0];
+    const certificate = stored?.cert_no ? { no: stored.cert_no, ...safeJson(stored.cert_data, {}) } : null;
+    res.json({ score, passed, correct, total: served.length, detail, certificate });
   }));
 
   // ---- certificates: the owner lists their own; anyone holding the QR link can verify one by its number ----

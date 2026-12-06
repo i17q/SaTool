@@ -24,8 +24,9 @@ export default function VerifyCertificatePage() {
     <div className="max-w-md mx-auto p-6 text-center" dir="rtl"><ShieldX className="w-14 h-14 mx-auto text-rose-400" /><h1 className="text-xl font-bold mt-3">شهادة غير صالحة</h1>
       <p className="text-sm text-muted-foreground mt-2">لم نجد شهادة بهذا الرقم. تأكد من الرابط أو من رمز QR.</p><Link href="/" className="inline-block mt-4 text-primary">الصفحة الرئيسية</Link></div>);
   const rows: [string, string][] = [
-    ["اسم المتعلم", c.name], ["المسار", c.title], ["المستوى", LEVEL_NAME[c.level] || c.level], ["المدة التدريبية", `${Math.max(1, Math.round(c.minutes / 60))} ساعة`],
-    ["الدروس المكتملة", `${c.completed} / ${c.lessons}`], ["نسبة الإكمال", `${c.completion}%`], ...(c.score != null ? [["نتيجة الاختبار النهائي", `${c.score}%`] as [string, string]] : []),
+    ["اسم المتعلم", c.name], [c.kind === "practice" ? "الاختبار التدريبي" : "المسار", c.title],
+    ...(c.kind === "practice" ? [["نوع الشهادة", "إكمال اختبار تدريبي فقط"] as [string, string], ["الإجابات الصحيحة", `${c.correct ?? 0} / ${c.total ?? c.lessons}`] as [string, string], ["نتيجة الاختبار", `${c.score ?? 0}%`] as [string, string]]
+      : [["المستوى", LEVEL_NAME[c.level] || c.level] as [string, string], ["المدة التدريبية", `${Math.max(1, Math.round(c.minutes / 60))} ساعة`] as [string, string], ["الدروس المكتملة", `${c.completed} / ${c.lessons}`] as [string, string], ["نسبة الإكمال", `${c.completion}%`] as [string, string], ...(c.score != null ? [["نتيجة الاختبار النهائي", `${c.score}%`] as [string, string]] : [])]),
     ["تاريخ الإصدار", new Date(c.issuedAt).toLocaleDateString("ar-AE", { year: "numeric", month: "long", day: "numeric" })], ["رقم الشهادة", c.no],
   ];
   return (

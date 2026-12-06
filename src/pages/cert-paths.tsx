@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { CERT_QUESTION_BANKS } from "@/data/certification-exams";
+import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import LearnCertificate, { type CertInfo } from "@/components/LearnCertificate";
 
 
-const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 interface Certification {
   id: string;
   name: string;
@@ -12,7 +13,7 @@ interface Certification {
   examPrice: string;
   duration: string;
   videoUrl: string;
-  questions: { id: number; text: string; type: "multiple"; options: string[]; correctAnswer: string; explanation: string }[];
+  questionCount: number;
   points: number;
   available: boolean;
 }
@@ -27,7 +28,7 @@ export const certifications: Certification[] = [
     examPrice: "$126",
     duration: "60 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["itf"],
+    questionCount: 15,
     points: 100,
     available: true
   },
@@ -40,7 +41,7 @@ export const certifications: Certification[] = [
     examPrice: "$246",
     duration: "120 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["aplus"],
+    questionCount: 15,
     points: 150,
     available: true
   },
@@ -53,7 +54,7 @@ export const certifications: Certification[] = [
     examPrice: "$358",
     duration: "150 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["networkplus"],
+    questionCount: 15,
     points: 200,
     available: true
   },
@@ -66,7 +67,7 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "180 ساعة",
     videoUrl: "https://www.youtube.com/embed/3Kq1MIfTWCE",
-    questions: CERT_QUESTION_BANKS["securityplus"],
+    questionCount: 15,
     points: 250,
     available: true
   },
@@ -79,7 +80,7 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "200 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["cysa"],
+    questionCount: 15,
     points: 350,
     available: true
   },
@@ -92,7 +93,7 @@ export const certifications: Certification[] = [
     examPrice: "$200",
     duration: "80 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["ejpt"],
+    questionCount: 15,
     points: 200,
     available: true
   },
@@ -105,7 +106,7 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "150 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["pentest"],
+    questionCount: 15,
     points: 350,
     available: true
   },
@@ -118,7 +119,7 @@ export const certifications: Certification[] = [
     examPrice: "$1549",
     duration: "300 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["oscp"],
+    questionCount: 15,
     points: 500,
     available: true
   }
@@ -133,7 +134,11 @@ function CertDetails({ cert, onBack }: any) {
   const [videoStarted, setVideoStarted] = useState(false);
   const [timeLeft, setTimeLeft] = useState(30 * 60);
   const [examStarted, setExamStarted] = useState(false);
-  const [qs, setQs] = useState<any[]>(cert.questions);
+  const [sessionId, setSessionId] = useState("");
+  const [certificate, setCertificate] = useState<CertInfo | null>(null);
+  const [certificateOpen, setCertificateOpen] = useState(false);
+  const { user } = useAuth();
+  const [qs, setQs] = useState<any[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // المؤقت
@@ -150,29 +155,34 @@ function CertDetails({ cert, onBack }: any) {
     };
   }, [examStarted, examCompleted, timeLeft]);
 
-  const calculateScore = () => {
-    let correctCount = 0;
-    qs.forEach((q: any) => {
-      const userAnswer = answers[q.id];
-      if (userAnswer === q.correctAnswer) {
-        correctCount++;
-      }
-    });
-    const finalScore = Math.round((correctCount / qs.length) * 100);
-    setScore(finalScore);
-    setExamCompleted(true);
-    
-    if (timerRef.current) clearInterval(timerRef.current);
-    
-    // This legacy quiz is practice-only. Official SaTool certificates are issued by the learning map.
+  const calculateScore = async () => {
+    if (!sessionId || examCompleted) return;
+    try {
+      const result = await api<any>("POST", "/api/practice-exams/" + cert.id + "/submit", { sessionId, answers });
+      setScore(result.score);
+      setQs((current) => current.map((q: any) => {
+        const reviewed = result.detail.find((d: any) => d.id === q.id);
+        return reviewed ? { ...q, text: reviewed.text, correctAnswer: reviewed.correctAnswer, explanation: reviewed.explanation } : q;
+      }));
+      setCertificate(result.certificate || null);
+      setExamCompleted(true);
+      if (timerRef.current) clearInterval(timerRef.current);
+    } catch (e) { alert(errorMessage(e)); }
   };
 
-  const startExam = () => {
-    setQs(shuffle(cert.questions).map((q: any) => ({ ...q, options: shuffle(q.options) })));
-    setCurrentQuestion(0);
-    setAnswers({});
-    setExamStarted(true);
-    setTimeLeft(30 * 60);
+  const startExam = async () => {
+    if (!user) { alert("سجّل الدخول أولاً حتى تصدر الشهادة باسم حسابك."); return; }
+    try {
+      const exam = await api<any>("GET", "/api/practice-exams/" + cert.id);
+      setQs(exam.questions);
+      setSessionId(exam.sessionId);
+      setCurrentQuestion(0);
+      setAnswers({});
+      setCertificate(null);
+      setExamCompleted(false);
+      setExamStarted(true);
+      setTimeLeft(30 * 60);
+    } catch (e) { alert(errorMessage(e)); }
   };
 
   const formatTime = (seconds: number) => {
@@ -182,7 +192,7 @@ function CertDetails({ cert, onBack }: any) {
   };
 
   const copyResult = async () => {
-    const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questions.length)} من ${cert.questions.length}\nالتاريخ: ${new Date().toLocaleDateString()}`;
+    const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questionCount)} من ${cert.questionCount}\nالتاريخ: ${new Date().toLocaleDateString()}`;
     try {
       if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
       await navigator.clipboard.writeText(resultText);
@@ -255,7 +265,7 @@ function CertDetails({ cert, onBack }: any) {
           <div className="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-6 mb-6">
             <p className="text-yellow-400 text-lg mb-2">⚠️ تعليمات الاختبار</p>
             <p className="text-muted-foreground">• مدة الاختبار: <strong>30 دقيقة</strong></p>
-            <p className="text-muted-foreground">• عدد الأسئلة: <strong>{cert.questions.length} سؤالاً</strong></p>
+            <p className="text-muted-foreground">• عدد الأسئلة: <strong>{cert.questionCount} سؤالاً</strong></p>
             <p className="text-muted-foreground">• درجة النجاح: <strong>70%</strong></p>
           </div>
           <div className="text-center">
@@ -277,7 +287,7 @@ function CertDetails({ cert, onBack }: any) {
           <h1 className="text-2xl font-bold mb-4">{cert.name}</h1>
           <div className="text-6xl mb-4">{passed ? "🎉" : "📚"}</div>
           <p className="text-xl mb-2">نتيجتك: {score}%</p>
-          <p className="text-sm text-muted-foreground mb-4">الإجابات الصحيحة: {Math.round((score / 100) * cert.questions.length)} من {cert.questions.length}</p>
+          <p className="text-sm text-muted-foreground mb-4">الإجابات الصحيحة: {Math.round((score / 100) * cert.questionCount)} من {cert.questionCount}</p>
           
           <button onClick={copyResult} className="mb-4 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg text-sm hover:bg-blue-500/30">
             📋 نسخ النتيجة
@@ -303,12 +313,14 @@ function CertDetails({ cert, onBack }: any) {
           {passed ? (
             <>
               <p className="text-green-400 mb-4">اجتزت الاختبار التدريبي لمسار {cert.name}.</p>
-              <p className="text-sm text-muted-foreground">النتيجة للتدريب فقط؛ لا تصدر عنها نقاط أو شهادة مهنية أو شهادة SaTool موثّقة.</p>
+              <p className="text-sm text-muted-foreground">هذه شهادة إكمال اختبار تدريبي فقط، وليست شهادة مهنية من CompTIA أو الجهة المالكة للمسار.</p>
+              {certificate && <button onClick={() => setCertificateOpen(true)} className="mt-4 rounded-lg bg-primary px-5 py-2 font-bold">🏅 عرض شهادة إكمال الاختبار</button>}
             </>
           ) : (
             <p className="text-yellow-400 mb-4">⚠️ تحتاج 70% للنجاح. حاول مرة أخرى</p>
           )}
         </div>
+        {certificateOpen && certificate && <LearnCertificate info={certificate} onClose={() => setCertificateOpen(false)} />}
       </div>
     );
   }
@@ -436,7 +448,7 @@ export default function CertPathsPage() {
                 </div>
               </div>
               <div className="mt-3 text-xs text-muted-foreground">اختبار تدريبي فقط</div>
-              <p className="text-xs text-muted-foreground mt-2">📝 {cert.questions.length} سؤالاً | ⏱️ 30 دقيقة</p>
+              <p className="text-xs text-muted-foreground mt-2">📝 {cert.questionCount} سؤالاً | ⏱️ 30 دقيقة</p>
             </div>
           );
         })}
