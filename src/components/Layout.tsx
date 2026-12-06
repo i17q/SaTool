@@ -9,6 +9,8 @@ import {
   User as UserIcon, 
   Trophy,
   Bot,
+  GraduationCap,
+  FlaskConical,
   Dices, 
   LayoutDashboard,
   Search,
@@ -258,16 +260,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navLinks = [
     { href: "/", icon: Home, label: t.home },
-    { href: "/dashboard", icon: LayoutDashboard, label: t.dashboard, isPrimary: true },
-    { href: "/tools", icon: Wrench, label: t.tools },
-    { href: "/chat", icon: MessageSquare, label: t.chat, isChat: true },
-    { href: "/roadmap", icon: Rocket, label: t.roadmap, isSpecial: true },
+    { href: "/dashboard", icon: LayoutDashboard, label: language === "ar" ? "لوحة تحكمي" : "My Dashboard", isPrimary: true },
     { href: "/courses", icon: BookOpen, label: t.courses },
-    { href: "/cert-paths", icon: Award, label: t.certifications },
+    { href: "/roadmap", icon: Rocket, label: t.roadmap, isSpecial: true },
+    { href: "/labs", icon: FlaskConical, label: language === "ar" ? "المختبرات" : "Labs" },
+    { href: "/coach", icon: GraduationCap, label: language === "ar" ? "المدرب" : "Coach", isPrimary: true },
+    { href: "/cert-paths", icon: ClipboardList, label: language === "ar" ? "الاختبارات" : "Exams" },
+    { href: "/certificates", icon: Award, label: t.certifications },
     { href: "/challenges", icon: Target, label: t.challenges },
-    { href: "/roulette", icon: Dices, label: language === "ar" ? "الروليت" : "Roulette" },
+    { href: "/chat", icon: MessageSquare, label: t.chat, isChat: true },
+    { href: "/tools", icon: Wrench, label: t.tools },
     { href: "/contests", icon: Trophy, label: language === "ar" ? "المسابقات" : "Contests" },
-    { href: "/ai-bot", icon: Bot, label: language === "ar" ? "المساعد الذكي" : "AI Assistant" },
+    { href: "/roulette", icon: Dices, label: language === "ar" ? "الروليت" : "Roulette" },
     { href: "/file-creator", icon: FileText, label: t.fileCreator },
     { href: "/plans", icon: ClipboardList, label: t.plans },
     { href: "/recharge", icon: Coins, label: t.recharge },
@@ -276,7 +280,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/tasks", icon: Target, label: t.tasks },
   ];
 
-  const PRIMARY = ['/', '/dashboard', '/tools', '/chat', '/roadmap', '/courses', '/cert-paths', '/contests'];
+  const PRIMARY = ['/', '/dashboard', '/courses', '/roadmap', '/labs', '/coach'];
   const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
   const moreLinks = navLinks.filter((l) => !PRIMARY.includes(l.href));
 
@@ -460,9 +464,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <nav className="sat-tabbar md:hidden" aria-label="mobile">
           {[
             { href: "/", icon: Home, label: t.home },
-            { href: "/tools", icon: Wrench, label: t.tools },
-            { href: "/roadmap", icon: Rocket, label: t.roadmap },
-            { href: "/chat", icon: MessageSquare, label: t.chat },
+            { href: "/dashboard", icon: LayoutDashboard, label: language === "ar" ? "لوحة تحكمي" : "My Dashboard" },
+            { href: "/labs", icon: FlaskConical, label: language === "ar" ? "المختبرات" : "Labs" },
+            { href: "/coach", icon: GraduationCap, label: language === "ar" ? "المدرب" : "Coach" },
           ].map((l) => {
             const active = l.href === "/" ? location === "/" : location === l.href || location.startsWith(l.href + "/");
             return (
@@ -485,7 +489,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <button onClick={() => setSheetOpen(false)} className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5" aria-label="close"><CloseIcon className="w-5 h-5" /></button>
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                {[...navLinks.filter((l) => !["/", "/tools", "/roadmap", "/chat"].includes(l.href)), ...(user?.role === "admin" ? [{ href: "/admin", icon: Shield, label: t.admin }] : [])].map((l: any) => (
+                {[...navLinks.filter((l) => !["/", "/dashboard", "/labs", "/coach"].includes(l.href)), ...(user?.role === "admin" ? [{ href: "/admin", icon: Shield, label: t.admin }] : [])].map((l: any) => (
                   <Link key={l.href} href={l.href} onClick={() => setSheetOpen(false)}
                     className={`flex flex-col items-center justify-center gap-1.5 text-center p-2 min-h-[76px] rounded-xl border text-xs ${location === l.href ? "border-primary/60 bg-primary/10 text-primary" : "border-white/10 bg-white/5"}`}>
                     <l.icon className="w-5 h-5" /><span className="leading-tight">{l.label}</span>

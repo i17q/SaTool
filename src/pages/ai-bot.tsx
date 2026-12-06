@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, Menu, MessageSquarePlus, Pencil, Send, Sparkles, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { Link } from "wouter";
 import { readJSON } from "@/lib/safe-storage";
 
 interface Msg { id: number; role: "user" | "assistant"; content: string; error?: boolean }
 interface Chat { id: string; name: string; updatedAt: number; messages: Msg[] }
 
 const STORE = "ai_chats_v2";
-const SUGGESTIONS = ["ما الفرق بين الخطط وكم سعر كل خطة؟", "كيف أحصل على شهادة وكيف يتحقق منها غيري؟", "كيف أنشر أداة وأبيعها في المجتمع؟", "كيف أبدأ تعلم الأمن السيبراني من الصفر؟", "اشرح لي هجوم التصيّد وكيف أحمي نفسي منه", "اكتب لي سكربت بايثون يفحص قوة كلمة المرور"];
+const SUGGESTIONS = ["ابدأ معي تعلم Python من الصفر، خطوة بخطوة", "اختبر فهمي في أساسيات الشبكات بسؤال واحد كل مرة", "راجع هذا الكود واشرح لي الأخطاء وكيف أصلحها", "علّمني أساسيات Linux مع تمرين عملي", "اشرح لي مفهوم التشفير ثم أعطني تحدياً قصيراً", "ساعدني أبني خطة تعلم للأمن السيبراني"];
 
 const load = (): Chat[] => readJSON<Chat[]>(STORE, []);
 const save = (c: Chat[]) => { try { localStorage.setItem(STORE, JSON.stringify(c.slice(0, 40))); } catch { /* storage full */ } };
@@ -88,17 +89,27 @@ export default function AiBotPage() {
           <div className="flex items-center gap-2">
             <button aria-label="المحادثات" onClick={() => setMenu(true)} className="md:hidden"><Menu className="h-5 w-5" /></button>
             <Sparkles className="h-5 w-5 text-primary" />
-            <div><h1 className="font-bold leading-tight">المساعد الذكي</h1><p className="text-xs text-muted-foreground">يعرف أقسام SaTool وأسعارها ويجيب عن البرمجة والأمن السيبراني</p></div>
+            <div><h1 className="font-bold leading-tight">المدرب</h1><p className="text-xs text-muted-foreground">مدربك التفاعلي للبرمجة والأمن السيبراني — تعلّم بالتطبيق والتدرّج</p></div>
           </div>
-          {status && <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${status.enabled ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400"}`}>{status.enabled ? "متصل" : "الموقع فقط"}</span>}
+          {status && <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${status.enabled ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400"}`}>{status.enabled ? "المدرب متصل" : "معلومات المنصة فقط"}</span>}
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {chat.messages.length === 0 && (
             <div className="mx-auto max-w-xl py-6 text-center">
-              <p className="mb-4 text-muted-foreground">اسأل عن أي شيء في المنصة أو في البرمجة والأمن. جرّب أحد هذه الأسئلة:</p>
+              <div className="mb-5 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-right">
+                <p className="font-semibold">تعلّم بالممارسة، مو بالحفظ فقط</p>
+                <p className="mt-1 text-sm text-muted-foreground">اطلب شرحاً مبسطاً، ثم تمريناً، وبعد إجابتك ستحصل على تصحيح وتلميحات. عند مراجعة الأكواد، شارك الأكواد التعليمية غير الحساسة فقط.</p>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  <Link href="/python-lab" className="rounded-xl border border-border bg-card px-3 py-3 hover:border-primary/50">🐍 مختبر Python</Link>
+                  <Link href="/labs" className="rounded-xl border border-border bg-card px-3 py-3 hover:border-primary/50">🧪 المختبرات</Link>
+                  <Link href="/courses" className="rounded-xl border border-border bg-card px-3 py-3 hover:border-primary/50">📚 الدورات</Link>
+                  <Link href="/roadmap" className="rounded-xl border border-border bg-card px-3 py-3 hover:border-primary/50">🧭 خريطة التعلم</Link>
+                </div>
+              </div>
+              <p className="mb-4 text-muted-foreground">اختر بداية التدريب أو اكتب هدفك. سيشرح لك المدرب ثم يعطيك تمريناً مناسباً:</p>
               <div className="flex flex-wrap justify-center gap-2">{SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)} className="rounded-full border border-border px-3 py-1.5 text-sm hover:bg-muted">{s}</button>)}</div>
-              {status && !status.enabled && <p className="mt-4 text-xs text-amber-400">الذكاء الاصطناعي العام غير مفعّل على السيرفر بعد، لذلك أجيب الآن عن أسئلة الموقع فقط.</p>}
+              {status && !status.enabled && <p className="mt-4 text-xs text-amber-400">خدمة التدريب الذكي غير مفعّلة حالياً؛ يمكنك استخدام مختبر Python والدروس العملية، أو السؤال عن معلومات المنصة.</p>}
             </div>
           )}
           {chat.messages.map((m) => (
