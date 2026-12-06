@@ -38,7 +38,7 @@ for (const stmt of MIGRATIONS) await db.query(stmt);
 console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD, reset: process.env.ADMIN_RESET === '1' }));
 
 const app = createApp({ db, jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) });
-await app.locals.learn.seed([cyberBasics, pythonCore, webDev, aiBasics, cloudBasics, ...SPECIALTY_TRACKS]).catch((e) => console.error('learn seed', e.message));
+await app.locals.learn.seed([cyberBasics, pythonCore, webDev, aiBasics, cloudBasics, ...SPECIALTY_TRACKS, ...ADVANCED_SPECIALTY_TRACKS]).catch((e) => console.error('learn seed', e.message));
 setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
 setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
 app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));
