@@ -152,54 +152,8 @@ function CertDetails({ cert, onBack }: any) {
   const [videoStarted, setVideoStarted] = useState(false);
   const [timeLeft, setTimeLeft] = useState(90 * 60);
   const [examStarted, setExamStarted] = useState(false);
-  const [canLeave, setCanLeave] = useState(false);
   const [qs, setQs] = useState<any[]>(cert.questions);
-  const [strikes, setStrikes] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // ✅ منع النسخ فقط أثناء الاختبار (وليس في كل الموقع)
-  useEffect(() => {
-    const disableCopy = (e: ClipboardEvent) => {
-      e.preventDefault();
-      alert("❌ غير مسموح بنسخ الأسئلة أثناء الاختبار!");
-    };
-    const disableContextMenu = (e: MouseEvent) => e.preventDefault();
-    const disableSelect = (e: Event) => e.preventDefault();
-
-    if (examStarted && !examCompleted) {
-      document.addEventListener('copy', disableCopy);
-      document.addEventListener('contextmenu', disableContextMenu);
-      document.addEventListener('selectstart', disableSelect);
-    }
-
-    return () => {
-      document.removeEventListener('copy', disableCopy);
-      document.removeEventListener('contextmenu', disableContextMenu);
-      document.removeEventListener('selectstart', disableSelect);
-    };
-  }, [examStarted, examCompleted]);
-
-  // منع مغادرة الصفحة أثناء الاختبار
-  useEffect(() => {
-    if (examStarted && !examCompleted && !canLeave) {
-      const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-        e.preventDefault();
-        e.returnValue = "⚠️ أنت في منتصف الاختبار! إذا غادرت الآن، سيتم احتساب الإجابات الحالية. هل أنت متأكد؟";
-        return "⚠️ أنت في منتصف الاختبار! إذا غادرت الآن، سيتم احتساب الإجابات الحالية. هل أنت متأكد؟";
-      };
-      window.addEventListener('beforeunload', handleBeforeUnload);
-      return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }
-  }, [examStarted, examCompleted, canLeave]);
-
-  // مغادرة التبويب: بعد 3 مرات يُنهى الاختبار تلقائياً
-  useEffect(() => {
-    if (!examStarted || examCompleted) return;
-    const onHide = () => { if (document.hidden) setStrikes(n => n + 1); };
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, [examStarted, examCompleted]);
-  useEffect(() => { if (strikes >= 3 && examStarted && !examCompleted) calculateScore(); }, [strikes]);
 
   // المؤقت
   useEffect(() => {
@@ -226,7 +180,6 @@ function CertDetails({ cert, onBack }: any) {
     const finalScore = Math.round((correctCount / qs.length) * 100);
     setScore(finalScore);
     setExamCompleted(true);
-    setCanLeave(true);
     
     if (timerRef.current) clearInterval(timerRef.current);
     
@@ -237,7 +190,6 @@ function CertDetails({ cert, onBack }: any) {
     setQs(shuffle(cert.questions).map((q: any) => ({ ...q, options: shuffle(q.options) })));
     setCurrentQuestion(0);
     setAnswers({});
-    setStrikes(0);
     setExamStarted(true);
     setTimeLeft(90 * 60);
   };
@@ -248,9 +200,15 @@ function CertDetails({ cert, onBack }: any) {
     return `${minutes}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const copyResult = () => {
+  const copyResult = async () => {
     const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questions.length)} من ${cert.questions.length}\nالتاريخ: ${new Date().toLocaleDateString()}`;
-    void navigator.clipboard.writeText(resultText).then(() => alert("✅ تم نسخ النتيجة إلى الحافظة!")).catch(() => alert("تعذر النسخ؛ يمكنك تحديد النتيجة يدوياً."));
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
+      await navigator.clipboard.writeText(resultText);
+      alert("✅ تم نسخ النتيجة إلى الحافظة!");
+    } catch {
+      alert("تعذر النسخ؛ يمكنك تحديد النتيجة يدوياً.");
+    }
   };
 
   const handleAnswerChange = (questionId: number, answer: string) => {
@@ -310,8 +268,6 @@ function CertDetails({ cert, onBack }: any) {
             <p className="text-muted-foreground">• مدة الاختبار: <strong>90 دقيقة</strong></p>
             <p className="text-muted-foreground">• عدد الأسئلة: <strong>{cert.questions.length} سؤالاً</strong></p>
             <p className="text-muted-foreground">• درجة النجاح: <strong>70%</strong></p>
-            <p className="text-muted-foreground">• لا يمكنك مغادرة الصفحة أثناء الاختبار</p>
-            <p className="text-muted-foreground">• غير مسموح بنسخ الأسئلة</p>
           </div>
           <div className="text-center">
             <button onClick={startExam} className="px-8 py-3 bg-primary rounded-lg font-bold text-lg hover:bg-primary/90">
