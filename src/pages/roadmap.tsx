@@ -62,7 +62,7 @@ export default function RoadmapPage() {
                   <div className="text-sm text-muted-foreground mt-0.5">الغرفة التالية: {resume.next.title} ({resume.next.minutes} دقيقة)</div>
                   <div className="mt-2 text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{resume.done}/{resume.lessons}</div>
                 </div>
-                <Link href={`/roadmap/${resume.next.trackId}`} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold"><PlayCircle className="w-5 h-5" />{resume.done > 0 ? "تابع" : "ابدأ"}</Link>
+                <Link href={`/roadmap/${resume.next.trackId}/${resume.next.lessonId}`} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold"><PlayCircle className="w-5 h-5" />{resume.done > 0 ? "تابع" : "ابدأ"}</Link>
               </div>
             ) : <p className="text-sm text-muted-foreground">أكملت كل الدروس المتاحة في خطتك. اختر تخصصاً جديداً من الأسفل.</p>}
           </div>
