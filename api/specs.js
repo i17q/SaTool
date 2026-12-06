@@ -5,7 +5,7 @@ import { SPECS, CATEGORIES, CORE_ID } from './content/specializations.js';
 
 export const MAX_OPTIONAL = 2;
 // Only these are open; every other specialization is under maintenance until the admin opens it.
-export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing', 'ethical-hacking', 'network-security', 'web-security', 'blue-team']);
+export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing', 'ethical-hacking', 'network-security', 'web-security', 'blue-team', 'forensics', 'incident-response', 'cryptography', 'software-dev', 'javascript', 'mobile-dev', 'game-dev', 'red-team', 'malware-analysis', 'cloud-security', 'linux-admin', 'ml', 'data-analysis', 'data-science', 'deep-learning', 'python-automation', 'devops', 'databases', 'system-admin', 'network-admin', 'virtualization']);
 const DEFAULTS = {
   'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] },
   python: { published: true, trackIds: ['python-core'] },
@@ -16,6 +16,27 @@ const DEFAULTS = {
   'network-security': { published: true, trackIds: ['network-security-track'] },
   'web-security': { published: true, trackIds: ['web-security-track'] },
   'blue-team': { published: true, trackIds: ['blue-team-track'] },
+  forensics: { published: true, trackIds: ['forensics-track'] },
+  'incident-response': { published: true, trackIds: ['incident-response-track'] },
+  cryptography: { published: true, trackIds: ['cryptography-track'] },
+  'software-dev': { published: true, trackIds: ['software-dev-track'] },
+  'javascript': { published: true, trackIds: ['javascript-track'] },
+  'mobile-dev': { published: true, trackIds: ['mobile-dev-track'] },
+  'game-dev': { published: true, trackIds: ['game-dev-track'] },
+  'red-team': { published: true, trackIds: ['red-team-track'] },
+  'malware-analysis': { published: true, trackIds: ['malware-analysis-track'] },
+  'cloud-security': { published: true, trackIds: ['cloud-security-track'] },
+  'linux-admin': { published: true, trackIds: ['linux-admin-track'] },
+  'ml': { published: true, trackIds: ['ml-track'] },
+  'data-analysis': { published: true, trackIds: ['data-analysis-track'] },
+  'data-science': { published: true, trackIds: ['data-science-track'] },
+  'deep-learning': { published: true, trackIds: ['deep-learning-track'] },
+  'python-automation': { published: true, trackIds: ['python-automation-track'] },
+  'devops': { published: true, trackIds: ['devops-track'] },
+  'databases': { published: true, trackIds: ['databases-track'] },
+  'system-admin': { published: true, trackIds: ['system-admin-track'] },
+  'network-admin': { published: true, trackIds: ['network-admin-track'] },
+  'virtualization': { published: true, trackIds: ['virtualization-track'] },
 };
 const BUILTIN = new Set(SPECS.map((s) => s.id));
 const SPEC_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;

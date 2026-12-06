@@ -186,10 +186,15 @@ test('specialty curricula pass publishing quality checks and premium labs enforc
   assert.equal(passed.body.passed, true);
   const freeLesson = (await call('GET', '/api/learn/lessons/eh-risk', undefined, u.token)).body;
   assert.equal(freeLesson.lesson.lab, undefined);
+  assert.equal(freeLesson.lesson.contentLocked, true);
+  assert.equal(freeLesson.lesson.sections.length, 0, 'premium explanation is not sent to free accounts');
+  assert.equal(freeLesson.lesson.summary.length, 1, 'premium summary is redacted');
   assert.equal(freeLesson.lesson.labLocked, true);
   assert.equal(freeLesson.lesson.requiredPlan, 'basic');
   await db.query('INSERT INTO user_plans (user_id, plan, expires_at) VALUES ($1,$2,$3)', [u.user.id, 'basic', new Date(Date.now() + 30 * 86400000).toISOString()]);
   const paidLesson = (await call('GET', '/api/learn/lessons/eh-risk', undefined, u.token)).body;
   assert.ok(paidLesson.lesson.lab, 'basic plan unlocks the premium practical lab');
   assert.equal(paidLesson.lesson.labLocked, false);
+  assert.equal(paidLesson.lesson.contentLocked, false);
+  assert.ok(paidLesson.lesson.sections.length >= 2, 'paid plan receives the full explanation');
 });

@@ -96,6 +96,7 @@ export default function RoadmapTrackPage() {
                             <span className={`rounded-full border px-2 py-0.5 ${LEVEL_COLOR[l.level]}`}>{LEVEL_NAME[l.level]}</span>
                             <span className="rounded-full bg-secondary px-2 py-0.5">{l.minutes} دقيقة</span>
                             <span className="rounded-full bg-secondary px-2 py-0.5">{l.quiz} أسئلة</span>
+                            {l.contentPremium && <span className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 inline-flex items-center gap-1"><Crown className="w-3 h-3" />شرح اشتراك</span>}
                             {l.hasLab && (l.labLocked ? <span className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 inline-flex items-center gap-1"><Crown className="w-3 h-3" />مختبر اشتراك</span> : <span className="rounded-full bg-violet-500/15 text-violet-300 px-2 py-0.5 inline-flex items-center gap-1"><FlaskConical className="w-3 h-3" />تدريب عملي</span>)}
                           </div>
                         </div>

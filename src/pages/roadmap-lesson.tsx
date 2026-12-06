@@ -73,6 +73,15 @@ export default function RoadmapLessonPage() {
 
       {name === "الشرح" && (
         <div className="space-y-6">
+          {l.contentLocked ? (
+            <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 grid place-items-center"><Crown className="w-7 h-7 text-amber-300" /></div>
+              <h2 className="text-lg font-bold">الشرح المتقدم ضمن الاشتراك</h2>
+              <p className="text-sm text-muted-foreground">هذا الدرس يحتوي على شرح تفصيلي ومحتوى متقدم للمشتركين. يمكنك متابعة أهداف الدرس والاختبار النظري، أو الاطلاع على الخطط لفتح الشرح الكامل.</p>
+              <Link href="/plans" className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-2.5 font-bold"><LockKeyhole className="w-4 h-4" />عرض الخطط</Link>
+            </section>
+          ) : (
+            <>
           {l.sections.map((s, i) => (
             <section key={i} className="rounded-2xl border bg-card p-5 space-y-3">
               <h2 className="text-lg font-bold">{s.title}</h2>
@@ -89,6 +98,8 @@ export default function RoadmapLessonPage() {
             </section>))}
           {l.terms.length > 0 && <section className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-3">المصطلحات الأساسية</h2><dl className="space-y-2 text-sm">{l.terms.map((t) => <div key={t.term}><dt className="font-semibold inline">{t.term}: </dt><dd className="inline text-muted-foreground">{t.def}</dd></div>)}</dl></section>}
           <section className="rounded-2xl border border-primary/40 bg-primary/10 p-5"><h2 className="font-bold mb-2">ملخص سريع للمراجعة</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.summary.map((s) => <li key={s}>{s}</li>)}</ul></section>
+            </>
+          )}
         </div>
       )}
 
