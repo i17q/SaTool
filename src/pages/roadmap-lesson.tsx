@@ -102,6 +102,14 @@ export default function RoadmapLessonPage() {
       {name === "التطبيق" && l.lab && (
         <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView lab={l.lab} onDone={setLabScore} /></section>
       )}
+      {name === "التطبيق" && l.labLocked && (
+        <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 grid place-items-center"><Crown className="w-7 h-7 text-amber-300" /></div>
+          <h2 className="text-lg font-bold">مختبر عملي ضمن الاشتراك</h2>
+          <p className="text-sm text-muted-foreground">هذا المختبر المتقدم متاح لمشتركي الخطة الأساسية أو أعلى. الشرح والاختبار النظري لهذا الدرس متاحان للجميع.</p>
+          <Link href="/plans" className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-2.5 font-bold"><LockKeyhole className="w-4 h-4" />عرض الخطط</Link>
+        </section>
+      )}
 
       {name === "التدريب" && l.exercises && (
         <section className="space-y-3"><h2 className="text-lg font-bold">تدريب عملي</h2>{l.exercises[0]?.kind === "web" ? <WebExercises items={l.exercises} onAllDone={() => setLabScore(100)} /> : <CodeExercises saveKey={l.id} items={l.exercises} onAllDone={() => setLabScore(100)} />}</section>
