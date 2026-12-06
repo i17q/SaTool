@@ -23,7 +23,7 @@ export default function PythonLabPage() {
       setCodes(Object.fromEntries(Object.entries(r.tasks).map(([k, v]) => [k, v.code])));
       setDone(Object.fromEntries(Object.entries(r.tasks).map(([k, v]) => [k, v.done])));
     }).catch(() => {});
-  }, [user]);
+  }, [user?.id]);
 
   const task = PY_TASKS.find((t) => t.id === open)!;
   const code = codes[task.id] ?? task.starter;

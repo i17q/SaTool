@@ -22,7 +22,7 @@ export default function RoadmapPage() {
     if (!user) { setData(null); return; }
     api<SpecList>("GET", "/api/learn/specs").then(setData).catch((e) => setErr(errorMessage(e)));
     api<ProfileData>("GET", "/api/profile/summary").then(setMe).catch(() => {});
-  }, [user]);
+  }, [user?.id]);
 
   const core = data?.specs.find((s) => s.id === data.core);
   const mine = useMemo(() => (data ? data.specs.filter((s) => data.plan.includes(s.id)) : []), [data]);

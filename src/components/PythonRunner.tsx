@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Loader2, Play, RotateCcw } from "lucide-react";
+import CodeEditor from "@/components/learn/CodeEditor";
+import { explainError, lineLabel } from "@/lib/py-explain";
 
 const TIMEOUT_MS = 10000;
 
@@ -49,6 +51,7 @@ const PythonRunner = forwardRef<RunnerHandle, { code: string; onChange: (c: stri
     useImperativeHandle(ref, () => ({ run }));
 
     const busy = state !== "idle";
+    const explained = out?.err ? explainError(out.err, "ar") : null;
     return (
       <div className="rounded-2xl border bg-[#0b0e14] overflow-hidden flex flex-col" dir="ltr">
         <div className="flex items-center justify-between px-4 py-2.5 bg-[#161b26] border-b border-white/10">
@@ -60,15 +63,17 @@ const PythonRunner = forwardRef<RunnerHandle, { code: string; onChange: (c: stri
             </button>
           </div>
         </div>
-        <textarea value={code} onChange={(e) => onChange(e.target.value)} spellCheck={false} dir="ltr" aria-label="محرر بايثون"
-          onKeyDown={(e) => {
-            if (e.key === "Tab") { e.preventDefault(); const t = e.currentTarget, s = t.selectionStart; onChange(code.slice(0, s) + "    " + code.slice(t.selectionEnd)); requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = s + 4; }); }
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run();
-          }}
-          className="min-h-[220px] w-full resize-y bg-transparent p-4 font-mono text-sm leading-6 text-lime-100 outline-none" />
+        <CodeEditor value={code} onChange={onChange} onRun={run} errorLine={explained?.line ?? null} />
         <div className="border-t border-white/10 min-h-[120px] p-4 font-mono text-sm whitespace-pre-wrap text-left">
           {out === null ? <span className="text-white/40">الناتج يظهر هنا. اضغط تشغيل أو Ctrl+Enter.</span> : (
-            <>{out.text && <span className="text-white/90">{out.text}</span>}{out.err && <span className="block text-rose-400">{out.err}</span>}{!out.text && !out.err && <span className="text-white/40">(لا يوجد ناتج)</span>}</>
+            <>{out.text && <span className="text-white/90">{out.text}</span>}{out.err && (explained && explained.type ? (
+              <div className="mt-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 font-sans text-right" dir="rtl">
+                <div className="font-bold text-rose-300">{explained.type}{explained.line ? ` — ${lineLabel(explained.line, "ar")}` : ""}</div>
+                <p className="mt-1 text-white/90">{explained.title}</p>
+                <p className="mt-1 text-amber-200/90"><span className="font-semibold">الإصلاح المقترح: </span>{explained.tip}</p>
+                <details className="mt-2 text-xs text-white/60"><summary className="cursor-pointer">الرسالة الأصلية</summary><pre dir="ltr" className="mt-1 whitespace-pre-wrap text-left font-mono text-rose-300/90">{out.err}</pre></details>
+              </div>
+            ) : <span className="block text-rose-400">{out.err}</span>)}{!out.text && !out.err && <span className="text-white/40">(لا يوجد ناتج)</span>}</>
           )}
         </div>
       </div>

@@ -70,6 +70,13 @@ export function cleanLesson(l, trackId) {
   const exercises = (Array.isArray(l.exercises) ? l.exercises : []).map((x) => {
     const web = x?.kind === 'web';
     const base = { kind: web ? 'web' : 'py', title: str(x?.title, 120), task: str(x?.task, 800), hint: str(x?.hint, 800) };
+    if (!web) {
+      // a hint that is just the full solution is not a hint: it is shown only as the last step of the hint ladder
+      const solution = typeof x?.solution === 'string' ? x.solution.trim().slice(0, 2500) : '';
+      if (solution && base.hint.trim() === solution) base.hint = '';
+      base.hints = strList(x?.hints, 400, 3);
+      base.solution = solution;
+    }
     if (!web) return { ...base, starter: typeof x?.starter === 'string' ? x.starter.slice(0, 3000) : '', expected: typeof x?.expected === 'string' ? x.expected.trim().slice(0, 1000) : '' };
     // web exercises are checked in the learner's sandboxed preview against these declarative checks (see src/lib/webcheck.js)
     const checks = (Array.isArray(x.checks) ? x.checks : []).map((c) => {

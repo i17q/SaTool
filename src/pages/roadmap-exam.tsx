@@ -19,7 +19,7 @@ export default function RoadmapExamPage() {
   const isFinal = scope.startsWith("final:");
 
   const load = () => { setQs(null); setErr(""); api<{ sessionId: string; questions: Question[] }>("GET", `/api/learn/exams/${scope}`).then((r) => { setSid(r.sessionId); setQs(r.questions); }).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الاختبار مقفل حتى تكمل المطلوب." : errorMessage(e) + waitSuffix(e))); };
-  useEffect(() => { if (user && scope) { window.scrollTo(0, 0); load(); } }, [user, scope]);
+  useEffect(() => { if (user?.id && scope) { window.scrollTo(0, 0); load(); } }, [user?.id, scope]);
 
   if (!user) return <div className="p-10 text-center"><Link href="/login" className="text-primary">سجّل الدخول</Link></div>;
   if (err) return <div className="p-10 text-center"><p className="text-rose-400 mb-3">{err}</p><Link href={`/roadmap/${p?.trackId}`} className="text-primary">العودة للمسار</Link></div>;
