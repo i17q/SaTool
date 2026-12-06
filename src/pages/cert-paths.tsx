@@ -226,8 +226,16 @@ function CertDetails({ cert, onBack }: any) {
         <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
         <div className="bg-card border border-primary/30 rounded-2xl p-6">
           <h1 className="text-2xl font-bold mb-4">{cert.name}</h1>
-          <div className="aspect-video mb-6">
-            <iframe className="w-full h-full rounded-xl" src={cert.videoUrl} title={cert.name} allowFullScreen></iframe>
+          <div className="mb-6">
+            {cert.videoUrl ? (
+              <div className="aspect-video">
+                <iframe className="w-full h-full rounded-xl" src={cert.videoUrl} title={cert.name} allowFullScreen></iframe>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-secondary/40 p-5 text-center text-muted-foreground">
+                لا يتوفر فيديو مرفق لهذا المسار حالياً. يمكنك مراجعة وصف الاختبار ثم البدء بالأسئلة التدريبية.
+              </div>
+            )}
           </div>
           <div className="bg-primary/20 rounded-lg p-4 text-center">
             <p className="text-primary">راجع محتوى المسار، ثم انتقل إلى الاختبار التدريبي عندما تكون مستعداً.</p>
