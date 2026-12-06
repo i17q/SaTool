@@ -132,7 +132,7 @@ const trainings = [
     color: "from-yellow-500 to-orange-500",
     interactive: true,
     type: "python",
-    fullDescription: "في هذا التدريب، ستستخدم مترجم بايثون حقيقي يعمل مباشرة في متصفحك.\n\nالميزات: مترجم بايثون 3.11، يعمل بدون خادم خارجي، نظام نقاط وتشجيع."
+    fullDescription: "في هذا التدريب، ستستخدم مترجم بايثون حقيقي يعمل مباشرة في متصفحك.\n\nالميزات: مترجم بايثون 3.12، يعمل بدون خادم خارجي، نظام نقاط وتشجيع."
   },
   {
     id: 5,
@@ -141,7 +141,7 @@ const trainings = [
     duration: "مستمر",
     level: "جميع المستويات",
     requirements: ["لا تحتاج إلى تثبيت شيء", "معرفة أساسية بالبايثون"],
-    tools: ["Python 3.14.3 Interactive Shell", "محاكي حقيقي", "نظام نقاط"],
+    tools: ["Python 3.12 Interactive Shell", "مترجم حقيقي (Pyodide)", "نظام نقاط"],
     color: "from-green-500 to-teal-500",
     interactive: true,
     type: "python_shell",
