@@ -39,8 +39,20 @@ export function mountTeams(app, { db, auth, wrap, credit, transaction }) {
         out.tasks.push({ id: t.id, kind: 'group', title: t.title, desc: t.desc, difficulty: t.difficulty, points: t.points, parts, done: parts.every((p) => p.solvedBy), iContributed: rows.some((r) => r.user_id === uid) });
       }
     }
-    const lb = (await db.query(`SELECT u.username, u.display_name, m.team, SUM(s.points) AS p, COUNT(*) AS n FROM team_solo s JOIN team_members m ON m.user_id = s.user_id JOIN users u ON u.id = s.user_id GROUP BY s.user_id, u.username, u.display_name, m.team ORDER BY p DESC LIMIT 10`)).rows;
-    out.leaderboard = lb.map((r) => ({ name: nameOf(r), team: r.team, points: Number(r.p), tasks: Number(r.n) }));
+    const soloRows = (await db.query(`SELECT u.id AS user_id, u.username, u.display_name, m.team, s.points, s.task_id FROM team_solo s JOIN team_members m ON m.user_id = s.user_id JOIN users u ON u.id = s.user_id`)).rows;
+    const groupRows = (await db.query(`SELECT u.id AS user_id, u.username, u.display_name, m.team, p.task_id FROM team_parts p JOIN team_members m ON m.user_id = p.user_id JOIN users u ON u.id = p.user_id`)).rows;
+    const ranked = new Map();
+    for (const r of soloRows) {
+      const entry = ranked.get(r.user_id) || { name: nameOf(r), team: r.team, points: 0, tasks: 0 };
+      entry.points += Number(r.points) || 0; entry.tasks += 1; ranked.set(r.user_id, entry);
+    }
+    for (const r of groupRows) {
+      const task = taskOf(r.task_id);
+      if (!task) continue;
+      const entry = ranked.get(r.user_id) || { name: nameOf(r), team: r.team, points: 0, tasks: 0 };
+      entry.points += task.points; entry.tasks += 1; ranked.set(r.user_id, entry);
+    }
+    out.leaderboard = [...ranked.values()].sort((a, b) => b.points - a.points || b.tasks - a.tasks || a.name.localeCompare(b.name)).slice(0, 10);
     res.json(out);
   }));
 
