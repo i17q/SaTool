@@ -591,6 +591,20 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       await db.query("INSERT INTO content_sync_log (kind, ref) VALUES ('lesson', $1)", [l.id]);
       added.push(l.id);
     }
+    // one-time repair: a bundled lesson that was stored unpublished because the old copy failed the publish rules
+    // is replaced by the bundled version once, only if the stored copy is still incomplete and the bundled one is complete
+    for (const raw of t.lessons) {
+      const l = cleanLesson(raw, track.id);
+      if (added.includes(l.id) || lessonProblems(l).length) continue;
+      if ((await db.query("SELECT 1 AS x FROM content_sync_log WHERE kind = 'repair' AND ref = $1", [l.id])).rows[0]) continue;
+      await db.query("INSERT INTO content_sync_log (kind, ref) VALUES ('repair', $1)", [l.id]);
+      const cur = (await db.query('SELECT published, data FROM learn_lessons WHERE id = $1 AND track_id = $2', [l.id, track.id])).rows[0];
+      if (!cur || Boolean(cur.published)) continue;
+      const stored = cleanLesson({ ...safeJson(cur.data, {}), id: l.id }, track.id);
+      if (!lessonProblems(stored).length) continue;
+      await db.query('UPDATE learn_lessons SET published = 1, data = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [JSON.stringify(l), l.id]);
+      console.log(`learn sync: repaired ${l.id}`);
+    }
     if (!added.length) return;
     const fresh = await trackRow(track.id); const units = fresh.data.units || [];
     const bundled = new Set(track.units.flatMap((u) => u.lessons));

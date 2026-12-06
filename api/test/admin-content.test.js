@@ -134,3 +134,17 @@ test('seed sync keeps admin-added lessons in place and appends bundled ones', as
   await app.locals.learn.seed([{ track: { ...t.track, units: [{ id: 'u1', title: 'وحدة', lessons: ['a1', 'a2'] }] }, lessons: [...t.lessons, { id: 'a2', ...good('ب') }] }]);
   assert.deepEqual((await unitsOf('syn2')).flatMap((x) => x.lessons).sort(), ['a1', 'a2', 'mine-1']);
 });
+
+test('seed sync repairs a bundled lesson stored unpublished as incomplete, once', async () => {
+  const full = { id: 'r1', ...good('كامل') };
+  const t = { track: { id: 'rep', title: 'إصلاح', units: [{ id: 'u1', title: 'وحدة', lessons: ['r1'] }] }, lessons: [{ id: 'r1', title: 'ناقص' }] };
+  await app.locals.learn.seed([t]);
+  assert.equal((await call('GET', '/api/admin/learn/lessons/r1', null, boss)).body.lesson.published, false);
+  await db.query("DELETE FROM content_sync_log WHERE ref = 'r1'");
+  await app.locals.learn.seed([{ ...t, lessons: [full] }]);
+  const l = (await call('GET', '/api/admin/learn/lessons/r1', null, boss)).body.lesson;
+  assert.equal(l.published, true); assert.equal(l.title, 'كامل');
+  await call('PUT', '/api/admin/learn/lessons/r1', { lesson: { ...good('بعد تعديل المدير'), trackId: 'rep', published: false } }, boss);
+  await app.locals.learn.seed([{ ...t, lessons: [full] }]);
+  assert.equal((await call('GET', '/api/admin/learn/lessons/r1', null, boss)).body.lesson.title, 'بعد تعديل المدير');
+});
