@@ -7,6 +7,7 @@ import webDev from './content/web-dev.js';
 import aiBasics from './content/ai-basics.js';
 import cloudBasics from './content/cloud-basics.js';
 import { SPECIALTY_TRACKS } from './content/specialty-tracks.js';
+import { ADVANCED_SPECIALTY_TRACKS } from './content/advanced-specialty-tracks.js';
 
 const { DATABASE_URL, JWT_SECRET, ALLOWED_ORIGINS = '', ADMIN_USERNAME, ADMIN_PASSWORD, PORT = 3000 } = process.env;
 if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
