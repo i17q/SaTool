@@ -14,6 +14,7 @@ export default function CertificatesPage() {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
+    setList(null); setLoadError(false);
     if (user) myCertificates().then((items) => { if (active) { setList(items); setLoadError(false); } })
       .catch(() => { if (active) { setList([]); setLoadError(true); } });
     return () => { active = false; };
