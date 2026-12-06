@@ -1,8 +1,7 @@
 // Profile: stats, level, specializations and skills, badges, activity log, privacy, and the list of signed-in devices.
-import { SPECS, CORE_ID } from './content/specializations.js';
+import { CORE_ID } from './content/specializations.js';
 
 const PRIVACY = ['public', 'members', 'private'];
-const byId = new Map(SPECS.map((s) => [s.id, s]));
 export const levelOf = (xp) => {
   const level = 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 100));
   const from = 100 * (level - 1) ** 2, to = 100 * level ** 2;
@@ -42,6 +41,7 @@ export function mountProfile(app, { db, auth, wrap, safeJson, identify }) {
       .map((r) => ({ no: r.cert_no, title: safeJson(r.cert_data, {}).title || safeJson(r.cert_data, {}).trackTitle || 'شهادة', at: r.passed_at }));
     const lv = levelOf(xp), tier = tierOf(lv.level);
 
+    const byId = new Map((await sp.all()).map((s) => [s.id, s]));
     const planIds = await sp.planOf(u.id);
     const sum = await sp.summarize(u.id, false);
     const row = (id) => { const s = byId.get(id), x = sum[id]; return { id, ar: s.ar, icon: s.icon, lessons: x.lessons, done: x.done, maintenance: x.maintenance }; };

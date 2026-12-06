@@ -115,6 +115,16 @@ export const SCHEMA = [
      track_ids TEXT NOT NULL DEFAULT '[]',
      maintenance INTEGER
    )`,
+  `CREATE TABLE IF NOT EXISTS custom_specs (
+     id TEXT PRIMARY KEY,
+     data TEXT NOT NULL DEFAULT '{}',
+     created_at TEXT NOT NULL DEFAULT ''
+   )`,
+  `CREATE TABLE IF NOT EXISTS content_sync_log (
+     kind TEXT NOT NULL,
+     ref TEXT NOT NULL,
+     PRIMARY KEY (kind, ref)
+   )`,
   `CREATE TABLE IF NOT EXISTS user_plans (
      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
      plan TEXT NOT NULL,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, ApiError } from "@/lib/api";
+import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
 
 interface TrackRow { id: string; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
 interface LessonRow { id: string; trackId: string; published: boolean }
@@ -14,6 +15,8 @@ const LESSON_TEMPLATE = (trackId: string) => ({
 });
 interface Stats { learners: number; lessonsCompleted: number; attempts: number; passRate: number; certificates: number; perLesson: { lessonId: string; done: number }[] }
 interface Cert { no: string; user: string; username: string; title: string; score: number | null; at: string }
+const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [] });
+const ID_OK = /^[a-z0-9][a-z0-9_-]{1,60}$/;
 const box = "rounded-2xl border bg-card p-4";
 const inp = "w-full rounded-lg border bg-background px-3 py-2 text-sm";
 
@@ -24,6 +27,11 @@ export default function AdminLearnPage() {
   const [unitsText, setUnitsText] = useState("");
   const [lid, setLid] = useState("");
   const [json, setJson] = useState("");
+  const [mode, setMode] = useState<"form" | "json">("form");
+  const [doc, setDoc] = useState<LessonDoc | null>(null);
+  const [imp, setImp] = useState("");
+  const [impRes, setImpRes] = useState<any>(null);
+  const [newId, setNewId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [certs, setCerts] = useState<Cert[] | null>(null);
@@ -37,22 +45,55 @@ export default function AdminLearnPage() {
   const newTrack = () => pick({ id: "", title: "", description: "", icon: "📘", level: "beginner", category: "basics", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
   const saveTrack = async () => {
     if (!t) return;
+    if (!/^[a-z0-9][a-z0-9_-]{1,60}$/.test(t.id)) { setMsg("معرّف المسار مطلوب: حروف إنجليزية صغيرة وأرقام وشرطة (مثل web-security)"); return; }
+    if (!t.title.trim()) { setMsg("عنوان المسار مطلوب"); return; }
     const units = unitsText.split("\n").map((l) => l.split("|").map((s) => s.trim())).filter((p) => p[0] && p[1]).map((p) => ({ id: p[0], title: p[1], lessons: (p[2] || "").split(",").map((s) => s.trim()).filter(Boolean) }));
-    try { await api("PUT", `/api/admin/learn/tracks/${t.id}`, { track: { ...t, units } }); setMsg("تم حفظ المسار"); load(); } catch (e) { setMsg(errorMessage(e)); }
+    try { const r = await api<{ warnings: string[] }>("PUT", `/api/admin/learn/tracks/${t.id}`, { track: { ...t, units } }); const w: string[] = (r && r.warnings) || []; setMsg(w.length ? `تم حفظ المسار. تنبيهات: ${w.join("؛ ")}` : "تم حفظ المسار"); load(); } catch (e) { setMsg(errorMessage(e)); }
   };
   const delTrack = async () => { if (t && confirm("حذف المسار وكل دروسه؟")) { await api("DELETE", `/api/admin/learn/tracks/${t.id}`); setT(null); load(); } };
   const openLesson = async (id: string) => {
     setLid(id); setMsg("");
     const r = await api<{ lesson: any }>("GET", `/api/admin/learn/lessons/${id}`);
-    setJson(JSON.stringify(r.lesson, null, 2));
+    setJson(JSON.stringify(r.lesson, null, 2)); setDoc(normalize(r.lesson));
   };
-  const newLesson = () => { if (!t) return; const id = prompt("معرّف الدرس (إنجليزي صغير، مثل cb-firewalls)"); if (!id) return; setLid(id); setJson(JSON.stringify(LESSON_TEMPLATE(t.id), null, 2)); };
+  const startLesson = () => {
+    if (!t || newId === null) return;
+    const id = newId.trim();
+    if (!ID_OK.test(id)) { setMsg("المعرّف: حروف إنجليزية صغيرة وأرقام وشرطة فقط، من حرفين إلى 60، مثل cb-firewalls"); return; }
+    if (lessons.some((l) => l.id === id)) { setMsg("هذا المعرّف مستخدم. اختر معرّفاً آخر أو افتح الدرس الموجود."); return; }
+    const tpl = LESSON_TEMPLATE(t.id); setLid(id); setJson(JSON.stringify(tpl, null, 2)); setDoc(normalize({ ...tpl, goals: ["", ""], summary: ["", ""] })); setNewId(null); setMsg("");
+  };
   const saveLesson = async () => {
+    if (!t || !t.id || !tracks.some((x) => x.id === t.id)) { setMsg("احفظ المسار أولاً ثم أضف الدروس."); return; }
     try {
-      const lesson = JSON.parse(json);
-      const r = await api<{ problems: string[] }>("PUT", `/api/admin/learn/lessons/${lid}`, { lesson: { ...lesson, trackId: t?.id } });
-      setMsg(lesson.published ? "تم الحفظ والنشر" : r.problems.length ? `تم الحفظ كمسودة. ناقص للنشر: ${r.problems.join("، ")}` : "تم الحفظ كمسودة وهو جاهز للنشر (غيّر published إلى true)"); load();
-    } catch (e: any) { setMsg(e instanceof SyntaxError ? `خطأ في صيغة JSON: ${e.message}` : (e.code === "incomplete_lesson" || e.message === "incomplete_lesson") ? "لا يمكن نشر درس ناقص. أكمل: مقدمة، هدفين، قسمين شرح بمحتوى كافٍ، ملخص، و4 أسئلة على الأقل." : errorMessage(e)); }
+      const lesson = mode === "form" && doc ? doc : JSON.parse(json);
+      const r = await api<{ problems: string[]; attachedTo: string | null }>("PUT", `/api/admin/learn/lessons/${lid}`, { lesson: { ...lesson, trackId: t.id } });
+      const where = r.attachedTo ? ` وأُضيف تلقائياً إلى وحدة «${r.attachedTo}».` : "";
+      setMsg((lesson.published ? "تم الحفظ والنشر." : r.problems.length ? `تم الحفظ كمسودة. ناقص للنشر: ${r.problems.join("، ")}.` : "تم الحفظ كمسودة وهو جاهز للنشر، فعّل خيار النشر.") + where);
+      load(); openLessonQuiet(lid);
+    } catch (e: any) {
+      if (e instanceof SyntaxError) setMsg(`خطأ في صيغة JSON: ${e.message}`);
+      else if (e instanceof ApiError && e.code === "incomplete_lesson") setMsg(`لا يمكن النشر. ناقص: ${(e.data?.problems || []).join("، ")}. احفظه كمسودة بإلغاء خيار النشر.`);
+      else if (e instanceof ApiError && e.data?.message) setMsg(e.data.message);
+      else setMsg(errorMessage(e));
+    }
+  };
+  const openLessonQuiet = async (id: string) => { try { const r = await api<{ lesson: any }>("GET", `/api/admin/learn/lessons/${id}`); setJson(JSON.stringify(r.lesson, null, 2)); setDoc(normalize(r.lesson)); } catch { /* keep editing state */ } };
+  const switchMode = (m: "form" | "json") => {
+    if (m === "json" && doc) setJson(JSON.stringify(doc, null, 2));
+    if (m === "form") { try { setDoc(normalize(JSON.parse(json))); } catch (e: any) { setMsg(`لا يمكن فتح النموذج: JSON غير صالح (${e.message})`); return; } }
+    setMode(m);
+  };
+  const runImport = async (dry: boolean) => {
+    try {
+      const body = JSON.parse(imp);
+      const r = await api<any>("POST", "/api/admin/learn/import", { ...body, trackId: body.trackId || t?.id, dryRun: dry });
+      setImpRes(r); if (!dry) { setMsg("تم الاستيراد"); load(); }
+    } catch (e: any) { setMsg(e instanceof SyntaxError ? `JSON غير صالح: ${e.message}` : e instanceof ApiError && e.data?.message ? e.data.message : errorMessage(e)); }
+  };
+  const exportTrack = async () => {
+    if (!t) return; const r = await api<any>("GET", `/api/admin/learn/export/${t.id}`);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: "application/json" })); a.download = `${t.id}.json`; a.click();
   };
   const delLesson = async () => { if (lid && confirm("حذف الدرس؟")) { await api("DELETE", `/api/admin/learn/lessons/${lid}`); setLid(""); setJson(""); load(); } };
   const mine = t ? lessons.filter((l) => l.trackId === t.id) : [];
@@ -96,13 +137,27 @@ export default function AdminLearnPage() {
             </section>
             {tracks.some((x) => x.id === t.id) && (
               <section className={`${box} space-y-3`}>
-                <div className="flex items-center justify-between"><h2 className="font-bold">الدروس</h2><button onClick={newLesson} className="px-4 py-1.5 rounded-lg border text-sm">+ درس جديد</button></div>
+                <div className="flex items-center justify-between"><h2 className="font-bold">الدروس</h2><button onClick={() => setNewId("")} className="px-4 py-1.5 rounded-lg border text-sm">+ درس جديد</button></div>
                 <div className="flex flex-wrap gap-2">{mine.map((l) => <button key={l.id} onClick={() => openLesson(l.id)} className={`rounded-full border px-3 py-1 text-xs ${lid === l.id ? "border-primary bg-primary/15" : ""}`}>{l.id}{l.published ? "" : " (مسودة)"}</button>)}</div>
+                {newId !== null && (<div className="flex gap-2"><input autoFocus dir="ltr" className={inp} placeholder="معرّف الدرس بالإنجليزية، مثل cb-firewalls" value={newId} onChange={(e) => setNewId(e.target.value.toLowerCase())} onKeyDown={(e) => e.key === "Enter" && startLesson()} /><button onClick={startLesson} className="px-4 rounded-lg bg-primary text-primary-foreground text-sm">ابدأ</button><button onClick={() => setNewId(null)} className="px-4 rounded-lg border text-sm">إلغاء</button></div>)}
                 {lid && (<>
-                  <div className="text-xs text-muted-foreground">محتوى الدرس بصيغة JSON. غيّر published إلى true للنشر. أنواع الأسئلة: mcq وtf وorder (في order تُكتب الخيارات بالترتيب الصحيح). الصور والفيديو برابط https.</div>
-                  <textarea className={`${inp} font-mono text-xs`} dir="ltr" rows={22} value={json} onChange={(e) => setJson(e.target.value)} />
-                  <div className="flex gap-2"><button onClick={saveLesson} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ الدرس</button><button onClick={delLesson} className="px-5 py-2 rounded-lg border border-rose-500/50 text-rose-400 text-sm">حذف</button></div>
+                  <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">الدرس: <code>{lid}</code></span>
+                    <button onClick={() => switchMode("form")} className={`rounded-full border px-3 py-1 text-xs ${mode === "form" ? "bg-primary/15 border-primary" : ""}`}>نموذج</button>
+                    <button onClick={() => switchMode("json")} className={`rounded-full border px-3 py-1 text-xs ${mode === "json" ? "bg-primary/15 border-primary" : ""}`}>JSON (متقدم: بطاقات، نشاط، تمارين برمجية)</button></div>
+                  {mode === "form" && doc ? <LessonForm value={doc} onChange={setDoc} /> : (<>
+                    <div className="text-xs text-muted-foreground">محتوى الدرس بصيغة JSON. أنواع الأسئلة: mcq وtf وorder (في order تُكتب الخيارات بالترتيب الصحيح).</div>
+                    <textarea className={`${inp} font-mono text-xs`} dir="ltr" rows={22} value={json} onChange={(e) => setJson(e.target.value)} /></>)}
+                  <div className="flex gap-2"><button onClick={saveLesson} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ الدرس</button><button onClick={delLesson} className="px-5 py-2 rounded-lg border border-rose-500/40 text-rose-400 text-sm">حذف الدرس</button></div>
                 </>)}
+                <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm font-bold">استيراد دروس من JSON وتصدير المسار</summary>
+                  <div className="space-y-2 mt-3">
+                    <p className="text-xs text-muted-foreground">الصيغة: {"{ \"lessons\": [ { \"id\": \"my-lesson\", \"title\": \"...\", ... } ], \"publish\": true, \"overwrite\": false }"}. يمكن إضافة \"track\" لإنشاء مسار جديد. اضغط «فحص» أولاً: لا يُحفظ شيء حتى تضغط «استيراد».</p>
+                    <textarea className={`${inp} font-mono text-xs`} dir="ltr" rows={8} value={imp} onChange={(e) => { setImp(e.target.value); setImpRes(null); }} />
+                    <div className="flex gap-2 flex-wrap"><button onClick={() => runImport(true)} className="px-4 py-1.5 rounded-lg border text-sm">فحص</button>
+                      <button onClick={() => runImport(false)} disabled={!impRes?.dryRun} className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-40">استيراد</button>
+                      <button onClick={exportTrack} className="px-4 py-1.5 rounded-lg border text-sm">تصدير المسار الحالي</button></div>
+                    {impRes && <ul className="text-xs space-y-1">{impRes.results.map((r: any, i: number) => <li key={i} className="rounded border p-2"><code>{r.id}</code> — {({ create: "سيُنشأ", update: "سيُحدَّث", skip_exists: "موجود، يُتخطى (فعّل overwrite للتحديث)", skip_other_track: `معرّف مستخدم في مسار آخر (${r.track})`, invalid_id: "معرّف غير صالح", too_large: "حجم كبير" } as any)[r.action] || r.action}{r.problems?.length ? ` · ناقص للنشر: ${r.problems.join("، ")}` : r.problems ? " · جاهز للنشر" : ""}</li>)}</ul>}
+                  </div></details>
               </section>)}
           </div>)}
       </div>

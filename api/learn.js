@@ -463,7 +463,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       `INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,$3,$4)
        ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`,
       [id, sort, published, JSON.stringify(t)]);
-    res.json({ ok: true });
+    res.json({ ok: true, warnings: await trackWarnings(id, t.units) });
   }));
   app.delete('/api/admin/learn/tracks/:id', auth, adminOnly, wrap(async (req, res) => {
     await db.query('DELETE FROM learn_lessons WHERE track_id = $1', [req.params.id]);
@@ -480,23 +480,136 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (wantPublish && problems.length) return res.status(422).json({ error: 'incomplete_lesson', problems });
     const data = JSON.stringify(l);
     if (data.length > 200_000) return res.status(413).json({ error: 'too_large' });
+    if (!(await trackRow(trackId))) return res.status(404).json({ error: 'track_not_found', message: 'المسار غير موجود. احفظ المسار أولاً.' });
+    const prev = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [id])).rows[0];
     await db.query(
       `INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1,$2,$3,$4)
        ON CONFLICT (id) DO UPDATE SET track_id = EXCLUDED.track_id, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`,
       [id, trackId, wantPublish ? 1 : 0, data]);
-    res.json({ ok: true, problems });
+    if (prev && prev.track_id !== trackId) await detachLesson(prev.track_id, id);
+    const attachedTo = await attachLesson(trackId, id);
+    res.json({ ok: true, problems, attachedTo, ...lessonReport(l) });
+  }));
+  // validate a lesson without saving it: what would be cleaned away, and what blocks publishing
+  app.post('/api/admin/learn/lesson-check', auth, adminOnly, wrap(async (req, res) => {
+    const raw = req.body?.lesson;
+    if (!raw || typeof raw !== 'object') return res.status(400).json({ error: 'lesson_required' });
+    const l = cleanLesson({ ...raw, id: 'check' }, 'check');
+    res.json({ ...lessonReport(l), lesson: l });
+  }));
+  // bulk import: { track?, lessons: [{id, ...}], publish, overwrite, dryRun }
+  app.post('/api/admin/learn/import', auth, adminOnly, wrap(async (req, res) => {
+    const b = req.body || {}; const dry = b.dryRun !== false;
+    const lessons = Array.isArray(b.lessons) ? b.lessons.slice(0, 60) : [];
+    const results = [];
+    let trackId = b.track?.id ? String(b.track.id) : String(b.trackId || '');
+    if (b.track) {
+      if (!ID_RE.test(trackId)) return res.status(400).json({ error: 'invalid_id', message: 'معرّف المسار غير صالح' });
+      const t = cleanTrack({ ...b.track, id: trackId });
+      if (!t.title) return res.status(400).json({ error: 'title_required', message: 'عنوان المسار مطلوب' });
+      const exists = await trackRow(trackId);
+      results.push({ kind: 'track', id: trackId, action: exists ? (b.overwrite ? 'update' : 'skip_exists') : 'create' });
+      if (!dry && (!exists || b.overwrite)) await db.query(`INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`, [trackId, Number(b.track.sort) || 0, b.track.published ? 1 : 0, JSON.stringify(t)]);
+    }
+    if (!ID_RE.test(trackId) || (!dry && !(await trackRow(trackId)))) return res.status(400).json({ error: 'track_required', message: 'حدد مساراً موجوداً أو أرفق بيانات المسار' });
+    for (const raw of lessons) {
+      const id = String(raw?.id || '');
+      if (!ID_RE.test(id)) { results.push({ kind: 'lesson', id, action: 'invalid_id' }); continue; }
+      const l = cleanLesson({ ...raw, id }, trackId); const rep = lessonReport(l);
+      const exists = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [id])).rows[0];
+      if (exists && exists.track_id !== trackId) { results.push({ kind: 'lesson', id, action: 'skip_other_track', track: exists.track_id }); continue; }
+      if (exists && !b.overwrite) { results.push({ kind: 'lesson', id, action: 'skip_exists', ...rep }); continue; }
+      const publish = Boolean(b.publish) && !rep.problems.length;
+      results.push({ kind: 'lesson', id, action: exists ? 'update' : 'create', willPublish: publish, ...rep });
+      if (dry) continue;
+      const data = JSON.stringify(l); if (data.length > 200_000) { results[results.length - 1].action = 'too_large'; continue; }
+      await db.query(`INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`, [id, trackId, publish ? 1 : 0, data]);
+      await attachLesson(trackId, id);
+    }
+    res.json({ ok: true, dryRun: dry, results });
+  }));
+  app.get('/api/admin/learn/export/:trackId', auth, adminOnly, wrap(async (req, res) => {
+    const r = await trackRow(req.params.trackId); if (!r) return res.status(404).json({ error: 'not_found' });
+    const ls = (await db.query('SELECT id, published, data FROM learn_lessons WHERE track_id = $1', [r.id])).rows;
+    res.json({ track: { ...r.data, id: r.id, sort: r.sort, published: Boolean(r.published) }, lessons: ls.map((x) => ({ ...safeJson(x.data, {}), id: x.id, published: Boolean(x.published) })) });
   }));
   app.delete('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
+    const prev = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+    if (prev) await detachLesson(prev.track_id, req.params.id);
     await db.query('DELETE FROM learn_lessons WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   }));
+
+
+  // ---- helpers for the admin editor ----
+  const trackRow = async (id) => { const r = (await db.query('SELECT id, sort, published, data FROM learn_tracks WHERE id = $1', [id])).rows[0]; return r ? { ...r, data: safeJson(r.data, {}) } : null; };
+  const saveUnits = async (id, data) => db.query('UPDATE learn_tracks SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [JSON.stringify(data), id]);
+  // a lesson that is in no unit is invisible to learners, so a new lesson joins the last unit (or a new one) automatically
+  const attachLesson = async (trackId, lessonId) => {
+    const r = await trackRow(trackId); if (!r) return null;
+    const units = r.data.units || [];
+    if (units.some((u) => u.lessons.includes(lessonId))) return null;
+    let u = units[units.length - 1];
+    if (!u) { u = { id: 'u-main', title: 'الدروس', lessons: [] }; units.push(u); }
+    u.lessons.push(lessonId);
+    await saveUnits(trackId, { ...r.data, units });
+    return u.title;
+  };
+  const detachLesson = async (trackId, lessonId) => {
+    const r = await trackRow(trackId); if (!r) return;
+    const units = (r.data.units || []).map((u) => ({ ...u, lessons: u.lessons.filter((x) => x !== lessonId) }));
+    await saveUnits(trackId, { ...r.data, units });
+  };
+  const lessonReport = (l) => ({
+    problems: lessonProblems(l),
+    stats: { sections: l.sections.length, chars: l.sections.reduce((n, x) => n + x.body.join(' ').length, 0), quiz: l.quiz.length, terms: l.terms.length, exercises: (l.exercises || []).length, hasLab: Boolean(l.lab) },
+  });
+  // compare a track against what learners would see
+  const trackWarnings = async (id, units) => {
+    const rows = (await db.query('SELECT id, published FROM learn_lessons WHERE track_id = $1', [id])).rows;
+    const have = new Map(rows.map((r) => [r.id, Boolean(r.published)])); const w = [];
+    const placed = new Set(units.flatMap((u) => u.lessons));
+    for (const x of placed) if (!have.has(x)) w.push(`الدرس «${x}» مذكور في الوحدات لكنه غير موجود`);
+    for (const [x, pub] of have) if (!placed.has(x)) w.push(`الدرس «${x}» غير مضاف لأي وحدة فلن يظهر للمتعلمين`);
+    for (const [x, pub] of have) if (!pub && placed.has(x)) w.push(`الدرس «${x}» مسودة وغير منشور`);
+    return w;
+  };
+  // Bundled content reaches an already-seeded database without touching admin edits:
+  // lessons never seen before are added (a lesson the admin deleted stays deleted), and the unit layout is
+  // re-applied once only when every lesson currently in it is a bundled one (i.e. the admin added none of their own).
+  const syncTrack = async (t) => {
+    const track = cleanTrack(t.track); const row = await trackRow(track.id); if (!row) return;
+    const logged = new Set((await db.query("SELECT ref FROM content_sync_log WHERE kind = 'lesson'")).rows.map((r) => r.ref));
+    const existing = new Set((await db.query('SELECT id FROM learn_lessons WHERE track_id = $1', [track.id])).rows.map((r) => r.id));
+    const added = [];
+    for (const raw of t.lessons) {
+      const l = cleanLesson(raw, track.id);
+      if (existing.has(l.id) || logged.has(l.id)) { if (!logged.has(l.id)) await db.query("INSERT INTO content_sync_log (kind, ref) VALUES ('lesson', $1)", [l.id]); continue; }
+      if ((await db.query('SELECT 1 AS x FROM learn_lessons WHERE id = $1', [l.id])).rows[0]) continue;
+      const bad = lessonProblems(l);
+      await db.query('INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1,$2,$3,$4)', [l.id, track.id, bad.length ? 0 : 1, JSON.stringify(l)]);
+      await db.query("INSERT INTO content_sync_log (kind, ref) VALUES ('lesson', $1)", [l.id]);
+      added.push(l.id);
+    }
+    if (!added.length) return;
+    const fresh = await trackRow(track.id); const units = fresh.data.units || [];
+    const bundled = new Set(track.units.flatMap((u) => u.lessons));
+    const current = units.flatMap((u) => u.lessons);
+    if (current.every((x) => bundled.has(x))) {
+      await saveUnits(track.id, { ...fresh.data, units: track.units.map((u) => ({ ...u, lessons: u.lessons.filter((x) => bundled.has(x)) })) });
+    } else {
+      for (const id of added) { if (!units.some((u) => u.lessons.includes(id))) { const u = units[units.length - 1]; if (u) u.lessons.push(id); } }
+      await saveUnits(track.id, { ...fresh.data, units });
+    }
+    console.log(`learn sync: ${track.id} +${added.join(',')}`);
+  };
 
   // bundled starter content is imported once; later admin edits are never overwritten
   return {
     async seed(content) {
       for (const t of content) {
         const exists = (await db.query('SELECT 1 AS x FROM learn_tracks WHERE id = $1', [t.track.id])).rows[0];
-        if (exists) continue;
+        if (exists) { await syncTrack(t); continue; }
         const track = cleanTrack(t.track);
         await db.query('INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,1,$3)', [track.id, t.track.sort || 0, JSON.stringify(track)]);
         for (const raw of t.lessons) {

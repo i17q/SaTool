@@ -13,9 +13,29 @@ const DEFAULTS = {
   ai: { published: true, trackIds: ['ai-basics'] },
   'cloud-computing': { published: true, trackIds: ['cloud-basics'] },
 };
-const byId = new Map(SPECS.map((s) => [s.id, s]));
+const BUILTIN = new Set(SPECS.map((s) => s.id));
+const SPEC_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
+const CAT_IDS = new Set(CATEGORIES.map((c) => c.id));
+const clip = (v, n) => String(v ?? '').trim().slice(0, n);
+const list = (v, n, k) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((x) => clip(x, n)).filter(Boolean).slice(0, k);
+// A specialization created by the admin. Same shape as the bundled catalog entries.
+export function cleanSpec(x, id) {
+  return {
+    id, cat: CAT_IDS.has(x?.cat) && x.cat !== 'core' ? x.cat : 'dev', ar: clip(x?.ar, 80), en: clip(x?.en, 80) || clip(x?.ar, 80),
+    icon: clip(x?.icon, 8) || '📘', level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(x?.level) ? x.level : 'beginner',
+    hours: Math.min(Math.max(Number(x?.hours) || 10, 1), 500), desc: clip(x?.desc, 600), goals: list(x?.goals, 200, 10), skills: list(x?.skills, 60, 15),
+    prereqs: list(x?.prereqs, 40, 5).filter((p) => SPEC_ID_RE.test(p)),
+  };
+}
 
 export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf }) {
+  // bundled catalog plus specializations the admin created from the panel
+  const allSpecs = async () => {
+    const rows = (await db.query('SELECT id, data FROM custom_specs ORDER BY created_at, id')).rows;
+    const extra = rows.filter((r) => !BUILTIN.has(r.id)).map((r) => ({ ...cleanSpec(safeJson(r.data, {}), r.id), custom: true }));
+    return [...SPECS, ...extra];
+  };
+  const specMap = async () => new Map((await allSpecs()).map((s) => [s.id, s]));
   const settings = async () => {
     const rows = (await db.query('SELECT spec_id, published, track_ids, maintenance FROM spec_settings')).rows;
     const m = new Map(rows.map((r) => [r.spec_id, { published: Boolean(r.published), trackIds: safeJson(r.track_ids, []), maintenance: r.maintenance === null || r.maintenance === undefined ? undefined : Boolean(r.maintenance) }]));
@@ -32,7 +52,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const tracks = new Map((await loadTracks(admin)).map((t) => [t.id, t]));
     const prog = userId ? await progressOf(userId) : { lessons: {}, exams: {} };
     const out = {};
-    for (const s of SPECS) {
+    for (const s of await allSpecs()) {
       const cfg = st(s.id);
       let units = 0, lessons = 0, done = 0, minutes = 0, certified = 0, next = null, practiceTotal = 0, practiceDone = 0;
       const attached = [];
@@ -55,7 +75,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   // lessons of a track whose every specialization is under maintenance are closed to learners, enforced here and not just hidden
   const closedTracks = async () => {
     const st = await settings(); const attachedTo = new Map();
-    for (const sp of SPECS) for (const tid of st(sp.id).trackIds) { const a = attachedTo.get(tid) || []; a.push(st(sp.id).maintenance); attachedTo.set(tid, a); }
+    for (const sp of await allSpecs()) for (const tid of st(sp.id).trackIds) { const a = attachedTo.get(tid) || []; a.push(st(sp.id).maintenance); attachedTo.set(tid, a); }
     return new Set([...attachedTo].filter(([, a]) => a.every(Boolean)).map(([t]) => t));
   };
   app.use('/api/learn', wrap(async (req, res, next) => {
@@ -68,17 +88,18 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     if (u && u.role === 'admin') return next();
     return res.status(503).json({ error: 'spec_maintenance' });
   }));
-  const planOf = async (userId) => (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => byId.has(id) && id !== CORE_ID);
+  const planOf = async (userId) => { const m = await specMap(); return (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => m.has(id) && id !== CORE_ID); };
 
-  app.locals.specs = { summarize, planOf };
+  app.locals.specs = { summarize, planOf, all: allSpecs };
   const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done, next: x.next, practice: x.practice });
 
   app.get('/api/learn/specs', auth, wrap(async (req, res) => {
     const sum = await summarize(req.user.id, false);
-    res.json({ categories: CATEGORIES, max: MAX_OPTIONAL, core: CORE_ID, plan: await planOf(req.user.id), specs: SPECS.map((s) => card(s, sum[s.id])) });
+    res.json({ categories: CATEGORIES, max: MAX_OPTIONAL, core: CORE_ID, plan: await planOf(req.user.id), specs: (await allSpecs()).map((s) => card(s, sum[s.id])) });
   }));
 
   app.get('/api/learn/specs/:id', auth, wrap(async (req, res) => {
+    const byId = await specMap();
     const s = byId.get(req.params.id);
     if (!s) return res.status(404).json({ error: 'not_found' });
     const sum = (await summarize(req.user.id, false))[s.id];
@@ -102,7 +123,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
 
   app.post('/api/learn/plan', auth, wrap(async (req, res) => {
     const id = String(req.body?.specId || '');
-    const s = byId.get(id);
+    const s = (await specMap()).get(id);
     if (!s || id === CORE_ID) return res.status(400).json({ error: 'invalid_request' });
     const sp = (await summarize(req.user.id, false))[id];
     if (sp.maintenance) return res.status(503).json({ error: 'spec_maintenance' });
@@ -142,7 +163,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const sum = await summarize(null, true);
     const users = (await db.query('SELECT spec_id, COUNT(*) AS n FROM user_specs GROUP BY spec_id')).rows;
     const n = Object.fromEntries(users.map((r) => [r.spec_id, Number(r.n)]));
-    res.json({ specs: SPECS.map((s) => ({ id: s.id, ar: s.ar, en: s.en, icon: s.icon, cat: s.cat, ...sum[s.id], learners: n[s.id] || 0 })), tracks: (await loadTracks(true)).map((t) => ({ id: t.id, title: t.title, published: t.published })) });
+    res.json({ categories: CATEGORIES.filter((c) => c.id !== 'core'), specs: (await allSpecs()).map((s) => ({ id: s.id, ar: s.ar, en: s.en, icon: s.icon, cat: s.cat, custom: Boolean(s.custom), level: s.level, hours: s.hours, desc: s.desc, goals: s.goals, skills: s.skills, prereqs: s.prereqs, ...sum[s.id], learners: n[s.id] || 0 })), tracks: (await loadTracks(true)).map((t) => ({ id: t.id, title: t.title, published: t.published })) });
   }));
   // Learning performance for admins: aggregates only, no learner names or per-person data.
   app.get('/api/admin/learn/performance', auth, adminOnly, wrap(async (_req, res) => {
@@ -153,7 +174,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const att = bag((await db.query('SELECT scope, COUNT(*) AS n, SUM(passed) AS p, AVG(score) AS a FROM learn_attempts GROUP BY scope')).rows, 'scope');
     const num = (v) => Number(v) || 0;
     const specs = []; const lessonRows = [];
-    for (const s of SPECS) {
+    for (const s of await allSpecs()) {
       const x = sum[s.id]; if (!x || !x.tracks.length) continue;
       const ids = []; let examN = 0, examSum = 0, examPass = 0, examAtt = 0;
       for (const tid of x.tracks) {
@@ -180,8 +201,33 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const activities = [...labs, ...py, ...exams, ...quizzes].sort((a, b) => b.count - a.count).slice(0, 8);
     res.json({ specs, hardest, activities, generatedAt: new Date().toISOString() });
   }));
+  // create or edit a custom specialization (bundled ones are fixed; only their availability can change)
+  app.put('/api/admin/learn/spec-catalog/:id', auth, adminOnly, wrap(async (req, res) => {
+    const id = req.params.id;
+    if (!SPEC_ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id', message: 'المعرّف: حروف إنجليزية صغيرة وأرقام وشرطة، من 2 إلى 40 حرفاً' });
+    if (BUILTIN.has(id)) return res.status(409).json({ error: 'builtin_spec', message: 'هذا تخصص أساسي من النظام ولا يمكن تعديل بياناته' });
+    const d = cleanSpec(req.body?.spec, id);
+    if (!d.ar) return res.status(400).json({ error: 'title_required', message: 'اسم التخصص بالعربية مطلوب' });
+    if (d.desc.length < 10) return res.status(400).json({ error: 'desc_required', message: 'اكتب وصفاً للتخصص (10 أحرف على الأقل)' });
+    const ex = (await db.query('SELECT 1 AS x FROM custom_specs WHERE id = $1', [id])).rows[0];
+    if (ex) await db.query('UPDATE custom_specs SET data = $1 WHERE id = $2', [JSON.stringify(d), id]);
+    else await db.query('INSERT INTO custom_specs (id, data, created_at) VALUES ($1,$2,$3)', [id, JSON.stringify(d), new Date().toISOString()]);
+    // a new specialization starts hidden and under maintenance until the admin attaches a published track and opens it
+    const st = (await db.query('SELECT 1 AS x FROM spec_settings WHERE spec_id = $1', [id])).rows[0];
+    if (!st) await db.query('INSERT INTO spec_settings (spec_id, published, track_ids, maintenance) VALUES ($1,0,$2,1)', [id, '[]']);
+    res.json({ ok: true, created: !ex });
+  }));
+  app.delete('/api/admin/learn/spec-catalog/:id', auth, adminOnly, wrap(async (req, res) => {
+    const id = req.params.id;
+    if (BUILTIN.has(id)) return res.status(409).json({ error: 'builtin_spec', message: 'لا يمكن حذف تخصص أساسي. أخفِه أو ضعه في الصيانة.' });
+    const n = Number((await db.query('SELECT COUNT(*) AS n FROM user_specs WHERE spec_id = $1', [id])).rows[0].n);
+    if (n > 0) return res.status(409).json({ error: 'has_learners', message: `لا يمكن الحذف: ${n} متعلم مسجّل في هذا التخصص. أخفِه بدلاً من ذلك.` });
+    await db.query('DELETE FROM custom_specs WHERE id = $1', [id]);
+    await db.query('DELETE FROM spec_settings WHERE spec_id = $1', [id]);
+    res.json({ ok: true });
+  }));
   app.put('/api/admin/learn/specs/:id', auth, adminOnly, wrap(async (req, res) => {
-    if (!byId.has(req.params.id)) return res.status(404).json({ error: 'not_found' });
+    if (!(await specMap()).has(req.params.id)) return res.status(404).json({ error: 'not_found' });
     const published = req.body?.published ? 1 : 0;
     const maint = req.body?.maintenance === undefined ? null : req.body.maintenance ? 1 : 0;
     const trackIds = (Array.isArray(req.body?.trackIds) ? req.body.trackIds : []).map((x) => String(x).slice(0, 60)).slice(0, 10);
