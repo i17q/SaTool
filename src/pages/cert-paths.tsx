@@ -1,10 +1,7 @@
-import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef } from "react";
-import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 import { parseOr } from "@/lib/safe-storage";
-import CertificateCard, { certNumber } from "@/components/CertificateCard";
 
 const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const readDates = (uid: any): Record<string, string> => parseOr<any>(localStorage.getItem(`cert_dates_${uid}`) || "{}", {});
@@ -161,11 +158,8 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
   const [canLeave, setCanLeave] = useState(false);
   const [qs, setQs] = useState<any[]>(cert.questions);
   const [strikes, setStrikes] = useState(0);
-  const [showCert, setShowCert] = useState(false);
-  const [certDate, setCertDate] = useState<string>(() => readDates(user?.id)[cert.id] || "");
   const isCompleted = completedCerts.includes(cert.id);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const videoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ✅ منع النسخ فقط أثناء الاختبار (وليس في كل الموقع)
   useEffect(() => {
@@ -225,18 +219,6 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     };
   }, [examStarted, examCompleted, timeLeft]);
 
-  // مؤقت مشاهدة الفيديو
-  useEffect(() => {
-    if (!videoStarted && !isCompleted) {
-      videoTimerRef.current = setTimeout(() => {
-        setVideoStarted(true);
-      }, 30000);
-    }
-    return () => {
-      if (videoTimerRef.current) clearTimeout(videoTimerRef.current);
-    };
-  }, [videoStarted, isCompleted]);
-
   const calculateScore = () => {
     let correctCount = 0;
     qs.forEach((q: any) => {
@@ -252,7 +234,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     
     if (timerRef.current) clearInterval(timerRef.current);
     
-    // practice only: official certificates come from the learning map and are verified on the server
+    // This legacy quiz is practice-only. Official SaTool certificates are issued by the learning map.
   };
 
   const startExam = () => {
@@ -272,8 +254,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
 
   const copyResult = () => {
     const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questions.length)} من ${cert.questions.length}\nالتاريخ: ${new Date().toLocaleDateString()}`;
-    navigator.clipboard.writeText(resultText);
-    alert("✅ تم نسخ النتيجة إلى الحافظة!");
+    void navigator.clipboard.writeText(resultText).then(() => alert("✅ تم نسخ النتيجة إلى الحافظة!")).catch(() => alert("تعذر النسخ؛ يمكنك تحديد النتيجة يدوياً."));
   };
 
   const handleAnswerChange = (questionId: number, answer: string) => {
@@ -314,8 +295,8 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
             <iframe className="w-full h-full rounded-xl" src={cert.videoUrl} title={cert.name} allowFullScreen></iframe>
           </div>
           <div className="bg-primary/20 rounded-lg p-4 text-center">
-            <p className="text-primary">⏳ يرجى مشاهدة الفيديو التعليمي أولاً (30 ثانية)</p>
-            <p className="text-xs text-muted-foreground mt-2">بعد مشاهدة الفيديو، سيظهر زر بدء الاختبار</p>
+            <p className="text-primary">شاهد المحتوى التعليمي، ثم انتقل إلى الاختبار التدريبي عندما تكون مستعداً.</p>
+            <button onClick={() => setVideoStarted(true)} className="mt-3 rounded-lg bg-primary px-5 py-2 font-bold">الانتقال إلى الاختبار التدريبي</button>
           </div>
         </div>
       </div>
@@ -330,9 +311,8 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
         <div className="bg-card border border-green-500/40 rounded-2xl p-6 text-center">
           <h1 className="text-2xl font-bold mb-3">{cert.name}</h1>
           <p className="text-green-400 mb-4">✅ اجتزت هذا الاختبار</p>
-          <button onClick={() => setShowCert(true)} className="px-6 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-lg font-bold">🎓 عرض الشهادة وتحميلها</button>
+          <p className="text-sm text-muted-foreground">هذا سجل اختبار تدريبي فقط، ولا يمثل شهادة مهنية أو شهادة إتمام موثّقة.</p>
         </div>
-        {showCert && <CertificateCard name={user?.displayName || user?.username || ""} cert={cert.name} date={d} no={certNumber(cert.id, user?.id ?? 0, d)} onClose={() => setShowCert(false)} />}
       </div>
     );
   }
@@ -378,16 +358,12 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
           
           {passed ? (
             <>
-              <p className="text-green-400 mb-4">✅ تهانينا! اجتزت اختبار {cert.name}</p>
-              <p className="text-primary mb-4">🎁 +{cert.points} نقطة</p>
-              <button onClick={() => setShowCert(true)} className="px-6 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-lg font-bold">
-                🎓 عرض الشهادة وتحميلها
-              </button>
+              <p className="text-green-400 mb-4">اجتزت الاختبار التدريبي لمسار {cert.name}.</p>
+              <p className="text-sm text-muted-foreground">النتيجة للتدريب فقط؛ لا تصدر عنها نقاط أو شهادة مهنية أو شهادة SaTool موثّقة.</p>
             </>
           ) : (
             <p className="text-yellow-400 mb-4">⚠️ تحتاج 70% للنجاح. حاول مرة أخرى</p>
           )}
-          {showCert && <CertificateCard name={user?.displayName || user?.username || ""} cert={cert.name} date={certDate || new Date().toISOString()} no={certNumber(cert.id, user?.id ?? 0, certDate || new Date().toISOString())} score={score} onClose={() => setShowCert(false)} />}
         </div>
       </div>
     );
@@ -486,7 +462,7 @@ export default function CertPathsPage() {
     <div className="container mx-auto px-4 py-8">
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-3">🗺️ مسارات الشهادات</h1>
-        <p className="text-muted-foreground">اختر شهادة، شاهد الفيديو، أجب على 20 سؤالاً، واحصل على نقاط</p>
+        <p className="text-muted-foreground">مسارات تدريبية واختبارات تجريبية للاستعداد للشهادات المهنية. لا تمنح هذه الصفحة شهادات الجهات الأصلية.</p>
         {user && (
           <div className="mt-4 inline-flex items-center gap-2 bg-primary/20 border border-primary/30 rounded-full px-6 py-2">
             <span className="text-2xl font-bold text-primary">{totalPoints}</span>
@@ -511,7 +487,7 @@ export default function CertPathsPage() {
           <p className="text-xs opacity-90">نقاطك</p>
         </div>
         <div className="bg-gradient-to-r from-orange-600 to-red-600 rounded-2xl p-4 text-center">
-          <p className="text-2xl font-bold">{Math.round((completedCount / availableCerts.length) * 100)}%</p>
+          <p className="text-2xl font-bold">{availableCerts.length ? Math.round((completedCount / availableCerts.length) * 100) : 0}%</p>
           <p className="text-xs opacity-90">إنجاز</p>
         </div>
       </div>
@@ -540,7 +516,7 @@ export default function CertPathsPage() {
                 </div>
                 <div className="flex justify-between items-center mt-3">
                   <span className="text-xs text-primary">{cert.examPrice}</span>
-                  <span className="text-xs text-amber-400">🎁 {cert.points} نقطة</span>
+                  <span className="text-xs text-muted-foreground">اختبار تدريبي</span>
                 </div>
               </div>
             );
