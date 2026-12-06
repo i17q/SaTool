@@ -41,8 +41,13 @@ export default function RoadmapPage() {
       <header className="rounded-3xl border bg-gradient-to-br from-primary/20 via-card to-card p-6">
         <div className="flex items-center gap-3"><Rocket className="w-7 h-7 text-primary" /><h1 className="text-2xl font-bold">خريطة التعلم</h1></div>
         <p className="mt-2 text-sm text-muted-foreground max-w-2xl">
-          مسارك يبدأ ببايثون كأساس لكل المستخدمين، ثم تختار تخصصين إضافيين من القائمة. التخصصات المعلّمة «تحت الصيانة» مغلقة مؤقتاً، وتُفتح فور اكتمال محتواها واعتماده.
+          تعلّم بنظام المسارات والغرف والوحدات والتحديات العملية. ابدأ بالأساسيات، ثم ابنِ تخصصك خطوة بخطوة، وافتح المختبرات المتقدمة مع خطة الاشتراك المناسبة.
         </p>
+        {data && <div className="mt-5 grid grid-cols-3 gap-2 max-w-xl">
+          <div className="rounded-xl border bg-background/60 p-3"><div className="text-xl font-bold">{data.specs.filter((s) => s.available).length}</div><div className="text-[11px] text-muted-foreground">تخصصات متاحة</div></div>
+          <div className="rounded-xl border bg-background/60 p-3"><div className="text-xl font-bold">{data.specs.reduce((n, s) => n + s.lessons, 0)}</div><div className="text-[11px] text-muted-foreground">غرف تعليمية</div></div>
+          <div className="rounded-xl border bg-background/60 p-3"><div className="text-xl font-bold">{data.specs.reduce((n, s) => n + (s.practice?.total || 0), 0)}</div><div className="text-[11px] text-muted-foreground">تدريبات عملية</div></div>
+        </div>}
       </header>
 
       {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
@@ -149,6 +154,11 @@ function SpecTile({ s, inPlan }: { s: SpecCard; inPlan: boolean }) {
       <h3 className="mt-3 font-bold">{s.ar}</h3>
       <div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{s.en}</div>
       <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{s.desc}</p>
+      <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+        <span className="rounded-full bg-secondary px-2.5 py-1">{s.lessons} غرفة</span>
+        <span className="rounded-full bg-secondary px-2.5 py-1">{s.practice?.total || 0} تدريب عملي</span>
+      </div>
+      {s.lessons > 0 && <div className="mt-3"><div className="flex justify-between text-[11px] text-muted-foreground mb-1"><span>تقدمك</span><span>{s.done}/{s.lessons}</span></div><div className="h-1.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{width: (Math.round((s.done / s.lessons) * 100)) + "%"}} /></div></div>}
       <div className="mt-auto pt-4 flex items-center justify-between text-xs">
         <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="w-3.5 h-3.5" />≈ {s.hours} ساعة</span>
         {inPlan ? <span className="inline-flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-4 h-4" />في خطتك</span>
