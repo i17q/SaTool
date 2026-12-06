@@ -44,7 +44,6 @@ const call = async (method, path, body, token) => {
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
 // answers the quiz correctly using the bundled content (ids come back shuffled from the API)
-const bank = new Map([...cyber, ...[]].flatMap(() => []));
 const allLessons = [...cyber.lessons, ...SPECIALTY_TRACKS.flatMap((t) => t.lessons)];
 const allBank = new Map(allLessons.flatMap((l) => l.quiz.map((q, n) => [`${l.id}:${n}`, q])));
 const solve = (questions, wrong = false) => Object.fromEntries(questions.map((q) => {
