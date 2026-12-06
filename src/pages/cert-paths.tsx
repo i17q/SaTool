@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { CERT_QUESTION_BANKS } from "@/data/certification-exams";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import LearnCertificate, { type CertInfo } from "@/components/LearnCertificate";
 
 
-const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 interface Certification {
   id: string;
   name: string;
@@ -15,7 +13,7 @@ interface Certification {
   examPrice: string;
   duration: string;
   videoUrl: string;
-  questions: { id: number; text: string; type: "multiple"; options: string[]; correctAnswer: string; explanation: string }[];
+  questionCount: number;
   points: number;
   available: boolean;
 }
@@ -30,7 +28,7 @@ export const certifications: Certification[] = [
     examPrice: "$126",
     duration: "60 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["itf"],
+    questionCount: 15,
     points: 100,
     available: true
   },
@@ -43,7 +41,7 @@ export const certifications: Certification[] = [
     examPrice: "$246",
     duration: "120 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["aplus"],
+    questionCount: 15,
     points: 150,
     available: true
   },
@@ -56,7 +54,7 @@ export const certifications: Certification[] = [
     examPrice: "$358",
     duration: "150 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["networkplus"],
+    questionCount: 15,
     points: 200,
     available: true
   },
@@ -69,7 +67,7 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "180 ساعة",
     videoUrl: "https://www.youtube.com/embed/3Kq1MIfTWCE",
-    questions: CERT_QUESTION_BANKS["securityplus"],
+    questionCount: 15,
     points: 250,
     available: true
   },
@@ -82,7 +80,7 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "200 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["cysa"],
+    questionCount: 15,
     points: 350,
     available: true
   },
@@ -95,7 +93,7 @@ export const certifications: Certification[] = [
     examPrice: "$200",
     duration: "80 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["ejpt"],
+    questionCount: 15,
     points: 200,
     available: true
   },
@@ -108,7 +106,7 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "150 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["pentest"],
+    questionCount: 15,
     points: 350,
     available: true
   },
@@ -121,7 +119,7 @@ export const certifications: Certification[] = [
     examPrice: "$1549",
     duration: "300 ساعة",
     videoUrl: "",
-    questions: CERT_QUESTION_BANKS["oscp"],
+    questionCount: 15,
     points: 500,
     available: true
   }
@@ -194,7 +192,7 @@ function CertDetails({ cert, onBack }: any) {
   };
 
   const copyResult = async () => {
-    const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questions.length)} من ${cert.questions.length}\nالتاريخ: ${new Date().toLocaleDateString()}`;
+    const resultText = `نتيجتي في اختبار ${cert.name}:\nالدرجة: ${score}%\nالإجابات الصحيحة: ${Math.round((score / 100) * cert.questionCount)} من ${cert.questions.length}\nالتاريخ: ${new Date().toLocaleDateString()}`;
     try {
       if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
       await navigator.clipboard.writeText(resultText);
