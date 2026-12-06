@@ -299,7 +299,7 @@ function CertDetails({ cert, onBack }: any) {
     );
   }
 
-  if (!examStarted && !isCompleted && videoStarted) {
+  if (!examStarted && videoStarted) {
     return (
       <div className="max-w-4xl mx-auto">
         <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
