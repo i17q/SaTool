@@ -95,7 +95,7 @@ export function cleanLesson(l, trackId) {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
     intro: str(l.intro, 3000), goals: strList(l.goals, 240, 8), prereqs: strList(l.prereqs, 200, 6),
-    labPremium: Boolean(l.labPremium),
+    labPremium: Boolean(l.labPremium), contentPremium: Boolean(l.contentPremium), contentPremium: Boolean(l.contentPremium),
     sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
     summary: strList(l.summary, 400, 10),
     cards: (Array.isArray(l.cards) ? l.cards : []).map((c) => ({ front: str(c?.front, 200), back: str(c?.back, 400) })).filter((c) => c.front && c.back).slice(0, 20),
@@ -258,7 +258,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({
       track: { ...track, units: undefined },
       units: units.map((u) => ({ id: u.id, title: u.title, state: g.unitState[u.id], exam: prog.exams[`unit:${track.id}:${u.id}`] || null,
-        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab) || Boolean(l.exercises?.length), labPremium: Boolean(l.labPremium), labLocked: Boolean(l.labPremium && !hasPremium),
+        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab) || Boolean(l.exercises?.length), labPremium: Boolean(l.labPremium), labLocked: Boolean(l.labPremium && !hasPremium), contentPremium: Boolean(l.contentPremium), contentLocked: Boolean(l.contentPremium && !hasPremium),
           unlocked: g.open.has(l.id), progress: prog.lessons[l.id] || null })) })),
       final: { open: g.finalOpen, ...(prog.exams[`final:${track.id}`] || {}) },
       passPercent: PASS_PERCENT,
