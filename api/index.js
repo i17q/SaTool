@@ -8,6 +8,7 @@ import aiBasics from './content/ai-basics.js';
 import cloudBasics from './content/cloud-basics.js';
 import { SPECIALTY_TRACKS } from './content/specialty-tracks.js';
 import { ADVANCED_CURRICULUM } from './content/advanced-curriculum.js';
+import { REMAINING_CURRICULA } from './content/remaining-curricula.js';
 
 const { DATABASE_URL, JWT_SECRET, ALLOWED_ORIGINS = '', ADMIN_USERNAME, ADMIN_PASSWORD, PORT = 3000 } = process.env;
 if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -38,7 +39,7 @@ for (const stmt of MIGRATIONS) await db.query(stmt);
 console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD, reset: process.env.ADMIN_RESET === '1' }));
 
 const app = createApp({ db, jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) });
-await app.locals.learn.seed([cyberBasics, pythonCore, webDev, aiBasics, cloudBasics, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM]).catch((e) => console.error('learn seed', e.message));
+await app.locals.learn.seed([cyberBasics, pythonCore, webDev, aiBasics, cloudBasics, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA]).catch((e) => console.error('learn seed', e.message));
 setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
 setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
 app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));
