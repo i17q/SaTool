@@ -49,6 +49,7 @@ test('join once, solo tasks unlock in order, pass pays once, cooldown after a tr
   assert.equal(ok.body.passed, true); assert.equal(ok.body.reward, 10);
   assert.equal((await call('POST', '/api/teams/tasks/b1/submit', { answers: t.questions.map((x) => x.answer) }, a)).status, 409);
   assert.equal((await call('GET', '/api/teams/tasks/b2', null, a)).status, 200);
+  assert.equal((await call('GET', '/api/auth/me', null, a)).body.user.points, 10, 'solo task reward must be credited exactly once');
   const o2 = (await call('GET', '/api/teams/overview', null, a)).body;
   assert.equal(o2.scores.blue.score, 10); assert.equal(o2.leaderboard[0].name, 'alice');
 });
@@ -64,7 +65,8 @@ test('group task needs three different members, one part each, pays all on compl
   assert.equal((await call('POST', '/api/teams/tasks/rg1/submit', { part: 1, answers: [g.parts[1].answer] }, toks[1])).body.completed, false);
   const last = await call('POST', '/api/teams/tasks/rg1/submit', { part: 2, answers: [g.parts[2].answer] }, toks[2]);
   assert.equal(last.body.completed, true); assert.equal(last.body.reward, 30);
-  const pts = async (tk) => (await call('GET', '/api/points', null, tk)).body;
+  for (const tk of toks) assert.equal((await call('GET', '/api/auth/me', null, tk)).body.user.points, 30, 'every group contributor receives one reward');
+  assert.equal((await call('POST', '/api/teams/tasks/rg1/submit', { part: 0, answers: [g.parts[0].answer] }, toks[0])).status, 409, 'a contributor cannot claim the group reward again');
   const overview = (await call('GET', '/api/teams/overview', null, toks[0])).body;
   assert.equal(overview.scores.red.score, 90);
   assert.deepEqual(overview.leaderboard.map((x) => x.name).sort(), ['gone1', 'gone2', 'gone3']);
