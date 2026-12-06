@@ -75,7 +75,7 @@ test('published without a real track stays unavailable; admin-only endpoints', a
   const t = await reg('spec_c');
   await call('PUT', '/api/admin/learn/specs/devops', { published: true, trackIds: ['missing-track'], maintenance: false }, boss);
   assert.equal((await call('POST', '/api/learn/plan', { specId: 'devops' }, t)).body.error, 'spec_not_available');
-  assert.equal((await call('POST', '/api/learn/plan', { specId: 'virtualization' }, t)).body.error, 'spec_maintenance');
+  assert.equal((await call('POST', '/api/learn/plan', { specId: 'virtualization' }, t)).body.error, 'spec_not_available'); // catalog is open, but this test intentionally does not seed its track
   assert.equal((await call('PUT', '/api/admin/learn/specs/devops', { published: true }, t)).status, 403);
   assert.equal((await call('GET', '/api/admin/learn/specs', null, t)).status, 403);
   const d = (await call('GET', '/api/learn/specs/cyber-fundamentals', null, t)).body;
