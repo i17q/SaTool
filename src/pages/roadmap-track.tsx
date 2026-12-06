@@ -27,7 +27,8 @@ export default function RoadmapTrackPage() {
   const practiceDone = lessons.filter((l) => l.hasLab && !l.labLocked && l.progress?.lab).length;
   const pct = lessons.length ? Math.round((done / lessons.length) * 100) : 0;
   const minutes = lessons.reduce((n, l) => n + l.minutes, 0);
-  const labs = lessons.filter((l) => l.hasLab && !l.labLocked).length;\n  const premiumLabs = lessons.filter((l) => l.labPremium).length;
+  const labs = lessons.filter((l) => l.hasLab && !l.labLocked).length;
+  const premiumLabs = lessons.filter((l) => l.labPremium).length;
   const next = lessons.find((l) => l.unlocked && !l.progress?.done);
   const t = d.track;
 
@@ -49,7 +50,9 @@ export default function RoadmapTrackPage() {
           <div><div className="flex justify-between text-xs mb-1"><span>العملي (تدريب ومختبرات، للتعلم فقط)</span><span>{practiceDone}/{labs}</span></div>
             <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-violet-400 transition-all" style={{ width: `${labs ? Math.round((practiceDone / labs) * 100) : 0}%` }} /></div></div>
         </div>
-        {premiumLabs > 0 && <p className="mt-3 text-xs text-amber-300 inline-flex items-center gap-1"><Crown className="w-3.5 h-3.5" />يتضمن المسار {premiumLabs} مختبرات متقدمة ضمن الاشتراك الأساسي أو أعلى.</p>}\n        <div className="mt-4 flex flex-wrap gap-2">
+        {premiumLabs > 0 && <p className="mt-3 text-xs text-amber-300 inline-flex items-center gap-1"><Crown className="w-3.5 h-3.5" />يتضمن المسار {premiumLabs} مختبرات متقدمة ضمن الاشتراك الأساسي أو أعلى.</p>}
+        {premiumLabs > 0 && <p className="mt-3 text-xs text-amber-300 inline-flex items-center gap-1"><Crown className="w-3.5 h-3.5" />يتضمن المسار {premiumLabs} مختبرات متقدمة ضمن الاشتراك الأساسي أو أعلى.</p>}
+        <div className="mt-4 flex flex-wrap gap-2">
           {next && <Link href={`/roadmap/${t.id}/${next.id}`} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold"><PlayCircle className="w-5 h-5" />{done ? "تابع التعلم" : "ابدأ المسار"}</Link>}
           {d.final.passed && <button onClick={() => myCertificates().then((l) => setCert(l.find((c) => c.trackId === t.id) || null))} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-amber-500/50 text-amber-400 font-bold"><Award className="w-5 h-5" />عرض الشهادة</button>}
         </div>
