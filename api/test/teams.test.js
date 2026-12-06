@@ -64,7 +64,10 @@ test('group task needs three different members, one part each, pays all on compl
   const last = await call('POST', '/api/teams/tasks/rg1/submit', { part: 2, answers: [g.parts[2].answer] }, toks[2]);
   assert.equal(last.body.completed, true); assert.equal(last.body.reward, 30);
   const pts = async (tk) => (await call('GET', '/api/points', null, tk)).body;
-  assert.equal(((await call('GET', '/api/teams/overview', null, toks[0])).body.scores.red.score), 90);
+  const overview = (await call('GET', '/api/teams/overview', null, toks[0])).body;
+  assert.equal(overview.scores.red.score, 90);
+  assert.deepEqual(overview.leaderboard.map((x) => x.name).sort(), ['gone1', 'gone2', 'gone3']);
+  assert.ok(overview.leaderboard.every((x) => x.points === 30 && x.tasks === 1), 'group contributors must receive leaderboard credit'); 
 });
 
 test('team chat is private to the team', async () => {
