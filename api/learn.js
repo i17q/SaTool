@@ -82,7 +82,7 @@ export function cleanLesson(l, trackId) {
       return o;
     }).filter(Boolean).slice(0, 10);
     return { ...base, starter: typeof x?.starter === 'string' ? x.starter.slice(0, 6000) : '', expected: '', checks };
-  }).filter((x) => x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected)).slice(0, 6);
+  }).filter((x) => x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected)).slice(0, 20);
   return {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',

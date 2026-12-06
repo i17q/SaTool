@@ -659,4 +659,16 @@ for (const l of pyCore.lessons) {
   l.cards.push(...x.cards);
 }
 
+// Extra lessons based on the scope of the source book (own wording): setup, operators, tuples/sets, errors, advanced functions, challenges.
+import extraA from './python-extra-a.js';
+import extraB from './python-extra-b.js';
+import extraC from './python-extra-c.js';
+pyCore.lessons.push(...extraA.lessons, ...extraB.lessons, ...extraC.lessons);
+pyCore.track.units = [
+  { id: 'u-py-basics', title: 'الوحدة 1: الأساسيات', lessons: ['py-intro', 'py-setup', 'py-variables', 'py-operators', 'py-strings'] },
+  { id: 'u-py-flow', title: 'الوحدة 2: التحكم في تدفق البرنامج', lessons: ['py-conditions', 'py-loops', 'py-errors'] },
+  { id: 'u-py-data', title: 'الوحدة 3: الدوال والبيانات', lessons: ['py-functions', 'py-functions-adv', 'py-lists', 'py-tuples-sets', 'py-dicts'] },
+  { id: 'u-py-missions', title: 'الوحدة 4: تحديات تطبيقية', lessons: ['py-challenges'] },
+];
+
 export default pyCore;
