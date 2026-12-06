@@ -5,7 +5,7 @@ import { SPECS, CATEGORIES, CORE_ID } from './content/specializations.js';
 
 export const MAX_OPTIONAL = 2;
 // Only these are open; every other specialization is under maintenance until the admin opens it.
-export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing', 'ethical-hacking', 'network-security', 'web-security', 'blue-team']);
+export const OPEN_BY_DEFAULT = new Set(['python', 'web-dev', 'cyber-fundamentals', 'ai', 'cloud-computing', 'ethical-hacking', 'network-security', 'web-security', 'blue-team', 'red-team', 'forensics', 'incident-response', 'malware-analysis', 'cloud-security', 'cryptography', 'linux-admin']);
 const DEFAULTS = {
   'cyber-fundamentals': { published: true, trackIds: ['cyber-basics'] },
   python: { published: true, trackIds: ['python-core'] },
@@ -16,6 +16,13 @@ const DEFAULTS = {
   'network-security': { published: true, trackIds: ['network-security-track'] },
   'web-security': { published: true, trackIds: ['web-security-track'] },
   'blue-team': { published: true, trackIds: ['blue-team-track'] },
+  'red-team': { published: true, trackIds: ['red-team-track'] },
+  'forensics': { published: true, trackIds: ['digital-forensics-track'] },
+  'incident-response': { published: true, trackIds: ['incident-response-track'] },
+  'malware-analysis': { published: true, trackIds: ['malware-analysis-track'] },
+  'cloud-security': { published: true, trackIds: ['cloud-security-track'] },
+  'cryptography': { published: true, trackIds: ['cryptography-track'] },
+  'linux-admin': { published: true, trackIds: ['linux-administration-track'] },
 };
 const BUILTIN = new Set(SPECS.map((s) => s.id));
 const SPEC_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
