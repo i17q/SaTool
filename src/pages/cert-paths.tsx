@@ -1,10 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { useAuth } from "@/lib/auth";
 
-import { parseOr } from "@/lib/safe-storage";
 
 const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-const readDates = (uid: any): Record<string, string> => parseOr<any>(localStorage.getItem(`cert_dates_${uid}`) || "{}", {});
 interface Certification {
   id: string;
   name: string;
@@ -147,7 +144,7 @@ export const certifications: Certification[] = [
   }
 ];
 
-function CertDetails({ cert, onBack, user, addPoints, completedCerts, setCompletedCerts, totalPoints, setTotalPoints }: any) {
+function CertDetails({ cert, onBack }: any) {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [examCompleted, setExamCompleted] = useState(false);
@@ -158,7 +155,6 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
   const [canLeave, setCanLeave] = useState(false);
   const [qs, setQs] = useState<any[]>(cert.questions);
   const [strikes, setStrikes] = useState(0);
-  const isCompleted = completedCerts.includes(cert.id);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ✅ منع النسخ فقط أثناء الاختبار (وليس في كل الموقع)
@@ -285,7 +281,7 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
     );
   }
 
-  if (!videoStarted && !isCompleted) {
+  if (!videoStarted) {
     return (
       <div className="max-w-4xl mx-auto">
         <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
@@ -298,19 +294,6 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
             <p className="text-primary">شاهد المحتوى التعليمي، ثم انتقل إلى الاختبار التدريبي عندما تكون مستعداً.</p>
             <button onClick={() => setVideoStarted(true)} className="mt-3 rounded-lg bg-primary px-5 py-2 font-bold">الانتقال إلى الاختبار التدريبي</button>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (isCompleted && !examStarted && !examCompleted) {
-    return (
-      <div className="max-w-4xl mx-auto">
-        <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
-        <div className="bg-card border border-green-500/40 rounded-2xl p-6 text-center">
-          <h1 className="text-2xl font-bold mb-3">{cert.name}</h1>
-          <p className="text-green-400 mb-4">✅ اجتزت هذا الاختبار</p>
-          <p className="text-sm text-muted-foreground">هذا سجل اختبار تدريبي فقط، ولا يمثل شهادة مهنية أو شهادة إتمام موثّقة.</p>
         </div>
       </div>
     );
@@ -422,37 +405,18 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
 }
 
 export default function CertPathsPage() {
-  const { user, addPoints } = useAuth();
   const [selectedCert, setSelectedCert] = useState<Certification | null>(null);
-  const [completedCerts, setCompletedCerts] = useState<string[]>([]);
-  const [totalPoints, setTotalPoints] = useState(0);
   const [filter, setFilter] = useState("all");
-
-  useEffect(() => {
-    if (user) {
-      const saved = localStorage.getItem(`completed_certs_${user.id}`);
-      if (saved) setCompletedCerts(parseOr<any>(saved, []));
-      const savedPoints = localStorage.getItem(`cert_points_${user.id}`);
-      if (savedPoints) setTotalPoints(parseInt(savedPoints));
-    }
-  }, [user]);
 
   const categories = ["التأسيس", "العمليات والتحليل", "الهجوم والاختراق"];
   const filteredCerts = certifications.filter(c => filter === "all" ? true : c.category === filter).sort((a, b) => Number(b.available) - Number(a.available));
   const availableCerts = certifications.filter(c => c.available);
-  const completedCount = completedCerts.length;
 
   if (selectedCert) {
     return (
       <CertDetails 
         cert={selectedCert}
         onBack={() => setSelectedCert(null)}
-        user={user}
-        addPoints={addPoints}
-        completedCerts={completedCerts}
-        setCompletedCerts={setCompletedCerts}
-        totalPoints={totalPoints}
-        setTotalPoints={setTotalPoints}
       />
     );
   }
@@ -462,17 +426,9 @@ export default function CertPathsPage() {
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-3">🗺️ مسارات الشهادات</h1>
         <p className="text-muted-foreground">مسارات تدريبية واختبارات تجريبية للاستعداد للشهادات المهنية. لا تمنح هذه الصفحة شهادات الجهات الأصلية.</p>
-        {user && (
-          <div className="mt-4 inline-flex items-center gap-2 bg-primary/20 border border-primary/30 rounded-full px-6 py-2">
-            <span className="text-2xl font-bold text-primary">{totalPoints}</span>
-            <span className="text-muted-foreground">نقطة</span>
-            <span className="text-sm mx-2">|</span>
-            <span className="text-sm">{completedCount}/{availableCerts.length} شهادة مكتملة</span>
-          </div>
-        )}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 gap-4 mb-8">
         <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-4 text-center">
           <p className="text-2xl font-bold">{certifications.length}</p>
           <p className="text-xs opacity-90">شهادة</p>
@@ -480,14 +436,6 @@ export default function CertPathsPage() {
         <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-2xl p-4 text-center">
           <p className="text-2xl font-bold">{availableCerts.length}</p>
           <p className="text-xs opacity-90">متاحة الآن</p>
-        </div>
-        <div className="bg-gradient-to-r from-green-600 to-emerald-600 rounded-2xl p-4 text-center">
-          <p className="text-2xl font-bold">{totalPoints}</p>
-          <p className="text-xs opacity-90">نقاطك</p>
-        </div>
-        <div className="bg-gradient-to-r from-orange-600 to-red-600 rounded-2xl p-4 text-center">
-          <p className="text-2xl font-bold">{availableCerts.length ? Math.round((completedCount / availableCerts.length) * 100) : 0}%</p>
-          <p className="text-xs opacity-90">إنجاز</p>
         </div>
       </div>
 
@@ -500,7 +448,6 @@ export default function CertPathsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredCerts.map(cert => {
-          const isCompleted = completedCerts.includes(cert.id);
           const isAvailable = cert.available;
           
           if (!isAvailable) {
@@ -522,17 +469,16 @@ export default function CertPathsPage() {
           }
           
           return (
-            <div key={cert.id} onClick={() => setSelectedCert(cert)} className={`bg-card border rounded-xl p-5 hover:border-primary/50 cursor-pointer transition ${isCompleted ? "border-green-500/50" : "border-border"}`}>
+            <div key={cert.id} onClick={() => setSelectedCert(cert)} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 cursor-pointer transition">
               <div className="flex justify-between items-start">
                 <div>
                   <h3 className="text-lg font-bold">{cert.name}</h3>
                   <p className="text-xs text-muted-foreground mt-1">{cert.description.substring(0, 80)}...</p>
                 </div>
-                {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">✅ مكتمل</span>}
               </div>
               <div className="flex justify-between items-center mt-3">
                 <span className="text-xs text-primary">{cert.examPrice}</span>
-                <span className="text-xs text-amber-400">🎁 {cert.points} نقطة</span>
+                <span className="text-xs text-muted-foreground">اختبار تدريبي فقط</span>
               </div>
               <p className="text-xs text-muted-foreground mt-2">📝 {cert.questions.length} سؤالاً | ⏱️ 90 دقيقة</p>
             </div>
