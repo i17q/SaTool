@@ -310,6 +310,9 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     // correct answers are shown only after a pass; a failed attempt gets the explanation but not the answer key
     const detail = results.map(({ q, id, ok }) => ({ id, ok, why: q.why, q: q.q, ...(passed ? { correct: q.type === 'order' ? q.options : q.options[q.answer] } : {}) }));
     const seconds = Math.min(sess.seconds, 3600);
+    // Never accept a client-side completion flag for a subscription-locked practical lab.
+    const hasPremium = await premiumAccess(req.user.id);
+    const labDone = Boolean(req.body?.labDone) && (!lesson.labPremium || hasPremium) ? 1 : 0;
     const now = new Date().toISOString();
     const prev = prog.lessons[lesson.id];
     await db.query(
@@ -317,7 +320,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
        ON CONFLICT (user_id, lesson_id) DO UPDATE SET best = GREATEST(learn_progress.best, EXCLUDED.best), passed = GREATEST(learn_progress.passed, EXCLUDED.passed),
          seconds = learn_progress.seconds + EXCLUDED.seconds, lab_done = GREATEST(learn_progress.lab_done, EXCLUDED.lab_done),
          completed_at = COALESCE(learn_progress.completed_at, EXCLUDED.completed_at)`,
-      [req.user.id, lesson.id, score, passed ? 1 : 0, seconds, req.body?.labDone ? 1 : 0, now, passed ? now : null]);
+      [req.user.id, lesson.id, score, passed ? 1 : 0, seconds, labDone, now, passed ? now : null]);
     await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, `lesson:${lesson.id}`, score, passed ? 1 : 0, now]);
     let reward = 0; let points;
     if (passed && !prev?.done) {
