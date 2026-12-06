@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { CERT_QUESTION_BANKS } from "@/data/certification-exams";
+import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import LearnCertificate, { type CertInfo } from "@/components/LearnCertificate";
 
 
 const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -133,6 +136,10 @@ function CertDetails({ cert, onBack }: any) {
   const [videoStarted, setVideoStarted] = useState(false);
   const [timeLeft, setTimeLeft] = useState(30 * 60);
   const [examStarted, setExamStarted] = useState(false);
+  const [sessionId, setSessionId] = useState("");
+  const [certificate, setCertificate] = useState<CertInfo | null>(null);
+  const [certificateOpen, setCertificateOpen] = useState(false);
+  const { user } = useAuth();
   const [qs, setQs] = useState<any[]>(cert.questions);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -150,29 +157,34 @@ function CertDetails({ cert, onBack }: any) {
     };
   }, [examStarted, examCompleted, timeLeft]);
 
-  const calculateScore = () => {
-    let correctCount = 0;
-    qs.forEach((q: any) => {
-      const userAnswer = answers[q.id];
-      if (userAnswer === q.correctAnswer) {
-        correctCount++;
-      }
-    });
-    const finalScore = Math.round((correctCount / qs.length) * 100);
-    setScore(finalScore);
-    setExamCompleted(true);
-    
-    if (timerRef.current) clearInterval(timerRef.current);
-    
-    // This legacy quiz is practice-only. Official SaTool certificates are issued by the learning map.
+  const calculateScore = async () => {
+    if (!sessionId || examCompleted) return;
+    try {
+      const result = await api<any>("POST", "/api/practice-exams/" + cert.id + "/submit", { sessionId, answers });
+      setScore(result.score);
+      setQs((current) => current.map((q: any) => {
+        const reviewed = result.detail.find((d: any) => d.id === q.id);
+        return reviewed ? { ...q, text: reviewed.text, correctAnswer: reviewed.correctAnswer, explanation: reviewed.explanation } : q;
+      }));
+      setCertificate(result.certificate || null);
+      setExamCompleted(true);
+      if (timerRef.current) clearInterval(timerRef.current);
+    } catch (e) { alert(errorMessage(e)); }
   };
 
-  const startExam = () => {
-    setQs(shuffle(cert.questions).map((q: any) => ({ ...q, options: shuffle(q.options) })));
-    setCurrentQuestion(0);
-    setAnswers({});
-    setExamStarted(true);
-    setTimeLeft(30 * 60);
+  const startExam = async () => {
+    if (!user) { alert("سجّل الدخول أولاً حتى تصدر الشهادة باسم حسابك."); return; }
+    try {
+      const exam = await api<any>("GET", "/api/practice-exams/" + cert.id);
+      setQs(exam.questions);
+      setSessionId(exam.sessionId);
+      setCurrentQuestion(0);
+      setAnswers({});
+      setCertificate(null);
+      setExamCompleted(false);
+      setExamStarted(true);
+      setTimeLeft(30 * 60);
+    } catch (e) { alert(errorMessage(e)); }
   };
 
   const formatTime = (seconds: number) => {
@@ -303,7 +315,8 @@ function CertDetails({ cert, onBack }: any) {
           {passed ? (
             <>
               <p className="text-green-400 mb-4">اجتزت الاختبار التدريبي لمسار {cert.name}.</p>
-              <p className="text-sm text-muted-foreground">النتيجة للتدريب فقط؛ لا تصدر عنها نقاط أو شهادة مهنية أو شهادة SaTool موثّقة.</p>
+              <p className="text-sm text-muted-foreground">هذه شهادة إكمال اختبار تدريبي فقط، وليست شهادة مهنية من CompTIA أو الجهة المالكة للمسار.</p>
+              {certificate && <button onClick={() => setCertificateOpen(true)} className="mt-4 rounded-lg bg-primary px-5 py-2 font-bold">🏅 عرض شهادة إكمال الاختبار</button>}
             </>
           ) : (
             <p className="text-yellow-400 mb-4">⚠️ تحتاج 70% للنجاح. حاول مرة أخرى</p>
@@ -362,6 +375,7 @@ function CertDetails({ cert, onBack }: any) {
           </button>
         </div>
       </div>
+      {certificateOpen && certificate && <LearnCertificate info={certificate} onClose={() => setCertificateOpen(false)} />}
     </div>
   );
 }
