@@ -490,7 +490,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
-  mountTeams(app, { db, auth, wrap, credit });
+  mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
   mountProfile(app, { db, auth, wrap, safeJson, identify });

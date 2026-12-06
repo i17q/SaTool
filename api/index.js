@@ -12,7 +12,24 @@ if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
 if (!JWT_SECRET) throw new Error('JWT_SECRET is required');
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: /localhost|127\.0\.0\.1/.test(DATABASE_URL) ? false : { rejectUnauthorized: false }, max: 10 });
-const db = { query: (sql, params) => pool.query(sql, params) };
+const db = {
+  query: (sql, params) => pool.query(sql, params),
+  async transaction(work) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const tx = { query: (sql, params) => client.query(sql, params) };
+      const result = await work(tx);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+};
 
 for (const stmt of SCHEMA) await db.query(stmt);
 for (const stmt of MIGRATIONS) await db.query(stmt);

@@ -8,15 +8,18 @@ import { LEVEL_NAME } from "@/lib/learn";
 // Public page opened from the certificate's QR code. It only shows what the server recorded when the certificate was issued.
 export default function VerifyCertificatePage() {
   const [, p] = useRoute("/verify/:no");
-  const [state, setState] = useState<"loading" | "ok" | "bad">("loading");
+  const [state, setState] = useState<"loading" | "ok" | "bad" | "error">("loading");
   const [c, setC] = useState<CertInfo | null>(null);
   const [show, setShow] = useState(false);
   useEffect(() => {
     if (!p?.no) return;
-    api<{ certificate: CertInfo }>("GET", `/api/certificates/${encodeURIComponent(p.no)}`).then((r) => { setC(r.certificate); setState("ok"); }).catch(() => setState("bad"));
+    setState("loading"); setC(null);
+    api<{ certificate: CertInfo }>("GET", `/api/certificates/${encodeURIComponent(p.no)}`).then((r) => { setC(r.certificate); setState("ok"); })
+      .catch((e: any) => setState(e?.status === 404 ? "bad" : "error"));
   }, [p?.no]);
 
   if (state === "loading") return <div className="p-10 text-center text-muted-foreground">جارٍ التحقق من الشهادة...</div>;
+  if (state === "error") return <div className="max-w-md mx-auto p-6 text-center" dir="rtl"><h1 className="text-xl font-bold">تعذر التحقق حالياً</h1><p className="mt-2 text-sm text-muted-foreground">تعذر الاتصال بخادم التحقق. لا يعني هذا أن الشهادة غير صالحة.</p><button onClick={() => window.location.reload()} className="mt-4 rounded-lg bg-primary px-4 py-2 text-primary-foreground">إعادة المحاولة</button></div>;
   if (state === "bad" || !c) return (
     <div className="max-w-md mx-auto p-6 text-center" dir="rtl"><ShieldX className="w-14 h-14 mx-auto text-rose-400" /><h1 className="text-xl font-bold mt-3">شهادة غير صالحة</h1>
       <p className="text-sm text-muted-foreground mt-2">لم نجد شهادة بهذا الرقم. تأكد من الرابط أو من رمز QR.</p><Link href="/" className="inline-block mt-4 text-primary">الصفحة الرئيسية</Link></div>);

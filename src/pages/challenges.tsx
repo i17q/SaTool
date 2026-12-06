@@ -220,7 +220,7 @@ export default function ChallengesPage() {
 
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="mb-3 flex items-center gap-2 font-bold"><Trophy className="h-4 w-4" /> أفضل المشاركين</h2>
-        {ov.leaderboard.length === 0 ? <p className="text-sm text-muted-foreground">لم يُنجز أحد مهمة فردية بعد.</p> : (
+        {ov.leaderboard.length === 0 ? <p className="text-sm text-muted-foreground">لم يُكمل أحد تحدياً بعد.</p> : (
           <ol className="space-y-1.5 text-sm">
             {ov.leaderboard.map((r, i) => (
               <li key={i} className="flex items-center justify-between"><span>{i + 1}. {r.name} <span className={r.team === "blue" ? "text-sky-400" : "text-rose-400"}>({r.team === "blue" ? "أزرق" : "أحمر"})</span></span><span>{r.points} نقطة · {r.tasks} مهام</span></li>

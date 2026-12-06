@@ -5,7 +5,7 @@ const COOLDOWN_MS = 45_000;
 const PASS = 2 / 3;
 export { TEAMS, TEAM_TASKS };
 
-export function mountTeams(app, { db, auth, wrap, credit }) {
+export function mountTeams(app, { db, auth, wrap, credit, transaction }) {
   const one = async (sql, p) => (await db.query(sql, p)).rows[0];
   const nameOf = (r) => r.display_name || r.username;
   const myTeam = async (uid) => (await one('SELECT team FROM team_members WHERE user_id = $1', [uid]))?.team ?? null;
@@ -39,8 +39,22 @@ export function mountTeams(app, { db, auth, wrap, credit }) {
         out.tasks.push({ id: t.id, kind: 'group', title: t.title, desc: t.desc, difficulty: t.difficulty, points: t.points, parts, done: parts.every((p) => p.solvedBy), iContributed: rows.some((r) => r.user_id === uid) });
       }
     }
-    const lb = (await db.query(`SELECT u.username, u.display_name, m.team, SUM(s.points) AS p, COUNT(*) AS n FROM team_solo s JOIN team_members m ON m.user_id = s.user_id JOIN users u ON u.id = s.user_id GROUP BY s.user_id, u.username, u.display_name, m.team ORDER BY p DESC LIMIT 10`)).rows;
-    out.leaderboard = lb.map((r) => ({ name: nameOf(r), team: r.team, points: Number(r.p), tasks: Number(r.n) }));
+    const soloRows = (await db.query(`SELECT u.id AS user_id, u.username, u.display_name, m.team, s.points, s.task_id FROM team_solo s JOIN team_members m ON m.user_id = s.user_id JOIN users u ON u.id = s.user_id`)).rows;
+    const groupRows = (await db.query(`SELECT u.id AS user_id, u.username, u.display_name, m.team, p.task_id FROM team_parts p JOIN team_members m ON m.user_id = p.user_id JOIN users u ON u.id = p.user_id`)).rows;
+    const ranked = new Map();
+    for (const r of soloRows) {
+      const entry = ranked.get(r.user_id) || { name: nameOf(r), team: r.team, points: 0, tasks: 0 };
+      entry.points += Number(r.points) || 0; entry.tasks += 1; ranked.set(r.user_id, entry);
+    }
+    const groupCounts = new Map();
+    for (const r of groupRows) groupCounts.set(`${r.team}:${r.task_id}`, (groupCounts.get(`${r.team}:${r.task_id}`) || 0) + 1);
+    for (const r of groupRows) {
+      const task = taskOf(r.task_id);
+      if (!task || (groupCounts.get(`${r.team}:${r.task_id}`) || 0) < task.parts.length) continue;
+      const entry = ranked.get(r.user_id) || { name: nameOf(r), team: r.team, points: 0, tasks: 0 };
+      entry.points += task.points; entry.tasks += 1; ranked.set(r.user_id, entry);
+    }
+    out.leaderboard = [...ranked.values()].sort((a, b) => b.points - a.points || b.tasks - a.tasks || a.name.localeCompare(b.name)).slice(0, 10);
     res.json(out);
   }));
 
@@ -99,9 +113,20 @@ export function mountTeams(app, { db, auth, wrap, credit }) {
       const right = t.questions.filter((x, i) => answers[i] === x.answer).length;
       const passed = right / t.questions.length >= PASS;
       if (!passed) return res.json({ passed: false, right, total: t.questions.length });
-      try { await db.query('INSERT INTO team_solo (user_id, task_id, points, at) VALUES ($1,$2,$3,$4)', [uid, t.id, t.points, new Date().toISOString()]); }
-      catch { return res.status(409).json({ error: 'done' }); }
-      const points = await credit(uid, t.points, `team task ${t.id}`);
+      let points;
+      try {
+        const award = async (tx) => {
+          await tx.query('INSERT INTO team_solo (user_id, task_id, points, at) VALUES ($1,$2,$3,$4)', [uid, t.id, t.points, new Date().toISOString()]);
+          const updated = await tx.query('UPDATE users SET points = points + $1 WHERE id = $2 RETURNING points', [t.points, uid]);
+          if (!updated.rows[0]) throw new Error('user_not_found');
+          await tx.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [uid, t.points, `team task ${t.id}`, uid]);
+          return updated.rows[0].points;
+        };
+        points = transaction ? await transaction(award) : await award(db);
+      } catch (error) {
+        if (error?.code === '23505' || /unique|constraint|done/i.test(String(error?.message || ''))) return res.status(409).json({ error: 'done' });
+        throw error;
+      }
       return res.json({ passed: true, right, total: t.questions.length, reward: t.points, points });
     }
 
@@ -114,21 +139,35 @@ export function mountTeams(app, { db, auth, wrap, credit }) {
     const wait = await cooldown(uid, t.id);
     if (wait) return res.status(429).json({ error: 'cooldown', retryAfter: wait });
     if (answers[0] !== t.parts[part].answer) return res.json({ passed: false });
-    try { await db.query('INSERT INTO team_parts (task_id, part, team, user_id, at) VALUES ($1,$2,$3,$4,$5)', [t.id, part, team, uid, new Date().toISOString()]); }
-    catch { return res.status(409).json({ error: 'part_taken' }); }
-    const all = (await db.query('SELECT user_id FROM team_parts WHERE task_id = $1 AND team = $2', [t.id, team])).rows;
-    let completed = false; let reward = 0; let points;
-    if (all.length >= t.parts.length) {
-      completed = true;
-      // everyone who contributed is paid once when the last part lands
-      for (const r of all) {
-        try {
-          await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [r.user_id, `team:group:${t.id}`]);
-          const bal = await credit(r.user_id, t.points, `team group ${t.id}`);
-          if (r.user_id === uid) { reward = t.points; points = bal; }
-        } catch { /* already paid */ }
+    const finish = async (tx) => {
+      // Serialize contributions to this group task: two final parts arriving together must not both miss completion.
+      if (transaction) await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`team-group:${team}:${t.id}`]);
+      const rows = (await tx.query('SELECT part, user_id FROM team_parts WHERE task_id = $1 AND team = $2', [t.id, team])).rows;
+      if (rows.some((r) => r.user_id === uid)) return { conflict: 'already_contributed' };
+      if (rows.some((r) => r.part === part)) return { conflict: 'part_taken' };
+      await tx.query('INSERT INTO team_parts (task_id, part, team, user_id, at) VALUES ($1,$2,$3,$4,$5)', [t.id, part, team, uid, new Date().toISOString()]);
+      const all = (await tx.query('SELECT user_id FROM team_parts WHERE task_id = $1 AND team = $2', [t.id, team])).rows;
+      let completed = all.length >= t.parts.length; let reward = 0; let points;
+      if (completed) {
+        // Claim each reward and credit its balance in the same transaction.
+        for (const member of all) {
+          const claimed = await tx.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2) ON CONFLICT (user_id, ref) DO NOTHING RETURNING user_id', [member.user_id, `team:group:${t.id}`]);
+          if (!claimed.rows.length) continue;
+          const updated = await tx.query('UPDATE users SET points = points + $1 WHERE id = $2 RETURNING points', [t.points, member.user_id]);
+          if (!updated.rows[0]) throw new Error('user_not_found');
+          await tx.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [member.user_id, t.points, `team group ${t.id}`, uid]);
+          if (member.user_id === uid) { reward = t.points; points = updated.rows[0].points; }
+        }
       }
+      return { passed: true, completed, reward, points };
+    };
+    let result;
+    try { result = transaction ? await transaction(finish) : await finish(db); }
+    catch (error) {
+      if (error?.code === '23505' || /unique|constraint/i.test(String(error?.message || ''))) return res.status(409).json({ error: 'part_taken' });
+      throw error;
     }
-    res.json({ passed: true, completed, reward, points });
+    if (result.conflict) return res.status(409).json({ error: result.conflict });
+    res.json(result);
   }));
 }
