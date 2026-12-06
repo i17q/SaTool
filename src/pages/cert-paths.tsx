@@ -322,6 +322,7 @@ function CertDetails({ cert, onBack }: any) {
             <p className="text-yellow-400 mb-4">⚠️ تحتاج 70% للنجاح. حاول مرة أخرى</p>
           )}
         </div>
+        {certificateOpen && certificate && <LearnCertificate info={certificate} onClose={() => setCertificateOpen(false)} />}
       </div>
     );
   }
@@ -375,7 +376,6 @@ function CertDetails({ cert, onBack }: any) {
           </button>
         </div>
       </div>
-      {certificateOpen && certificate && <LearnCertificate info={certificate} onClose={() => setCertificateOpen(false)} />}
     </div>
   );
 }
