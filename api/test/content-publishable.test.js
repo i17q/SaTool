@@ -9,9 +9,25 @@ import web from '../content/web-dev.js';
 import ai from '../content/ai-basics.js';
 import cloud from '../content/cloud-basics.js';
 import { SPECIALTY_TRACKS } from '../content/specialty-tracks.js';
+import { ADVANCED_CURRICULUM } from '../content/advanced-curriculum.js';
+import { REMAINING_CURRICULA } from '../content/remaining-curricula.js';
 
 test('every shipped lesson satisfies the publishing rules', () => {
-  for (const pack of [cyber, py, web, ai, cloud, ...SPECIALTY_TRACKS]) for (const l of pack.lessons) {
+  for (const pack of [cyber, py, web, ai, cloud, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA]) for (const l of pack.lessons) {
     assert.deepEqual(lessonProblems(cleanLesson(l, pack.track.id)), [], `${pack.track.id}/${l.id}`);
+  }
+});
+
+
+test('every catalog specialization has a complete, publishable track', () => {
+  assert.equal(REMAINING_CURRICULA.length, 18);
+  for (const pack of [...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA]) {
+    assert.ok(pack.track.units.length >= 2, pack.track.id);
+    assert.equal(pack.lessons.length, 3, pack.track.id);
+    for (const l of pack.lessons) {
+      assert.deepEqual(lessonProblems(cleanLesson(l, pack.track.id)), [], pack.track.id + '/' + l.id);
+      assert.ok(l.quiz.length >= 5, l.id);
+      assert.ok(l.lab && l.lab.steps.length >= 2, l.id);
+    }
   }
 });
