@@ -58,6 +58,7 @@ test('group task needs three different members, one part each, pays all on compl
   for (const t of toks) await call('POST', '/api/teams/join', { team: 'red' }, t);
   const g = taskById('rg1');
   assert.equal((await call('POST', '/api/teams/tasks/rg1/submit', { part: 0, answers: [g.parts[0].answer] }, toks[0])).body.passed, true);
+  assert.equal((await call('GET', '/api/teams/overview', null, toks[0])).body.leaderboard.length, 0, 'unfinished group tasks must not award leaderboard points');
   assert.equal((await call('POST', '/api/teams/tasks/rg1/submit', { part: 1, answers: [g.parts[1].answer] }, toks[0])).status, 409); // same member again
   assert.equal((await call('POST', '/api/teams/tasks/rg1/submit', { part: 0, answers: [g.parts[0].answer] }, toks[1])).status, 409); // taken
   assert.equal((await call('POST', '/api/teams/tasks/rg1/submit', { part: 1, answers: [g.parts[1].answer] }, toks[1])).body.completed, false);
