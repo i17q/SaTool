@@ -304,7 +304,6 @@ function CertDetails({ cert, onBack, user, addPoints, completedCerts, setComplet
   }
 
   if (isCompleted && !examStarted && !examCompleted) {
-    const d = certDate || new Date().toISOString();
     return (
       <div className="max-w-4xl mx-auto">
         <button onClick={onBack} className="text-muted-foreground hover:text-white mb-6 inline-block">← العودة</button>
