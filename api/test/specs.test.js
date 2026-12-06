@@ -51,7 +51,7 @@ test('catalog: python core + 29 optional, only content-backed ones are available
   assert.equal(r.specs.length, 30);
   assert.equal(r.max, 2);
   assert.deepEqual(r.specs.filter((s) => s.available).map((s) => s.id), ['cyber-fundamentals']);
-  assert.deepEqual(r.specs.filter((s) => !s.maintenance).map((s) => s.id).sort(), ['ai', 'cloud-computing', 'cyber-fundamentals', 'python', 'web-dev']);
+  assert.deepEqual(r.specs.filter((s) => !s.maintenance).map((s) => s.id).sort(), SPECS.map((s) => s.id).sort());
   assert.equal(r.specs.find((s) => s.id === 'cyber-fundamentals').lessons, 6);
 });
 
