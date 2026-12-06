@@ -1,5 +1,5 @@
 // Server-owned practice exam bank. Correct answers never need to be trusted from the browser.
-const q = (id: number, text: string, correctAnswer: string, wrong: string[], explanation: string) => ({
+const q = (id, text, correctAnswer, wrong[], explanation) => ({
   id, text, type: "multiple", options: [correctAnswer, ...wrong], correctAnswer, explanation
 });
 
