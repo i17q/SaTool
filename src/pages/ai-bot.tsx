@@ -109,7 +109,7 @@ export default function AiBotPage() {
               </div>
               <p className="mb-4 text-muted-foreground">اختر بداية التدريب أو اكتب هدفك. سيشرح لك المدرب ثم يعطيك تمريناً مناسباً:</p>
               <div className="flex flex-wrap justify-center gap-2">{SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)} className="rounded-full border border-border px-3 py-1.5 text-sm hover:bg-muted">{s}</button>)}</div>
-              {status && !status.enabled && <p className="mt-4 text-xs text-amber-400">الذكاء الاصطناعي العام غير مفعّل على السيرفر بعد، لذلك أجيب الآن عن أسئلة الموقع فقط.</p>}
+              {status && !status.enabled && <p className="mt-4 text-xs text-amber-400">خدمة التدريب الذكي غير مفعّلة حالياً؛ يمكنك استخدام مختبر Python والدروس العملية، أو السؤال عن معلومات المنصة.</p>}
             </div>
           )}
           {chat.messages.map((m) => (
