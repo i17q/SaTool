@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { CERT_QUESTION_BANKS } from "@/data/certification-exams";
 
 
 const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -11,7 +12,7 @@ interface Certification {
   examPrice: string;
   duration: string;
   videoUrl: string;
-  questions: { id: number; text: string; type: "multiple"; options: string[]; correctAnswer: string }[];
+  questions: { id: number; text: string; type: "multiple"; options: string[]; correctAnswer: string; explanation: string }[];
   points: number;
   available: boolean;
 }
@@ -26,9 +27,9 @@ export const certifications: Certification[] = [
     examPrice: "$126",
     duration: "60 ساعة",
     videoUrl: "",
-    questions: [],
+    questions: CERT_QUESTION_BANKS["itf"],
     points: 100,
-    available: false
+    available: true
   },
   {
     id: "aplus",
@@ -39,9 +40,9 @@ export const certifications: Certification[] = [
     examPrice: "$246",
     duration: "120 ساعة",
     videoUrl: "",
-    questions: [],
+    questions: CERT_QUESTION_BANKS["aplus"],
     points: 150,
-    available: false
+    available: true
   },
   {
     id: "networkplus",
@@ -52,9 +53,9 @@ export const certifications: Certification[] = [
     examPrice: "$358",
     duration: "150 ساعة",
     videoUrl: "",
-    questions: [],
+    questions: CERT_QUESTION_BANKS["networkplus"],
     points: 200,
-    available: false
+    available: true
   },
   {
     id: "securityplus",
@@ -65,28 +66,7 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "180 ساعة",
     videoUrl: "https://www.youtube.com/embed/3Kq1MIfTWCE",
-    questions: [
-      { id: 1, text: "ما هو الأمن السيبراني (Cybersecurity)؟", type: "multiple", options: ["حماية الأنظمة والشبكات والبيانات من الهجمات", "تطوير البرامج", "إدارة الشبكات", "تحليل البيانات"], correctAnswer: "حماية الأنظمة والشبكات والبيانات من الهجمات" },
-      { id: 2, text: "من هو المخترق الذي يختبر الأنظمة بإذن مالكها لتحسين أمنها؟", type: "multiple", options: ["القبعة البيضاء", "القبعة السوداء", "المبتدئ الذي يستخدم أدوات جاهزة (Script Kiddie)", "مطوّر الفيروسات"], correctAnswer: "القبعة البيضاء" },
-      { id: 3, text: "ما هو هجوم التصيد (Phishing)؟", type: "multiple", options: ["هجوم على الشبكة", "محاولة الحصول على معلومات حساسة عبر رسائل مزيفة", "اختراق الخوادم", "تشفير الملفات"], correctAnswer: "محاولة الحصول على معلومات حساسة عبر رسائل مزيفة" },
-      { id: 4, text: "ما هي مبادئ CIA Triad؟", type: "multiple", options: ["السرية، التكامل، التوفر", "السرعة، الدقة، الأمان", "التشفير، المصادقة، التفويض", "المراقبة، التحليل، الاستجابة"], correctAnswer: "السرية، التكامل، التوفر" },
-      { id: 5, text: "ما هو التشفير (Encryption)؟", type: "multiple", options: ["تحويل البيانات إلى صيغة لا تُقرأ دون مفتاح فك التشفير", "ضغط البيانات", "نسخ البيانات", "حذف البيانات"], correctAnswer: "تحويل البيانات إلى صيغة لا تُقرأ دون مفتاح فك التشفير" },
-      { id: 6, text: "ما الفرق بين التشفير المتماثل وغير المتماثل؟", type: "multiple", options: ["المتماثل يستخدم مفتاحاً سرياً مشتركاً، وغير المتماثل يستخدم زوجاً من مفتاح عام وخاص", "متماثل أسرع دائماً، وغير متماثل أبطأ دائماً", "متماثل للبيانات فقط، وغير متماثل للشبكات فقط", "لا فرق"], correctAnswer: "المتماثل يستخدم مفتاحاً سرياً مشتركاً، وغير المتماثل يستخدم زوجاً من مفتاح عام وخاص" },
-      { id: 7, text: "ما هو جدار الحماية (Firewall)؟", type: "multiple", options: ["نظام لمنع الوصول غير المصرح به", "برنامج مضاد فيروسات", "نظام تشغيل", "متصفح ويب"], correctAnswer: "نظام لمنع الوصول غير المصرح به" },
-      { id: 8, text: "ما هو الـ VPN؟", type: "multiple", options: ["شبكة خاصة افتراضية لتشفير الاتصال", "برنامج تصفح", "نظام تشغيل", "جدار حماية"], correctAnswer: "شبكة خاصة افتراضية لتشفير الاتصال" },
-      { id: 9, text: "ما هو هجوم DDoS؟", type: "multiple", options: ["هجوم حرمان الخدمة الموزع", "هجوم اختراق", "هجوم تصيد", "هجوم برمجي"], correctAnswer: "هجوم حرمان الخدمة الموزع" },
-      { id: 10, text: "ما هي شهادة SSL؟", type: "multiple", options: ["شهادة رقمية تساعد على توثيق هوية الموقع وإنشاء اتصال TLS مشفّر", "شهادة خبرة", "شهادة تدريب", "شهادة منتج"], correctAnswer: "شهادة رقمية تساعد على توثيق هوية الموقع وإنشاء اتصال TLS مشفّر" },
-      { id: 11, text: "ما هو الـ IDS؟", type: "multiple", options: ["نظام كشف الاختراق", "جدار حماية", "برنامج تشفير", "نظام تشغيل"], correctAnswer: "نظام كشف الاختراق" },
-      { id: 12, text: "ما الفرق بين الـ IDS والـ IPS؟", type: "multiple", options: ["IDS يكشف، IPS يمنع", "IPS يكشف، IDS يمنع", "كلاهما يكشف فقط", "كلاهما يمنع فقط"], correctAnswer: "IDS يكشف، IPS يمنع" },
-      { id: 13, text: "ما هو هجوم MITM (رجل في المنتصف)؟", type: "multiple", options: ["اعتراض الاتصال بين طرفين", "هجوم على الخادم", "هجوم على المتصفح", "هجوم على قاعدة البيانات"], correctAnswer: "اعتراض الاتصال بين طرفين" },
-      { id: 14, text: "ما هي الهندسة الاجتماعية (Social Engineering)؟", type: "multiple", options: ["التلاعب بالبشر للحصول على معلومات", "اختراق الشبكات", "برمجة المواقع", "تحليل البيانات"], correctAnswer: "التلاعب بالبشر للحصول على معلومات" },
-      { id: 15, text: "ما هو الـ Malware؟", type: "multiple", options: ["برنامج ضار", "نظام حماية", "شهادة أمان", "بروتوكول شبكة"], correctAnswer: "برنامج ضار" },
-      { id: 16, text: "ما هو الـ Ransomware؟", type: "multiple", options: ["برمجية خبيثة تمنع الوصول إلى البيانات أو تشفّرها وتطلب فدية", "فيروس عادي", "برنامج تجسس", "حصان طروادة"], correctAnswer: "برمجية خبيثة تمنع الوصول إلى البيانات أو تشفّرها وتطلب فدية" },
-      { id: 17, text: "ما أفضل ممارسة لحماية الحسابات؟", type: "multiple", options: ["كلمة مرور طويلة وفريدة لكل حساب مع مصادقة ثنائية", "كلمة مرور قصيرة يسهل تذكرها", "كتابة الكلمات على ورقة بجانب الجهاز", "استخدام نفس الكلمة في كل المواقع"], correctAnswer: "كلمة مرور طويلة وفريدة لكل حساب مع مصادقة ثنائية" },
-      { id: 18, text: "في دورة الاستجابة للحوادث، ما الخطوة التي تأتي بعد الاكتشاف والتحليل مباشرة؟", type: "multiple", options: ["الاحتواء", "الاستعداد", "الدروس المستفادة", "تحديث السياسات"], correctAnswer: "الاحتواء" },
-      { id: 19, text: "ما هو الـ Keylogger؟", type: "multiple", options: ["برنامج يسجل ضغطات المفاتيح", "برنامج تشفير", "جدار حماية", "مضاد فيروسات"], correctAnswer: "برنامج يسجل ضغطات المفاتيح" },
-      { id: 20, text: "ما هو الـ Zero-Day Attack؟", type: "multiple", options: ["هجوم يستغل ثغرة غير معروفة", "هجوم قديم", "هجوم بطيء", "هجوم على الصفر"], correctAnswer: "هجوم يستغل ثغرة غير معروفة" }
-    ],
+    questions: CERT_QUESTION_BANKS["securityplus"],
     points: 250,
     available: true
   },
@@ -99,9 +79,9 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "200 ساعة",
     videoUrl: "",
-    questions: [],
+    questions: CERT_QUESTION_BANKS["cysa"],
     points: 350,
-    available: false
+    available: true
   },
   {
     id: "ejpt",
@@ -112,9 +92,9 @@ export const certifications: Certification[] = [
     examPrice: "$200",
     duration: "80 ساعة",
     videoUrl: "",
-    questions: [],
+    questions: CERT_QUESTION_BANKS["ejpt"],
     points: 200,
-    available: false
+    available: true
   },
   {
     id: "pentest",
@@ -125,9 +105,9 @@ export const certifications: Certification[] = [
     examPrice: "$392",
     duration: "150 ساعة",
     videoUrl: "",
-    questions: [],
+    questions: CERT_QUESTION_BANKS["pentest"],
     points: 350,
-    available: false
+    available: true
   },
   {
     id: "oscp",
@@ -138,9 +118,9 @@ export const certifications: Certification[] = [
     examPrice: "$1549",
     duration: "300 ساعة",
     videoUrl: "",
-    questions: [],
+    questions: CERT_QUESTION_BANKS["oscp"],
     points: 500,
-    available: false
+    available: true
   }
 ];
 
@@ -149,8 +129,9 @@ function CertDetails({ cert, onBack }: any) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [examCompleted, setExamCompleted] = useState(false);
   const [score, setScore] = useState(0);
+  const [showReview, setShowReview] = useState(false);
   const [videoStarted, setVideoStarted] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(90 * 60);
+  const [timeLeft, setTimeLeft] = useState(30 * 60);
   const [examStarted, setExamStarted] = useState(false);
   const [qs, setQs] = useState<any[]>(cert.questions);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -191,7 +172,7 @@ function CertDetails({ cert, onBack }: any) {
     setCurrentQuestion(0);
     setAnswers({});
     setExamStarted(true);
-    setTimeLeft(90 * 60);
+    setTimeLeft(30 * 60);
   };
 
   const formatTime = (seconds: number) => {
@@ -249,7 +230,7 @@ function CertDetails({ cert, onBack }: any) {
             <iframe className="w-full h-full rounded-xl" src={cert.videoUrl} title={cert.name} allowFullScreen></iframe>
           </div>
           <div className="bg-primary/20 rounded-lg p-4 text-center">
-            <p className="text-primary">شاهد المحتوى التعليمي، ثم انتقل إلى الاختبار التدريبي عندما تكون مستعداً.</p>
+            <p className="text-primary">راجع محتوى المسار، ثم انتقل إلى الاختبار التدريبي عندما تكون مستعداً.</p>
             <button onClick={() => setVideoStarted(true)} className="mt-3 rounded-lg bg-primary px-5 py-2 font-bold">الانتقال إلى الاختبار التدريبي</button>
           </div>
         </div>
@@ -265,7 +246,7 @@ function CertDetails({ cert, onBack }: any) {
           <h1 className="text-2xl font-bold mb-4">{cert.name}</h1>
           <div className="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-6 mb-6">
             <p className="text-yellow-400 text-lg mb-2">⚠️ تعليمات الاختبار</p>
-            <p className="text-muted-foreground">• مدة الاختبار: <strong>90 دقيقة</strong></p>
+            <p className="text-muted-foreground">• مدة الاختبار: <strong>30 دقيقة</strong></p>
             <p className="text-muted-foreground">• عدد الأسئلة: <strong>{cert.questions.length} سؤالاً</strong></p>
             <p className="text-muted-foreground">• درجة النجاح: <strong>70%</strong></p>
           </div>
@@ -294,6 +275,23 @@ function CertDetails({ cert, onBack }: any) {
             📋 نسخ النتيجة
           </button>
           
+          <button onClick={() => setShowReview(v => !v)} className="mb-4 ml-2 px-4 py-2 bg-secondary rounded-lg text-sm">
+            {showReview ? "إخفاء مراجعة الإجابات" : "مراجعة الإجابات والتفسيرات"}
+          </button>
+          {showReview && (
+            <div className="mt-4 space-y-4 text-right">
+              {qs.map((q: any, index: number) => (
+                <div key={q.id} className="rounded-xl border border-border p-4">
+                  <p className="font-bold mb-2">{index + 1}. {q.text}</p>
+                  <p className={answers[q.id] === q.correctAnswer ? "text-green-400 text-sm" : "text-red-400 text-sm"}>
+                    إجابتك: {answers[q.id] || "لم تتم الإجابة"}
+                  </p>
+                  <p className="text-green-400 text-sm">الإجابة الصحيحة: {q.correctAnswer}</p>
+                  <p className="text-muted-foreground text-sm mt-2">{q.explanation}</p>
+                </div>
+              ))}
+            </div>
+          )}
           {passed ? (
             <>
               <p className="text-green-400 mb-4">اجتزت الاختبار التدريبي لمسار {cert.name}.</p>
@@ -430,7 +428,7 @@ export default function CertPathsPage() {
                 </div>
               </div>
               <div className="mt-3 text-xs text-muted-foreground">اختبار تدريبي فقط</div>
-              <p className="text-xs text-muted-foreground mt-2">📝 {cert.questions.length} سؤالاً | ⏱️ 90 دقيقة</p>
+              <p className="text-xs text-muted-foreground mt-2">📝 {cert.questions.length} سؤالاً | ⏱️ 30 دقيقة</p>
             </div>
           );
         })}
