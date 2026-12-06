@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, satool-certificates-challenges-review]
+    branches: [main, satool-certificates-challenges-review, practice-exam-certificates]
 
 jobs:
   api-tests:
