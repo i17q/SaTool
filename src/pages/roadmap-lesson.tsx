@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRoute, useLocation } from "wouter";
-import { ChevronLeft, Lightbulb } from "lucide-react";
+import { ChevronLeft, Lightbulb, LockKeyhole, Crown } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Quiz from "@/components/learn/Quiz";
@@ -25,7 +25,7 @@ export default function RoadmapLessonPage() {
   useEffect(() => {
     if (!p?.lessonId || !user) return;
     setD(null); setErr(""); setStage(0); setLabScore(null); setPassed(false); started.current = Date.now(); window.scrollTo(0, 0);
-    api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e)));
+    api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e) === "plan_required" ? "هذا المختبر يحتاج إلى اشتراك أساسي أو أعلى." : errorMessage(e)));
   }, [p?.lessonId, user?.id]);
 
   const stages = useMemo(() => {
@@ -33,7 +33,7 @@ export default function RoadmapLessonPage() {
     const l = d.lesson;
     const s = ["التهيئة", "الشرح"];
     if (l.cards.length || l.activity) s.push("التفاعل");
-    if (l.lab) s.push("التطبيق");
+    if (l.lab || l.labLocked) s.push("التطبيق");
     if (l.exercises?.length) s.push("التدريب");
     s.push("الاختبار");
     return s;
