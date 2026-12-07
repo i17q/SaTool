@@ -25,10 +25,11 @@ export type Activity =
   | { type: "sort"; title: string; buckets: { name: string; items: string[] }[] };
 export interface Question { id: string; type: "mcq" | "tf" | "order"; q: string; options: { i: number; t: string }[] }
 export interface LabStep { type: string; q: string; options: string[]; answer: number; why: string }
+export interface PublicLabStep { id: string; q: string; options: { i: number; t: string }[] }
 export interface Lesson {
   id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[];
   sections: Section[]; terms: { term: string; def: string }[]; summary: string[]; cards: { front: string; back: string }[];
-  activity?: Activity; contentLocked?: boolean; labLocked?: boolean; requiredPlan?: string | null; lab?: { title: string; scenario: string; steps: LabStep[] };
+  activity?: Activity; contentLocked?: boolean; labLocked?: boolean; requiredPlan?: string | null; lab?: { title: string; scenario: string; steps: PublicLabStep[] };
   exercises?: { kind?: "py" | "web"; title: string; task: string; starter: string; expected: string; hint: string; hints?: string[]; solution?: string; checks?: { sel: string; msg: string; count?: number; text?: string; css?: Record<string, string>; attr?: Record<string, string>; click?: string }[] }[];
 }
 export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct?: string | string[] }
