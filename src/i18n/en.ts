@@ -2698,4 +2698,16 @@ export const PATTERNS: [string, string][] = [
 "شهادة إتمام اختبار {0}",
 "Certificate of completing {0}"
 ],
+[
+"شراء الأداة ({0})",
+"Buy tool ({0})"
+],
+[
+"الترتيب من {0}",
+"Rank out of {0}"
+],
+[
+"{0} {1}%",
+"{0} {1}%"
+],
 ];
