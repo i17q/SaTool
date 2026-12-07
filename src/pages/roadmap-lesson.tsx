@@ -47,7 +47,7 @@ export default function RoadmapLessonPage() {
   const go = (n: number) => { setStage(n); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const submit = async (answers: Record<string, number | number[]>): Promise<GradeResult> => {
-    const r = await api<GradeResult>("POST", `/api/learn/lessons/${l.id}/submit`, { sessionId: d!.sessionId, answers, labDone: labScore !== null });
+    const r = await api<GradeResult>("POST", `/api/learn/lessons/${l.id}/submit`, { sessionId: d!.sessionId, answers });
     if (r.passed) { setPassed(true); refreshUser?.(); }
     return r;
   };
@@ -128,7 +128,7 @@ export default function RoadmapLessonPage() {
       )}
 
       {name === "التطبيق" && l.lab && (
-        <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView lab={l.lab} onDone={setLabScore} /></section>
+        <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView lab={l.lab} onSubmit={submitLab} /></section>
       )}
       {name === "التطبيق" && l.labLocked && (
         <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
