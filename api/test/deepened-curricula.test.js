@@ -1,15 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPECS } from '../content/specializations.js';
+import cyber from '../content/cyber-basics.js';
+import py from '../content/python-core.js';
+import web from '../content/web-dev.js';
+import ai from '../content/ai-basics.js';
+import cloud from '../content/cloud-basics.js';
+import { SPECIALTY_TRACKS } from '../content/specialty-tracks.js';
+import { ADVANCED_CURRICULUM } from '../content/advanced-curriculum.js';
+import { REMAINING_CURRICULA } from '../content/remaining-curricula.js';
 import { DEEPENED_CURRICULA } from '../content/deepened-curricula.js';
 import { cleanLesson, cleanTrack, lessonProblems } from '../learn.js';
+
+const BASE_TRACKS = [cyber, py, web, ai, cloud, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA];
 
 test('every catalog specialization receives one additive deepening unit', () => {
   assert.equal(DEEPENED_CURRICULA.length, SPECS.length);
   assert.deepEqual(new Set(DEEPENED_CURRICULA.map((x) => x.specId)), new Set(SPECS.map((x) => x.id)));
   assert.equal(new Set(DEEPENED_CURRICULA.map((x) => x.track.id)).size, SPECS.length);
 
+  const baseTrackIds = new Set(BASE_TRACKS.map((x) => x.track.id));
   for (const pack of DEEPENED_CURRICULA) {
+    assert.ok(baseTrackIds.has(pack.track.id), pack.specId + ': base track is missing');
     const track = cleanTrack(pack.track);
     assert.equal(track.units.length, 1, pack.specId);
     assert.equal(track.units[0].lessons.length, 2, pack.specId);
@@ -34,16 +46,9 @@ test('every catalog specialization receives one additive deepening unit', () => 
   }
 });
 
-test('new unit IDs do not collide with existing catalog track units', () => {
-  const currentUnitIds = new Set([
-    'u-eh-foundation','u-eh-assessment','u-ns-basics','u-ns-defense','u-ws-basics','u-ws-defense',
-    'u-bt-monitor','u-bt-response','u-df-foundations','u-df-analysis','u-ir-triage','u-ir-learning',
-    'u-cr-hash','u-cr-keys',
-    ...SPECS.map((s) => s.id + '-unit-1'),
-    ...SPECS.map((s) => s.id + '-unit-2')
-  ]);
-  for (const pack of DEEPENED_CURRICULA) {
-    const unitId = pack.track.units[0].id;
-    assert.ok(!currentUnitIds.has(unitId), unitId);
-  }
+test('new deepening units do not collide with any existing unit ID', () => {
+  const existingUnitIds = new Set(BASE_TRACKS.flatMap((pack) => pack.track.units.map((unit) => unit.id)));
+  const newUnitIds = DEEPENED_CURRICULA.map((pack) => pack.track.units[0].id);
+  assert.equal(new Set(newUnitIds).size, newUnitIds.length);
+  for (const id of newUnitIds) assert.ok(!existingUnitIds.has(id), id);
 });
