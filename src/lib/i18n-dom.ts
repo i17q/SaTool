@@ -5,7 +5,7 @@ type Dict = { EXACT: Record<string, string>; PATTERNS: [string, string][] };
 
 const AR = /[\u0600-\u06FF]/;
 const EDGE = /^([^\w\u0600-\u06FF]*)([\s\S]*?)([^\w\u0600-\u06FF]*)$/;
-const ATTRS = ["placeholder", "title", "aria-label", "alt"];
+const ATTRS = ["placeholder", "title", "aria-label", "alt", "dir"];
 const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT"]);
 const SKIP_TEXT = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA"]);
 
@@ -82,6 +82,17 @@ function doText(n: Text) {
 function doAttr(el: Element, name: string) {
   const val = el.getAttribute(name);
   if (!val) return;
+  if (name === "dir") {
+    let directions = attrRec.get(el);
+    const directionRec = directions?.get(name);
+    if (directionRec && val === directionRec.tr) return;
+    if (lang === "en" && val === "rtl") {
+      if (!directions) { directions = new Map(); attrRec.set(el, directions); }
+      directions.set(name, { orig: val, tr: "ltr" });
+      el.setAttribute(name, "ltr");
+    }
+    return;
+  }
   let m = attrRec.get(el);
   const rec = m?.get(name);
   if (rec && val === rec.tr) return;
