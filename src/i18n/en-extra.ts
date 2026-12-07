@@ -494,7 +494,7 @@ export const EXTRA: Record<string, string> = {
   "أهداف المسار": "Path goals",
   "المهارات والمتطلبات": "Skills and prerequisites",
   "الاختبار النهائي والشهادة": "Final exam and certificate",
-  "ورشة التطبيق والتحقق والتسليم": "Applied workshop: Practice, verification, and delivery"
+  "ورشة التطبيق والتحقق والتسليم": "Applied workshop: Practice, verification, and delivery",
 
   // Additional translations for home, dashboard, roadmap, and Bounty Lab.
   "بحث IP": "IP Lookup",
