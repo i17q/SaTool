@@ -25,6 +25,15 @@ const targets: TargetItem[] = [
 const levels = ["الكل","مبتدئ","متوسط","متقدم"];
 const categories = ["الكل", ...Array.from(new Set(targets.map(t=>t.category)))];
 
+const learningLinks = [
+  {name:"PortSwigger Web Security Academy",kind:"مختبرات تفاعلية مجانية",url:"https://portswigger.net/web-security",desc:"مسارات عملية لفهم أمن تطبيقات الويب ضمن مختبرات مخصصة للتعلم."},
+  {name:"OWASP Juice Shop",kind:"تطبيق تدريبي",url:"https://owasp.org/www-project-juice-shop/",desc:"تطبيق تعليمي متعمد الضعف لتعلّم مفاهيم أمن التطبيقات."},
+  {name:"OWASP WebGoat",kind:"دروس تطبيقية",url:"https://owasp.org/www-project-webgoat/",desc:"دروس موجهة لفهم أخطاء أمن تطبيقات الويب وطرق معالجتها."},
+  {name:"OWASP Web Security Testing Guide",kind:"دليل مرجعي",url:"https://owasp.org/www-project-web-security-testing-guide/",desc:"مرجع منهجي لتخطيط مراجعات أمن تطبيقات الويب وتوثيقها."},
+  {name:"OWASP Application Security Verification Standard",kind:"معايير تحقق",url:"https://owasp.org/www-project-application-security-verification-standard/",desc:"قائمة ضوابط تساعد فرق التطوير على بناء تطبيقات أكثر أماناً."},
+  {name:"MITRE CWE",kind:"مرجع تصنيف",url:"https://cwe.mitre.org/",desc:"قاموس لأنواع الضعف البرمجي الشائعة وأسبابها وطرق الحد منها."}
+];
+
 export default function BountyLabPage() {
   const [query,setQuery] = useState("");
   const [level,setLevel] = useState("الكل");
@@ -39,13 +48,14 @@ export default function BountyLabPage() {
   const [evidence,setEvidence] = useState("");
   const [fix,setFix] = useState("");
   const [submitted,setSubmitted] = useState(false);
+  const [copied,setCopied] = useState(false);
 
   const filtered = useMemo(() => targets.filter(t =>
     (t.name+" "+t.ar+" "+t.description+" "+t.tags.join(" ")).toLowerCase().includes(query.toLowerCase()) &&
     (level==="الكل" || t.level===level) && (category==="الكل" || t.category===category)
   ),[query,level,category]);
   const doneCount = Object.values(completed).filter(Boolean).length;
-  const openTarget = (t:TargetItem) => { setSelected(t); setTab("overview"); setSubmitted(false); setReportTitle(""); setSummary(""); setImpact(""); setEvidence(""); setFix(""); };
+  const openTarget = (t:TargetItem) => { setSelected(t); setTab("overview"); setSubmitted(false); setReportTitle(""); setSummary(""); setImpact(""); setEvidence(""); setFix(""); setCopied(false); };
   const closeTarget = () => setSelected(null);
   const reportReady = reportTitle.trim().length>=5 && summary.trim().length>=20 && impact.trim().length>=10 && fix.trim().length>=15;
 
@@ -103,6 +113,12 @@ export default function BountyLabPage() {
       {filtered.length===0&&<div className="text-center py-16 text-slate-500">ما لقينا سيناريو مطابق. جرّب تغيير البحث أو الفلاتر.</div>}
     </section>
 
+    <section className="mx-3 md:mx-6 mb-8 rounded-2xl border border-slate-200 bg-white p-5 md:p-7 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2"><BookOpen className="w-5 h-5 text-blue-700"/><h2 className="text-xl font-black">مكتبة الروابط التعليمية</h2></div><p className="text-sm text-slate-500 mt-2">مصادر موثوقة تكمل سيناريوهات SaTool وتشرح المفاهيم والمعالجة.</p></div><span className="rounded-full bg-blue-50 text-blue-700 px-3 py-1 text-xs font-bold">روابط خارجية رسمية</span></div>
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-5">{learningLinks.map(link=><a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer" className="group rounded-xl border border-slate-200 p-4 hover:border-blue-300 hover:bg-blue-50/40 transition-colors"><div className="flex items-start justify-between gap-2"><b className="text-sm text-slate-900 group-hover:text-blue-700">{link.name}</b><span className="text-blue-600 text-sm">↗</span></div><span className="inline-block mt-2 rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-600">{link.kind}</span><p className="text-xs leading-6 text-slate-500 mt-2">{link.desc}</p></a>)}</div>
+      <p className="text-xs text-slate-400 mt-4">تنبيه: الروابط تفتح مواقع خارجية مستقلة. استخدم مختبرات التدريب المصرح بها فقط؛ لا تطبق الاختبارات على مواقع أو حسابات حقيقية.</p>
+    </section>
+
     {selected&&<div className="fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm p-2 md:p-6 overflow-y-auto" onClick={closeTarget}>
       <div className="max-w-6xl mx-auto my-3 rounded-2xl bg-white text-slate-900 shadow-2xl overflow-hidden" onClick={e=>e.stopPropagation()}>
         <header className="bg-slate-950 text-white p-5 md:p-6 flex items-start justify-between gap-4"><div><div className="text-xs text-blue-300 font-bold">BOUNTY LAB / TRAINING SIMULATION</div><h2 className="text-2xl md:text-3xl font-black mt-2">{selected.name}</h2><p className="text-sm text-slate-300 mt-1">{selected.ar} · {selected.category} · {selected.level}</p></div><button onClick={closeTarget} className="p-2 rounded-lg hover:bg-white/10" aria-label="إغلاق"><X/></button></header>
@@ -120,7 +136,7 @@ export default function BountyLabPage() {
               <button onClick={()=>setTab("report")} className="mt-5 rounded-xl bg-slate-900 text-white px-5 py-3 font-bold text-sm">انتقل إلى كتابة التقرير</button>
             </div>}
             {tab==="report"&&<div><h3 className="font-bold text-lg">اكتب تقريرك التدريبي</h3><p className="text-sm text-slate-500 mt-1 leading-7">استخدم هذا النموذج لتوثيق ملاحظتك. لا ترسل بيانات حقيقية أو أسراراً أو معلومات شخصية.</p>
-              {submitted?<div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-5"><div className="flex items-center gap-2 font-bold text-emerald-800"><ClipboardCheck className="w-5 h-5"/>تم إعداد التقرير محلياً</div><p className="text-sm text-emerald-800 mt-2">تم إنشاء ملخص تدريبي داخل هذه الجلسة فقط. لم يتم إرساله إلى شركة أو خادم أو جهة خارجية، ولا يمثل بلاغاً حقيقياً.</p><button onClick={()=>setSubmitted(false)} className="mt-4 text-sm underline font-bold">تعديل التقرير</button></div>:<div className="space-y-4 mt-5">
+              {submitted?<div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-5"><div className="flex items-center gap-2 font-bold text-emerald-800"><ClipboardCheck className="w-5 h-5"/>تم إعداد التقرير محلياً</div><p className="text-sm text-emerald-800 mt-2">تم إنشاء تقرير تدريبي داخل هذه الجلسة فقط. لم يُرسل إلى أي جهة خارجية ولا يمثل بلاغاً حقيقياً.</p><div className="mt-4 rounded-xl bg-white border border-emerald-100 p-4 text-sm text-slate-700 space-y-2"><p><b>الهدف:</b> {selected.name}</p><p><b>العنوان:</b> {reportTitle}</p><p><b>الأثر:</b> {severity}</p><p><b>الملخص:</b> {summary}</p><p><b>الأثر المحتمل:</b> {impact}</p><p><b>الدليل التدريبي:</b> {evidence||"لم يذكر"}</p><p><b>المعالجة:</b> {fix}</p></div><div className="flex flex-wrap gap-2 mt-4"><button onClick={async()=>{const text=["تقرير تدريبي - SaTool Bounty Lab","الهدف: "+selected.name,"العنوان: "+reportTitle,"الأثر: "+severity,"الملخص: "+summary,"الأثر المحتمل: "+impact,"الدليل التدريبي: "+(evidence||"لم يذكر"),"المعالجة: "+fix,"تنبيه: تقرير خيالي للتدريب فقط."].join("\\n");try{await navigator.clipboard.writeText(text);setCopied(true);}catch{setCopied(false);}}} className="rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-bold">{copied?"تم النسخ":"نسخ التقرير"}</button><button onClick={()=>{setSubmitted(false);setCopied(false);}} className="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-bold">تعديل التقرير</button></div><p className="text-xs text-emerald-800 mt-3">التقرير محفوظ في ذاكرة الصفحة فقط؛ انسخه للاحتفاظ بنسخة.</p></div>:<div className="space-y-4 mt-5">
                 <label className="block"><span className="text-sm font-bold">عنوان الملاحظة</span><input value={reportTitle} onChange={e=>setReportTitle(e.target.value)} maxLength={100} placeholder="مثال: سياسة أمان غير مكتملة" className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"/></label>
                 <label className="block"><span className="text-sm font-bold">مستوى الأثر التقديري</span><select value={severity} onChange={e=>setSeverity(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm"><option>منخفض</option><option>متوسط</option><option>مرتفع</option><option>حرج</option></select></label>
                 <label className="block"><span className="text-sm font-bold">ملخص المشكلة</span><textarea value={summary} onChange={e=>setSummary(e.target.value)} rows={3} maxLength={1200} placeholder="اشرح الملاحظة ضمن السيناريو التدريبي..." className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"/></label>
