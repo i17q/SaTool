@@ -63,7 +63,6 @@ import {
   Filter
 } from "lucide-react";
 
-import { readJSON } from "@/lib/safe-storage";
 export default function AdminDashboardPage() {
   const { user, isLoading, logout } = useAuth();
   const [, setLocation] = useLocation();
@@ -103,17 +102,6 @@ export default function AdminDashboardPage() {
   const [isTreasuryLoading, setIsTreasuryLoading] = useState(false);
   const [treasuryError, setTreasuryError] = useState("");
 
-  // ====== المسابقات ======
-  const [showContestModal, setShowContestModal] = useState(false);
-  const [contestTitle, setContestTitle] = useState("");
-  const [contestDescription, setContestDescription] = useState("");
-  const [contestReward, setContestReward] = useState("");
-  const [contestDeadline, setContestDeadline] = useState("");
-  const [contestParticipants, setContestParticipants] = useState<any[]>([]);
-  const [contestSubmissions, setContestSubmissions] = useState<any[]>([]);
-  const [selectedSubmission, setSelectedSubmission] = useState<any>(null);
-  const [submissionScore, setSubmissionScore] = useState("");
-
   // تحميل البيانات
   useEffect(() => {
     if (!isLoading && (!user || user.role !== "admin")) {
@@ -124,7 +112,6 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     loadStats();
     loadTreasury();
-    loadContests();
   }, []);
 
   // every number comes from the database through the API, not from this browser
@@ -138,16 +125,6 @@ export default function AdminDashboardPage() {
 
   const loadTreasury = () => {
     api<{ balance: number }>("GET", "/api/admin/treasury").then((r) => { setTreasury(r.balance); setStats((p: any) => ({ ...p, treasury: r.balance })); }).catch(() => {});
-  };
-
-  const loadContests = () => {
-    const contests = readJSON<any>('contests', []);
-    // لا نحتاج لتخزينها حالياً
-  };
-
-  const loadSubmissions = () => {
-    const submissions = readJSON<any>('event_submissions', []);
-    setContestSubmissions(submissions);
   };
 
   // ====== إدارة الخزنة ======
@@ -222,119 +199,6 @@ export default function AdminDashboardPage() {
 
     setIsTreasuryLoading(false);
     loadStats();
-  };
-
-  // ====== تقييم المشاركات ======
-  const handleEvaluateSubmission = (submissionId: number, status: "approved" | "rejected", score?: number) => {
-    const submissions = readJSON<any>('event_submissions', []);
-    const index = submissions.findIndex((s: any) => s.id === submissionId || s.userId === submissionId);
-    
-    if (index !== -1) {
-      submissions[index].status = status;
-      if (score) {
-        submissions[index].score = score;
-      }
-      localStorage.setItem('event_submissions', JSON.stringify(submissions));
-      loadSubmissions();
-      alert(language === 'ar' 
-        ? '✅ تم تحديث حالة المشاركة' 
-        : '✅ Submission status updated');
-    }
-  };
-
-  // ====== عرض المشاركات ======
-  const renderSubmissions = () => {
-    if (contestSubmissions.length === 0) {
-      return (
-        <div className="text-center py-8 text-muted-foreground">
-          <FileTextIcon className="w-12 h-12 mx-auto mb-3 opacity-20" />
-          <p>{language === 'ar' ? 'لا توجد مشاركات حتى الآن' : 'No submissions yet'}</p>
-        </div>
-      );
-    }
-
-    return (
-      <div className="space-y-4">
-        {contestSubmissions.map((submission: any, index) => (
-          <div key={index} className="bg-secondary/10 rounded-xl p-4 border border-border hover:border-primary/30 transition">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
-                  {submission.displayName?.[0] || submission.username?.[0] || "U"}
-                </div>
-                <div>
-                  <p className="font-bold">{submission.displayName || submission.username}</p>
-                  <p className="text-xs text-muted-foreground">@{submission.username}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className={`text-xs px-2 py-1 rounded-full ${
-                  submission.status === 'approved' ? 'bg-green-500/20 text-green-400' :
-                  submission.status === 'rejected' ? 'bg-red-500/20 text-red-400' :
-                  'bg-yellow-500/20 text-yellow-400'
-                }`}>
-                  {submission.status === 'approved' ? (language === 'ar' ? '✅ مقبول' : '✅ Approved') :
-                   submission.status === 'rejected' ? (language === 'ar' ? '❌ مرفوض' : '❌ Rejected') :
-                   (language === 'ar' ? '⏳ قيد المراجعة' : '⏳ Pending')}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {submission.totalPoints || 0} {language === 'ar' ? 'نقطة' : 'points'}
-                </span>
-              </div>
-            </div>
-            
-            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
-              {submission.code && (
-                <div className="bg-background/50 rounded-lg p-2">
-                  <p className="text-xs text-muted-foreground mb-1">{language === 'ar' ? '📝 الكود:' : '📝 Code:'}</p>
-                  <pre className="text-xs text-green-400 font-mono truncate max-h-20 overflow-y-auto whitespace-pre-wrap">
-                    {submission.code.substring(0, 200)}{submission.code.length > 200 ? '...' : ''}
-                  </pre>
-                </div>
-              )}
-              {submission.file && (
-                <div className="bg-background/50 rounded-lg p-2">
-                  <p className="text-xs text-muted-foreground mb-1">{language === 'ar' ? '📎 الملف:' : '📎 File:'}</p>
-                  <p className="text-xs text-blue-400">{submission.file.name}</p>
-                  <p className="text-[10px] text-muted-foreground">{(submission.file.size / 1024).toFixed(1)} KB</p>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {submission.status === 'pending' && (
-                <>
-                  <button
-                    onClick={() => handleEvaluateSubmission(submission.userId, 'approved', 500)}
-                    className="px-3 py-1 bg-green-500/20 text-green-400 rounded-lg text-xs hover:bg-green-500/30 transition"
-                  >
-                    {language === 'ar' ? '✅ قبول' : '✅ Approve'}
-                  </button>
-                  <button
-                    onClick={() => handleEvaluateSubmission(submission.userId, 'rejected')}
-                    className="px-3 py-1 bg-red-500/20 text-red-400 rounded-lg text-xs hover:bg-red-500/30 transition"
-                  >
-                    {language === 'ar' ? '❌ رفض' : '❌ Reject'}
-                  </button>
-                </>
-              )}
-              {submission.status === 'approved' && (
-                <span className="text-xs text-green-400 flex items-center gap-1">
-                  <CheckCircle className="w-3 h-3" />
-                  {language === 'ar' ? 'تم التقييم' : 'Evaluated'}
-                </span>
-              )}
-              {submission.status === 'rejected' && (
-                <span className="text-xs text-red-400 flex items-center gap-1">
-                  <X className="w-3 h-3" />
-                  {language === 'ar' ? 'مرفوض' : 'Rejected'}
-                </span>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    );
   };
 
   // تطبيق الثيم
@@ -675,39 +539,6 @@ export default function AdminDashboardPage() {
     }
   ];
 
-  const recentActivities = [
-    { 
-      id: 1, 
-      icon: <Users className="w-4 h-4 text-blue-400" />, 
-      text: language === 'ar' ? "تم تحديث إحصائيات المستخدمين" : "User statistics updated", 
-      time: language === 'ar' ? "منذ 5 دقائق" : "5 minutes ago" 
-    },
-    { 
-      id: 2, 
-      icon: <Wrench className="w-4 h-4 text-green-400" />, 
-      text: language === 'ar' ? "تمت إضافة أداة جديدة" : "New tool added", 
-      time: language === 'ar' ? "منذ 15 دقيقة" : "15 minutes ago" 
-    },
-    { 
-      id: 3, 
-      icon: <Ticket className="w-4 h-4 text-yellow-400" />, 
-      text: language === 'ar' ? "تم فتح تذكرة دعم جديدة" : "New support ticket opened", 
-      time: language === 'ar' ? "منذ 30 دقيقة" : "30 minutes ago" 
-    },
-    { 
-      id: 4, 
-      icon: <UserCog className="w-4 h-4 text-purple-400" />, 
-      text: language === 'ar' ? "تم تحديث صلاحيات مستخدم" : "User permissions updated", 
-      time: language === 'ar' ? "منذ ساعة" : "1 hour ago" 
-    },
-    { 
-      id: 5, 
-      icon: <Coins className="w-4 h-4 text-amber-400" />, 
-      text: language === 'ar' ? "تم شحن نقاط لمستخدم" : "Points recharged for user", 
-      time: language === 'ar' ? "منذ ساعتين" : "2 hours ago" 
-    },
-  ];
-
   return (
     <div className="p-6 max-w-7xl mx-auto">
       {/* رأس الصفحة */}
@@ -962,53 +793,26 @@ export default function AdminDashboardPage() {
         ))}
       </div>
 
-      {/* النشاطات الأخيرة */}
+      {/* سجل النشاط الحقيقي */}
       <div className="bg-card border border-border rounded-xl p-6">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between gap-3 mb-3">
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Activity className="w-5 h-5 text-primary" />
             {t.recentActivity}
           </h2>
-          <button className="text-sm text-muted-foreground hover:text-white transition">
-            {t.showAll}
-          </button>
+          <Link href="/admin/audit" className="text-sm text-primary hover:underline">
+            {language === 'ar' ? 'فتح سجل النشاط' : 'Open activity log'}
+          </Link>
         </div>
-
-        <div className="space-y-3">
-          {recentActivities.map((activity) => (
-            <div 
-              key={activity.id}
-              className="flex items-center justify-between p-3 bg-secondary/10 rounded-lg hover:bg-secondary/20 transition"
-            >
-              <div className="flex items-center gap-3">
-                {activity.icon}
-                <span className="text-sm">{activity.text}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-3 h-3 text-muted-foreground" />
-                <span className="text-xs text-muted-foreground">{activity.time}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-border">
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">{t.lastUpdate}</p>
-            <p className="text-sm font-bold">{new Date().toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">👥 {t.users}</p>
-            <p className="text-sm font-bold">{stats.totalUsers}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">🛠️ {t.tools}</p>
-            <p className="text-sm font-bold">{stats.totalTools}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">💰 {language === 'ar' ? 'الخزنة' : 'Treasury'}</p>
-            <p className="text-sm font-bold text-amber-400">{treasury.toLocaleString()}</p>
-          </div>
+        <p className="text-sm text-muted-foreground">
+          {language === 'ar'
+            ? 'اعرض آخر التغييرات المسجلة فعلياً من سجل نشاط الإدارة. لا نعرض أحداثاً تجريبية أو أوقاتاً تقديرية هنا.'
+            : 'Open the admin audit log for actual recorded changes. No sample events or estimated timestamps are shown here.'}
+        </p>
+        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3 pt-4 border-t border-border">
+          <div className="text-center"><p className="text-xs text-muted-foreground">👥 {t.users}</p><p className="text-sm font-bold">{stats.totalUsers}</p></div>
+          <div className="text-center"><p className="text-xs text-muted-foreground">🛠️ {t.tools}</p><p className="text-sm font-bold">{stats.totalTools}</p></div>
+          <div className="text-center"><p className="text-xs text-muted-foreground">💰 {language === 'ar' ? 'الخزنة' : 'Treasury'}</p><p className="text-sm font-bold text-amber-400">{treasury.toLocaleString()}</p></div>
         </div>
       </div>
 
