@@ -148,3 +148,15 @@ test('seed sync repairs a bundled lesson stored unpublished as incomplete, once'
   await app.locals.learn.seed([{ ...t, lessons: [full] }]);
   assert.equal((await call('GET', '/api/admin/learn/lessons/r1', null, boss)).body.lesson.title, 'بعد تعديل المدير');
 });
+
+test('opening a specialization needs a published lesson; readiness is reported', async () => {
+  await call('PUT', '/api/admin/learn/spec-catalog/rdy-spec', { spec: { ar: 'تخصص اختبار', desc: 'وصف طويل بما يكفي للتخصص' } }, boss);
+  const open = await call('PUT', '/api/admin/learn/specs/rdy-spec', { published: true, maintenance: false, trackIds: [] }, boss);
+  assert.equal(open.status, 422); assert.equal(open.body.error, 'not_ready');
+  await call('PUT', '/api/admin/learn/tracks/rdy-track', { track: { title: 'مسار', units: [] } }, boss);
+  assert.equal((await call('PUT', '/api/admin/learn/specs/rdy-spec', { published: true, maintenance: false, trackIds: ['rdy-track'] }, boss)).status, 422);
+  await call('PUT', '/api/admin/learn/lessons/rdy-l1', { lesson: { ...good('درس'), trackId: 'rdy-track', published: true } }, boss);
+  assert.equal((await call('PUT', '/api/admin/learn/specs/rdy-spec', { published: true, maintenance: false, trackIds: ['rdy-track'] }, boss)).status, 200);
+  const row = (await call('GET', '/api/admin/learn/specs', null, boss)).body.specs.find((x) => x.id === 'rdy-spec');
+  assert.equal(row.ready.ok, true); assert.equal(row.ready.published, 1); assert.equal(row.available, true);
+});

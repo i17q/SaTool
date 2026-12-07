@@ -183,12 +183,32 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     res.json({ ok: true, done: Boolean(done) });
   }));
 
+  // What stops a specialization from being opened, and what is only worth a look.
+  const readiness = async (spec, cfg, tracks) => {
+    const block = [], warn = []; let pub = 0, drafts = 0, quizzes = 0;
+    const attached = cfg.trackIds.map((id) => tracks.get(id)).filter(Boolean);
+    if (!attached.length) block.push('لا يوجد مسار مرتبط بالتخصص');
+    for (const t of attached) {
+      const all = (await outline(t, true)).units.flatMap((u) => u.lessons), live = (await outline(t, false)).units.flatMap((u) => u.lessons);
+      pub += live.length; drafts += all.length - live.length; quizzes += live.reduce((n, l) => n + (l.quiz?.length || 0), 0);
+      if (!t.published) warn.push(`المسار «${t.title}» غير منشور`);
+    }
+    if (attached.length && !pub) block.push('لا يوجد أي درس منشور في المسارات المرتبطة');
+    if (drafts) warn.push(`${drafts} درس مسودة غير منشور`);
+    if (pub && quizzes < 8) warn.push('أسئلة الاختبارات قليلة (أقل من 8)');
+    if ((spec.goals || []).length < 2) warn.push('أضف هدفين على الأقل');
+    if (!(spec.skills || []).length) warn.push('أضف مهارات التخصص');
+    if (String(spec.desc || '').length < 20) warn.push('الوصف قصير');
+    return { ok: !block.length, block, warn, published: pub, drafts };
+  };
   // ---- admin ----
   app.get('/api/admin/learn/specs', auth, adminOnly, wrap(async (_req, res) => {
     const sum = await summarize(null, true);
     const users = (await db.query('SELECT spec_id, COUNT(*) AS n FROM user_specs GROUP BY spec_id')).rows;
     const n = Object.fromEntries(users.map((r) => [r.spec_id, Number(r.n)]));
-    res.json({ categories: CATEGORIES.filter((c) => c.id !== 'core'), specs: (await allSpecs()).map((s) => ({ id: s.id, ar: s.ar, en: s.en, icon: s.icon, cat: s.cat, custom: Boolean(s.custom), level: s.level, hours: s.hours, desc: s.desc, goals: s.goals, skills: s.skills, prereqs: s.prereqs, ...sum[s.id], learners: n[s.id] || 0 })), tracks: (await loadTracks(true)).map((t) => ({ id: t.id, title: t.title, published: t.published })) });
+    const list = await allSpecs(); const st = await settings(); const tmap = new Map((await loadTracks(true)).map((t) => [t.id, t]));
+    const ready = {}; for (const sp of list) ready[sp.id] = await readiness(sp, st(sp.id), tmap);
+    res.json({ categories: CATEGORIES.filter((c) => c.id !== 'core'), specs: list.map((s) => ({ ready: ready[s.id], id: s.id, ar: s.ar, en: s.en, icon: s.icon, cat: s.cat, custom: Boolean(s.custom), level: s.level, hours: s.hours, desc: s.desc, goals: s.goals, skills: s.skills, prereqs: s.prereqs, ...sum[s.id], learners: n[s.id] || 0 })), tracks: (await loadTracks(true)).map((t) => ({ id: t.id, title: t.title, published: t.published })) });
   }));
   // Learning performance for admins: aggregates only, no learner names or per-person data.
   app.get('/api/admin/learn/performance', auth, adminOnly, wrap(async (_req, res) => {
@@ -253,6 +273,14 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   }));
   app.put('/api/admin/learn/specs/:id', auth, adminOnly, wrap(async (req, res) => {
     if (!(await specMap()).has(req.params.id)) return res.status(404).json({ error: 'not_found' });
+    const spec0 = (await specMap()).get(req.params.id);
+    const opening = req.body?.maintenance === false || (req.body?.published && req.body?.maintenance === undefined);
+    if (opening) {
+      const tmap = new Map((await loadTracks(true)).map((t) => [t.id, t]));
+      const ids = (Array.isArray(req.body?.trackIds) ? req.body.trackIds : []).map(String);
+      const rd = await readiness(spec0, { trackIds: ids }, tmap);
+      if (!rd.ok) return res.status(422).json({ error: 'not_ready', problems: rd.block, message: `لا يمكن فتح التخصص: ${rd.block.join('، ')}` });
+    }
     const published = req.body?.published ? 1 : 0;
     const maint = req.body?.maintenance === undefined ? null : req.body.maintenance ? 1 : 0;
     const trackIds = (Array.isArray(req.body?.trackIds) ? req.body.trackIds : []).map((x) => String(x).slice(0, 60)).slice(0, 10);
