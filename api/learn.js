@@ -217,7 +217,9 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   };
 
   const premiumAccess = async (userId) => { const p = planOf ? await planOf(userId) : { plan: 'free' }; return ['basic', 'pro', 'elite'].includes(p.plan); };
-  const publicLesson = (l, hasPremium) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { ...l.lab, steps: l.lab.steps.map((s) => ({ ...s })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
+  // Never send lab answer keys to the browser. The client receives shuffled options with original indexes;
+  // only the server grades the submitted choices.
+  const publicLesson = (l, hasPremium, labSessionId) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { title: l.lab.title, scenario: l.lab.scenario, steps: l.lab.steps.map((s, n) => ({ id: `${l.id}:lab:${n}`, q: s.q, options: shuffle(s.options.map((t, i) => ({ i, t }))) })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
   // questions for the client never carry the answer; options are shuffled with their original index
   const serveQuestions = (qs) => qs.map((q) => ({
     id: q.id, type: q.type, q: q.q,
@@ -283,11 +285,41 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const seen = (await db.query('SELECT COUNT(*) AS n FROM learn_attempts WHERE user_id = $1 AND scope = $2', [req.user.id, `lesson:${lesson.id}`])).rows[0].n;
     const readSec = Number(seen) > 0 ? 0 : Math.min(Math.max((lesson.minutes || 10) * 60 * T.lessonReadFactor, T.lessonReadFloor), T.lessonReadCap);
     const sessionId = await openSession(req.user.id, `lesson:${lesson.id}`, lesson.quiz.map((_, n) => `${lesson.id}:${n}`), T.lessonTtl, T.lessonReadFloor || T.lessonReadFactor ? readSec : 0);
+    const canUseLab = Boolean(lesson.lab && (!lesson.labPremium || hasPremium));
+    const labSessionId = canUseLab ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * 3)) : null;
     res.json({
-      sessionId, retryAfter: gateErr?.retryAfter || 0,
-      lesson: publicLesson(lesson, hasPremium), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
+      sessionId, labSessionId, retryAfter: gateErr?.retryAfter || 0,
+      lesson: publicLesson(lesson, hasPremium, labSessionId), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
       next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : null, trackTitle: track.title, passPercent: PASS_PERCENT,
     });
+  }));
+
+  // Practical labs are graded server-side; client-side completion flags are never trusted.
+  app.post('/api/learn/lessons/:id/lab/submit', auth, wrap(async (req, res) => {
+    const row = (await db.query('SELECT id, track_id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+    if (!row || !row.published) return res.status(404).json({ error: 'not_found' });
+    const lesson = { ...safeJson(row.data, {}), id: row.id };
+    if (!lesson.lab) return res.status(404).json({ error: 'lab_not_found' });
+    const trow = (await db.query('SELECT data FROM learn_tracks WHERE id = $1', [row.track_id])).rows[0];
+    const { units } = await outline({ ...safeJson(trow?.data, {}), id: row.track_id });
+    const prog = await progressOf(req.user.id);
+    if (!gate(units, prog, row.track_id).open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
+    if (lesson.labPremium && !(await premiumAccess(req.user.id))) return res.status(403).json({ error: 'plan_required' });
+    const sess = await takeSession(req.user.id, `lab:${lesson.id}`, req.body?.sessionId);
+    if (sess.error) return res.status(sess.status).json({ error: sess.error, retryAfter: sess.retryAfter });
+    const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
+    const steps = sess.qids.map((id) => {
+      const m = /^(.+):lab:(\\d+)$/.exec(id);
+      return m && m[1] === lesson.id ? lesson.lab.steps[Number(m[2])] : null;
+    });
+    if (!steps.length || steps.some((s) => !s)) return res.status(400).json({ error: 'invalid_session' });
+    const detail = steps.map((s, i) => ({ q: s.q, ok: Number.isInteger(answers[sess.qids[i]]) && answers[sess.qids[i]] === s.answer, why: s.why }));
+    const score = Math.round(detail.filter((x) => x.ok).length / detail.length * 100);
+    const passed = score >= PASS_PERCENT;
+    if (passed) {
+      await db.query('UPDATE learn_progress SET lab_done = 1 WHERE user_id = $1 AND lesson_id = $2', [req.user.id, lesson.id]);
+    }
+    res.json({ score, passed, passPercent: PASS_PERCENT, detail });
   }));
 
   // grade a lesson quiz; passing completes the lesson and pays once
@@ -317,7 +349,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
        ON CONFLICT (user_id, lesson_id) DO UPDATE SET best = GREATEST(learn_progress.best, EXCLUDED.best), passed = GREATEST(learn_progress.passed, EXCLUDED.passed),
          seconds = learn_progress.seconds + EXCLUDED.seconds, lab_done = GREATEST(learn_progress.lab_done, EXCLUDED.lab_done),
          completed_at = COALESCE(learn_progress.completed_at, EXCLUDED.completed_at)`,
-      [req.user.id, lesson.id, score, passed ? 1 : 0, seconds, req.body?.labDone ? 1 : 0, now, passed ? now : null]);
+      [req.user.id, lesson.id, score, passed ? 1 : 0, seconds, prev?.lab ? 1 : 0, now, passed ? now : null]);
     await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, `lesson:${lesson.id}`, score, passed ? 1 : 0, now]);
     let reward = 0; let points;
     if (passed && !prev?.done) {
