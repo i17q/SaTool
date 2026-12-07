@@ -18,13 +18,12 @@ export default function RoadmapLessonPage() {
   const [d, setD] = useState<Payload | null>(null);
   const [err, setErr] = useState("");
   const [stage, setStage] = useState(0);
-  const [labScore, setLabScore] = useState<number | null>(null);
   const [passed, setPassed] = useState(false);
   const started = useRef(Date.now());
 
   useEffect(() => {
     if (!p?.lessonId || !user) return;
-    setD(null); setErr(""); setStage(0); setLabScore(null); setPassed(false); started.current = Date.now(); window.scrollTo(0, 0);
+    setD(null); setErr(""); setStage(0); setPassed(false); started.current = Date.now(); window.scrollTo(0, 0);
     api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e) === "plan_required" ? "هذا المختبر يحتاج إلى اشتراك أساسي أو أعلى." : errorMessage(e)));
   }, [p?.lessonId, user?.id]);
 
@@ -54,7 +53,7 @@ export default function RoadmapLessonPage() {
   const submitLab = async (answers: Record<string, number>) => {
     if (!d?.labSessionId) throw new Error("جلسة المختبر غير متاحة. أعد تحميل الدرس.");
     const r = await api<{ score: number; passed: boolean; detail: { q: string; ok: boolean; why: string }[] }>("POST", `/api/learn/lessons/${l.id}/lab/submit`, { sessionId: d.labSessionId, answers });
-    if (r.passed) { setLabScore(r.score); refreshUser?.(); }
+    if (r.passed) refreshUser?.();
     return r;
   };
   const reload = () => api<Payload>("GET", `/api/learn/lessons/${l.id}`).then(setD).catch(() => {});
