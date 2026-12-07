@@ -278,9 +278,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/tasks", icon: Target, label: t.tasks },
   ];
 
-  const PRIMARY = ['/', '/dashboard', '/tools', '/chat', '/roadmap', '/courses', '/cert-paths', '/contests'];
+  // Group related destinations in navigation without removing or changing their routes.
+  const PRIMARY = ['/', '/dashboard', '/chat'];
   const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
-  const moreLinks = navLinks.filter((l) => !PRIMARY.includes(l.href));
+  const navGroups = [
+    { title: language === 'ar' ? 'الأكاديمية' : 'Academy', links: ['/roadmap', '/courses', '/cert-paths', '/certificates'] },
+    { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/bounty-lab', '/challenges'] },
+    { title: language === 'ar' ? 'مركز الأدوات' : 'Tools Hub', links: ['/tools', '/community-tools', '/my-tools', '/file-creator'] },
+    { title: language === 'ar' ? 'المنافسات والمهام' : 'Events & Tasks', links: ['/tasks', '/contests', '/roulette'] },
+    { title: language === 'ar' ? 'المجتمع' : 'Community', links: ['/chat'] },
+    { title: language === 'ar' ? 'الحساب والخطط' : 'Account & Plans', links: ['/plans', '/recharge', '/points', '/profile'] },
+    { title: language === 'ar' ? 'المساعدة' : 'Help', links: ['/support'] },
+  ].map(group => ({ ...group, items: group.links.map(href => navLinks.find(link => link.href === href) || (
+    href === '/certificates' ? { href, icon: Award, label: language === 'ar' ? 'شهاداتي' : 'My Certificates' } :
+    href === '/my-tools' ? { href, icon: Wrench, label: language === 'ar' ? 'أدواتي' : 'My Tools' } :
+    href === '/points' ? { href, icon: Coins, label: t.points } :
+    href === '/profile' ? { href, icon: UserIcon, label: t.profile } :
+    href === '/labs' ? { href, icon: Target, label: language === 'ar' ? 'المختبرات' : 'Labs' } :
+    href === '/python-lab' ? { href, icon: Bot, label: language === 'ar' ? 'مختبر بايثون' : 'Python Lab' } : null
+  )).filter(Boolean) }));
 
   // admin settings page: the name and description go on the browser tab
   useEffect(() => {
@@ -429,12 +445,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
               dir={language === 'ar' ? 'rtl' : 'ltr'}
               role="menu"
             >
-              {moreLinks.map((link) => (
-                <Link key={link.href} href={link.href} onClick={() => setIsMoreOpen(false)} role="menuitem"
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition hover:bg-primary/10 ${location === link.href ? 'bg-primary/10 text-primary' : 'text-foreground'}`}>
-                  <link.icon className="w-4 h-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{link.label}</span>
-                </Link>
+              {navGroups.map((group) => (
+                <section key={group.title} className="min-w-0 rounded-xl border border-white/10 p-2">
+                  <h3 className="px-2 py-1.5 text-xs font-bold text-primary">{group.title}</h3>
+                  <div className="grid gap-1">
+                    {group.items.map((link: any) => (
+                      <Link key={link.href} href={link.href} onClick={() => setIsMoreOpen(false)} role="menuitem"
+                        className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm transition hover:bg-primary/10 ${location === link.href || location.startsWith(link.href + '/') ? 'bg-primary/10 text-primary' : 'text-foreground'}`}>
+                        <link.icon className="w-4 h-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{link.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
           </>,
