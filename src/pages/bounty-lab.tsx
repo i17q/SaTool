@@ -85,7 +85,7 @@ export default function BountyLabPage() {
   const filtered = useMemo(() => targets.filter(t =>
     (t.name+" "+t.ar+" "+t.description+" "+t.tags.join(" ")).toLowerCase().includes(query.toLowerCase()) &&
     (level==="الكل" || t.level===level) && (category==="الكل" || t.category===category)
-  ),[query,level,category]);
+  ),[targets,query,level,category]);
   const doneCount = Object.values(completed).filter(Boolean).length;
   const openTarget = async (t:TargetItem) => {
     if (!canOpenScenario(t)) { window.location.href = user ? "/plans" : "/login"; return; }
