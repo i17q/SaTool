@@ -146,7 +146,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [language, setLanguage] = useState<"ar" | "en">(() => {
-    return (localStorage.getItem('site_language') as "ar" | "en") || "ar";
+    // A shareable language query is useful for direct links and QA; otherwise restore the user's choice.
+    const requested = new URLSearchParams(window.location.search).get("lang");
+    if (requested === "ar" || requested === "en") {
+      localStorage.setItem("site_language", requested);
+      return requested;
+    }
+    return localStorage.getItem("site_language") === "en" ? "en" : "ar";
   });
   const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
     return (localStorage.getItem('site_theme') as "light" | "dark" | "system") || "light";
@@ -179,10 +185,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const changeLanguage = (lang: "ar" | "en") => {
     setLanguage(lang);
-    localStorage.setItem('site_language', lang);
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    try { localStorage.setItem("site_language", lang); } catch { /* storage may be unavailable */ }
+    // Keep direct-language links in sync so a refresh never overrides the user's latest choice.
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("lang", lang);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch { /* URL history may be unavailable in an embedded browser */ }
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = lang;
-    window.location.reload();
   };
 
   useEffect(() => {
@@ -221,10 +232,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = language;
-  }, []);
+  }, [language]);
 
-  // Everything the page renders in Arabic is translated at runtime when English is selected.
-  useEffect(() => { setDomLanguage(language); }, [language]);
+  // Translate in place so switching languages never interrupts an open lesson, form, or draft.
+  useEffect(() => { void setDomLanguage(language).catch(() => {}); }, [language]);
+
+  // Close transient navigation surfaces whenever the route changes, including browser back/forward.
+  useEffect(() => {
+    setIsMoreOpen(false);
+    setSheetOpen(false);
+    setIsUserMenuOpen(false);
+  }, [location]);
 
   // The "More" panel is drawn on <body> so the scrolling nav bar can't clip it; it opens under its button.
   useEffect(() => {
@@ -388,13 +406,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       <button
                         onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                         className="sat-chip flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full text-sm"
+                        aria-expanded={isUserMenuOpen}
+                        aria-haspopup="menu"
+                        aria-label={language === 'ar' ? 'قائمة الحساب' : 'Account menu'}
                       >
                         <Avatar id={user.id} name={user.displayName || user.username || 'S'} size={32} />
                         <span className="hidden sm:inline text-foreground">{user.displayName || user.username}</span>
                         <ChevronDown className="w-3 h-3 text-muted-foreground" />
                       </button>
                       {isUserMenuOpen && (
-                        <div className={`sat-menu absolute top-full mt-2 min-w-[190px] overflow-hidden z-50 ${language === 'ar' ? 'left-0' : 'right-0'}`}>
+                        <div role="menu" className={`sat-menu absolute top-full mt-2 min-w-[190px] overflow-hidden z-50 ${language === 'ar' ? 'left-0' : 'right-0'}`}>
                           <Link href="/profile" className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-white/5 transition text-foreground" onClick={() => setIsUserMenuOpen(false)}>
                             <UserIcon className="w-4 h-4" />{t.profile}
                           </Link>
@@ -514,7 +535,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {sheetOpen && createPortal(
           <div className="fixed inset-0 z-[70] md:hidden" dir={language === "ar" ? "rtl" : "ltr"}>
             <div className="absolute inset-0 bg-black/60" onClick={() => setSheetOpen(false)} />
-            <div className="sat-menu sat-sheet absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-b-none p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]" role="dialog">
+            <div className="sat-menu sat-sheet absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-b-none p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]" role="dialog" aria-modal="true" aria-label={language === 'ar' ? 'كل أقسام الموقع' : 'All site sections'}>
               <div className="flex items-center justify-between mb-2 px-1">
                 <span className="font-bold">{language === "ar" ? "كل الأقسام" : "All sections"}</span>
                 <button onClick={() => setSheetOpen(false)} className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5" aria-label="close"><CloseIcon className="w-5 h-5" /></button>
@@ -536,7 +557,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 {user?.role === "admin" && <Link href="/admin" onClick={() => setSheetOpen(false)} className="flex items-center gap-2 p-3 rounded-xl border border-white/10"><Shield className="w-5 h-5"/>{t.admin}</Link>}
               </div>
               <div className="flex gap-2 mt-3">
-                <button onClick={() => changeLanguage(language === "ar" ? "en" : "ar")} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2"><GlobeIcon className="w-4 h-4" />{language === "ar" ? "English" : "عربي"}</button>
+                <button onClick={() => { setSheetOpen(false); changeLanguage(language === "ar" ? "en" : "ar"); }} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2"><GlobeIcon className="w-4 h-4" />{language === "ar" ? "English" : "عربي"}</button>
                 <button onClick={() => setTheme(theme === "light" ? "dark" : "light")} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2">{theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}{theme === "light" ? (language === "ar" ? "داكن" : "Dark") : (language === "ar" ? "فاتح" : "Light")}</button>
               </div>
             </div>

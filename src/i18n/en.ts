@@ -2225,5 +2225,93 @@ export const PATTERNS: [string, string][] = [
 [
 "الحالة: {0}",
 "Status: {0}"
+],
+[
+"قبل {0} دقيقة",
+"{0} min ago"
+],
+[
+"قبل {0} ساعة",
+"{0} hr ago"
+],
+[
+"قبل {0} يوم",
+"{0} days ago"
+],
+[
+"أداة #{0}",
+"Tool #{0}"
+],
+[
+"أجبت {0} من {1} بشكل صحيح. تحتاج إلى الثلثين على الأقل، حاول بعد قليل.",
+"You answered {0} of {1} correctly. You need at least two-thirds; try again shortly."
+],
+[
+"اكتملت المهمة الجماعية وحصلت على {0} نقطة",
+"The team task is complete. You earned {0} points."
+],
+[
+"تم حل جزئك. بقية الأعضاء يكملون الأجزاء الباقية، وتصلك نقاطك عند اكتمال المهمة",
+"Your part is complete. The other members are finishing their parts; your points will be awarded when the task is complete."
+],
+[
+"أحسنت، حصلت على {0} نقطة",
+"Well done! You earned {0} points."
+],
+[
+"الانضمام إلى {0} نهائي ولا يمكن تغييره. متأكد؟",
+"Joining {0} is final and cannot be changed. Are you sure?"
+],
+[
+"مرحباً، أريد شراء باقة {0} بسعر {1} ({2} نقطة) - اسم المستخدم: {3}",
+"Hello, I'd like to buy the {0} package for {1} ({2} points). Username: {3}"
+],
+[
+"📱 أكمل الدفع عبر واتساب. بعد التأكيد ستستلم كود شحن، أدخله في خانة {0} لإضافة النقاط.",
+"📱 Complete payment through WhatsApp. After confirmation, you'll receive a top-up code. Enter it in the {0} field to add your points."
+],
+[
+"✅ تمت إضافة {0} نقطة",
+"✅ {0} points have been added."
+],
+[
+"وصلت لحد {0} ملفاً في خطتك. احذف ملفاً أو ارفع خطتك.",
+"You've reached the {0}-file limit for your plan. Delete a file or upgrade your plan."
+],
+[
+"الملف كبير (الحد {0} كيلوبايت) أو بلا اسم.",
+"The file is too large (limit: {0} KB) or has no name."
+],
+[
+"مقابل {0} نقطة؟ {1}% تذهب لصاحب الأداة والباقي رسوم المنصة.",
+"for {0} points? {1}% goes to the tool creator and the rest is the platform fee."
+],
+[
+"تم شراء {0}. يمكنك فتحها الآن.",
+"{0} has been purchased. You can open it now."
+],
+[
+"، ويمكنك النشر مجدداً {0}",
+"; you can publish again at {0}"
+],
+[
+"، ويمكنك النشر الآن",
+"; you can publish now"
+],
+[
+"${0} نقطة",
+"{0} points"
+],
+[
+"{0} ك.ب",
+"{0} KB"
+],
+[
+"{0} بايت",
+"{0} bytes"
+],
+[
+"شراء \"{0}\" مقابل {1} نقطة؟ {2}% تذهب لصاحب الأداة والباقي رسوم المنصة.",
+"Buy \"{0}\" for {1} points? {2}% goes to the tool creator and the rest is the platform fee."
 ]
 ];
