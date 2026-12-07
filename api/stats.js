@@ -57,7 +57,6 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
     const count = async (like) => (await kv(like)).reduce((s, r) => { const a = pj(r.value, []); return s + (Array.isArray(a) ? a.length : 0); }, 0);
     const shared = async (key) => (await db.query('SELECT data FROM shared_items WHERE key = $1', [key])).rows.map((r) => pj(r.data, {}));
     const configList = async (name) => { const r = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0]; const v = r ? pj(r.data, []) : []; return Array.isArray(v) ? v : []; };
-    const tickets = await shared('satool_tickets');
     const earned = Number((await db.query('SELECT COALESCE(SUM(delta),0) AS n FROM points_log WHERE delta > 0')).rows[0].n);
     const entries = Number((await db.query('SELECT COUNT(*) AS n FROM event_entries')).rows[0].n);
     res.json({
@@ -68,7 +67,8 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
       chatMessages: Number((await db.query('SELECT COUNT(*) AS n FROM chat_messages')).rows[0].n),
       treasury: Number((await db.query('SELECT balance AS n FROM treasury WHERE id = 1')).rows[0]?.n || 0),
       bannedUsers: Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE banned = 1')).rows[0].n),
-      tickets: tickets.length, openTickets: tickets.filter((t) => t.status !== 'closed' && t.status !== 'resolved').length,
+      // Ticket UI is browser-local; do not report legacy shared_items as real support tickets.
+      tickets: null, openTickets: null,
       certificatesCompleted: Number((await db.query('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL')).rows[0].n), coursesCompleted: await count('completed_courses_%'),
       toolOpens: Object.values(await purchases()).reduce((a, b) => a + b, 0), pointsEarned: earned, eventEntries: entries,
     });
