@@ -106,7 +106,7 @@ export default function AdminReportsPage() {
       </div>
       {kind === "overview" && stats && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map((r, i) => <div key={i} className={box}><p className="text-sm text-muted-foreground">{r["المؤشر"]}</p><p className="mt-1 text-2xl font-bold tabular-nums">{Number(r["القيمة"] || 0).toLocaleString("ar")}</p></div>)}
+          {(rows as unknown as Record<string, unknown>[]).map((r, i) => <div key={i} className={box}><p className="text-sm text-muted-foreground">{String(r["المؤشر"] ?? "")}</p><p className="mt-1 text-2xl font-bold tabular-nums">{Number(r["القيمة"] || 0).toLocaleString("ar")}</p></div>)}
         </div>
       )}
       {kind !== "overview" && (
