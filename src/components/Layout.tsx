@@ -146,7 +146,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [language, setLanguage] = useState<"ar" | "en">(() => {
-    return (localStorage.getItem('site_language') as "ar" | "en") || "ar";
+    // A shareable language query is useful for direct links and QA; otherwise restore the user's choice.
+    const requested = new URLSearchParams(window.location.search).get("lang");
+    if (requested === "ar" || requested === "en") {
+      localStorage.setItem("site_language", requested);
+      return requested;
+    }
+    return localStorage.getItem("site_language") === "en" ? "en" : "ar";
   });
   const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
     return (localStorage.getItem('site_theme') as "light" | "dark" | "system") || "light";
