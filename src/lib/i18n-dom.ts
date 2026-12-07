@@ -12,6 +12,8 @@ const SKIP_TEXT = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA"]);
 let lang: "ar" | "en" = "ar";
 let dict: Dict | null = null;
 let regs: { re: RegExp; out: string }[] = [];
+let phraseRe: RegExp | null = null;
+let phraseMap = new Map<string, string>();
 let observer: MutationObserver | null = null;
 let patched = false;
 const cache = new Map<string, string>();
@@ -26,6 +28,14 @@ function buildPatterns(d: Dict) {
     const src = esc(norm(k)).replace(/\\\{(\d+)\\\}/g, "(.+?)");
     return { re: new RegExp("^" + src + "$"), out: v };
   });
+  const stop = new Set(["هذا", "هذه", "ذلك", "هناك", "مع", "في", "من", "على", "إلى", "عن", "أو", "ثم", "لا", "نعم", "كل", "أي", "ما", "هو", "هي", "أن", "إن", "قد", "تم", "حتى", "بعد", "قبل", "ضمن", "بين", "لدى", "عند", "بعض", "كما"]);
+  const entries = Object.entries(d.EXACT)
+    .filter(([k, v]) => k.length >= 4 && AR.test(k) && Boolean(v) && !stop.has(k))
+    .sort((a, b) => b[0].length - a[0].length);
+  phraseMap = new Map(entries);
+  phraseRe = entries.length
+    ? new RegExp("(^|[^\\u0600-\\u06FF])(" + entries.map(([k]) => esc(k)).join("|") + ")(?=$|[^\\u0600-\\u06FF])", "g")
+    : null;
 }
 
 export function translate(text: string): string {
@@ -39,9 +49,17 @@ export function translate(text: string): string {
   const tr = dict.EXACT[e[2]];
   if (tr !== undefined) out = m[1] + e[1] + tr + e[3] + m[3];
   else {
-    for (const r of regs) {
-      const x = r.re.exec(body);
-      if (x) { out = m[1] + r.out.replace(/\{(\d+)\}/g, (_, i) => translate(x[+i + 1] ?? "")) + m[3]; break; }
+    let partial = e[2];
+    if (phraseRe) {
+      phraseRe.lastIndex = 0;
+      partial = partial.replace(phraseRe, (_match, prefix, key) => prefix + (phraseMap.get(key) || key));
+    }
+    if (partial !== e[2]) out = m[1] + e[1] + partial + e[3] + m[3];
+    else {
+      for (const r of regs) {
+        const x = r.re.exec(body);
+        if (x) { out = m[1] + r.out.replace(/\\{(\\d+)\\}/g, (_, i) => translate(x[+i + 1] ?? "")) + m[3]; break; }
+      }
     }
   }
   if (cache.size > 5000) cache.clear();
