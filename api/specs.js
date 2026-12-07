@@ -71,7 +71,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   };
 
   // counts and learner progress for every spec, from the real tracks
-  const hasLab = (l) => Boolean(l.lab) || Boolean(l.exercises?.length);
+  const hasLab = (l) => Boolean(l.lab);
   const summarize = async (userId, admin) => {
     const st = await settings();
     const tracks = new Map((await loadTracks(admin)).map((t) => [t.id, t]));
@@ -134,7 +134,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     for (const tid of sum.tracks) {
       const t = tracks.get(tid); const o = await outline(t);
       curriculum.push({ id: t.id, title: t.title, level: t.level, goals: t.goals, skills: t.skills, requirements: t.requirements,
-        units: o.units.map((u) => ({ id: u.id, title: u.title, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, done: Boolean(prog.lessons[l.id]?.done), hasLab: Boolean(l.lab) || Boolean(l.exercises?.length), quiz: (l.quiz || []).length })) })),
+        units: o.units.map((u) => ({ id: u.id, title: u.title, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, done: Boolean(prog.lessons[l.id]?.done), hasLab: Boolean(l.lab), hasExercises: Boolean(l.exercises?.length), quiz: (l.quiz || []).length })) })),
         final: Boolean(prog.exams[`final:${t.id}`]?.passed) });
     }
     const plan = await planOf(req.user.id);
