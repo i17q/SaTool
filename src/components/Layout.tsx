@@ -286,7 +286,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/bounty-lab', '/challenges'] },
     { title: language === 'ar' ? 'مركز الأدوات' : 'Tools Hub', links: ['/tools', '/community-tools', '/my-tools', '/file-creator'] },
     { title: language === 'ar' ? 'المنافسات والمهام' : 'Events & Tasks', links: ['/tasks', '/contests', '/roulette'] },
-    { title: language === 'ar' ? 'المجتمع' : 'Community', links: ['/chat'] },
     { title: language === 'ar' ? 'الحساب والخطط' : 'Account & Plans', links: ['/plans', '/recharge', '/points', '/profile'] },
     { title: language === 'ar' ? 'المساعدة' : 'Help', links: ['/support'] },
   ].map(group => ({ ...group, items: group.links.map(href => navLinks.find(link => link.href === href) || (
@@ -296,7 +295,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     href === '/profile' ? { href, icon: UserIcon, label: t.profile } :
     href === '/labs' ? { href, icon: Target, label: language === 'ar' ? 'المختبرات' : 'Labs' } :
     href === '/python-lab' ? { href, icon: Bot, label: language === 'ar' ? 'مختبر بايثون' : 'Python Lab' } : null
-  )).filter(Boolean) }));
+  )).filter(Boolean) as any[] }));
 
   // admin settings page: the name and description go on the browser tab
   useEffect(() => {
@@ -509,13 +508,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="font-bold">{language === "ar" ? "كل الأقسام" : "All sections"}</span>
                 <button onClick={() => setSheetOpen(false)} className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5" aria-label="close"><CloseIcon className="w-5 h-5" /></button>
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                {[...navLinks.filter((l) => !["/", "/tools", "/roadmap", "/chat"].includes(l.href)), ...(user?.role === "admin" ? [{ href: "/admin", icon: Shield, label: t.admin }] : [])].map((l: any) => (
-                  <Link key={l.href} href={l.href} onClick={() => setSheetOpen(false)}
-                    className={`flex flex-col items-center justify-center gap-1.5 text-center p-2 min-h-[76px] rounded-xl border text-xs ${location === l.href ? "border-primary/60 bg-primary/10 text-primary" : "border-white/10 bg-white/5"}`}>
-                    <l.icon className="w-5 h-5" /><span className="leading-tight">{l.label}</span>
-                  </Link>
+              <div className="space-y-4">
+                {navGroups.map((group) => (
+                  <section key={group.title}>
+                    <h3 className="text-xs font-bold text-primary px-1 mb-2">{group.title}</h3>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {group.items.map((l: any) => (
+                        <Link key={l.href} href={l.href} onClick={() => setSheetOpen(false)}
+                          className={`flex flex-col items-center justify-center gap-1.5 text-center p-2 min-h-[76px] rounded-xl border text-xs ${location === l.href || location.startsWith(l.href + '/') ? "border-primary/60 bg-primary/10 text-primary" : "border-white/10 bg-white/5"}`}>
+                          <l.icon className="w-5 h-5" /><span className="leading-tight">{l.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
                 ))}
+                {user?.role === "admin" && <Link href="/admin" onClick={() => setSheetOpen(false)} className="flex items-center gap-2 p-3 rounded-xl border border-white/10"><Shield className="w-5 h-5"/>{t.admin}</Link>}
               </div>
               <div className="flex gap-2 mt-3">
                 <button onClick={() => changeLanguage(language === "ar" ? "en" : "ar")} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2"><GlobeIcon className="w-4 h-4" />{language === "ar" ? "English" : "عربي"}</button>
