@@ -1,0 +1,72 @@
+name: Dependency security audit and safe updates
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/dependency-security.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "api/package.json"
+      - "api/package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-security-audit
+  cancel-in-progress: false
+
+jobs:
+  audit-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Update root dependencies within declared semver ranges
+        run: npm audit fix
+
+      - name: Verify root dependency audit
+        run: npm audit --audit-level=high
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Create API lockfile and update API dependencies
+        working-directory: api
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm audit fix --ignore-scripts
+
+      - name: Verify API dependency audit
+        working-directory: api
+        run: npm audit --audit-level=high
+
+      - name: Test API
+        working-directory: api
+        run: npm test
+
+      - name: Commit verified lockfile updates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json api/package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "fix: update vulnerable dependencies"
+            git push origin main
+          else
+            echo "No dependency lockfile changes were needed."
+          fi
