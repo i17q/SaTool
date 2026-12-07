@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { label, VERB } from "@/lib/audit-labels";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
@@ -530,6 +531,11 @@ export default function AdminDashboardPage() {
     }
   ];
 
+  // real admin actions from the audit log (no placeholder entries)
+  const [feed, setFeed] = useState<{ id: number; who: string; method: string; path: string; at: string }[] | null>(null);
+  useEffect(() => { api<{ items: any[] }>("GET", "/api/admin/audit?limit=6").then((r) => setFeed(r.items)).catch(() => setFeed([])); }, []);
+  const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} دقيقة` : m < 1440 ? `منذ ${Math.round(m / 60)} ساعة` : `منذ ${Math.round(m / 1440)} يوم`; };
+
   return (
     <div className="p-6 max-w-7xl mx-auto">
       {/* رأس الصفحة */}
@@ -791,19 +797,45 @@ export default function AdminDashboardPage() {
             <Activity className="w-5 h-5 text-primary" />
             {t.recentActivity}
           </h2>
-          <Link href="/admin/audit" className="text-sm text-primary hover:underline">
-            {language === 'ar' ? 'فتح سجل النشاط' : 'Open activity log'}
+          <Link href="/admin/audit" className="text-sm text-muted-foreground hover:text-white transition">
+            {t.showAll}
           </Link>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {language === 'ar'
-            ? 'اعرض آخر التغييرات المسجلة فعلياً من سجل نشاط الإدارة. لا نعرض أحداثاً تجريبية أو أوقاتاً تقديرية هنا.'
-            : 'Open the admin audit log for actual recorded changes. No sample events or estimated timestamps are shown here.'}
-        </p>
-        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3 pt-4 border-t border-border">
-          <div className="text-center"><p className="text-xs text-muted-foreground">👥 {t.users}</p><p className="text-sm font-bold">{stats.totalUsers}</p></div>
-          <div className="text-center"><p className="text-xs text-muted-foreground">🛠️ {t.tools}</p><p className="text-sm font-bold">{stats.totalTools}</p></div>
-          <div className="text-center"><p className="text-xs text-muted-foreground">💰 {language === 'ar' ? 'الخزنة' : 'Treasury'}</p><p className="text-sm font-bold text-amber-400">{treasury.toLocaleString()}</p></div>
+
+        <div className="space-y-3">
+          {feed === null && <p className="text-sm text-muted-foreground text-center py-4">جارٍ التحميل...</p>}
+          {feed && feed.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">لا توجد عمليات إدارية مسجلة بعد.</p>}
+          {(feed || []).map((activity) => (
+            <div key={activity.id} className="flex items-center justify-between gap-3 p-3 bg-secondary/10 rounded-lg">
+              <div className="flex items-center gap-3 min-w-0">
+                <Activity className="w-4 h-4 text-primary shrink-0" />
+                <span className="text-sm truncate"><b>{activity.who}</b> · {VERB[activity.method] || activity.method} {label(activity.path)}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Clock className="w-3 h-3 text-muted-foreground" />
+                <span className="text-xs text-muted-foreground">{ago(activity.at)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-border">
+          <div className="text-center">
+            <p className="text-xs text-muted-foreground">{t.lastUpdate}</p>
+            <p className="text-sm font-bold">{new Date().toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</p>
+          </div>
+          <div className="text-center">
+            <p className="text-xs text-muted-foreground">👥 {t.users}</p>
+            <p className="text-sm font-bold">{stats.totalUsers}</p>
+          </div>
+          <div className="text-center">
+            <p className="text-xs text-muted-foreground">🛠️ {t.tools}</p>
+            <p className="text-sm font-bold">{stats.totalTools}</p>
+          </div>
+          <div className="text-center">
+            <p className="text-xs text-muted-foreground">💰 {language === 'ar' ? 'الخزنة' : 'Treasury'}</p>
+            <p className="text-sm font-bold text-amber-400">{treasury.toLocaleString()}</p>
+          </div>
         </div>
       </div>
 
