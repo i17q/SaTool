@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Search, ShieldCheck, Bug, LockKeyhole, FileText, Play, X, CheckCircle2, Clock3, Target, Activity, Filter, BookOpen, ClipboardCheck, ChevronLeft, Award, AlertTriangle, Cloud, Code2, Database, Eye, KeyRound, Server, RotateCcw } from "lucide-react";
+import { Search, ShieldCheck, LockKeyhole, FileText, Play, X, CheckCircle2, Clock3, Target, Activity, BookOpen, ClipboardCheck, ChevronLeft, Award, AlertTriangle, RotateCcw } from "lucide-react";
 
 type Mission = { title: string; brief: string; objective: string; hint: string };
 type TargetItem = {
@@ -32,7 +32,6 @@ export default function BountyLabPage() {
   const [selected,setSelected] = useState<TargetItem|null>(null);
   const [tab,setTab] = useState<"overview"|"missions"|"report">("overview");
   const [completed,setCompleted] = useState<Record<string,boolean>>({});
-  const [running,setRunning] = useState(false);
   const [reportTitle,setReportTitle] = useState("");
   const [severity,setSeverity] = useState("متوسط");
   const [summary,setSummary] = useState("");
@@ -46,7 +45,7 @@ export default function BountyLabPage() {
     (level==="الكل" || t.level===level) && (category==="الكل" || t.category===category)
   ),[query,level,category]);
   const doneCount = Object.values(completed).filter(Boolean).length;
-  const openTarget = (t:TargetItem) => { setSelected(t); setTab("overview"); setRunning(false); setSubmitted(false); setReportTitle(""); setSummary(""); setImpact(""); setEvidence(""); setFix(""); };
+  const openTarget = (t:TargetItem) => { setSelected(t); setTab("overview"); setSubmitted(false); setReportTitle(""); setSummary(""); setImpact(""); setEvidence(""); setFix(""); };
   const closeTarget = () => setSelected(null);
   const reportReady = reportTitle.trim().length>=5 && summary.trim().length>=20 && impact.trim().length>=10 && fix.trim().length>=15;
 
@@ -114,7 +113,7 @@ export default function BountyLabPage() {
               <section><h3 className="font-bold text-lg">عن السيناريو</h3><p className="text-sm leading-8 text-slate-600 mt-2">{selected.description}</p></section>
               <section><h3 className="font-bold mb-3">ماذا ستتعلم؟</h3><div className="grid sm:grid-cols-2 gap-3">{selected.learning.map((x,i)=><div key={x} className="rounded-xl bg-blue-50/70 border border-blue-100 p-3 flex gap-2 text-sm text-slate-700"><CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5"/>{x}</div>)}</div></section>
               <section><h3 className="font-bold mb-3">النطاق والقواعد</h3><div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="flex gap-2 items-center text-amber-800 font-bold text-sm"><LockKeyhole className="w-4 h-4"/>محاكاة مغلقة وآمنة</div><ul className="mt-3 space-y-2 text-sm text-slate-700">{selected.scope.map(x=><li key={x} className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0"/>{x}</li>)}</ul></div></section>
-              <button onClick={()=>{setRunning(true);setTab("missions")}} className="rounded-xl bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 font-bold flex items-center gap-2"><Play className="w-4 h-4"/>ابدأ التدريب</button>
+              <button onClick={()=>{setTab("missions")}} className="rounded-xl bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 font-bold flex items-center gap-2"><Play className="w-4 h-4"/>ابدأ التدريب</button>
             </div>}
             {tab==="missions"&&<div><div className="flex items-center justify-between gap-3 mb-4"><div><h3 className="font-bold text-lg">مهامك التدريبية</h3><p className="text-sm text-slate-500 mt-1">اقرأ السيناريو ثم اكتب إجابتك في ملاحظاتك الخاصة.</p></div><span className="text-sm font-bold text-blue-700">{selected.missions.filter((_,i)=>completed[selected.id+":"+i]).length}/{selected.missions.length}</span></div>
               <div className="space-y-3">{selected.missions.map((m,i)=>{const key=selected.id+":"+i;return <article key={key} className={"rounded-xl border p-4 "+(completed[key]?"border-emerald-200 bg-emerald-50/50":"border-slate-200 bg-white")}><div className="flex items-start gap-3"><div className="rounded-lg bg-slate-100 text-slate-600 font-mono font-bold px-3 py-2">{String(i+1).padStart(2,"0")}</div><div className="flex-1"><h4 className="font-bold">{m.title}</h4><p className="text-sm leading-7 text-slate-600 mt-2">{m.brief}</p><div className="rounded-lg bg-blue-50 p-3 mt-3"><div className="text-xs text-blue-700 font-bold">المطلوب منك</div><p className="text-sm text-slate-700 mt-1">{m.objective}</p><details className="mt-2"><summary className="cursor-pointer text-xs font-bold text-blue-700">تلميح تعليمي</summary><p className="text-sm text-slate-600 mt-2">{m.hint}</p></details></div><label className="flex items-center gap-2 mt-4 text-sm font-bold cursor-pointer"><input type="checkbox" checked={!!completed[key]} onChange={e=>setCompleted(old=>({...old,[key]:e.target.checked}))} className="w-4 h-4 accent-emerald-600"/>أنهيت هذه المهمة</label></div></div></article>})}</div>
@@ -137,7 +136,7 @@ export default function BountyLabPage() {
             <div className="rounded-xl border border-slate-200 p-4"><div className="text-xs text-slate-500">تقدم السيناريو</div><div className="text-3xl font-black mt-2">{selected.missions.filter((_,i)=>completed[selected.id+":"+i]).length}<span className="text-base text-slate-400"> / {selected.missions.length}</span></div><div className="h-2 rounded-full bg-slate-100 mt-3 overflow-hidden"><div className="h-full bg-emerald-500" style={{width:(selected.missions.filter((_,i)=>completed[selected.id+":"+i]).length/selected.missions.length)*100+"%"}}/></div><p className="text-xs text-slate-500 mt-3">التقدم محفوظ مؤقتاً أثناء فتح الصفحة فقط.</p></div>
             <div className="rounded-xl border border-slate-200 p-4"><div className="flex items-center gap-2 font-bold text-sm"><Clock3 className="w-4 h-4 text-blue-600"/>الوقت المقترح</div><p className="text-sm text-slate-600 mt-2">{selected.duration}</p><div className="flex items-center gap-2 font-bold text-sm mt-4"><Award className="w-4 h-4 text-blue-600"/>المستوى</div><p className="text-sm text-slate-600 mt-2">{selected.level}</p></div>
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs leading-6 text-amber-900"><div className="flex gap-2 items-center font-bold"><AlertTriangle className="w-4 h-4"/>تنبيه النطاق</div>كل ما في هذا المختبر سيناريو تعليمي خيالي. لا تختبر مواقع أو حسابات أو شبكات حقيقية، ولا توجد مكافآت مالية أو بلاغات فعلية.</div>
-            <button onClick={()=>{setCompleted(old=>{const next={...old};selected.missions.forEach((_,i)=>delete next[selected.id+":"+i]);return next;});setRunning(false);}} className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-500 hover:bg-slate-50 flex items-center justify-center gap-2"><RotateCcw className="w-3.5 h-3.5"/>إعادة ضبط تقدم هذا السيناريو</button>
+            <button onClick={()=>{setCompleted(old=>{const next={...old};selected.missions.forEach((_,i)=>delete next[selected.id+":"+i]);return next;});}} className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-500 hover:bg-slate-50 flex items-center justify-center gap-2"><RotateCcw className="w-3.5 h-3.5"/>إعادة ضبط تقدم هذا السيناريو</button>
           </aside>
         </div>
       </div>
