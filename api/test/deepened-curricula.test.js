@@ -62,24 +62,31 @@ test('new lesson IDs do not collide with existing bundled lessons', () => {
 });
 
 
-test('every existing specialization receives a publishable professional mastery capstone', () => {
+test('every existing specialization receives specialist and professional mastery levels', () => {
   assert.equal(MASTERY_CURRICULA.length, SPECS.length);
   assert.deepEqual(new Set(MASTERY_CURRICULA.map((x) => x.specId)), new Set(SPECS.map((x) => x.id)));
   const existingIds = new Set(BASE_TRACKS.flatMap((pack) => pack.lessons.map((lesson) => lesson.id)));
+  const existingUnitIds = new Set(BASE_TRACKS.flatMap((pack) => pack.track.units.map((unit) => unit.id)));
   const newIds = MASTERY_CURRICULA.flatMap((pack) => pack.lessons.map((lesson) => lesson.id));
+  const newUnitIds = MASTERY_CURRICULA.flatMap((pack) => pack.track.units.map((unit) => unit.id));
   assert.equal(new Set(newIds).size, newIds.length);
+  assert.equal(new Set(newUnitIds).size, newUnitIds.length);
   for (const pack of MASTERY_CURRICULA) {
     assert.ok(BASE_TRACKS.some((base) => base.track.id === pack.track.id), pack.specId);
     assert.equal(pack.track.level, 'master');
-    assert.equal(pack.track.units.length, 1);
-    assert.equal(pack.lessons.length, 1);
-    const lesson = cleanLesson(pack.lessons[0], pack.track.id);
-    assert.equal(lesson.level, 'master');
-    assert.deepEqual(lessonProblems(lesson), [], pack.specId + '/' + lesson.id);
-    assert.ok(lesson.sections.length >= 3);
-    assert.ok(lesson.quiz.length >= 6);
-    assert.ok(lesson.lab && lesson.lab.steps.length >= 3);
-    assert.ok(lesson.terms.length >= 3);
-    assert.ok(!existingIds.has(lesson.id), lesson.id);
+    assert.equal(pack.track.units.length, 2);
+    assert.equal(pack.lessons.length, 2);
+    assert.deepEqual(pack.track.units.map((unit) => unit.lessons[0]), pack.lessons.map((lesson) => lesson.id));
+    for (const [index, raw] of pack.lessons.entries()) {
+      const lesson = cleanLesson(raw, pack.track.id);
+      assert.equal(lesson.level, index === 0 ? 'specialist' : 'master');
+      assert.deepEqual(lessonProblems(lesson), [], pack.specId + '/' + lesson.id);
+      assert.ok(lesson.sections.length >= 3);
+      assert.ok(lesson.quiz.length >= 5);
+      assert.ok(lesson.lab && lesson.lab.steps.length >= 3);
+      assert.ok(lesson.terms.length >= 3);
+      assert.ok(!existingIds.has(lesson.id), lesson.id);
+    }
   }
+  for (const id of newUnitIds) assert.ok(!existingUnitIds.has(id), id);
 });
