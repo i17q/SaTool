@@ -603,7 +603,6 @@ export const EXTRA: Record<string, string> = {
   "ما زال التحميل جارياً": "Still loading",
   "مدير": "Admin",
   "مستخدم": "User",
-  "متبقي": "Remaining",
   "مفتوحة": "Open",
   "مكتسبة": "Earned",
   "إنجاز مكتمل": "Achievement completed",
