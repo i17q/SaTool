@@ -492,13 +492,34 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming, planOf: app.locals.economy.planOf });
 
 
+  // Expand each mission with a consistent learner workflow and report-quality checklist.
+  // This is instructional metadata only; it does not grant access to locked scenario content.
+  const enrichBountyScenario = (item) => ({
+    ...item,
+    missions: (Array.isArray(item.missions) ? item.missions : []).map((mission) => ({
+      ...mission,
+      learningGuide: [
+        "حدد الملاحظة الأساسية واربطها بجزء محدد من وصف الحالة.",
+        "اكتب الدليل المتاح، وميّز بين ما ثبت وما يحتاج إلى تحقق.",
+        "اشرح الأثر المحتمل على المستخدم أو البيانات أو الخدمة.",
+        "اقترح معالجة محددة ثم اذكر كيف ستتحقق من نجاحها."
+      ],
+      selfCheck: [
+        "إجابتي مرتبطة بمعلومات السيناريو وليست افتراضاً.",
+        "شرحت السبب والأثر بلغة واضحة.",
+        "قدمت معالجة قابلة للتنفيذ والتحقق."
+      ],
+      deliverable: "ملاحظة مختصرة تشمل المشكلة والدليل والأثر والمعالجة وخطوة التحقق."
+    }))
+  });
+
   // Bounty Lab: paid scenario details are returned only after server-side entitlement verification.
   app.get('/api/bounty-lab/scenarios', wrap(async (req, res) => {
     const viewer = await identify(req);
     const plan = viewer ? await app.locals.economy.planOf(viewer.id) : { plan: 'free' };
     const premium = Boolean(viewer && ['basic', 'pro', 'elite'].includes(plan.plan));
     res.setHeader('Cache-Control', 'private, no-store');
-    const scenarios = BOUNTY_TARGETS.map((item, index) => index < 3 || premium ? item : ({
+    const scenarios = BOUNTY_TARGETS.map((item, index) => index < 3 || premium ? enrichBountyScenario(item) : ({
       id: item.id, name: item.name, ar: item.ar, category: item.category, industry: item.industry,
       level: item.level, duration: item.duration, tags: item.tags,
       description: 'هذا السيناريو يتطلب اشتراكاً فعالاً. اشترك لعرض الشرح والمهام كاملة.',
@@ -517,7 +538,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (!premium) return res.status(402).json({ error: 'subscription_required' });
     }
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json(BOUNTY_TARGETS[index]);
+    res.json(enrichBountyScenario(BOUNTY_TARGETS[index]));
   }));
 
   // ---- daily-limited rewards (the server decides the amount) ----
