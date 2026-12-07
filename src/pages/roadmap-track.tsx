@@ -57,6 +57,19 @@ export default function RoadmapTrackPage() {
         </div>
       </header>
 
+      <section className="rounded-2xl border bg-card p-5 space-y-4">
+        <div><h2 className="font-bold text-lg">خطة تنفيذ المسار خطوة بخطوة</h2><p className="text-sm text-muted-foreground mt-1 leading-7">تعامل مع كل وحدة كمجموعة مهارات مترابطة. اقرأ أهدافها أولاً، ثم نفّذ الدروس بترتيبها، ولا تعتبر مشاهدة الشرح بديلاً عن حل النشاط أو تفسير النتيجة.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[
+            ["قبل البدء","راجع المتطلبات السابقة، وجهّز بيئة التدريب المعتمدة، وافهم حدود المختبر وما هو مسموح داخله."],
+            ["أثناء الدرس","دوّن التعريفات، واربط كل مفهوم بمثال، ثم أجب عن أسئلة المراجعة قبل فتح الحل أو التلميح."],
+            ["في التطبيق","نفّذ المطلوب داخل المختبر المخصص فقط. احتفظ بملاحظات عن المدخلات والنتائج والأخطاء وطريقة تصحيحها."],
+            ["بعد الوحدة","أكمل اختبار الوحدة، وراجع سبب صحة الإجابة وسبب خطأ البدائل، ثم انتقل إلى الوحدة التالية."]
+          ].map(([title,body])=><div key={title} className="rounded-xl border bg-background p-4"><h3 className="font-semibold text-sm">{title}</h3><p className="text-xs leading-6 text-muted-foreground mt-2">{body}</p></div>)}
+        </div>
+        <div className="rounded-xl bg-primary/5 border border-primary/20 p-4"><h3 className="font-semibold text-sm">مخرجات تتأكد منها قبل التخرج</h3><ul className="list-disc pr-5 mt-2 space-y-1 text-xs leading-6 text-muted-foreground"><li>تشرح المفاهيم الأساسية دون الاعتماد على حفظ المصطلحات فقط.</li><li>تنجز التدريبات وتوثق قراراتك والنتائج التي وصلت إليها.</li><li>تستطيع تحديد الخطأ أو الفجوة وشرح أثرها واقتراح تحسين مناسب.</li><li>تجتاز اختبارات الوحدات والاختبار النهائي وفق نسبة النجاح المعروضة.</li></ul></div>
+      </section>
+
       <section className="grid md:grid-cols-2 gap-4">
         <div className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-3 flex items-center gap-2"><Target className="w-5 h-5 text-primary" />أهداف المسار</h2>
           <ul className="space-y-2 text-sm">{t.goals.map((g) => <li key={g} className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />{g}</li>)}</ul></div>
