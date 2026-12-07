@@ -11,9 +11,10 @@ import cloud from '../content/cloud-basics.js';
 import { SPECIALTY_TRACKS } from '../content/specialty-tracks.js';
 import { ADVANCED_CURRICULUM } from '../content/advanced-curriculum.js';
 import { REMAINING_CURRICULA } from '../content/remaining-curricula.js';
+import { DEEPENED_CURRICULA } from '../content/deepened-curricula.js';
 
 test('every shipped lesson satisfies the publishing rules', () => {
-  for (const pack of [cyber, py, web, ai, cloud, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA]) for (const l of pack.lessons) {
+  for (const pack of [cyber, py, web, ai, cloud, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA, ...DEEPENED_CURRICULA]) for (const l of pack.lessons) {
     assert.deepEqual(lessonProblems(cleanLesson(l, pack.track.id)), [], `${pack.track.id}/${l.id}`);
   }
 });
