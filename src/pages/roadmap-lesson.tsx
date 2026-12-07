@@ -127,7 +127,7 @@ export default function RoadmapLessonPage() {
       )}
 
       {name === "التطبيق" && l.lab && (
-        <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView lab={l.lab} onSubmit={submitLab} /></section>
+        <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView key={d.labSessionId || l.id} lab={l.lab} onSubmit={submitLab} onRetry={reload} /></section>
       )}
       {name === "التطبيق" && l.labLocked && (
         <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
