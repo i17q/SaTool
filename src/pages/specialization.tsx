@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ArrowRight, CheckCircle2, ChevronDown, ClipboardCheck, Clock, FlaskConical, Layers, Target, Wrench } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, ClipboardCheck, Clock, FlaskConical, Code2, Layers, Target, Wrench } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { LEVEL_COLOR, LEVEL_NAME, type SpecDetail } from "@/lib/learn";
@@ -99,7 +99,7 @@ export default function SpecializationPage() {
                 {open === u.id && <ul className="border-t divide-y">{u.lessons.map((l) => (
                   <li key={l.id}><Link href={`/roadmap/${c.id}/${l.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary/30">
                     {l.done ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <span className="w-4 h-4 rounded-full border" />}<span className="flex-1">{l.title}</span>
-                    {l.hasLab && <FlaskConical className="w-3.5 h-3.5 text-primary" />}<span className="text-xs text-muted-foreground">{l.minutes} د</span></Link></li>))}</ul>}
+                    {l.hasLab && <FlaskConical className="w-3.5 h-3.5 text-primary" />}{l.hasExercises && <Code2 className="w-3.5 h-3.5 text-sky-400" />}<span className="text-xs text-muted-foreground">{l.minutes} د</span></Link></li>))}</ul>}
               </div>
             ))}
           </div>
