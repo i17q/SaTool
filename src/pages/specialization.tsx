@@ -75,6 +75,19 @@ export default function SpecializationPage() {
         </section>
       </div>
 
+      <section className="rounded-2xl border bg-card p-5 space-y-4">
+        <div><h2 className="font-bold text-lg">كيف تبني مهارة حقيقية في هذا التخصص؟</h2><p className="text-sm text-muted-foreground mt-1 leading-7">ابدأ من أهداف التخصص، ثم اربط كل درس بمهمة قابلة للملاحظة. الهدف ليس إنهاء عدد كبير من الصفحات، بل تكوين فهم تستطيع استخدامه وشرحه في موقف عملي.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["افهم الأساس","راجع المصطلحات والمتطلبات السابقة، وحدد ما تعرفه وما تحتاج إلى تعلمه."],
+            ["حلّل المثال","اقرأ المثال أو الحالة، وحدد المدخلات والنتيجة والسبب الذي يفسرها."],
+            ["نفّذ التدريب","أكمل النشاط أو المختبر المرتبط بالدرس، واكتب خطواتك وملاحظاتك بنفسك."],
+            ["راجع الدليل","استخدم الاختبار والملخص لقياس فهمك، ثم أعد مراجعة الأجزاء التي أخطأت فيها."]
+          ].map(([title,body])=><div key={title} className="rounded-xl border p-4"><h3 className="font-semibold text-sm">{title}</h3><p className="text-xs text-muted-foreground leading-6 mt-2">{body}</p></div>)}
+        </div>
+        <p className="text-xs text-muted-foreground">احتفظ بسجل تعلم بسيط: اسم الدرس، ما تعلمته، النشاط الذي نفذته، النتيجة، وما تريد تحسينه في المحاولة التالية.</p>
+      </section>
+
       <section className="rounded-2xl border bg-card p-5 space-y-3">
         <h2 className="font-bold">المنهج الدراسي</h2>
         {d.curriculum.length === 0 ? <Pending what="المنهج الكامل" /> : d.curriculum.map((c) => (
