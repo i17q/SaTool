@@ -32,7 +32,7 @@ export default function LessonForm({ value, onChange }: { value: LessonDoc; onCh
       <div className="grid sm:grid-cols-[1fr_110px_150px] gap-3">
         <input className={inp} placeholder="عنوان الدرس" value={value.title} onChange={(e) => set({ title: e.target.value })} />
         <input className={inp} type="number" min={1} placeholder="الدقائق" value={value.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })} />
-        <select className={inp} value={value.level} onChange={(e) => set({ level: e.target.value })}><option value="specialist">متخصص</option><option value="beginner">مبتدئ</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option><option value="expert">خبير</option><option value="master">احترافي</option></select>
+        <select className={inp} value={value.level} onChange={(e) => set({ level: e.target.value })}><option value="beginner">مبتدئ</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option><option value="expert">خبير</option><option value="specialist">متخصص</option><option value="master">احترافي</option></select>
       </div>
       <textarea className={inp} rows={3} placeholder="مقدمة الدرس (جملتان على الأقل)" value={value.intro} onChange={(e) => set({ intro: e.target.value })} />
       <div className="grid sm:grid-cols-2 gap-3">
