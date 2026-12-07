@@ -1,5 +1,7 @@
 import { api } from "./api";
 
+export const SUPPORT_WHATSAPP = "584262704288";
+
 export interface EconomyConfig {
   plans: { id: string; days: number; points: number; usd: number }[];
   packs: { id: string; points: number; usd: number; discountPercent: number }[];
