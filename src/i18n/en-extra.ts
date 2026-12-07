@@ -363,4 +363,9 @@ export const EXTRA: Record<string, string> = {
   "مسارات عملية لفهم أمن تطبيقات الويب ضمن مختبرات مخصصة للتعلم.": "Practical tracks for understanding web application security in dedicated learning labs.",
   "قائمة ضوابط تساعد فرق التطوير على بناء تطبيقات أكثر أماناً.": "A control checklist that helps development teams build more secure applications.",
   "تنبيه: الروابط تفتح مواقع خارجية مستقلة. استخدم مختبرات التدريب المصرح بها فقط؛ لا تطبق الاختبارات على مواقع أو حسابات حقيقية.": "Notice: Links open independent external websites. Use authorized training labs only; do not test real websites or accounts.",
+  "محاكاة محلية داخل SaTool": "Local simulation inside SaTool",
+  "التجارة الرقمية": "Digital commerce",
+  "الخدمات المالية": "Financial services",
+  "الخدمات السحابية": "Cloud services",
+  "تعرّف على ترويسات الأمان ووظيفتها": "Identify security headers and their purpose",
 };
