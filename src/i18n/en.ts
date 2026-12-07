@@ -2299,10 +2299,6 @@ export const PATTERNS: [string, string][] = [
 "; you can publish now"
 ],
 [
-"${0} نقطة",
-"{0} points"
-],
-[
 "{0} ك.ب",
 "{0} KB"
 ],
@@ -2313,9 +2309,9 @@ export const PATTERNS: [string, string][] = [
 [
 "شراء \"{0}\" مقابل {1} نقطة؟ {2}% تذهب لصاحب الأداة والباقي رسوم المنصة.",
 "Buy \"{0}\" for {1} points? {2}% goes to the tool creator and the rest is the platform fee."
-]
+],
 [
-"${0}% للتالي",
+"{0}% للتالي",
 "{0}% to next level"
 ],
 [
@@ -2347,11 +2343,11 @@ export const PATTERNS: [string, string][] = [
 "Private chat for {0}"
 ],
 [
-"${0} يوم و${1} ساعة",
+"{0} يوم و{1} ساعة",
 "{0} days and {1} hours"
 ],
 [
-"${0} ساعة و${1} دقيقة",
+"{0} ساعة و{1} دقيقة",
 "{0} hours and {1} minutes"
 ],
 [
@@ -2471,7 +2467,7 @@ export const PATTERNS: [string, string][] = [
 "Course {0} created"
 ],
 [
-"(${0} من ${1})",
+"({0} من {1})",
 "({0} of {1})"
 ],
 [
@@ -2507,7 +2503,7 @@ export const PATTERNS: [string, string][] = [
 "· Unsaved"
 ],
 [
-"${0} نقطة؟",
+"{0} نقطة؟",
 "{0} points?"
 ],
 [
@@ -2555,11 +2551,7 @@ export const PATTERNS: [string, string][] = [
 "Remove {0}"
 ],
 [
-"${0} ساعة",
-"{0} hours"
-],
-[
-"${0} ساعة تقريباً",
+"{0} ساعة تقريباً",
 "About {0} hours"
 ],
 [
@@ -2581,14 +2573,6 @@ export const PATTERNS: [string, string][] = [
 [
 "حجم الملف الأقصى {0} ك.ب",
 "Maximum file size: {0} KB"
-],
-[
-"${0} ك.ب",
-"{0} KB"
-],
-[
-"${0} ساعة",
-"{0} hours"
 ],
 [
 "أكمل كل الدروس ({0})",
@@ -2613,10 +2597,6 @@ export const PATTERNS: [string, string][] = [
 [
 "تم حفظ المشروع \"{0}\"",
 "Project \"{0}\" saved"
-],
-[
-"${0} ساعة",
-"{0} hours"
 ],
 [
 "أفضل نتيجة {0}% ({1})",
@@ -2671,16 +2651,8 @@ export const PATTERNS: [string, string][] = [
 "Unlocks after completing all lessons and unit exams"
 ],
 [
-"${0} يوم",
-"{0} days"
-],
-[
 "تصدير تقارير {0}",
 "Export {0} reports"
-],
-[
-"${0} مستخدم، ${1} محظور",
-"{0} users, {1} banned"
 ],
 [
 "بنتيجة {0}%",
@@ -2706,13 +2678,4 @@ export const PATTERNS: [string, string][] = [
 "، {0} تمرين برمجي",
 ", {0} coding exercises"
 ],
-[
-"${0} دقيقة",
-"{0} minutes"
-],
-[
-"{0} ساعة تقريباً",
-"About {0} hours"
-],
-
 ];
