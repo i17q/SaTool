@@ -2824,4 +2824,6 @@ export const EXTRA: Record<string, string> = {
   "الحل الكامل": "Full solution",
   "تلميح": "Hint",
   "لا توجد نتائج": "No results",
+  "اكتب لي سكربت بايثون يفحص قوة كلمة المرور": "Write me a Python script that checks password strength",
+  "إكمال جميع الدروس": "Complete all lessons",
 };
