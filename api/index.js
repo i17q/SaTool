@@ -11,6 +11,7 @@ import { ADVANCED_CURRICULUM } from './content/advanced-curriculum.js';
 import { REMAINING_CURRICULA } from './content/remaining-curricula.js';
 import { DEEPENED_CURRICULA } from './content/deepened-curricula.js';
 import { PROFESSIONAL_CURRICULA } from './content/professional-curricula.js';
+import { MASTERY_CURRICULA } from './content/mastery-curricula.js';
 
 const { DATABASE_URL, JWT_SECRET, ALLOWED_ORIGINS = '', ADMIN_USERNAME, ADMIN_PASSWORD, PORT = 3000 } = process.env;
 if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -42,10 +43,13 @@ console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME
 
 const app = createApp({ db, jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) });
 const bundledCurricula = [cyberBasics, pythonCore, webDev, aiBasics, cloudBasics, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA, ...DEEPENED_CURRICULA, ...PROFESSIONAL_CURRICULA];
-const expandedCurricula = bundledCurricula.map((pack) => {
-  if (pack.lessons.some((lesson) => lesson.id.endsWith('-applied-workshop'))) return pack;
-  return appliedWorkshop({ ...pack, specId: pack.specId || pack.track.id });
-});
+const expandedCurricula = [
+  ...bundledCurricula.map((pack) => {
+    if (pack.lessons.some((lesson) => lesson.id.endsWith('-applied-workshop'))) return pack;
+    return appliedWorkshop({ ...pack, specId: pack.specId || pack.track.id });
+  }),
+  ...MASTERY_CURRICULA,
+];
 await app.locals.learn.seed(expandedCurricula).catch((e) => console.error('learn seed', e.message));
 setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
 setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
