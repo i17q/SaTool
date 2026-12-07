@@ -84,7 +84,7 @@ export default function RoadmapPage() {
             <div key={id} className={`rounded-xl border p-3 ${LEVEL_COLOR[id as keyof typeof LEVEL_COLOR]}`}>
               <div className="text-[10px] opacity-75">المرحلة {i + 1}</div>
               <div className="font-bold text-sm mt-1">{name}</div>
-              <div className="text-[11px] text-muted-foreground mt-1 leading-5">{(["تطبيق تخصصي", "بناء الأساس", "تطبيق المهارات", "حل مسائل مركبة", "تحليل مستقل", "مشروع احترافي متكامل"])[i]}</div>
+              <div className="text-[11px] text-muted-foreground mt-1 leading-5">{(["بناء الأساس", "تطبيق المهارات", "حل مسائل مركبة", "تحليل مستقل", "تخصص عميق", "مشروع احترافي متكامل"])[i]}</div>
             </div>
           ))}
         </div>
