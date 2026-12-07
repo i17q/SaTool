@@ -360,6 +360,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </form>
 
               <div className="flex gap-1.5 sm:gap-2 items-center flex-shrink-0">
+                <div className="inline-flex items-center rounded-full border border-white/15 bg-white/5 p-1 gap-1" role="group" aria-label="Language / اللغة">
+                  <button
+                    type="button"
+                    onClick={() => changeLanguage("ar")}
+                    aria-pressed={language === "ar"}
+                    className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "ar" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
+                  >عربي</button>
+                  <button
+                    type="button"
+                    onClick={() => changeLanguage("en")}
+                    aria-pressed={language === "en"}
+                    className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "en" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
+                  >English</button>
+                </div>
                 <button type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => searchRef.current?.focus(), 50); }} className="md:hidden sat-chip w-10 h-10 rounded-full flex items-center justify-center" aria-label={t.search}>
                   <Search className="w-4 h-4" />
                 </button>
@@ -385,9 +399,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                             <UserIcon className="w-4 h-4" />{t.profile}
                           </Link>
                           <div className="border-t border-white/10 px-4 py-2 flex items-center gap-2">
-                            <button onClick={() => changeLanguage(language === 'ar' ? 'en' : 'ar')} className="flex-1 text-xs px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center gap-1">
-                              <GlobeIcon className="w-3.5 h-3.5" />{language === 'ar' ? 'English' : 'عربي'}
-                            </button>
                             <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="flex-1 text-xs px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center gap-1">
                               {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}{theme === 'light' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'فاتح' : 'Light')}
                             </button>
