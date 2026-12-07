@@ -2225,8 +2225,7 @@ export const PATTERNS: [string, string][] = [
 [
 "الحالة: {0}",
 "Status: {0}"
-]
-,
+],
 [
 "قبل {0} دقيقة",
 "{0} min ago"
