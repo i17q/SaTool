@@ -1,7 +1,7 @@
 import ProgressRing from "@/components/learn/ProgressRing";
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { Award, CheckCircle2, ChevronLeft, FlaskConical, Lock, PlayCircle, Target, Trophy, Crown } from "lucide-react";
+import { Award, CheckCircle2, ChevronLeft, FlaskConical, Code2, Lock, PlayCircle, Target, Trophy, Crown } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import LearnCertificate from "@/components/LearnCertificate";
@@ -47,7 +47,7 @@ export default function RoadmapTrackPage() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div><div className="flex justify-between text-xs mb-1"><span>النظري (اختبارات الدروس، موثّق)</span><span>{done}/{lessons.length}</span></div>
             <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div></div>
-          <div><div className="flex justify-between text-xs mb-1"><span>العملي (تدريب ومختبرات، للتعلم فقط)</span><span>{practiceDone}/{labs}</span></div>
+          <div><div className="flex justify-between text-xs mb-1"><span>المختبرات العملية (تحقق خادمي)</span><span>{practiceDone}/{labs}</span></div>
             <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-violet-400 transition-all" style={{ width: `${labs ? Math.round((practiceDone / labs) * 100) : 0}%` }} /></div></div>
         </div>
         {premiumLabs > 0 && <p className="mt-3 text-xs text-amber-300 inline-flex items-center gap-1"><Crown className="w-3.5 h-3.5" />يتضمن المسار {premiumLabs} مختبرات متقدمة ضمن الاشتراك الأساسي أو أعلى.</p>}
@@ -111,6 +111,7 @@ export default function RoadmapTrackPage() {
                             <span className="rounded-full bg-secondary px-2 py-0.5">{l.quiz} أسئلة</span>
                             {l.contentPremium && <span className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 inline-flex items-center gap-1"><Crown className="w-3 h-3" />شرح اشتراك</span>}
                             {l.hasLab && (l.labLocked ? <span className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 inline-flex items-center gap-1"><Crown className="w-3 h-3" />مختبر اشتراك</span> : <span className="rounded-full bg-violet-500/15 text-violet-300 px-2 py-0.5 inline-flex items-center gap-1"><FlaskConical className="w-3 h-3" />تدريب عملي</span>)}
+                            {l.hasExercises && <span className="rounded-full bg-sky-500/10 text-sky-300 px-2 py-0.5 inline-flex items-center gap-1"><Code2 className="w-3 h-3" />تمرين برمجي</span>}
                           </div>
                         </div>
                       </div>
