@@ -496,7 +496,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.get('/api/bounty-lab/scenarios', wrap(async (req, res) => {
     const viewer = await identify(req);
     const plan = viewer ? await app.locals.economy.planOf(viewer.id) : { plan: 'free' };
-    const premium = Boolean(viewer && (viewer.role === 'admin' || ['basic', 'pro', 'elite'].includes(plan.plan)));
+    const premium = Boolean(viewer && ['basic', 'pro', 'elite'].includes(plan.plan));
     res.setHeader('Cache-Control', 'private, no-store');
     const scenarios = BOUNTY_TARGETS.map((item, index) => index < 3 || premium ? item : ({
       id: item.id, name: item.name, ar: item.ar, category: item.category, industry: item.industry,
@@ -513,7 +513,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (index >= 3) {
       if (!viewer) return res.status(401).json({ error: 'unauthorized' });
       const plan = await app.locals.economy.planOf(viewer.id);
-      const premium = viewer.role === 'admin' || ['basic', 'pro', 'elite'].includes(plan.plan);
+      const premium = ['basic', 'pro', 'elite'].includes(plan.plan);
       if (!premium) return res.status(402).json({ error: 'subscription_required' });
     }
     res.setHeader('Cache-Control', 'private, no-store');
