@@ -32,3 +32,18 @@ test('every catalog specialization has a complete, publishable track', () => {
     }
   }
 });
+
+test('existing specialty tracks include one publishable applied workshop without creating new specialties', () => {
+  assert.ok(SPECIALTY_TRACKS.length > 0);
+  for (const pack of SPECIALTY_TRACKS) {
+    const workshop = pack.lessons.filter((l) => l.id.endsWith('-applied-workshop'));
+    assert.equal(workshop.length, 1, pack.track.id);
+    const lesson = workshop[0];
+    const unit = pack.track.units.find((u) => u.lessons.includes(lesson.id));
+    assert.ok(unit, pack.track.id + ': workshop lesson is not attached to a unit');
+    assert.deepEqual(lessonProblems(cleanLesson(lesson, pack.track.id)), [], pack.track.id + '/' + lesson.id);
+    assert.ok(lesson.sections.length >= 4, lesson.id);
+    assert.ok(lesson.quiz.length >= 5, lesson.id);
+    assert.ok(lesson.lab.steps.length >= 3, lesson.id);
+  }
+});
