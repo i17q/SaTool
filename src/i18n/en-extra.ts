@@ -147,6 +147,7 @@ export const EXTRA: Record<string, string> = {
   "سُلّم مستويات التعلم": "Learning levels",
   "المرحلة": "Stage",
   "تطبيق تخصصي": "Specialized practice",
+  "تخصص عميق": "Deep specialization",
   "بناء الأساس": "Build the foundations",
   "تطبيق المهارات": "Apply skills",
   "حل مسائل مركبة": "Solve complex problems",
