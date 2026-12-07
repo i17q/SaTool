@@ -77,6 +77,20 @@ export default function RoadmapPage() {
         <p className="text-xs text-muted-foreground">نصيحة: خصص جلسة قصيرة للفهم، وجلسة للتطبيق، ثم ارجع إلى ملخص الدرس قبل الاختبار. لا تنتقل لمجرد إنهاء الصفحة؛ انتقل عندما تستطيع شرح الفكرة وتطبيقها.</p>
       </section>
 
+      <section className="rounded-2xl border bg-card p-5 space-y-3">
+        <div><h2 className="font-bold text-lg">سُلّم مستويات التعلم</h2><p className="text-sm text-muted-foreground mt-1">تدرّج من فهم المفاهيم إلى تنفيذ مشروع احترافي موثق. المستوى يصف عمق المهارة المطلوبة، وليس مجرد عدد الدروس.</p></div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {Object.entries(LEVEL_NAME).map(([id, name], i) => (
+            <div key={id} className={`rounded-xl border p-3 ${LEVEL_COLOR[id as keyof typeof LEVEL_COLOR]}`}>
+              <div className="text-[10px] opacity-75">المرحلة {i + 1}</div>
+              <div className="font-bold text-sm mt-1">{name}</div>
+              <div className="text-[11px] text-muted-foreground mt-1 leading-5">{(["تهيئة المفاهيم", "بناء الأساس", "تطبيق المهارات", "حل مسائل مركبة", "تحليل مستقل", "مشروع احترافي متكامل"])[i]}</div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">يُفتح التقدم حسب ترتيب الدروس واختبارات الوحدات والاختبار النهائي، وليس بتغيير المستوى من المتصفح.</p>
+      </section>
+
       {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
       {err && <div className="text-sm text-rose-400">{err}</div>}
       {user && !data && !err && <div className="text-center text-muted-foreground py-10">جارٍ التحميل...</div>}
