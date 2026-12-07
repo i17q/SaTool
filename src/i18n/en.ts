@@ -2534,4 +2534,92 @@ export const PATTERNS: [string, string][] = [
 "🎯 ترتيبك من {0}",
 "🎯 Your rank out of {0}"
 ],
+[
+"ربحت {0} نقطة",
+"You won {0} points."
+],
+[
+"لم تصل لنسبة النجاح {0}%",
+"You did not reach the passing score of {0}%."
+],
+[
+"أجب عن كل الأسئلة ({0}/{1})",
+"Answer all questions ({0}/{1})"
+],
+[
+"إعادة الإرسال بعد {0} ثانية",
+"Resend in {0} seconds"
+],
+[
+"إزالة {0}",
+"Remove {0}"
+],
+[
+"${0} ساعة",
+"{0} hours"
+],
+[
+"${0} ساعة تقريباً",
+"About {0} hours"
+],
+[
+"❌ رصيدك غير كافٍ. تحتاج {0} نقطة",
+"❌ Insufficient balance. You need {0} points."
+],
+[
+"✅ تم شراء الأداة. خُصم {0} نقطة، منها 90% لصاحب الأداة و5% للإدارة و5% لخزنة المنصة.",
+"✅ Tool purchased. {0} points were deducted: 90% to the creator, 5% to administration, and 5% to the platform treasury."
+],
+[
+"شراء الأداة ({0} نقطة)",
+"Buy tool ({0} points)"
+],
+[
+"النشر متاح مرة كل 3 أيام للخطة المجانية والأساسية. المتاح التالي: {0}",
+"Publishing is available once every 3 days on Free and Basic plans. Next available: {0}"
+],
+[
+"حجم الملف الأقصى {0} ك.ب",
+"Maximum file size: {0} KB"
+],
+[
+"${0} ك.ب",
+"{0} KB"
+],
+[
+"${0} ساعة",
+"{0} hours"
+],
+[
+"أكمل كل الدروس ({0})",
+"Complete all lessons ({0})"
+],
+[
+"إكمال دورة \"{0}\"",
+"Completed course \"{0}\""
+],
+[
+"تم تحديث الأداة",
+"Tool updated"
+],
+[
+"تم إضافة الأداة",
+"Tool added"
+],
+[
+"تم شراء \"{0}\". يمكنك فتحها الآن.",
+"\"{0}\" has been purchased. You can open it now."
+],
+[
+"تم حفظ المشروع \"{0}\"",
+"Project \"{0}\" saved"
+],
+[
+"${0} ساعة",
+"{0} hours"
+],
+[
+"أفضل نتيجة {0}% ({1})",
+"Best score: {0}% ({1})"
+],
 ];
