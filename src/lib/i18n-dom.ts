@@ -34,7 +34,7 @@ function buildPatterns(d: Dict) {
     .sort((a, b) => b[0].length - a[0].length);
   phraseMap = new Map(entries);
   phraseRe = entries.length
-    ? new RegExp("(^|[^\\u0600-\\u06FF])(" + entries.map(([k]) => esc(k)).join("|") + ")(?=$|[^\\u0600-\\u06FF])", "g")
+    ? new RegExp("(^|[^\\u0621-\\u064A\\u064B-\\u065F\\u0671-\\u06D3\\u06FA-\\u06FC])(" + entries.map(([k]) => esc(k)).join("|") + ")(?=$|[^\\u0621-\\u064A\\u064B-\\u065F\\u0671-\\u06D3\\u06FA-\\u06FC])", "g")
     : null;
 }
 
