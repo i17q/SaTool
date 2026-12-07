@@ -2714,4 +2714,5 @@ export const PATTERNS: [string, string][] = [
 "{0} ساعة تقريباً",
 "About {0} hours"
 ],
+
 ];
