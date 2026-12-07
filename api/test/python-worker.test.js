@@ -15,7 +15,7 @@ test('Python worker has independent CDN fallbacks', () => {
 
 test('Python loader reports the actual initialization failure', () => {
   assert.match(worker, /All Python runtime mirrors failed/);
-  assert.match(worker, /details: /);
+  assert.match(worker, /التفاصيل: /);
   assert.match(worker, /fatal: true/);
 });
 
