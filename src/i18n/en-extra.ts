@@ -605,7 +605,7 @@ export const EXTRA: Record<string, string> = {
   "مستخدم": "User",
   "مفتوحة": "Open",
   "مكتسبة": "Earned",
-  "إنجاز مكتمل": "Achievement completed",,
+  "إنجاز مكتمل": "Achievement completed",
 "تعلّم، طبّق، وطوّر مهاراتك في الأمن السيبراني، البرمجة، الشبكات، والتقنيات الحديثة داخل بيئة تفاعلية واحدة.": "Learn, practice, and build your skills in cybersecurity, programming, networking, and modern technology in one interactive environment.",
 "منصة التعلم والأدوات التقنية الشاملة": "An all-in-one learning and technology tools platform",
 "منصة متكاملة للمتعلمين": "A complete platform for learners",
