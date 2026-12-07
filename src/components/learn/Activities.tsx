@@ -109,9 +109,10 @@ export function ActivityView({ a }: { a: Activity }) {
 }
 
 // Guided scenario: answers are submitted to the server; no answer key is shipped to the browser.
-export function LabView({ lab, onSubmit }: {
+export function LabView({ lab, onSubmit, onRetry }: {
   lab: { title: string; scenario: string; steps: { id: string; q: string; options: { i: number; t: string }[] }[] };
   onSubmit: (answers: Record<string, number>) => Promise<{ score: number; passed: boolean; detail: { q: string; ok: boolean; why: string }[] }>;
+  onRetry: () => void;
 }) {
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -129,6 +130,7 @@ export function LabView({ lab, onSubmit }: {
     <div className="rounded-2xl border bg-card p-5 space-y-3">
       <div className="text-center"><div className="text-3xl font-bold">{result.score}%</div><div className="text-sm text-muted-foreground mt-1">{result.passed ? "اجتزت التقييم العملي" : "لم تصل إلى درجة الاجتياز، راجع التفسير وحاول مجدداً بعد فتح جلسة جديدة"}</div></div>
       {result.detail.map((d, n) => <div key={n} className="rounded-xl border p-3"><div className="flex items-center gap-2 text-sm font-semibold"><span className={d.ok ? "text-emerald-500" : "text-rose-400"}>{d.ok ? "✓" : "×"}</span>{d.q}</div><p className="text-sm text-muted-foreground mt-1">{d.why}</p></div>)}
+      {!result.passed && <button type="button" onClick={onRetry} className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">إعادة المحاولة</button>}
     </div>
   );
   if (!s) return null;
