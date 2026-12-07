@@ -490,6 +490,35 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountProfile(app, { db, auth, wrap, safeJson, identify });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming, planOf: app.locals.economy.planOf });
 
+
+  // Bounty Lab: paid scenario details are returned only after server-side entitlement verification.
+  app.get('/api/bounty-lab/scenarios', wrap(async (req, res) => {
+    const viewer = await identify(req);
+    const plan = viewer ? await app.locals.economy.planOf(viewer.id) : { plan: 'free' };
+    const premium = Boolean(viewer && (viewer.role === 'admin' || ['basic', 'pro', 'elite'].includes(plan.plan)));
+    res.setHeader('Cache-Control', 'private, no-store');
+    const scenarios = BOUNTY_TARGETS.map((item, index) => index < 3 || premium ? item : ({
+      id: item.id, name: item.name, ar: item.ar, category: item.category, industry: item.industry,
+      level: item.level, duration: item.duration, tags: item.tags,
+      description: 'هذا السيناريو يتطلب اشتراكاً فعالاً. اشترك لعرض الشرح والمهام كاملة.',
+      scope: [], learning: [], missions: [], locked: true,
+    }));
+    res.json({ scenarios, premium });
+  }));
+  app.get('/api/bounty-lab/scenarios/:id', wrap(async (req, res) => {
+    const index = BOUNTY_TARGETS.findIndex((item) => item.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: 'not_found' });
+    const viewer = await identify(req);
+    if (index >= 3) {
+      if (!viewer) return res.status(401).json({ error: 'unauthorized' });
+      const plan = await app.locals.economy.planOf(viewer.id);
+      const premium = viewer.role === 'admin' || ['basic', 'pro', 'elite'].includes(plan.plan);
+      if (!premium) return res.status(402).json({ error: 'subscription_required' });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(BOUNTY_TARGETS[index]);
+  }));
+
   // ---- daily-limited rewards (the server decides the amount) ----
   app.get('/api/claims', auth, wrap(async (req, res) => {
     const today = dubaiDay();
