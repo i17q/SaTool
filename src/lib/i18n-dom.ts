@@ -6,7 +6,8 @@ type Dict = { EXACT: Record<string, string>; PATTERNS: [string, string][] };
 const AR = /[\u0600-\u06FF]/;
 const EDGE = /^([^\w\u0600-\u06FF]*)([\s\S]*?)([^\w\u0600-\u06FF]*)$/;
 const ATTRS = ["placeholder", "title", "aria-label", "alt"];
-const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "NOSCRIPT"]);
+const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT"]);
+const SKIP_TEXT = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA"]);
 
 let lang: "ar" | "en" = "ar";
 let dict: Dict | null = null;
@@ -73,7 +74,7 @@ function doAttr(el: Element, name: string) {
 function doTree(root: Node) {
   if (root.nodeType === Node.TEXT_NODE) {
     const p = root.parentElement;
-    if (!p || !SKIP.has(p.tagName)) doText(root as Text);
+    if (!p || !SKIP_TEXT.has(p.tagName)) doText(root as Text);
     return;
   }
   if (root.nodeType !== Node.ELEMENT_NODE) return;
@@ -81,7 +82,7 @@ function doTree(root: Node) {
   if (SKIP.has(el.tagName)) return;
   for (const a of ATTRS) doAttr(el, a);
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-    acceptNode: (n) => (n.nodeType === Node.ELEMENT_NODE && SKIP.has((n as Element).tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => (n.nodeType === Node.ELEMENT_NODE && SKIP_TEXT.has((n as Element).tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   let n: Node | null = w.nextNode();
   while (n) {
@@ -114,7 +115,7 @@ function startObserver() {
     if (lang !== "en") return;
     for (const m of list) {
       if (m.type === "childList") m.addedNodes.forEach((x) => doTree(x));
-      else if (m.type === "characterData") { const p = m.target.parentElement; if (!p || !SKIP.has(p.tagName)) doText(m.target as Text); }
+      else if (m.type === "characterData") { const p = m.target.parentElement; if (!p || !SKIP_TEXT.has(p.tagName)) doText(m.target as Text); }
       else if (m.type === "attributes" && m.attributeName) doAttr(m.target as Element, m.attributeName);
     }
   });
