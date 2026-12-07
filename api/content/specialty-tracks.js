@@ -246,7 +246,7 @@ const courses = [
 ];
 
 
-function appliedWorkshop(course) {
+export function appliedWorkshop(course) {
   const id = course.track.id + "-applied-workshop";
   const unitId = course.specId + "-applied-workshop";
   const lesson = {
