@@ -286,7 +286,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const readSec = Number(seen) > 0 ? 0 : Math.min(Math.max((lesson.minutes || 10) * 60 * T.lessonReadFactor, T.lessonReadFloor), T.lessonReadCap);
     const sessionId = await openSession(req.user.id, `lesson:${lesson.id}`, lesson.quiz.map((_, n) => `${lesson.id}:${n}`), T.lessonTtl, T.lessonReadFloor || T.lessonReadFactor ? readSec : 0);
     const canUseLab = Boolean(lesson.lab && (!lesson.labPremium || hasPremium));
-    const labSessionId = canUseLab ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * 3)) : null;
+    const labSessionId = canUseLab ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * T.examSecondsPerQuestion)) : null;
     res.json({
       sessionId, labSessionId, retryAfter: gateErr?.retryAfter || 0,
       lesson: publicLesson(lesson, hasPremium, labSessionId), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
@@ -305,6 +305,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const prog = await progressOf(req.user.id);
     if (!gate(units, prog, row.track_id).open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
     if (lesson.labPremium && !(await premiumAccess(req.user.id))) return res.status(403).json({ error: 'plan_required' });
+    const blocked = await attemptGate(req, `lab:${lesson.id}`, T.lessonFailCooldown, 0);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error, retryAfter: blocked.retryAfter });
     const sess = await takeSession(req.user.id, `lab:${lesson.id}`, req.body?.sessionId);
     if (sess.error) return res.status(sess.status).json({ error: sess.error, retryAfter: sess.retryAfter });
     const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
@@ -316,6 +318,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const detail = steps.map((s, i) => ({ q: s.q, ok: Number.isInteger(answers[sess.qids[i]]) && answers[sess.qids[i]] === s.answer, why: s.why }));
     const score = Math.round(detail.filter((x) => x.ok).length / detail.length * 100);
     const passed = score >= PASS_PERCENT;
+    const now = new Date().toISOString();
+    await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, `lab:${lesson.id}`, score, passed ? 1 : 0, now]);
     if (passed) {
       await db.query('UPDATE learn_progress SET lab_done = 1 WHERE user_id = $1 AND lesson_id = $2', [req.user.id, lesson.id]);
     }
