@@ -37,7 +37,7 @@ export default function AdminStatsPage() {
         {[
           ["إجمالي المستخدمين", stats.users], ["انضموا آخر 7 أيام", stats.newLast7], ["مشتركين PRO", stats.proUsers],
           ["إجمالي النقاط", stats.totalPoints], ["متوسط النقاط", stats.avgPoints], ["النقاط الممنوحة (تراكمي)", stats.pointsEarned],
-          ["أدوات المجتمع", stats.communityTools], ["تذاكر الدعم", stats.tickets], ["تذاكر مفتوحة", stats.openTickets],
+          ["أدوات المجتمع", stats.communityTools],
           ["اختبارات شهادات مكتملة", stats.certificatesCompleted], ["دورات مكتملة", stats.coursesCompleted], ["فتح الأدوات", stats.toolOpens],
           ["مشاركات حدث الأسبوع", stats.eventEntries],
         ].map(([label, v]) => (

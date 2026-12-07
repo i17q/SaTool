@@ -68,8 +68,6 @@ export default function AdminReportsPage() {
       { "المؤشر": "النقاط المضافة تاريخياً", "القيمة": stats.pointsEarned ?? 0 },
       { "المؤشر": "رسائل الدردشة", "القيمة": stats.chatMessages ?? 0 },
       { "المؤشر": "الأدوات المجتمعية", "القيمة": stats.communityTools ?? 0 },
-      { "المؤشر": "تذاكر الدعم", "القيمة": stats.tickets ?? 0 },
-      { "المؤشر": "التذاكر المفتوحة", "القيمة": stats.openTickets ?? 0 },
       { "المؤشر": "اختبارات مكتملة مع شهادة تدريبية", "القيمة": stats.certificatesCompleted ?? 0 },
       { "المؤشر": "مشاركات الفعاليات", "القيمة": stats.eventEntries ?? 0 },
     ] : [];
