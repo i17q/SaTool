@@ -47,7 +47,7 @@ export default function BountyLabPage() {
     return () => { alive = false; };
   }, [user?.id]);
   const isFreeScenario = (t:TargetItem) => targets.slice(0,3).some((x) => x.id === t.id);
-  const canOpenScenario = (t:TargetItem) => isFreeScenario(t) || hasPremium || user?.role === "admin";
+  const canOpenScenario = (t:TargetItem) => isFreeScenario(t) || hasPremium;
   const [query,setQuery] = useState("");
   const [level,setLevel] = useState("الكل");
   const [category,setCategory] = useState("الكل");
