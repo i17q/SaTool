@@ -439,3 +439,99 @@ button, a, [role="button"], select, summary { touch-action: manipulation; }
 /* modal/dialog panels must be opaque (cards are translucent on the page background) */
 html.dark .fixed > .bg-card, html.dark .fixed > div > .bg-card { background-color: #0e1630; }
 .light .fixed > .bg-card, .light .fixed > div > .bg-card { background-color: #ffffff; }
+
+
+/* ===== SaTool visual refresh | Dec 2026 ===== */
+:root {
+  --sat-ink: #17243b;
+  --sat-muted: #64748b;
+  --sat-line: #e4eaf2;
+  --sat-surface: #ffffff;
+  --sat-soft: #f4f7fb;
+  --sat-blue: #2563eb;
+  --sat-cyan: #0891b2;
+}
+html.light body {
+  background:
+    radial-gradient(900px 420px at 95% -10%, rgba(37,99,235,.075), transparent 62%),
+    radial-gradient(760px 420px at -10% 5%, rgba(8,145,178,.055), transparent 60%),
+    #f5f8fc;
+  color: var(--sat-ink);
+  background-attachment: fixed;
+}
+html.light .bg-card {
+  background: rgba(255,255,255,.94);
+  border-color: var(--sat-line);
+  box-shadow: 0 8px 24px rgba(30,55,90,.045);
+}
+html.light .border-border { border-color: var(--sat-line); }
+html.light .bg-secondary { background: #eef3f9; color: #334155; }
+html.light .sat-header {
+  background: rgba(255,255,255,.88);
+  border-bottom: 1px solid rgba(203,213,225,.8);
+  box-shadow: 0 5px 22px rgba(30,55,90,.045);
+}
+html.light .sat-search { background:#f5f8fc; border-color:#dce5f0; color:#17243b; }
+html.light .sat-chip { background:#f2f6fb; border-color:#e0e8f2; color:#334155; }
+html.light .sat-menu {
+  background:rgba(255,255,255,.98);
+  border-color:#e1e8f1;
+  box-shadow:0 24px 60px rgba(15,23,42,.14);
+}
+html.light .sat-pill { color:#52627a; }
+html.light .sat-pill:hover { color:#1d4ed8; background:#edf4ff; border-color:#dbeafe; }
+html.light .sat-pill.is-active { color:#1d4ed8; background:#e8f1ff; border-color:#bfd6ff; }
+html.light .sat-tabbar { background:rgba(255,255,255,.94); border-color:#e2e8f0; box-shadow:0 -8px 28px rgba(15,23,42,.08); }
+html.light .sat-tab { color:#64748b; }
+html.light .sat-tab.is-active { color:#1d4ed8; }
+html.light .sat-sheet { background:#fff; color:#17243b; }
+html.light footer { background:rgba(255,255,255,.88); }
+html.light main { color:#17243b; }
+html.light main h1, html.light main h2, html.light main h3 { letter-spacing:-.025em; }
+html.light main p { line-height:1.75; }
+html.light main input:not([type=checkbox]), html.light main textarea, html.light main select {
+  border-color:#dbe4ef;
+  background-color:#fff;
+  color:#17243b;
+}
+html.light main input:focus, html.light main textarea:focus, html.light main select:focus {
+  outline:0;
+  border-color:#60a5fa;
+  box-shadow:0 0 0 3px rgba(59,130,246,.13);
+}
+html.light main button:not(.sat-tab):not(.sat-pill) { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
+html.light main button:not(:disabled):active { transform:translateY(1px); }
+html.light main table { border-color:#e2e8f0; }
+html.light main th { background:#f1f5f9; color:#334155; }
+html.light main td { border-color:#e8edf4; }
+.container { width:min(100% - 2rem, 1240px); }
+.sat-tabbar {
+  position:fixed; inset-inline:0; bottom:0; z-index:55;
+  display:flex; justify-content:space-around; gap:4px;
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(8,14,31,.94); border-top:1px solid rgba(148,163,184,.18);
+  backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+}
+.sat-tab {
+  display:flex; flex:1; min-width:0; min-height:48px; flex-direction:column;
+  align-items:center; justify-content:center; gap:3px; border-radius:12px;
+  font-size:10px; font-weight:650; color:#94a3b8; transition:all .18s ease;
+}
+.sat-tab.is-active { color:#93c5fd; background:rgba(59,130,246,.13); }
+.sat-more section { background:rgba(148,163,184,.035); }
+html.light .sat-more section { background:#f8fafc; border-color:#e7edf5; }
+html.light .sat-more a:hover { background:#edf4ff; }
+html.light .sat-tabbar { background:rgba(255,255,255,.95); border-top-color:#e2e8f0; }
+html.light .sat-tab { color:#64748b; }
+html.light .sat-tab.is-active { color:#1d4ed8; background:#eaf2ff; }
+@media (min-width:768px) {
+  .sat-tabbar { display:none; }
+}
+@media (max-width:767px) {
+  main { padding-bottom:12px; }
+  .container { width:min(100% - 1.25rem, 1240px); }
+  .sat-sheet { border:1px solid rgba(148,163,184,.2); border-bottom:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
