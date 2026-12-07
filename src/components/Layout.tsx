@@ -149,7 +149,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return (localStorage.getItem('site_language') as "ar" | "en") || "ar";
   });
   const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
-    return (localStorage.getItem('site_theme') as "light" | "dark" | "system") || "dark";
+    return (localStorage.getItem('site_theme') as "light" | "dark" | "system") || "light";
   });
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const [isThemeOpen, setIsThemeOpen] = useState(false);
