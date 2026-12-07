@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, ShieldCheck, LockKeyhole, FileText, Play, X, CheckCircle2, Clock3, Target, Activity, BookOpen, ClipboardCheck, ChevronLeft, Award, AlertTriangle, RotateCcw } from "lucide-react";
+import { Search, ShieldCheck, LockKeyhole, FileText, Play, X, CheckCircle2, Clock3, Target, Activity, BookOpen, ClipboardCheck, ChevronLeft, Award, AlertTriangle, RotateCcw, Crown } from "lucide-react";
+import { Link } from "wouter";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 type Mission = { title: string; brief: string; objective: string; hint: string };
 type TargetItem = {
@@ -35,6 +38,18 @@ const learningLinks = [
 ];
 
 export default function BountyLabPage() {
+  const { user } = useAuth();
+  const [hasPremium,setHasPremium] = useState(false);
+  const [planLoading,setPlanLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    if (!user) { setHasPremium(false); setPlanLoading(false); return; }
+    setPlanLoading(true);
+    api<{plan:string;expiresAt:string|null}>("GET", "/api/plans/me").then((p) => { if (alive) setHasPremium(["basic","pro","elite"].includes(p.plan)); }).catch(() => { if (alive) setHasPremium(false); }).finally(() => { if (alive) setPlanLoading(false); });
+    return () => { alive = false; };
+  }, [user?.id]);
+  const isFreeScenario = (t:TargetItem) => targets.slice(0,3).some((x) => x.id === t.id);
+  const canOpenScenario = (t:TargetItem) => isFreeScenario(t) || hasPremium || user?.role === "admin";
   const [query,setQuery] = useState("");
   const [level,setLevel] = useState("الكل");
   const [category,setCategory] = useState("الكل");
@@ -75,6 +90,7 @@ export default function BountyLabPage() {
   ),[query,level,category]);
   const doneCount = Object.values(completed).filter(Boolean).length;
   const openTarget = (t:TargetItem) => {
+    if (!canOpenScenario(t)) { window.location.href = user ? "/pricing" : "/login"; return; }
     const draft=reportDrafts[t.id] || {};
     setSelected(t); setTab("overview"); setSubmitted(false);
     setReportTitle(draft.reportTitle || ""); setSeverity(draft.severity || "متوسط");
@@ -98,6 +114,8 @@ export default function BountyLabPage() {
           <p className="text-slate-200 leading-8 mt-4 max-w-2xl">تدرّب على اكتشاف المشكلات الأمنية وتحليلها وكتابة تقارير احترافية ضمن شركات خيالية وسيناريوهات مغلقة. تعلّم خطوة بخطوة، بدون استهداف أنظمة حقيقية.</p>
           <div className="flex flex-wrap gap-3 mt-7">
             <span className="rounded-xl bg-white/10 border border-white/10 px-4 py-2 text-sm"><b className="text-xl ml-2">{targets.length}</b> سيناريو تدريبي</span>
+            <span className="rounded-xl bg-emerald-400/15 border border-emerald-300/20 px-4 py-2 text-sm"><b className="text-xl ml-2">3</b> مجانية</span>
+            <span className="rounded-xl bg-amber-400/15 border border-amber-300/20 px-4 py-2 text-sm"><b className="text-xl ml-2">{targets.length-3}</b> للمشتركين</span>
             <span className="rounded-xl bg-white/10 border border-white/10 px-4 py-2 text-sm"><b className="text-xl ml-2">{doneCount}</b> مهمة مكتملة في الجلسة</span>
             <span className="rounded-xl bg-white/10 border border-white/10 px-4 py-2 text-sm"><b className="text-xl ml-2">3</b> مستويات</span>
           </div>
@@ -112,7 +130,8 @@ export default function BountyLabPage() {
     </section>
 
     <section className="mx-3 md:mx-6 mt-6 rounded-2xl bg-white border border-slate-200 shadow-sm p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h2 className="font-bold text-lg">استكشف السيناريوهات</h2><p className="text-sm text-slate-500 mt-1">اختر سيناريو يناسب مستواك وابدأ بالتعلم</p></div><span className="text-sm text-slate-500">{filtered.length} من {targets.length}</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h2 className="font-bold text-lg">استكشف السيناريوهات</h2><p className="text-sm text-slate-500 mt-1">أول 3 سيناريوهات مجانية، وبقية المختبرات تتطلب اشتراكاً فعالاً.</p></div><span className="text-sm text-slate-500">{filtered.length} من {targets.length}</span></div>
+      {!hasPremium && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-3"><span>{planLoading ? "جارٍ التحقق من اشتراكك..." : "تقدر تبدأ بثلاثة سيناريوهات مجانية. افتح بقية السيناريوهات بعد تفعيل اشتراكك."}</span><Link href={user ? "/pricing" : "/login"} className="rounded-lg bg-amber-700 px-4 py-2 font-bold text-white">عرض الاشتراكات</Link></div>}
       <div className="grid gap-3 md:grid-cols-[1.5fr_1fr_1fr]">
         <label className="relative"><Search className="absolute right-3 top-3.5 w-4 h-4 text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث عن سيناريو أو مجال..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pr-10 pl-3 text-sm text-slate-900 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-100"/></label>
         <select value={level} onChange={e=>setLevel(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800"><option value="الكل">كل المستويات</option>{levels.slice(1).map(x=><option key={x}>{x}</option>)}</select>
@@ -133,12 +152,12 @@ export default function BountyLabPage() {
             <div className="h-2 bg-gradient-to-l from-blue-600 to-cyan-400"/>
             <div className="p-5">
               <div className="flex items-start justify-between gap-2"><div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 grid place-items-center"><ShieldCheck className="w-6 h-6"/></div><span className={"text-xs font-bold rounded-full px-3 py-1 "+(t.level==="مبتدئ"?"bg-emerald-50 text-emerald-700":t.level==="متوسط"?"bg-amber-50 text-amber-700":"bg-violet-50 text-violet-700")}>{t.level}</span></div>
-              <h3 className="font-black text-xl mt-4">{t.name}</h3><p className="text-sm text-slate-500 mt-1">{t.ar}</p>
+              <div className="flex items-center justify-between gap-2 mt-4"><h3 className="font-black text-xl">{t.name}</h3>{isFreeScenario(t) ? <span className="text-[11px] rounded-full bg-emerald-100 text-emerald-800 px-2 py-1 font-bold">مجاني</span> : <span className="text-[11px] rounded-full bg-amber-100 text-amber-800 px-2 py-1 font-bold inline-flex items-center gap-1"><Crown className="w-3 h-3"/>اشتراك</span>}</div><p className="text-sm text-slate-500 mt-1">{t.ar}</p>
               <p className="text-sm text-slate-600 leading-7 mt-4 min-h-[76px]">{t.description}</p>
               <div className="flex flex-wrap gap-2 mt-4">{t.tags.slice(0,3).map(tag=><span key={tag} className="text-[11px] rounded-lg bg-slate-100 text-slate-600 px-2.5 py-1">{tag}</span>)}</div>
               <div className="flex items-center justify-between text-xs text-slate-500 mt-5 pt-4 border-t border-slate-100"><span className="flex items-center gap-1"><Clock3 className="w-3.5 h-3.5"/>{t.duration}</span><span>{t.missions.length} مهام</span><span>{count}/{t.missions.length} مكتمل</span></div>
               <div className="h-1.5 rounded-full bg-slate-100 mt-3 overflow-hidden"><div className="h-full bg-blue-500 rounded-full" style={{width:(count/t.missions.length)*100+"%"}}/></div>
-              <button onClick={()=>openTarget(t)} className="w-full mt-5 rounded-xl bg-slate-900 hover:bg-blue-700 text-white py-3 font-bold text-sm flex items-center justify-center gap-2 transition-colors">فتح السيناريو <ChevronLeft className="w-4 h-4"/></button>
+              <button disabled={!canOpenScenario(t) && planLoading} onClick={()=>openTarget(t)} className={"w-full mt-5 rounded-xl py-3 font-bold text-sm flex items-center justify-center gap-2 transition-colors "+(canOpenScenario(t)?"bg-slate-900 hover:bg-blue-700 text-white":"bg-amber-100 text-amber-900 hover:bg-amber-200")}>{canOpenScenario(t)?"فتح السيناريو":planLoading?"التحقق من الاشتراك":"اشترك لفتح السيناريو"} {canOpenScenario(t)?<ChevronLeft className="w-4 h-4"/>:<LockKeyhole className="w-4 h-4"/>}</button>
             </div>
           </article>;
         })}
