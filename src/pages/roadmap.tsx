@@ -46,7 +46,7 @@ export default function RoadmapPage() {
     return mineAll.find((s) => s.done > 0 && s.done < s.lessons) || mineAll[0] || null;
   }, [data]);
   const shown = useMemo(() => (data?.specs || []).filter((s) => s.id !== data?.core
-    && (cat === "all" || s.cat === cat) && (level === "all" || s.level === level) && (!only || s.available)
+    && (cat === "all" || s.cat === cat) && (level === "all" || s.level === level || s.levels?.includes(level as SpecCard["level"])) && (!only || s.available)
     && (!q || norm(`${s.ar} ${s.en} ${s.desc}`).includes(norm(q)))
     && (!favoritesOnly || favorites.includes(s.id))), [data, q, cat, level, only, favoritesOnly, favorites]);
 
@@ -75,6 +75,20 @@ export default function RoadmapPage() {
           ].map(([title,body])=><div key={title} className="rounded-xl border bg-background p-4"><h3 className="font-semibold text-sm">{title}</h3><p className="text-xs leading-6 text-muted-foreground mt-2">{body}</p></div>)}
         </div>
         <p className="text-xs text-muted-foreground">نصيحة: خصص جلسة قصيرة للفهم، وجلسة للتطبيق، ثم ارجع إلى ملخص الدرس قبل الاختبار. لا تنتقل لمجرد إنهاء الصفحة؛ انتقل عندما تستطيع شرح الفكرة وتطبيقها.</p>
+      </section>
+
+      <section className="rounded-2xl border bg-card p-5 space-y-3">
+        <div><h2 className="font-bold text-lg">سُلّم مستويات التعلم</h2><p className="text-sm text-muted-foreground mt-1">تدرّج من فهم المفاهيم إلى تنفيذ مشروع احترافي موثق. المستوى يصف عمق المهارة المطلوبة، وليس مجرد عدد الدروس.</p></div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {Object.entries(LEVEL_NAME).map(([id, name], i) => (
+            <div key={id} className={`rounded-xl border p-3 ${LEVEL_COLOR[id as keyof typeof LEVEL_COLOR]}`}>
+              <div className="text-[10px] opacity-75">المرحلة {i + 1}</div>
+              <div className="font-bold text-sm mt-1">{name}</div>
+              <div className="text-[11px] text-muted-foreground mt-1 leading-5">{(["بناء الأساس", "تطبيق المهارات", "حل مسائل مركبة", "تحليل مستقل", "تخصص عميق", "مشروع احترافي متكامل"])[i]}</div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">يُفتح التقدم حسب ترتيب الدروس واختبارات الوحدات والاختبار النهائي، وليس بتغيير المستوى من المتصفح.</p>
       </section>
 
       {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}

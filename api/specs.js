@@ -71,7 +71,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   };
 
   // counts and learner progress for every spec, from the real tracks
-  const hasLab = (l) => Boolean(l.lab) || Boolean(l.exercises?.length);
+  const hasLab = (l) => Boolean(l.lab);
   const summarize = async (userId, admin) => {
     const st = await settings();
     const tracks = new Map((await loadTracks(admin)).map((t) => [t.id, t]));
@@ -80,20 +80,21 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     for (const s of await allSpecs()) {
       const cfg = st(s.id);
       let units = 0, lessons = 0, done = 0, minutes = 0, certified = 0, next = null, practiceTotal = 0, practiceDone = 0;
-      const attached = [];
+      const attached = []; const levels = new Set([s.level]);
       for (const tid of cfg.trackIds) {
         const t = tracks.get(tid); if (!t) continue;
         const o = await outline(t, admin);
         const ls = o.units.flatMap((u) => u.lessons);
         if (!ls.length) continue;
         attached.push(t.id);
+        for (const lesson of ls) levels.add(lesson.level || t.level || s.level);
         units += o.units.length; lessons += ls.length; minutes += ls.reduce((n, l) => n + (l.minutes || 0), 0);
         done += ls.filter((l) => prog.lessons[l.id]?.done).length;
         practiceTotal += ls.filter(hasLab).length; practiceDone += ls.filter((l) => hasLab(l) && prog.lessons[l.id]?.lab).length;
         if (!next) { const n = ls.find((l) => !prog.lessons[l.id]?.done); if (n) next = { trackId: t.id, lessonId: n.id, title: n.title, minutes: n.minutes || 0 }; }
         if (prog.exams[`final:${t.id}`]?.passed) certified++;
       }
-      out[s.id] = { next, practice: { done: practiceDone, total: practiceTotal }, published: cfg.published, maintenance: cfg.maintenance, trackIds: cfg.trackIds, tracks: attached, available: !cfg.maintenance && cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
+      out[s.id] = { next, levels: [...levels], practice: { done: practiceDone, total: practiceTotal }, published: cfg.published, maintenance: cfg.maintenance, trackIds: cfg.trackIds, tracks: attached, available: !cfg.maintenance && cfg.published && attached.length > 0, units, lessons, done, minutes, certified };
     }
     return out;
   };
@@ -116,7 +117,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   const planOf = async (userId) => { const m = await specMap(); return (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => m.has(id) && id !== CORE_ID); };
 
   app.locals.specs = { summarize, planOf, all: allSpecs };
-  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done, next: x.next, practice: x.practice });
+  const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, levels: x.levels || [s.level], hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done, next: x.next, practice: x.practice });
 
   app.get('/api/learn/specs', auth, wrap(async (req, res) => {
     const sum = await summarize(req.user.id, false);
@@ -134,7 +135,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     for (const tid of sum.tracks) {
       const t = tracks.get(tid); const o = await outline(t);
       curriculum.push({ id: t.id, title: t.title, level: t.level, goals: t.goals, skills: t.skills, requirements: t.requirements,
-        units: o.units.map((u) => ({ id: u.id, title: u.title, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, done: Boolean(prog.lessons[l.id]?.done), hasLab: Boolean(l.lab) || Boolean(l.exercises?.length), quiz: (l.quiz || []).length })) })),
+        units: o.units.map((u) => ({ id: u.id, title: u.title, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, done: Boolean(prog.lessons[l.id]?.done), hasLab: Boolean(l.lab), hasExercises: Boolean(l.exercises?.length), quiz: (l.quiz || []).length })) })),
         final: Boolean(prog.exams[`final:${t.id}`]?.passed) });
     }
     const plan = await planOf(req.user.id);

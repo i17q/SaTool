@@ -122,7 +122,7 @@ export default function AdminLearnPage() {
                 <input className={inp} placeholder="المعرّف (إنجليزي) مثل web-security" value={t.id} disabled={tracks.some((x) => x.id === t.id)} onChange={(e) => set("id", e.target.value.toLowerCase())} />
                 <input className={inp} placeholder="العنوان" value={t.title} onChange={(e) => set("title", e.target.value)} />
                 <input className={inp} placeholder="أيقونة (إيموجي)" value={t.icon} onChange={(e) => set("icon", e.target.value)} />
-                <select className={inp} value={t.level} onChange={(e) => set("level", e.target.value)}><option value="beginner">مبتدئ</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option><option value="expert">خبير</option></select>
+                <select className={inp} value={t.level} onChange={(e) => set("level", e.target.value)}><option value="beginner">مبتدئ</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option><option value="expert">خبير</option><option value="specialist">متخصص</option><option value="master">احترافي</option></select>
                 <input className={inp} type="number" placeholder="نقاط الإكمال" value={t.points} onChange={(e) => set("points", Number(e.target.value))} />
                 <input className={inp} type="number" placeholder="الترتيب" value={t.sort} onChange={(e) => set("sort", Number(e.target.value))} />
               </div>

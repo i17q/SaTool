@@ -1,11 +1,13 @@
 // Types shared by the learning pages. Content and grading live on the server (api/learn.js).
-export type Level = "beginner" | "intermediate" | "advanced" | "expert";
-export const LEVEL_NAME: Record<Level, string> = { beginner: "مبتدئ", intermediate: "متوسط", advanced: "متقدم", expert: "خبير" };
+export type Level = "beginner" | "intermediate" | "advanced" | "expert" | "specialist" | "master";
+export const LEVEL_NAME: Record<Level, string> = { beginner: "مبتدئ", intermediate: "متوسط", advanced: "متقدم", expert: "خبير", specialist: "متخصص", master: "احترافي" };
 export const LEVEL_COLOR: Record<Level, string> = {
   beginner: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
   intermediate: "text-sky-400 bg-sky-500/10 border-sky-500/30",
   advanced: "text-violet-400 bg-violet-500/10 border-violet-500/30",
   expert: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+  specialist: "text-cyan-400 bg-cyan-500/10 border-cyan-500/30",
+  master: "text-rose-400 bg-rose-500/10 border-rose-500/30",
 };
 
 export interface TrackCard { id: string; title: string; description: string; icon: string; level: Level; category: string; units: number; lessons: number; minutes: number; done: number; certified: boolean; points: number }
@@ -14,7 +16,7 @@ export interface ExamProgress { best: number; passed: boolean; attempts: number;
 export interface TrackDetail {
   track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number };
   units: { id: string; title: string; state: { lessonsDone: boolean; examOpen: boolean; examPassed: boolean }; exam: ExamProgress | null;
-    lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; labPremium?: boolean; labLocked?: boolean; contentPremium?: boolean; contentLocked?: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
+    lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; hasExercises?: boolean; labPremium?: boolean; labLocked?: boolean; contentPremium?: boolean; contentLocked?: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
   final: { open: boolean; best?: number; passed?: boolean; attempts?: number; certNo?: string | null; at?: string | null };
   passPercent: number;
 }
@@ -25,10 +27,11 @@ export type Activity =
   | { type: "sort"; title: string; buckets: { name: string; items: string[] }[] };
 export interface Question { id: string; type: "mcq" | "tf" | "order"; q: string; options: { i: number; t: string }[] }
 export interface LabStep { type: string; q: string; options: string[]; answer: number; why: string }
+export interface PublicLabStep { id: string; q: string; options: { i: number; t: string }[] }
 export interface Lesson {
   id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[];
   sections: Section[]; terms: { term: string; def: string }[]; summary: string[]; cards: { front: string; back: string }[];
-  activity?: Activity; contentLocked?: boolean; labLocked?: boolean; requiredPlan?: string | null; lab?: { title: string; scenario: string; steps: LabStep[] };
+  activity?: Activity; contentLocked?: boolean; labLocked?: boolean; requiredPlan?: string | null; lab?: { title: string; scenario: string; steps: PublicLabStep[] };
   exercises?: { kind?: "py" | "web"; title: string; task: string; starter: string; expected: string; hint: string; hints?: string[]; solution?: string; checks?: { sel: string; msg: string; count?: number; text?: string; css?: Record<string, string>; attr?: Record<string, string>; click?: string }[] }[];
 }
 export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct?: string | string[] }
@@ -38,13 +41,13 @@ import type { CertInfo } from "@/components/LearnCertificate";
 export type StoredCert = CertInfo & { trackId: string };
 export const myCertificates = () => api<{ certificates: StoredCert[] }>("GET", "/api/learn/certificates").then((r) => r.certificates);
 
-export interface SpecCard { id: string; cat: string; ar: string; en: string; icon: string; level: Level; hours: number; desc: string; available: boolean; maintenance: boolean; lessons: number; done: number; next?: { trackId: string; lessonId: string; title: string; minutes: number } | null; practice?: { done: number; total: number } }
+export interface SpecCard { id: string; cat: string; ar: string; en: string; icon: string; level: Level; levels?: Level[]; hours: number; desc: string; available: boolean; maintenance: boolean; lessons: number; done: number; next?: { trackId: string; lessonId: string; title: string; minutes: number } | null; practice?: { done: number; total: number } }
 export interface SpecList { categories: { id: string; name: string }[]; max: number; core: string; plan: string[]; specs: SpecCard[] }
 export interface SpecDetail {
   spec: SpecCard & { goals: string[]; skills: string[]; prereqs: { id: string; ar: string }[] };
   stats: { practice?: { done: number; total: number }; units: number; lessons: number; done: number; minutes: number; labs: number; quizzes: number; exams: number };
   curriculum: { id: string; title: string; level: Level; goals: string[]; skills: string[]; requirements: string; final: boolean;
-    units: { id: string; title: string; lessons: { id: string; title: string; minutes: number; done: boolean; hasLab: boolean; quiz: number }[] }[] }[];
+    units: { id: string; title: string; lessons: { id: string; title: string; minutes: number; done: boolean; hasLab: boolean; hasExercises?: boolean; quiz: number }[] }[] }[];
   inPlan: boolean; core: boolean; planFull: boolean;
 }
 
