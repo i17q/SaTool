@@ -46,7 +46,7 @@ export default function RoadmapPage() {
     return mineAll.find((s) => s.done > 0 && s.done < s.lessons) || mineAll[0] || null;
   }, [data]);
   const shown = useMemo(() => (data?.specs || []).filter((s) => s.id !== data?.core
-    && (cat === "all" || s.cat === cat) && (level === "all" || s.level === level) && (!only || s.available)
+    && (cat === "all" || s.cat === cat) && (level === "all" || s.level === level || s.levels?.includes(level as SpecCard["level"])) && (!only || s.available)
     && (!q || norm(`${s.ar} ${s.en} ${s.desc}`).includes(norm(q)))
     && (!favoritesOnly || favorites.includes(s.id))), [data, q, cat, level, only, favoritesOnly, favorites]);
 
