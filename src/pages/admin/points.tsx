@@ -5,16 +5,13 @@ import { api } from "@/lib/api";
 import { useLocation, Link } from "wouter";
 import { Coins, Send, History, ArrowRight, Search, Users, RefreshCw } from "lucide-react";
 
-import { readJSON } from "@/lib/safe-storage";
 interface Transaction {
   id: number;
-  type: "earned" | "transferred" | "donated" | "spent";
-  amount: number;
-  fromUsername?: string;
-  toUsername: string;
-  toUserId?: number;
-  note?: string;
-  createdAt: string;
+  user_id: number;
+  delta: number;
+  reason: string;
+  actor_id: number | null;
+  created_at: string;
 }
 
 interface User {
@@ -51,16 +48,14 @@ export default function AdminPoints() {
 
   const loadData = async () => {
     try {
-      const r = await api<{ users: User[] }>("GET", "/api/admin/users");
-      setUsers(r.users);
+      const [u, ledger] = await Promise.all([
+        api<{ users: User[] }>("GET", "/api/admin/users"),
+        api<{ rows: Transaction[] }>("GET", "/api/admin/database/export/points_log"),
+      ]);
+      setUsers(u.users || []);
+      setTransactions(ledger.rows || []);
     } catch {
-      toast.error("تعذر تحميل المستخدمين");
-    }
-    try {
-      const storedTransactions = readJSON<any>("satool_transactions", []);
-      setTransactions(Array.isArray(storedTransactions) ? storedTransactions : []);
-    } catch {
-      setTransactions([]);
+      toast.error("تعذر تحميل بيانات المستخدمين أو سجل النقاط من الخادم");
     }
   };
 
@@ -100,20 +95,8 @@ export default function AdminPoints() {
       return;
     }
 
-    // تسجيل المعاملة
-    const newTransaction: Transaction = {
-      id: Date.now(),
-      type: "transferred",
-      amount: amountNum,
-      fromUsername: user?.username,
-      toUsername: targetUser.username,
-      toUserId: targetUser.id,
-      note: note || undefined,
-      createdAt: new Date().toISOString(),
-    };
-    const updatedTransactions = [newTransaction, ...transactions];
-    setTransactions(updatedTransactions);
-    localStorage.setItem("satool_transactions", JSON.stringify(updatedTransactions));
+    // مصدر سجل النقاط هو points_log في الخادم؛ لا ننشئ سجلاً محلياً مزيفاً.
+    await loadData();
     
     toast.success(`تم تحويل ${amountNum} نقطة لـ ${targetUser.displayName || targetUser.username}`);
     setToUserId(""); setAmount(""); setNote(""); setSearchTerm(""); setSelectedUser(null); setLoading(false);
@@ -274,17 +257,17 @@ export default function AdminPoints() {
               <div key={tx.id} className="px-6 py-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-sm font-bold text-blue-400 w-20">
-                    {tx.type === "earned" ? "📈 مكتسبة" : tx.type === "transferred" ? "🔄 محولة" : tx.type === "donated" ? "🎁 تبرع" : "💸 منفقة"}
+                    {tx.delta > 0 ? "📈 إضافة" : "📉 خصم"}
                   </span>
                   <span className="text-white font-mono text-sm flex items-center gap-1">
-                    <Coins className="w-3.5 h-3.5 text-amber-400" /> {tx.amount}
+                    <Coins className="w-3.5 h-3.5 text-amber-400" /> {Math.abs(tx.delta)}
                   </span>
                   <span className="text-muted-foreground text-sm flex-1">
-                    {tx.fromUsername ? `من ${tx.fromUsername} ` : ""}→ {tx.toUsername}
+                    المستخدم #{tx.user_id} · بواسطة {tx.actor_id ? `#${tx.actor_id}` : "النظام"}
                   </span>
-                  {tx.note && <span className="text-muted-foreground text-xs hidden md:block">📝 {tx.note}</span>}
+                  {tx.reason && <span className="text-muted-foreground text-xs hidden md:block">📝 {tx.reason}</span>}
                   <span className="text-xs text-muted-foreground">
-                    {new Date(tx.createdAt).toLocaleDateString('ar-EG')}
+                    {new Date(tx.created_at).toLocaleDateString('ar-EG')}
                   </span>
                 </div>
               </div>
