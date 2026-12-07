@@ -2679,18 +2679,6 @@ export const PATTERNS: [string, string][] = [
 ", {0} coding exercises"
 ],
 [
-"{0} يوم",
-"{0} days"
-],
-[
-"{0} ساعة",
-"{0} hours"
-],
-[
-"{0} دقيقة",
-"{0} minutes"
-],
-[
 "{0} في الصيانة",
 "{0} is under maintenance"
 ],
@@ -2701,10 +2689,6 @@ export const PATTERNS: [string, string][] = [
 [
 "{0}%",
 "{0}%"
-],
-[
-"{0} نقطة",
-"{0} points"
 ],
 [
 "🎉 حصلت على {0} نقطة!",
