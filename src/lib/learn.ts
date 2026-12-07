@@ -1,11 +1,13 @@
 // Types shared by the learning pages. Content and grading live on the server (api/learn.js).
 export type Level = "foundation" | "beginner" | "intermediate" | "advanced" | "expert" | "master";
 export const LEVEL_NAME: Record<Level, string> = { foundation: "تمهيدي", beginner: "مبتدئ", intermediate: "متوسط", advanced: "متقدم", expert: "خبير", master: "احترافي" };
-export const LEVEL_COLOR: Record<Level, string> = {\n  foundation: "text-slate-500 bg-slate-500/10 border-slate-500/30",
+export const LEVEL_COLOR: Record<Level, string> = {
+  foundation: "text-slate-500 bg-slate-500/10 border-slate-500/30",
   beginner: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
   intermediate: "text-sky-400 bg-sky-500/10 border-sky-500/30",
   advanced: "text-violet-400 bg-violet-500/10 border-violet-500/30",
-  expert: "text-amber-400 bg-amber-500/10 border-amber-500/30",\n  master: "text-rose-400 bg-rose-500/10 border-rose-500/30",
+  expert: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+  master: "text-rose-400 bg-rose-500/10 border-rose-500/30",
 };
 
 export interface TrackCard { id: string; title: string; description: string; icon: string; level: Level; category: string; units: number; lessons: number; minutes: number; done: number; certified: boolean; points: number }
