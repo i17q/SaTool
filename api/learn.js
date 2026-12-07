@@ -93,7 +93,7 @@ export function cleanLesson(l, trackId) {
   }).filter((x) => x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected)).slice(0, 20);
   return {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
-    level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(l.level) ? l.level : 'beginner',
+    level: ['foundation', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(l.level) ? l.level : 'beginner',
     intro: str(l.intro, 3000), goals: strList(l.goals, 240, 8), prereqs: strList(l.prereqs, 200, 6),
     labPremium: Boolean(l.labPremium), contentPremium: Boolean(l.contentPremium || l.level === 'advanced' || l.labPremium),
     sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
@@ -123,7 +123,7 @@ export function cleanTrack(t) {
   })).filter((u) => u.id && u.title);
   return {
     id: t.id, title: str(t.title, 160), description: str(t.description, 2000), icon: str(t.icon, 8) || '📘',
-    level: ['beginner', 'intermediate', 'advanced', 'expert'].includes(t.level) ? t.level : 'beginner',
+    level: ['foundation', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(t.level) ? t.level : 'beginner',
     category: str(t.category, 40) || 'general', goals: strList(t.goals, 240, 10), skills: strList(t.skills, 80, 15),
     requirements: str(t.requirements, 400), points: Math.min(Math.max(Number(t.points) || 150, 0), 1000), units,
   };
@@ -309,7 +309,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (sess.error) return res.status(sess.status).json({ error: sess.error, retryAfter: sess.retryAfter });
     const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
     const steps = sess.qids.map((id) => {
-      const m = /^(.+):lab:(\\d+)$/.exec(id);
+      const m = /^(.+):lab:(\d+)$/.exec(id);
       return m && m[1] === lesson.id ? lesson.lab.steps[Number(m[2])] : null;
     });
     if (!steps.length || steps.some((s) => !s)) return res.status(400).json({ error: 'invalid_session' });
