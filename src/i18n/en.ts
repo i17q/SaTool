@@ -2314,4 +2314,160 @@ export const PATTERNS: [string, string][] = [
 "شراء \"{0}\" مقابل {1} نقطة؟ {2}% تذهب لصاحب الأداة والباقي رسوم المنصة.",
 "Buy \"{0}\" for {1} points? {2}% goes to the tool creator and the rest is the platform fee."
 ]
+[
+"${0}% للتالي",
+"{0}% to next level"
+],
+[
+"سلسلة التعلم (الأفضل {0})",
+"Learning streak (best: {0})"
+],
+[
+"ترتيبك من {0}",
+"Your rank out of {0}"
+],
+[
+"أفضل نتيجة {0}%",
+"Best score: {0}%"
+],
+[
+"أفضل نتيجة {0}% (اجتزته)",
+"Best score: {0}% (passed)"
+],
+[
+"اجتزته بنسبة {0}%",
+"Passed with {0}%"
+],
+[
+"حلّه {0}",
+"Solved by {0}"
+],
+[
+"دردشة خاصة بـ {0}",
+"Private chat for {0}"
+],
+[
+"${0} يوم و${1} ساعة",
+"{0} days and {1} hours"
+],
+[
+"${0} ساعة و${1} دقيقة",
+"{0} hours and {1} minutes"
+],
+[
+"استلمت {0} نقطة من مهمة \"{1}\"",
+"You received {0} points from the task \"{1}\""
+],
+[
+"بواسطة {0}",
+"By {0}"
+],
+[
+"❌ رصيدك غير كافٍ. لديك {0} نقطة",
+"❌ Insufficient balance. You have {0} points."
+],
+[
+"✅ تم إضافة {0} نقطة للخزنة وخصمها من رصيدك",
+"✅ Added {0} points to the treasury and deducted them from your balance."
+],
+[
+"❌ رصيد الخزنة غير كافٍ. المتاح {0} نقطة",
+"❌ Insufficient treasury balance. Available: {0} points."
+],
+[
+"✅ تم سحب {0} نقطة من الخزنة وإضافتها لحسابك",
+"✅ Withdrew {0} points from the treasury and added them to your account."
+],
+[
+"مرحباً {0}، إليك ملخص النشاطات",
+"Welcome, {0}. Here's your activity summary."
+],
+[
+"⚠️ سيتم خصم المبلغ من رصيدك ({0} نقطة متاحة)",
+"⚠️ The amount will be deducted from your balance ({0} points available)."
+],
+[
+"💰 المتاح في الخزنة: {0} نقطة",
+"💰 Available in the treasury: {0} points."
+],
+[
+"إلغاء الشهادة {0}؟ لن يعمل رمز QR الخاص بها بعدها.",
+"Revoke certificate {0}? Its QR code will no longer work."
+],
+[
+"معرّف المسار مطلوب: حروف إنجليزية صغيرة وأرقام وشرطة (مثل {0})",
+"Path ID required: lowercase English letters, numbers, and hyphens (e.g. {0})."
+],
+[
+"تم حفظ المسار. تنبيهات: {0}",
+"Path saved. Warnings: {0}"
+],
+[
+"المعرّف: حروف إنجليزية صغيرة وأرقام وشرطة فقط، من حرفين إلى 60، مثل {0}",
+"ID: lowercase English letters, numbers, and hyphens only, 2–60 characters, e.g. {0}."
+],
+[
+"هذا المعرّف مستخدم. اختر معرّفاً آخر أو افتح الدرس الموجود.",
+"This ID is already in use. Choose another ID or open the existing lesson."
+],
+[
+"وأُضيف تلقائياً إلى وحدة «{0}».",
+"It was also automatically added to the “{0}” unit."
+],
+[
+"تم الحفظ كمسودة. ناقص للنشر: {0}.",
+"Saved as a draft. Missing before publishing: {0}."
+],
+[
+"خطأ في صيغة JSON: {0}",
+"JSON format error: {0}"
+],
+[
+"لا يمكن النشر. ناقص: {0}. احفظه كمسودة بإلغاء خيار النشر.",
+"Cannot publish. Missing: {0}. Save it as a draft by turning off the publish option."
+],
+[
+"لا يمكن فتح النموذج: JSON غير صالح ({0})",
+"Cannot open the form: invalid JSON ({0})."
+],
+[
+"· {0} دقيقة في المتوسط",
+"· {0} minutes on average"
+],
+[
+"تم العثور على: {0}",
+"Found: {0}"
+],
+[
+"تعديل نقاط {0} (الرصيد {1}). اكتب رقماً موجباً للإضافة أو سالباً للخصم",
+"Edit {0}'s points (balance: {1}). Enter a positive number to add or a negative number to deduct."
+],
+[
+"اكتب الخطة: basic أو pro أو elite، أو free لإلغاء الاشتراك",
+"Enter a plan: basic, pro, or elite, or free to cancel the subscription."
+],
+[
+"{0} مستخدم، {1} محظور",
+"{0} users, {1} banned"
+],
+[
+"حذف {0} نهائياً مع كل بياناته؟",
+"Permanently delete {0} and all associated data?"
+],
+[
+"تم إنشاء التخصص. هو مخفي وفي الصيانة حتى تربطه بمسار منشور وتفتحه.",
+"Specialization created. It remains hidden and under maintenance until you link it to a published path and open it."
+],
+[
+"حذف التخصص «{0}»؟",
+"Delete the specialization “{0}”?"
+],
+[
+"تعديل: {0}",
+"Edit: {0}"
+],
+[
+"تم إنشاء دورة {0}",
+"Course {0} created"
+],
 ];
