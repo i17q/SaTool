@@ -21,6 +21,8 @@ const learningLinks = [
   {name:"MITRE CWE",kind:"مرجع تصنيف",url:"https://cwe.mitre.org/",desc:"قاموس لأنواع الضعف البرمجي الشائعة وأسبابها وطرق الحد منها."}
 ];
 
+const levels = ["الكل","مبتدئ","متوسط","متقدم"];
+
 export default function BountyLabPage() {
   const { user } = useAuth();
   const [targets,setTargets] = useState<TargetItem[]>([]);
@@ -29,7 +31,7 @@ export default function BountyLabPage() {
   useEffect(() => {
     let alive = true;
     api<{scenarios:TargetItem[]}>("GET", "/api/bounty-lab/scenarios")
-      .then((result) => { if (alive) setTargets(result.scenarios || []); })
+      .then((result) => { if (alive) setTargets(Array.isArray(result.scenarios) ? result.scenarios : []); })
       .catch(() => { if (alive) setTargets([]); })
       .finally(() => { if (alive) setTargetsLoading(false); });
     return () => { alive = false; };
@@ -132,7 +134,7 @@ export default function BountyLabPage() {
 
     <section className="mx-3 md:mx-6 mt-6 rounded-2xl bg-white border border-slate-200 shadow-sm p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h2 className="font-bold text-lg">استكشف السيناريوهات</h2><p className="text-sm text-slate-500 mt-1">أول 3 سيناريوهات مجانية، وبقية المختبرات تتطلب اشتراكاً فعالاً.</p></div><span className="text-sm text-slate-500">{filtered.length} من {targets.length}</span></div>
-      {!hasPremium && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-3"><span>{planLoading ? "جارٍ التحقق من اشتراكك..." : "تقدر تبدأ بثلاثة سيناريوهات مجانية. افتح بقية السيناريوهات بعد تفعيل اشتراكك."}</span><Link href={user ? "/pricing" : "/login"} className="rounded-lg bg-amber-700 px-4 py-2 font-bold text-white">عرض الاشتراكات</Link></div>}
+      {!hasPremium && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-3"><span>{planLoading ? "جارٍ التحقق من اشتراكك..." : "تقدر تبدأ بثلاثة سيناريوهات مجانية. افتح بقية السيناريوهات بعد تفعيل اشتراكك."}</span><Link href={user ? "/plans" : "/login"} className="rounded-lg bg-amber-700 px-4 py-2 font-bold text-white">عرض الاشتراكات</Link></div>}
       <div className="grid gap-3 md:grid-cols-[1.5fr_1fr_1fr]">
         <label className="relative"><Search className="absolute right-3 top-3.5 w-4 h-4 text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث عن سيناريو أو مجال..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pr-10 pl-3 text-sm text-slate-900 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-100"/></label>
         <select value={level} onChange={e=>setLevel(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800"><option value="الكل">كل المستويات</option>{levels.slice(1).map(x=><option key={x}>{x}</option>)}</select>
