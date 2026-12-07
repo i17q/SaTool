@@ -2682,4 +2682,36 @@ export const PATTERNS: [string, string][] = [
 "${0} مستخدم، ${1} محظور",
 "{0} users, {1} banned"
 ],
+[
+"بنتيجة {0}%",
+"with a score of {0}%"
+],
+[
+"+ {0} عند التسليم",
+"+ {0} upon submission"
+],
+[
+"🎉 ربحت {0} نقطة",
+"🎉 You won {0} points"
+],
+[
+"عنوان القسم {0}",
+"Section title {0}"
+],
+[
+"الخيار {0}",
+"Option {0}"
+],
+[
+"، {0} تمرين برمجي",
+", {0} coding exercises"
+],
+[
+"${0} دقيقة",
+"{0} minutes"
+],
+[
+"{0} ساعة تقريباً",
+"About {0} hours"
+],
 ];
