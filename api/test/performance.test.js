@@ -60,7 +60,11 @@ test('admin performance: aggregates only, admin-only, numbers match what happene
   let l = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, a)).body;
   await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l.sessionId, answers: solve(l.questions, true) }, a);
   l = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, a)).body;
-  assert.equal((await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l.sessionId, answers: solve(l.questions), labDone: true }, a)).body.passed, true);
+  const labSource = cyber.lessons.find((x) => x.id === 'cb-what-is');
+  const labAnswers = Object.fromEntries(l.lesson.lab.steps.map((step, i) => [step.id, labSource.lab.steps[i].answer]));
+  const labResult = await call('POST', '/api/learn/lessons/cb-what-is/lab/submit', { sessionId: l.labSessionId, answers: labAnswers }, a);
+  assert.equal(labResult.body.passed, true);
+  assert.equal((await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l.sessionId, answers: solve(l.questions) }, a)).body.passed, true);
   l = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, b)).body;
   await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l.sessionId, answers: solve(l.questions, true) }, b);
 
