@@ -1298,5 +1298,6 @@ export const EXTRA: Record<string, string> = {
 "آخر تحديث": "Last updated",
 "وقت الانتهاء المتوقع": "Expected end time",
 "شكراً لصبركم ودعمكم المستمر": "Thank you for your patience and continued support",
-"فريق SaTool": "The SaTool Team"
+"فريق SaTool": "The SaTool Team",
+
 };
