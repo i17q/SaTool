@@ -9,7 +9,7 @@ let py, loadError = "";
 const describeError = (err) => {
   if (!err) return "Unknown loader error";
   const message = String(err.message || err);
-  const stack = err.stack ? String(err.stack).split("\\n").slice(0, 3).join(" | ") : "";
+  const stack = err.stack ? String(err.stack).split("\n").slice(0, 3).join(" | ") : "";
   return (message + (stack && !message.includes(stack) ? " (" + stack + ")" : "")).slice(0, 360);
 };
 const ready = (async () => {
@@ -62,8 +62,8 @@ self.onmessage = async (e) => {
     return;
   }
   let out = "";
-  py.setStdout({ batched: (s) => { out += s + "\\n"; } });
-  py.setStderr({ batched: (s) => { out += s + "\\n"; } });
+  py.setStdout({ batched: (s) => { out += s + "\n"; } });
+  py.setStderr({ batched: (s) => { out += s + "\n"; } });
   if (repl) {
     try {
       if (!replGlobals) { py.runPython(REPL_HELPER); replGlobals = py.globals.get("dict")(); }
