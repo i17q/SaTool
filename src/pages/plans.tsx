@@ -2,7 +2,7 @@
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { setBalance } from "@/lib/server-sync";
-import { loadEconomy, syncPlan, whatsappLink, type EconomyConfig } from "@/lib/economy";
+import { loadEconomy, syncPlan, whatsappLink, SUPPORT_WHATSAPP, type EconomyConfig } from "@/lib/economy";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
@@ -601,8 +601,8 @@ export default function PlansPage() {
                       )}
                     </button>
                     
-                    {eco?.whatsapp && plan.price > 0 && (
-                      <a href={whatsappLink(eco.whatsapp, `مرحباً، أريد شراء خطة ${plan.name} بالدولار ($${plan.price}). اسم المستخدم: ${user?.username ?? ""}`)} target="_blank" rel="noreferrer"
+                    {plan.price > 0 && (
+                      <a href={whatsappLink(eco?.whatsapp || SUPPORT_WHATSAPP, language === "ar" ? `مرحباً، أريد الاشتراك في خطة ${plan.name} بسعر ${plan.price}. اسم المستخدم: ${user?.username ?? "غير مسجل"}` : `Hello, I want the ${plan.name} plan for ${plan.price}. Username: ${user?.username ?? "guest"}`)} target="_blank" rel="noreferrer"
                         className="mt-2 w-full py-2.5 rounded-xl text-sm font-medium border border-green-500/50 text-green-400 hover:bg-green-500/10 flex items-center justify-center gap-2">
                         {language === 'ar' ? `شراء بالدولار ($${plan.price}) عبر واتساب` : `Buy with USD ($${plan.price}) via WhatsApp`}
                       </a>
