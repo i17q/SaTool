@@ -2678,4 +2678,40 @@ export const PATTERNS: [string, string][] = [
 "، {0} تمرين برمجي",
 ", {0} coding exercises"
 ],
+[
+"{0} يوم",
+"{0} days"
+],
+[
+"{0} ساعة",
+"{0} hours"
+],
+[
+"{0} دقيقة",
+"{0} minutes"
+],
+[
+"{0} في الصيانة",
+"{0} is under maintenance"
+],
+[
+"حوالي {0}",
+"About {0}"
+],
+[
+"{0}%",
+"{0}%"
+],
+[
+"{0} نقطة",
+"{0} points"
+],
+[
+"🎉 حصلت على {0} نقطة!",
+"🎉 You received {0} points!"
+],
+[
+"شهادة إتمام اختبار {0}",
+"Certificate of completing {0}"
+],
 ];
