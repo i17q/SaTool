@@ -54,16 +54,27 @@ export default function RoadmapLessonPage() {
   const reload = () => api<Payload>("GET", `/api/learn/lessons/${l.id}`).then(setD).catch(() => {});
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 space-y-5" dir="rtl">
-      <Link href={`/roadmap/${l.trackId}`} className="text-sm text-muted-foreground inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4 rotate-180" />{d.trackTitle}</Link>
-      <div><h1 className="text-2xl font-bold">{l.title}</h1><div className="text-sm text-muted-foreground mt-1">{l.minutes} دقيقة تقريباً</div></div>
+    <div className="min-h-[calc(100vh-8rem)] bg-background pb-24" dir="rtl">
+      <div className="border-b border-border bg-card/70 px-4 md:px-7 py-3 flex flex-wrap items-center justify-between gap-3">
+        <Link href={`/roadmap/${l.trackId}`} className="text-sm text-muted-foreground inline-flex items-center gap-2 hover:text-foreground"><ChevronLeft className="w-4 h-4 rotate-180" />{d.trackTitle}</Link>
+        <div className="text-xs text-muted-foreground">أساسيات التعلّم <span className="mx-2">·</span> {stage + 1} من {stages.length} <span className="mx-2">·</span> {l.minutes} دقيقة</div>
+      </div>
+      <div className="max-w-[1500px] mx-auto grid lg:grid-cols-[300px_minmax(0,1fr)] gap-0">
+        <aside className="lg:sticky lg:top-4 lg:h-[calc(100vh-9rem)] border-b lg:border-b-0 lg:border-l border-border bg-card/40 p-4 md:p-5 overflow-y-auto">
+          <div className="flex items-center justify-between mb-4"><h2 className="font-bold">محتوى الدرس</h2><span className="text-xs text-muted-foreground">{stage} من {stages.length}</span></div>
+          <div className="h-1.5 rounded-full bg-secondary overflow-hidden mb-5"><div className="h-full bg-primary transition-all" style={{width:`${((stage+1)/stages.length)*100}%`}}/></div>
+          <nav className="flex lg:flex-col gap-2 overflow-x-auto" aria-label="مراحل الدرس">
+            {stages.map((s, i) => (
+              <button key={s} onClick={() => go(i)} className={`min-w-[150px] lg:min-w-0 w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-right border transition ${i===stage?"border-primary/50 bg-primary/10 text-primary":i<stage?"border-emerald-500/20 text-emerald-400 hover:bg-secondary/50":"border-transparent hover:border-border hover:bg-secondary/40 text-muted-foreground"}`}>
+                <span className="w-7 h-7 rounded-full border grid place-items-center text-xs shrink-0">{i<stage?"✓":String(i+1).padStart(2,"0")}</span><span className="flex-1">{s}</span>
+              </button>))}
+          </nav>
+        </aside>
+        <main className="min-w-0 px-4 md:px-8 lg:px-12 py-7 md:py-10">
+          <div className="max-w-4xl mx-auto">
+            <div className="mb-7"><div className="text-xs text-muted-foreground mb-2">الدرس {stage+1} / {stages.length}</div><h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{l.title}</h1><p className="text-sm text-muted-foreground mt-3">{name} <span className="mx-2">•</span> {l.minutes} دقيقة تقريباً</p></div>
 
-      <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="مراحل الدرس">
-        {stages.map((s, i) => (
-          <button key={s} onClick={() => go(i)} className={`shrink-0 rounded-full px-4 py-2 text-sm border ${i === stage ? "bg-primary text-primary-foreground border-primary" : i < stage ? "border-primary/50 text-primary" : "text-muted-foreground"}`}>{i + 1}. {s}</button>))}
-      </nav>
-
-      {name === "التهيئة" && (
+                {name === "التهيئة" && (
         <div className="space-y-4">
           <p className="leading-8">{l.intro}</p>
           <div className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-2">ماذا ستتعلم؟</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.goals.map((g) => <li key={g}>{g}</li>)}</ul></div>
@@ -139,10 +150,13 @@ export default function RoadmapLessonPage() {
       )}
 
       {name !== "الاختبار" && (
-        <div className="flex justify-between pt-2">
-          <button disabled={stage === 0} onClick={() => go(stage - 1)} className="px-5 py-2.5 rounded-xl border disabled:opacity-30">السابق</button>
-          <button onClick={() => go(stage + 1)} className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold">{stages[stage + 1] === "الاختبار" ? "ابدأ الاختبار" : "التالي"}</button>
+        <div className="flex justify-between gap-3 pt-8 mt-8 border-t border-border">
+          <button disabled={stage === 0} onClick={() => go(stage - 1)} className="px-6 py-3 rounded-xl border disabled:opacity-30">السابق</button>
+          <button onClick={() => go(stage + 1)} className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-bold">{stages[stage + 1] === "الاختبار" ? "ابدأ الاختبار" : "التالي"}</button>
         </div>)}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

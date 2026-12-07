@@ -51,6 +51,7 @@ const VerifyCertificatePage = lazy(() => import("@/pages/verify-certificate"));
 const AdminLearnPage = lazy(() => import("@/pages/admin/learn"));
 const CertificatesPage = lazy(() => import("@/pages/certificates"));
 const LabsPage = lazy(() => import("@/pages/labs"));
+const BountyLabPage = lazy(() => import("@/pages/bounty-lab"));
 
 // استيرادات صفحات المشرف (Admin)
 const AdminDashboardPage = lazy(() => import("@/pages/admin/index"));
@@ -156,6 +157,7 @@ function App() {
               <Route path="/verify/:no" component={VerifyCertificatePage} />
               <Route path="/certificates" component={CertificatesPage} />
               <Route path="/labs" component={LabsPage} />
+              <Route path="/bounty-lab" component={BountyLabPage} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
               <Route path="/admin" component={AdminDashboardPage} />
