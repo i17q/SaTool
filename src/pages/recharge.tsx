@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { setBalance } from "@/lib/server-sync";
+import { whatsappLink, SUPPORT_WHATSAPP } from "@/lib/economy";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
@@ -195,15 +196,14 @@ export default function RechargePage() {
     if (!selectedPackage || !user) return;
 
     const totalPoints = selectedPackage.points + (selectedPackage.bonus || 0);
-    const whatsappLink = `https://wa.me/584262704288?text=${encodeURIComponent(
-      language === 'ar'
-        ? `مرحباً، أريد شراء باقة ${selectedPackage.name} (${totalPoints} نقطة) - اسم المستخدم: ${user.username}`
-        : `Hello, I want to purchase the ${selectedPackage.name} package (${totalPoints} points) - username: ${user.username}`
-    )}`;
+    const message = language === "ar"
+      ? `مرحباً، أريد شراء باقة ${selectedPackage.name} بسعر ${selectedPackage.price} (${totalPoints} نقطة) - اسم المستخدم: ${user.username}`
+      : `Hello, I want the ${selectedPackage.name} package for ${selectedPackage.price} (${totalPoints} points) - username: ${user.username}`;
+    const paymentLink = whatsappLink(SUPPORT_WHATSAPP, message);
 
     setShowConfirm(false);
     setSelectedPackage(null);
-    window.open(whatsappLink, '_blank');
+    window.open(paymentLink, "_blank", "noopener,noreferrer");
 
     alert(language === 'ar'
       ? '📱 أكمل الدفع عبر واتساب. بعد التأكيد ستستلم كود شحن، أدخله في خانة "كود الشحن" لإضافة النقاط.'
@@ -427,7 +427,7 @@ export default function RechargePage() {
                 : 'Contact us via WhatsApp to purchase packages and inquire about offers'}
             </p>
             <a
-              href="https://wa.me/584262704288"
+              href={whatsappLink(SUPPORT_WHATSAPP, language === "ar" ? "مرحباً، أحتاج مساعدة بخصوص شحن نقاط SaTool." : "Hello, I need help with SaTool points recharge.")}
               target="_blank"
               rel="noopener noreferrer"
               className="px-6 py-3 bg-green-500 text-white rounded-xl hover:bg-green-600 transition flex items-center gap-2 text-lg font-medium"
