@@ -212,6 +212,8 @@ test('practical labs hide answer keys and are graded by the server', async () =>
   assert.equal(graded.status, 200);
   assert.equal(graded.body.score, 100);
   assert.equal(graded.body.passed, true);
+  const replay = await call('POST', '/api/learn/lessons/cb-what-is/lab/submit', { sessionId: opened.labSessionId, answers }, user.token);
+  assert.equal(replay.status, 409, 'a practical lab session can only be used once');
   const progress = (await call('GET', '/api/learn/progress', undefined, user.token)).body;
   assert.equal(progress.lessons['cb-what-is'].lab, true);
 });
