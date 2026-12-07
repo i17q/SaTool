@@ -22,7 +22,9 @@ export function runRepl(code: string): Promise<ReplResult> {
     }, warm ? LIMIT : FIRST_LOAD);
     w.onmessage = (e) => {
       if (e.data.id !== id) return;
-      clearTimeout(timer); if (!e.data.fatal) warm = true;
+      clearTimeout(timer);
+      if (e.data.fatal) { w.terminate(); if (worker === w) worker = null; warm = false; }
+      else warm = true;
       resolve({ ok: e.data.ok, out: e.data.out, error: e.data.error ? (e.data.fatal ? e.data.error : tidy(e.data.error)) : undefined });
     };
     w.onerror = (ev) => { clearTimeout(timer); worker = null; resolve({ ok: false, out: "", error: "تعذر تشغيل بيئة بايثون في هذا المتصفح. " + (ev?.message || "") }); };

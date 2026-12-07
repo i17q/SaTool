@@ -41,7 +41,9 @@ const PythonRunner = forwardRef<RunnerHandle, { code: string; onChange: (c: stri
       }, warm.current ? TIMEOUT_MS : 60000);
       w.onmessage = (e) => {
         if (e.data.id !== id) return;
-        clearTimeout(timer); setState("idle"); if (!e.data.fatal) warm.current = true;
+        clearTimeout(timer); setState("idle");
+        if (e.data.fatal) { w.terminate(); if (worker.current === w) worker.current = null; warm.current = false; }
+        else warm.current = true;
         const r: RunResult = { ok: e.data.ok, out: e.data.out, error: e.data.error ? (e.data.fatal ? e.data.error : tidy(e.data.error)) : undefined };
         setOut({ text: r.out, err: r.error }); onResult?.(r); resolve(r);
       };
