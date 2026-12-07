@@ -198,3 +198,29 @@ test('specialty curricula pass publishing quality checks and premium labs enforc
   assert.equal(paidLesson.lesson.contentLocked, false);
   assert.ok(paidLesson.lesson.sections.length >= 2, 'paid plan receives the full explanation');
 });
+
+
+test('practical labs hide answer keys and are graded by the server', async () => {
+  const user = (await call('POST', '/api/auth/register', { username: 'labcheck', email: 'labcheck@t.example', password: 'longenough1' })).body;
+  const source = cyber.lessons.find((x) => x.id === 'cb-what-is');
+  assert.ok(source?.lab?.steps?.length >= 2);
+  const opened = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, user.token)).body;
+  assert.ok(opened.labSessionId);
+  assert.ok(opened.lesson.lab.steps.every((s) => !('answer' in s) && s.options.every((o) => Number.isInteger(o.i))));
+  const answers = Object.fromEntries(opened.lesson.lab.steps.map((s, i) => [s.id, source.lab.steps[i].answer]));
+  const graded = await call('POST', '/api/learn/lessons/cb-what-is/lab/submit', { sessionId: opened.labSessionId, answers }, user.token);
+  assert.equal(graded.status, 200);
+  assert.equal(graded.body.score, 100);
+  assert.equal(graded.body.passed, true);
+  const progress = (await call('GET', '/api/learn/progress', undefined, user.token)).body;
+  assert.equal(progress.lessons['cb-what-is'].lab, true);
+});
+
+test('client cannot forge practical completion with the lesson quiz payload', async () => {
+  const user = (await call('POST', '/api/auth/register', { username: 'labforger', email: 'labforger@t.example', password: 'longenough1' })).body;
+  const opened = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, user.token)).body;
+  const graded = await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: opened.sessionId, answers: solve(opened.questions), labDone: true }, user.token);
+  assert.equal(graded.body.passed, true);
+  const progress = (await call('GET', '/api/learn/progress', undefined, user.token)).body;
+  assert.equal(progress.lessons['cb-what-is'].lab, false);
+});
