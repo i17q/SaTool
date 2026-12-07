@@ -2499,7 +2499,7 @@ export const EXTRA: Record<string, string> = {
 "كثرة الإنذارات الخاطئة تعني أن نسبة ما قاله النموذج احتيالاً وكان سليماً مرتفعة، أي دقة موجبة منخفضة.": "A large number of false alarms means that the percentage of what the model said was fraudulent and was correct is high, i.e. low positive accuracy.",
 "اتضح أن بيانات الاختبار كان فيها معاملات مكررة من التدريب. ما تأثير ذلك؟": "It turns out that the test data had duplicate parameters from the training. What effect does this have?",
 "لا تأثير": "No effect",
-"نتائج الاختبار متفائلة أكثر من الواقع": "The test results are more optimistic than reality"
+"نتائج الاختبار متفائلة أكثر من الواقع": "The test results are more optimistic than reality",
   "وحدات": "Units",
   "ساعة تقريباً": "About an hour",
   "مختبرات": "Labs",
