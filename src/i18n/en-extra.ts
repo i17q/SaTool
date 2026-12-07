@@ -1284,5 +1284,19 @@ export const EXTRA: Record<string, string> = {
 "جارٍ الحفظ...": "Saving...",
 "منتهية": "Expired",
 "كود (اتركه عشوائي)": "Code (leave blank to generate randomly)",
-"النقاط": "Points"
+"النقاط": "Points",
+"غير محدد": "Not specified",
+"أقل من دقيقة": "Less than a minute",
+"الموقع تحت الصيانة": "The site is under maintenance",
+"الموقع": "Site",
+"ساعات": "Hours",
+"دقائق": "Minutes",
+"ثواني": "Seconds",
+"قيد العمل": "In progress",
+"مدة الصيانة": "Maintenance duration",
+"غير محددة": "Not specified",
+"آخر تحديث": "Last updated",
+"وقت الانتهاء المتوقع": "Expected end time",
+"شكراً لصبركم ودعمكم المستمر": "Thank you for your patience and continued support",
+"فريق SaTool": "The SaTool Team"
 };
