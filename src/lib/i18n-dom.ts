@@ -62,6 +62,7 @@ export function translate(text: string): string {
       }
     }
   }
+  if (lang === "en") out = out.replace(/،/g, ",").replace(/؛/g, ";").replace(/؟/g, "?");
   if (cache.size > 5000) cache.clear();
   cache.set(text, out);
   return out;
