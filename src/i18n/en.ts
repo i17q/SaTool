@@ -2226,4 +2226,27 @@ export const PATTERNS: [string, string][] = [
 "الحالة: {0}",
 "Status: {0}"
 ]
+,
+[\n"قبل {0} دقيقة",\n"{0} min ago"\n],
+[\n"قبل {0} ساعة",\n"{0} hr ago"\n],
+[\n"قبل {0} يوم",\n"{0} days ago"\n],
+[\n"أداة #{0}",\n"Tool #{0}"\n],
+[\n"أجبت {0} من {1} بشكل صحيح. تحتاج إلى الثلثين على الأقل، حاول بعد قليل.",\n"You answered {0} of {1} correctly. You need at least two-thirds; try again shortly."\n],
+[\n"اكتملت المهمة الجماعية وحصلت على {0} نقطة",\n"The team task is complete. You earned {0} points."\n],
+[\n"تم حل جزئك. بقية الأعضاء يكملون الأجزاء الباقية، وتصلك نقاطك عند اكتمال المهمة",\n"Your part is complete. The other members are finishing their parts; your points will be awarded when the task is complete."\n],
+[\n"أحسنت، حصلت على {0} نقطة",\n"Well done! You earned {0} points."\n],
+[\n"الانضمام إلى {0} نهائي ولا يمكن تغييره. متأكد؟",\n"Joining {0} is final and cannot be changed. Are you sure?"\n],
+[\n"مرحباً، أريد شراء باقة {0} بسعر {1} ({2} نقطة) - اسم المستخدم: {3}",\n"Hello, I'd like to buy the {0} package for {1} ({2} points). Username: {3}"\n],
+[\n"📱 أكمل الدفع عبر واتساب. بعد التأكيد ستستلم كود شحن، أدخله في خانة {0} لإضافة النقاط.",\n"📱 Complete payment through WhatsApp. After confirmation, you'll receive a top-up code. Enter it in the {0} field to add your points."\n],
+[\n"✅ تمت إضافة {0} نقطة",\n"✅ {0} points have been added."\n],
+[\n"وصلت لحد {0} ملفاً في خطتك. احذف ملفاً أو ارفع خطتك.",\n"You've reached the {0}-file limit for your plan. Delete a file or upgrade your plan."\n],
+[\n"الملف كبير (الحد {0} كيلوبايت) أو بلا اسم.",\n"The file is too large (limit: {0} KB) or has no name."\n],
+[\n"مقابل {0} نقطة؟ {1}% تذهب لصاحب الأداة والباقي رسوم المنصة.",\n"for {0} points? {1}% goes to the tool creator and the rest is the platform fee."\n],
+[\n"تم شراء {0}. يمكنك فتحها الآن.",\n"{0} has been purchased. You can open it now."\n],
+[\n"، ويمكنك النشر مجدداً {0}",\n"; you can publish again at {0}"\n],
+[\n"، ويمكنك النشر الآن",\n"; you can publish now"\n],
+[\n"${0} نقطة",\n"{0} points"\n],
+[\n"{0} ك.ب",\n"{0} KB"\n],
+[\n"{0} بايت",\n"{0} bytes"\n],
+[\n"${0}",\n"${0}"\n]
 ];
