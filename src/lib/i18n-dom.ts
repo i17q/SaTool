@@ -56,7 +56,7 @@ export function translate(text: string): string {
     for (const r of regs) {
       const x = r.re.exec(body);
       if (x) {
-        out = m[1] + r.out.replace(/\\{(\\d+)\\}/g, (_, i) => translate(x[+i + 1] ?? "")) + m[3];
+        out = m[1] + r.out.replace(/\{(\d+)\}/g, (_, i) => translate(x[+i + 1] ?? "")) + m[3];
         matchedPattern = true;
         break;
       }
