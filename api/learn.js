@@ -260,7 +260,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({
       track: { ...track, units: undefined },
       units: units.map((u) => ({ id: u.id, title: u.title, state: g.unitState[u.id], exam: prog.exams[`unit:${track.id}:${u.id}`] || null,
-        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab) || Boolean(l.exercises?.length), labPremium: Boolean(l.labPremium), labLocked: Boolean(l.labPremium && !hasPremium), contentPremium: Boolean(l.contentPremium), contentLocked: Boolean(l.contentPremium && !hasPremium),
+        lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, minutes: l.minutes, level: l.level, quiz: l.quiz.length, hasLab: Boolean(l.lab), hasExercises: Boolean(l.exercises?.length), labPremium: Boolean(l.labPremium), labLocked: Boolean(l.labPremium && !hasPremium), contentPremium: Boolean(l.contentPremium), contentLocked: Boolean(l.contentPremium && !hasPremium),
           unlocked: g.open.has(l.id), progress: prog.lessons[l.id] || null })) })),
       final: { open: g.finalOpen, ...(prog.exams[`final:${track.id}`] || {}) },
       passPercent: PASS_PERCENT,
