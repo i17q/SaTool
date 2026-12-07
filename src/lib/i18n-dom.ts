@@ -52,17 +52,22 @@ export function translate(text: string): string {
   const tr = dict.EXACT[e[2]];
   if (tr !== undefined) out = m[1] + e[1] + tr + e[3] + m[3];
   else {
-    let partial = e[2];
-    if (phraseRe) {
-      phraseRe.lastIndex = 0;
-      partial = partial.replace(phraseRe, (_match, prefix, key) => prefix + (phraseMap.get(key) || key));
-    }
-    if (partial !== e[2]) out = m[1] + e[1] + partial + e[3] + m[3];
-    else {
-      for (const r of regs) {
-        const x = r.re.exec(body);
-        if (x) { out = m[1] + r.out.replace(/\\{(\\d+)\\}/g, (_, i) => translate(x[+i + 1] ?? "")) + m[3]; break; }
+    let matchedPattern = false;
+    for (const r of regs) {
+      const x = r.re.exec(body);
+      if (x) {
+        out = m[1] + r.out.replace(/\\{(\\d+)\\}/g, (_, i) => translate(x[+i + 1] ?? "")) + m[3];
+        matchedPattern = true;
+        break;
       }
+    }
+    if (!matchedPattern) {
+      let partial = e[2];
+      if (phraseRe) {
+        phraseRe.lastIndex = 0;
+        partial = partial.replace(phraseRe, (_match, prefix, key) => prefix + (phraseMap.get(key) || key));
+      }
+      if (partial !== e[2]) out = m[1] + e[1] + partial + e[3] + m[3];
     }
   }
   if (lang === "en") out = out.replace(/،/g, ",").replace(/؛/g, ";").replace(/؟/g, "?");
