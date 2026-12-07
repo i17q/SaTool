@@ -138,8 +138,9 @@ test('protected keys cannot be forged through the data store', async () => {
 
 test('one-time rewards pay once per ref and are capped', async () => {
   const before = await me(a);
-  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 501 }, a.token)).status, 400);
-  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 50 }, a.token)).body.points, before + 50);
+  assert.equal((await call('POST', '/api/rewards/once', { ref: 'free:1', amount: 500 }, a.token)).status, 400);
+  assert.equal((await call('POST', '/api/rewards/once', { ref: 'x'.repeat(5), amount: 500 }, a.token)).status, 400);
+  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 500 }, a.token)).body.points, before + 50); // amount is fixed by the server
   assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 50 }, a.token)).status, 409);
   assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 50 }, b.token)).status, 200);
   assert.equal((await call('POST', '/api/gifts/abc/ack', {}, a.token)).status, 400);

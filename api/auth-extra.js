@@ -127,6 +127,7 @@ export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fe
     let { rows } = await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [prof.email]);
     let user = rows[0];
     if (user && user.role === 'admin') return fail(res, 'admin_use_password');
+    if (user) { const f2 = (await db.query('SELECT enabled FROM user_2fa WHERE user_id = $1', [user.id])).rows[0]; if (f2 && f2.enabled) return fail(res, 'use_password_2fa'); }
     if (!user) {
       const base = (prof.handle.replace(/[^\p{L}\p{N}_.-]/gu, '').slice(0, 24) || 'user').padEnd(3, '0');
       let name = base;

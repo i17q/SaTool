@@ -49,7 +49,9 @@ export function mountToolFiles(app, { db, auth, wrap, safeJson }) {
     const f = (await db.query('SELECT id, owner_id, name, mime, size, data FROM tool_files WHERE id = $1', [id])).rows[0];
     if (!f) return res.status(404).json({ error: 'not_found' });
     if (f.owner_id !== req.user.id && req.user.role !== 'admin') {
-      const t = (await db.query('SELECT item_id, owner_id, data FROM shared_items WHERE key = $1 AND (data LIKE $2 OR data LIKE $3)', ['satool_user_tools', `%"fileId":${id},%`, `%"fileId":${id}}%`])).rows[0];
+      // only a tool published by the file's own owner can expose it
+      const cands = (await db.query('SELECT item_id, owner_id, data FROM shared_items WHERE key = $1 AND owner_id = $4 AND (data LIKE $2 OR data LIKE $3) ORDER BY item_id', ['satool_user_tools', `%"fileId":${id},%`, `%"fileId":${id}}%`, f.owner_id])).rows;
+      const t = cands.find((r) => safeJson(r.data, {}).isPublic !== false) || cands[0];
       const tool = t && safeJson(t.data, {});
       if (!tool || tool.isPublic === false) return res.status(404).json({ error: 'not_found' });
       const price = Number(tool.price ?? tool.pointsCost ?? 0) || 0;

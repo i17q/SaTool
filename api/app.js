@@ -77,14 +77,13 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // ---- simple in-memory throttles (single instance) ----
   const loginFails = new Map();
-  const awardWindow = new Map();
-  const awardDay = new Map();
   let loginLimit = 8;
-  const tooMany = (ip, name) => { const e = loginFails.get(`${ip}|${name}`); return e && e.count >= loginLimit && Date.now() - e.first < 15 * 60_000; };
-  const noteFail = (ip, name) => {
-    const k = `${ip}|${name}`; const e = loginFails.get(k);
-    if (!e || Date.now() - e.first > 15 * 60_000) loginFails.set(k, { count: 1, first: Date.now() }); else e.count++;
-  };
+  // three counters: this IP against this account, any IP against this account, and this IP against any account
+  const over = (k, max) => { const e = loginFails.get(k); return Boolean(e && e.count >= max && Date.now() - e.first < 15 * 60_000); };
+  const tooMany = (ip, name) => over(`${ip}|${name}`, loginLimit) || over(`acct|${name}`, loginLimit * 4) || over(`ip|${ip}`, loginLimit * 6);
+  const bump = (k) => { const e = loginFails.get(k); if (!e || Date.now() - e.first > 15 * 60_000) loginFails.set(k, { count: 1, first: Date.now() }); else e.count++; };
+  const noteFail = (ip, name) => { bump(`${ip}|${name}`); bump(`acct|${name}`); bump(`ip|${ip}`); };
+  setInterval(() => { const t = Date.now(); for (const [k, e] of loginFails) if (t - e.first > 15 * 60_000) loginFails.delete(k); }, 5 * 60_000).unref();
 
   // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
   const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
@@ -389,19 +388,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_delta' });
     if (delta > 0) {
       if (delta > MAX_AWARD) return res.status(400).json({ error: 'award_too_large' });
-      const now = Date.now();
-      const w = awardWindow.get(req.user.id);
-      if (!w || now - w.start > 3_600_000) awardWindow.set(req.user.id, { start: now, total: delta });
-      else if (w.total + delta > MAX_AWARD_PER_HOUR) return res.status(429).json({ error: 'award_rate_limited' });
-      else w.total += delta;
-      const d = awardDay.get(req.user.id);
-      if (!d || now - d.start > 86_400_000) awardDay.set(req.user.id, { start: now, total: delta });
-      else if (d.total + delta > MAX_AWARD_PER_DAY) return res.status(429).json({ error: 'award_rate_limited' });
-      else d.total += delta;
+      // limits are read from the log so they survive restarts and hold across instances
+      const since = (ms) => new Date(Date.now() - ms).toISOString().replace('T', ' ').slice(0, 19);
+      const sum = async (ms) => Number((await db.query("SELECT COALESCE(SUM(delta), 0) AS n FROM points_log WHERE user_id = $1 AND actor_id = $1 AND delta > 0 AND reason LIKE 'client:%' AND created_at > $2", [req.user.id, since(ms)])).rows[0].n);
+      if ((await sum(3_600_000)) + delta > MAX_AWARD_PER_HOUR || (await sum(86_400_000)) + delta > MAX_AWARD_PER_DAY) return res.status(429).json({ error: 'award_rate_limited' });
     }
     const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, req.user.id]);
     if (!rows[0]) return res.status(400).json({ error: 'insufficient_points' });
-    await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [req.user.id, delta, String(reason || '').slice(0, 120), req.user.id]);
+    await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [req.user.id, delta, `client:${String(reason || '').slice(0, 100)}`, req.user.id]);
     res.json({ points: rows[0].points });
   }));
 
@@ -683,8 +677,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // ---- one-time rewards (courses, certificates, achievements): each ref pays once per user ----
   app.post('/api/rewards/once', auth, wrap(async (req, res) => {
-    const { ref, amount } = req.body || {};
-    if (typeof ref !== 'string' || !/^[A-Za-z0-9_.:-]{1,80}$/.test(ref) || !Number.isInteger(amount) || amount < 1 || amount > MAX_AWARD) return res.status(400).json({ error: 'invalid_request' });
+    const { ref } = req.body || {};
+    // only known reward kinds, with the amount fixed here: the browser cannot pick a ref or an amount
+    if (typeof ref !== 'string' || !/^course:[a-z0-9-]{1,40}$/.test(ref)) return res.status(400).json({ error: 'invalid_request' });
+    const amount = 50;
+    if (Number((await db.query("SELECT COUNT(*) AS n FROM rewards_once WHERE user_id = $1 AND ref LIKE 'course:%'", [req.user.id])).rows[0].n) >= 40) return res.status(429).json({ error: 'reward_limit' });
     try { await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [req.user.id, ref]); }
     catch { return res.status(409).json({ error: 'already_rewarded' }); }
     res.json({ points: await credit(req.user.id, amount, `reward ${ref}`) });
@@ -801,6 +798,13 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
+  // last resort: never leak a stack trace or framework error page (bad JSON, oversized body, ...)
+  app.use((err, _req, res, _next) => {
+    if (res.headersSent) return;
+    const status = Number(err?.status || err?.statusCode) || 500;
+    if (status >= 500) console.error(err);
+    res.status(status >= 400 && status < 600 ? status : 500).json({ error: status === 413 ? 'too_large' : status < 500 ? 'invalid_request' : 'server_error' });
+  });
   return app;
 }
 

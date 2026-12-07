@@ -105,9 +105,9 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   };
   app.use('/api/learn', wrap(async (req, res, next) => {
     let m, track = null;
-    if ((m = /^\/tracks\/([^/]+)$/.exec(req.path))) track = m[1];
-    else if ((m = /^\/lessons\/([^/]+)/.exec(req.path))) track = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [m[1]])).rows[0]?.track_id;
-    else if ((m = /^\/exams\/(?:final:([^:/]+)|unit:([^:/]+):)/.exec(decodeURIComponent(req.path)))) track = m[1] || m[2];
+    if ((m = /^\/tracks\/([^/]+)\/?$/i.exec(req.path))) track = m[1];
+    else if ((m = /^\/lessons\/([^/]+)/i.exec(req.path))) track = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [m[1]])).rows[0]?.track_id;
+    else if ((m = /^\/exams\/(?:final:([^:/]+)|unit:([^:/]+):)/i.exec(decodeURIComponent(req.path)))) track = m[1] || m[2];
     if (!track || !(await closedTracks()).has(track)) return next();
     const u = await (async () => { try { return req.headers.authorization ? await identify(req) : null; } catch { return null; } })();
     if (u && u.role === 'admin') return next();

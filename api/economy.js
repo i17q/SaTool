@@ -70,6 +70,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', toolId])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     const tool = safeJson(row.data, {});
+    if (tool.isPublic === false && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(404).json({ error: 'not_found' });
     const price = Math.max(0, Math.floor(Number(tool.price ?? tool.pointsCost ?? tool.points ?? 0)) || 0);
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, toolId])).rows[0];
     if (owned) return res.json({ ok: true, already: true, points: req.user.points });
@@ -94,7 +95,8 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', req.params.id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     const tool = safeJson(row.data, {});
-    const price = Number(tool.price ?? tool.pointsCost ?? 0) || 0;
+    if (tool.isPublic === false && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(404).json({ error: 'not_found' });
+    const price = Math.max(0, Math.floor(Number(tool.price ?? tool.pointsCost ?? tool.points ?? 0)) || 0);
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, req.params.id])).rows[0];
     if (price > 0 && !owned && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(403).json({ error: 'not_purchased' });
     res.json({ code: String(tool.code || '') });
