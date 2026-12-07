@@ -2622,4 +2622,64 @@ export const PATTERNS: [string, string][] = [
 "أفضل نتيجة {0}% ({1})",
 "Best score: {0}% ({1})"
 ],
+[
+"حذف {0}",
+"Delete {0}"
+],
+[
+"كتم {0} لكم دقيقة؟",
+"Mute {0} for a minute?"
+],
+[
+"تم كتم {0} لمدة {1} دقيقة",
+"{0} was muted for {1} minutes"
+],
+[
+"✅ تم إضافة كود {0}",
+"✅ Code {0} added"
+],
+[
+"هل أنت متأكد من حذف الكود {0}؟",
+"Are you sure you want to delete code {0}?"
+],
+[
+"🗑️ تم حذف الكود {0}",
+"🗑️ Code {0} deleted"
+],
+[
+"💰 {0} نقطة",
+"💰 {0} points"
+],
+[
+"تم تحديث الأداة \"{0}\"",
+"Tool \"{0}\" updated"
+],
+[
+"تم نشر الأداة \"{0}\" بنجاح",
+"Tool \"{0}\" published successfully"
+],
+[
+"10 أسئلة عشوائية من دروس الوحدة. اجتزه لفتح الوحدة التالية",
+"10 random questions from the unit lessons. Pass to unlock the next unit."
+],
+[
+"20 سؤالاً من كل المسار",
+"20 questions from the entire path"
+],
+[
+"يفتح بعد إكمال كل الدروس واختبارات الوحدات",
+"Unlocks after completing all lessons and unit exams"
+],
+[
+"${0} يوم",
+"{0} days"
+],
+[
+"تصدير تقارير {0}",
+"Export {0} reports"
+],
+[
+"${0} مستخدم، ${1} محظور",
+"{0} users, {1} banned"
+],
 ];
