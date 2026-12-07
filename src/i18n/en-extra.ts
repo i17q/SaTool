@@ -86,7 +86,6 @@ export const EXTRA: Record<string, string> = {
   "مختبر محاكاة آمن · تدريب فقط": "Safe simulation lab · training only",
   "تدرّب على اكتشاف المشكلات الأمنية وتحليلها وكتابة تقارير احترافية ضمن شركات خيالية وسيناريوهات مغلقة. تعلّم خطوة بخطوة، بدون استهداف أنظمة حقيقية.": "Practice identifying security issues, analyzing them, and writing professional reports in fictional companies and closed scenarios. Learn step by step without targeting real systems.",
   "سيناريو تدريبي": "training scenarios",
-  "مجانية": "Free",
   "السيناريوهات التدريبية": "Training scenarios",
   "مكتبة الروابط التعليمية": "Learning resources",
   "مصادر موثوقة تكمل سيناريوهات SaTool وتشرح المفاهيم والمعالجة.": "Trusted resources that complement SaTool scenarios and explain concepts and remediation.",
