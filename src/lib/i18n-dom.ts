@@ -29,8 +29,11 @@ function buildPatterns(d: Dict) {
     return { re: new RegExp("^" + src + "$"), out: v };
   });
   const stop = new Set(["هذا", "هذه", "ذلك", "هناك", "مع", "في", "من", "على", "إلى", "عن", "أو", "ثم", "لا", "نعم", "كل", "أي", "ما", "هو", "هي", "أن", "إن", "قد", "تم", "حتى", "بعد", "قبل", "ضمن", "بين", "لدى", "عند", "بعض", "كما"]);
+  // A small allowlist of unambiguous short UI terms improves coverage in longer dynamic lesson text
+  // without translating ambiguous three-letter words such as "عرض" or "عام" out of context.
+  const shortSafe = new Set(["حفظ", "بحث", "حذف", "أمن", "يوم", "نسخ", "ملف", "مسح", "شحن", "خصم", "خاص", "درس", "عضو"]);
   const entries = Object.entries(d.EXACT)
-    .filter(([k, v]) => k.length >= 4 && AR.test(k) && Boolean(v) && !stop.has(k))
+    .filter(([k, v]) => (k.length >= 4 || shortSafe.has(k)) && AR.test(k) && Boolean(v) && !stop.has(k))
     .sort((a, b) => b[0].length - a[0].length);
   phraseMap = new Map(entries);
   phraseRe = entries.length
