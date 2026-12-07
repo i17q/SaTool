@@ -2309,4 +2309,9 @@ export const PATTERNS: [string, string][] = [
 [
 "{0} بايت",
 "{0} bytes"
-],];
+],,
+[
+"شراء \"{0}\" مقابل {1} نقطة؟ {2}% تذهب لصاحب الأداة والباقي رسوم المنصة.",
+"Buy \"{0}\" for {1} points? {2}% goes to the tool creator and the rest is the platform fee."
+]
+];
