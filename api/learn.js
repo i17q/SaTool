@@ -145,7 +145,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   // after a minimum time has passed, so answers cannot be read off one response and replayed in the next.
   const openSession = async (userId, scope, qids, ttl, readSec) => {
     const open = (await db.query('SELECT id FROM exam_sessions WHERE user_id = $1 AND scope = $2 AND used = 0 AND expires_at > $3 ORDER BY issued_at DESC LIMIT 1', [userId, scope, nowIso()])).rows[0];
-    if (open && scope.startsWith('lesson:')) return open.id; // reloading a lesson page keeps the same session (and its clock)
+    if (open && (scope.startsWith('lesson:') || scope.startsWith('lab:'))) return open.id; // reloading a lesson page keeps the same session (and its clock)
     const id = randomBytes(16).toString('hex');
     await db.query('INSERT INTO exam_sessions (id, user_id, scope, qids, issued_at, ready_at, expires_at, used) VALUES ($1,$2,$3,$4,$5,$6,$7,0)',
       [id, userId, scope, JSON.stringify(qids), nowIso(), plus(readSec), plus(ttl)]);
@@ -219,7 +219,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   const premiumAccess = async (userId) => { const p = planOf ? await planOf(userId) : { plan: 'free' }; return ['basic', 'pro', 'elite'].includes(p.plan); };
   // Never send lab answer keys to the browser. The client receives shuffled options with original indexes;
   // only the server grades the submitted choices.
-  const publicLesson = (l, hasPremium, labSessionId) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { title: l.lab.title, scenario: l.lab.scenario, steps: l.lab.steps.map((s, n) => ({ id: `${l.id}:lab:${n}`, q: s.q, options: shuffle(s.options.map((t, i) => ({ i, t }))) })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
+  const publicLesson = (l, hasPremium) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { title: l.lab.title, scenario: l.lab.scenario, steps: l.lab.steps.map((s, n) => ({ id: `${l.id}:lab:${n}`, q: s.q, options: shuffle(s.options.map((t, i) => ({ i, t }))) })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
   // questions for the client never carry the answer; options are shuffled with their original index
   const serveQuestions = (qs) => qs.map((q) => ({
     id: q.id, type: q.type, q: q.q,
@@ -289,7 +289,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const labSessionId = canUseLab ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * T.examSecondsPerQuestion)) : null;
     res.json({
       sessionId, labSessionId, retryAfter: gateErr?.retryAfter || 0,
-      lesson: publicLesson(lesson, hasPremium, labSessionId), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
+      lesson: publicLesson(lesson, hasPremium), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
       next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : null, trackTitle: track.title, passPercent: PASS_PERCENT,
     });
   }));
