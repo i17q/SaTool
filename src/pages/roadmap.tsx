@@ -17,6 +17,19 @@ export default function RoadmapPage() {
   const [level, setLevel] = useState("all");
   const [only, setOnly] = useState(false);
   const [me, setMe] = useState<ProfileData | null>(null);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem("satool:roadmap:favorites") || "[]");
+      return Array.isArray(value) ? value.filter((x) => typeof x === "string") : [];
+    } catch { return []; }
+  });
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  useEffect(() => {
+    try { localStorage.setItem("satool:roadmap:favorites", JSON.stringify(favorites)); } catch {}
+  }, [favorites]);
+  const toggleFavorite = (id: string) => setFavorites((prev) =>
+    prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+  );
 
   useEffect(() => {
     if (!user) { setData(null); return; }
@@ -34,7 +47,8 @@ export default function RoadmapPage() {
   }, [data]);
   const shown = useMemo(() => (data?.specs || []).filter((s) => s.id !== data?.core
     && (cat === "all" || s.cat === cat) && (level === "all" || s.level === level) && (!only || s.available)
-    && (!q || norm(`${s.ar} ${s.en} ${s.desc}`).includes(norm(q)))), [data, q, cat, level, only]);
+    && (!q || norm(`${s.ar} ${s.en} ${s.desc}`).includes(norm(q)))
+    && (!favoritesOnly || favorites.includes(s.id))), [data, q, cat, level, only, favoritesOnly, favorites]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6" dir="rtl">
@@ -129,6 +143,7 @@ export default function RoadmapPage() {
             <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-xl border bg-background px-3 py-2.5 text-sm">
               <option value="all">كل المستويات</option>{Object.entries(LEVEL_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
+            <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((v) => !v)} className={`flex items-center gap-2 text-sm rounded-xl border px-3 py-2.5 ${favoritesOnly ? "border-amber-400/60 bg-amber-500/10 text-amber-400" : "hover:bg-secondary/40"}`}><Star className="w-4 h-4" />المفضلة ({favorites.length})</button>
             <label className="flex items-center gap-2 text-sm rounded-xl border px-3 py-2.5 cursor-pointer"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />المتاح فقط</label>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -137,35 +152,40 @@ export default function RoadmapPage() {
             ))}
           </div>
           {shown.length === 0 && <div className="text-center text-muted-foreground py-10">لا توجد تخصصات تطابق بحثك.</div>}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} favorite={favorites.includes(s.id)} onToggleFavorite={toggleFavorite} />)}</div>
         </>
       )}
     </div>
   );
 }
 
-function SpecTile({ s, inPlan }: { s: SpecCard; inPlan: boolean }) {
+function SpecTile({ s, inPlan, favorite, onToggleFavorite }: { s: SpecCard; inPlan: boolean; favorite: boolean; onToggleFavorite: (id: string) => void }) {
   return (
-    <Link href={`/specialization/${s.id}`} className={`rounded-2xl border bg-card p-5 flex flex-col hover:border-primary transition ${s.maintenance ? "opacity-60" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="text-4xl">{s.icon}</div>
-        <span className={`text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[s.level]}`}>{LEVEL_NAME[s.level]}</span>
-      </div>
-      <h3 className="mt-3 font-bold">{s.ar}</h3>
-      <div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{s.en}</div>
-      <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{s.desc}</p>
-      <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-        <span className="rounded-full bg-secondary px-2.5 py-1">{s.lessons} غرفة</span>
-        <span className="rounded-full bg-secondary px-2.5 py-1">{s.practice?.total || 0} تدريب عملي</span>
-      </div>
-      {s.lessons > 0 && <div className="mt-3"><div className="flex justify-between text-[11px] text-muted-foreground mb-1"><span>تقدمك</span><span>{s.done}/{s.lessons}</span></div><div className="h-1.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{width: (Math.round((s.done / s.lessons) * 100)) + "%"}} /></div></div>}
-      <div className="mt-auto pt-4 flex items-center justify-between text-xs">
-        <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="w-3.5 h-3.5" />≈ {s.hours} ساعة</span>
-        {inPlan ? <span className="inline-flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-4 h-4" />في خطتك</span>
-          : s.maintenance ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-400 px-2.5 py-1"><Wrench className="w-3.5 h-3.5" />تحت الصيانة</span>
-          : s.available ? <span className="inline-flex items-center gap-1 text-primary"><Sparkles className="w-4 h-4" />متاح الآن</span>
-          : <span className="rounded-full bg-secondary px-2.5 py-1">المحتوى قيد التجهيز</span>}
-      </div>
-    </Link>
+    <div className={`relative rounded-2xl border bg-card p-5 flex flex-col hover:border-primary transition ${s.maintenance ? "opacity-60" : ""}`}>
+      <button type="button" aria-label={favorite ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} aria-pressed={favorite} onClick={() => onToggleFavorite(s.id)} className="absolute left-4 top-4 z-10 rounded-full border bg-background/90 p-2 hover:bg-secondary/60">
+        <Star className={`w-4 h-4 ${favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} />
+      </button>
+      <Link href={`/specialization/${s.id}`} className="flex h-full flex-col">
+        <div className="flex items-start justify-between gap-3 pl-10">
+          <div className="text-4xl">{s.icon}</div>
+          <span className={`text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[s.level]}`}>{LEVEL_NAME[s.level]}</span>
+        </div>
+        <h3 className="mt-3 font-bold">{s.ar}</h3>
+        <div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{s.en}</div>
+        <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{s.desc}</p>
+        <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+          <span className="rounded-full bg-secondary px-2.5 py-1">{s.lessons} غرفة</span>
+          <span className="rounded-full bg-secondary px-2.5 py-1">{s.practice?.total || 0} تدريب عملي</span>
+        </div>
+        {s.lessons > 0 && <div className="mt-3"><div className="flex justify-between text-[11px] text-muted-foreground mb-1"><span>تقدمك</span><span>{s.done}/{s.lessons}</span></div><div className="h-1.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{width: (Math.round((s.done / s.lessons) * 100)) + "%"}} /></div></div>}
+        <div className="mt-auto pt-4 flex items-center justify-between text-xs">
+          <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="w-3.5 h-3.5" />≈ {s.hours} ساعة</span>
+          {inPlan ? <span className="inline-flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-4 h-4" />في خطتك</span>
+            : s.maintenance ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-400 px-2.5 py-1"><Wrench className="w-3.5 h-3.5" />تحت الصيانة</span>
+            : s.available ? <span className="inline-flex items-center gap-1 text-primary"><Sparkles className="w-4 h-4" />متاح الآن</span>
+            : <span className="rounded-full bg-secondary px-2.5 py-1">المحتوى قيد التجهيز</span>}
+        </div>
+      </Link>
+    </div>
   );
 }
