@@ -8,6 +8,7 @@ import { useLanguage } from "@/components/Layout";
 import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle, Calendar, Clock, AlertTriangle, Trophy, Star, Flame, Target, Rocket, Gamepad2, MessageSquare, ChevronRight, Sparkles, Gift, Award, BarChart3, Upload, FileCode, Send, Crown, X, FileText, User, Calendar as CalendarIcon, ChevronDown, Check, Plus, Minus, Wrench } from "lucide-react";
 
 import { readJSON } from "@/lib/safe-storage";
+import { whatsappLink, SUPPORT_WHATSAPP } from "@/lib/economy";
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
     Terminal, Activity, Globe, Shield, Zap, Search, Lock, TrendingUp, Users, ShoppingCart, Copy, Download, FileText, User, CalendarIcon, ChevronDown, Check, Plus, Minus, Wrench
@@ -441,7 +442,7 @@ export default function Home() {
           <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
             {/* واتساب */}
             <a
-              href="https://wa.me/584262704288"
+              href={whatsappLink(SUPPORT_WHATSAPP, language === "ar" ? "مرحباً، أريد التواصل مع فريق SaTool." : "Hello, I would like to contact the SaTool team.")}
               target="_blank"
               rel="noopener noreferrer"
               className="group flex items-center gap-2 px-5 py-2.5 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 hover:border-green-500/40 rounded-full transition-all duration-300"
