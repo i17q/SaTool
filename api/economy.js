@@ -125,6 +125,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
   }));
   app.post('/api/admin/users/:id/plan', auth, adminOnly, wrap(async (req, res) => {
     const id = Number(req.params.id); const { plan } = req.body || {};
+    if (id === Number(req.user.id)) return res.status(403).json({ error: 'self_grant_forbidden' });
     const days = req.body?.days === undefined ? undefined : Number(req.body.days);
     if (!Number.isInteger(id) || !PLANS[plan] || (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650))) return res.status(400).json({ error: 'invalid_request' });
     if (!(await db.query('SELECT 1 AS x FROM users WHERE id = $1', [id])).rows[0]) return res.status(404).json({ error: 'not_found' });
