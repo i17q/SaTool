@@ -80,7 +80,7 @@ export const EXTRA: Record<string, string> = {
 "هذا البريد مستخدم في حساب آخر": "This email is used by another account",
 "سجّل الدخول لعرض ملفك الشخصي": "Sign in to see your profile",
 "المكافأة اليومية": "Daily reward", "شحن بكود": "Code top-up", "اجتياز اختبار شهادة": "Passed a certificate exam", "المشاركة في حدث الأسبوع": "Joined the weekly event", "مكافأة حدث الأسبوع": "Weekly event bonus",
-"البداية": "Getting started", "أول أداة": "First tool", "أول درس": "First lesson", "أول دورة": "First course", "أول شهادة": "First certificate", "أسبوع متواصل": "Week streak", "مساهم": "Contributor", "عضو محترف": "Pro member",,
+"البداية": "Getting started", "أول أداة": "First tool", "أول درس": "First lesson", "أول دورة": "First course", "أول شهادة": "First certificate", "أسبوع متواصل": "Week streak", "مساهم": "Contributor", "عضو محترف": "Pro member",
 
   "باونتي لاب": "Bounty Lab",
   "مختبر محاكاة آمن · تدريب فقط": "Safe simulation lab · training only",
