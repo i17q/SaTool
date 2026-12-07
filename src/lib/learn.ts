@@ -16,7 +16,7 @@ export interface ExamProgress { best: number; passed: boolean; attempts: number;
 export interface TrackDetail {
   track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number };
   units: { id: string; title: string; state: { lessonsDone: boolean; examOpen: boolean; examPassed: boolean }; exam: ExamProgress | null;
-    lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; labPremium?: boolean; labLocked?: boolean; contentPremium?: boolean; contentLocked?: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
+    lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; hasExercises?: boolean; labPremium?: boolean; labLocked?: boolean; contentPremium?: boolean; contentLocked?: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
   final: { open: boolean; best?: number; passed?: boolean; attempts?: number; certNo?: string | null; at?: string | null };
   passPercent: number;
 }
@@ -47,7 +47,7 @@ export interface SpecDetail {
   spec: SpecCard & { goals: string[]; skills: string[]; prereqs: { id: string; ar: string }[] };
   stats: { practice?: { done: number; total: number }; units: number; lessons: number; done: number; minutes: number; labs: number; quizzes: number; exams: number };
   curriculum: { id: string; title: string; level: Level; goals: string[]; skills: string[]; requirements: string; final: boolean;
-    units: { id: string; title: string; lessons: { id: string; title: string; minutes: number; done: boolean; hasLab: boolean; quiz: number }[] }[] }[];
+    units: { id: string; title: string; lessons: { id: string; title: string; minutes: number; done: boolean; hasLab: boolean; hasExercises?: boolean; quiz: number }[] }[] }[];
   inPlan: boolean; core: boolean; planFull: boolean;
 }
 
