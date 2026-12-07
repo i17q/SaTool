@@ -22,6 +22,7 @@ const learningLinks = [
 ];
 
 export default function BountyLabPage() {
+  const { user } = useAuth();
   const [targets,setTargets] = useState<TargetItem[]>([]);
   const [targetsLoading,setTargetsLoading] = useState(true);
   const categories = useMemo(() => ["الكل", ...Array.from(new Set(targets.map(t => t.category)))], [targets]);
@@ -34,7 +35,6 @@ export default function BountyLabPage() {
     return () => { alive = false; };
   }, [user?.id]);
 
-  const { user } = useAuth();
   const [hasPremium,setHasPremium] = useState(false);
   const [planLoading,setPlanLoading] = useState(true);
   useEffect(() => {
