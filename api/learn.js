@@ -680,10 +680,12 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const placed = new Set([...units.flatMap((u) => u.lessons), ...incomingUnits.flatMap((u) => u.lessons)]);
     const unplaced = added.filter((id) => !placed.has(id));
     const nextUnits = [...units, ...incomingUnits];
-    if (unplaced.length) {
-      let target = nextUnits[nextUnits.length - 1];
+    for (const id of unplaced) {
+      const declared = track.units.find((u) => u.lessons.includes(id));
+      let target = declared ? nextUnits.find((u) => u.id === declared.id) : null;
+      if (!target) target = nextUnits[nextUnits.length - 1];
       if (!target) { target = { id: 'u-main', title: 'الدروس', lessons: [] }; nextUnits.push(target); }
-      target.lessons.push(...unplaced);
+      target.lessons.push(id);
     }
     await saveUnits(track.id, { ...fresh.data, units: nextUnits });
     console.log(`learn sync: ${track.id} +${added.join(',')}`);
