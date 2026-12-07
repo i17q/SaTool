@@ -64,6 +64,19 @@ export default function RoadmapPage() {
         </div>}
       </header>
 
+      <section className="rounded-2xl border bg-card p-5 space-y-4">
+        <div><h2 className="font-bold text-lg">كيف تستخدم خريطة التعلم؟</h2><p className="text-sm text-muted-foreground mt-1 leading-7">الخريطة ليست قائمة دورات فقط؛ هي خطة متدرجة تربط المعرفة بالتطبيق والقياس. اختر تخصصاً يناسب هدفك، ثم اتبع ترتيب الوحدات حتى لا تبني مهارة متقدمة على أساس غير مكتمل.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["١. افهم المسار","اقرأ وصف التخصص وأهدافه ومتطلباته السابقة، وحدد المهارات التي ستخرج بها."],
+            ["٢. تعلّم بالتسلسل","ابدأ بالوحدة الأولى، اقرأ الشرح والمصطلحات والأمثلة، وسجّل النقاط التي تحتاج مراجعة."],
+            ["٣. طبّق بنفسك","نفّذ النشاط أو المختبر داخل البيئة التعليمية، واكتب ما فعلته ولماذا اخترت هذا الحل."],
+            ["٤. قِس تقدمك","أكمل اختبار الدرس وتحدي الوحدة، ثم راجع الإجابات والتفسيرات قبل الانتقال."]
+          ].map(([title,body])=><div key={title} className="rounded-xl border bg-background p-4"><h3 className="font-semibold text-sm">{title}</h3><p className="text-xs leading-6 text-muted-foreground mt-2">{body}</p></div>)}
+        </div>
+        <p className="text-xs text-muted-foreground">نصيحة: خصص جلسة قصيرة للفهم، وجلسة للتطبيق، ثم ارجع إلى ملخص الدرس قبل الاختبار. لا تنتقل لمجرد إنهاء الصفحة؛ انتقل عندما تستطيع شرح الفكرة وتطبيقها.</p>
+      </section>
+
       {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
       {err && <div className="text-sm text-rose-400">{err}</div>}
       {user && !data && !err && <div className="text-center text-muted-foreground py-10">جارٍ التحميل...</div>}
