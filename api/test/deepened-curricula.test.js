@@ -10,6 +10,7 @@ import { SPECIALTY_TRACKS } from '../content/specialty-tracks.js';
 import { ADVANCED_CURRICULUM } from '../content/advanced-curriculum.js';
 import { REMAINING_CURRICULA } from '../content/remaining-curricula.js';
 import { DEEPENED_CURRICULA } from '../content/deepened-curricula.js';
+import { MASTERY_CURRICULA } from '../content/mastery-curricula.js';
 import { cleanLesson, cleanTrack, lessonProblems } from '../learn.js';
 
 const BASE_TRACKS = [cyber, py, web, ai, cloud, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA];
@@ -58,4 +59,27 @@ test('new lesson IDs do not collide with existing bundled lessons', () => {
   const newLessonIds = DEEPENED_CURRICULA.flatMap((pack) => pack.lessons.map((lesson) => lesson.id));
   assert.equal(new Set(newLessonIds).size, newLessonIds.length);
   for (const id of newLessonIds) assert.ok(!existingLessonIds.has(id), id);
+});
+
+
+test('every existing specialization receives a publishable professional mastery capstone', () => {
+  assert.equal(MASTERY_CURRICULA.length, SPECS.length);
+  assert.deepEqual(new Set(MASTERY_CURRICULA.map((x) => x.specId)), new Set(SPECS.map((x) => x.id)));
+  const existingIds = new Set(BASE_TRACKS.flatMap((pack) => pack.lessons.map((lesson) => lesson.id)));
+  const newIds = MASTERY_CURRICULA.flatMap((pack) => pack.lessons.map((lesson) => lesson.id));
+  assert.equal(new Set(newIds).size, newIds.length);
+  for (const pack of MASTERY_CURRICULA) {
+    assert.ok(BASE_TRACKS.some((base) => base.track.id === pack.track.id), pack.specId);
+    assert.equal(pack.track.level, 'master');
+    assert.equal(pack.track.units.length, 1);
+    assert.equal(pack.lessons.length, 1);
+    const lesson = cleanLesson(pack.lessons[0], pack.track.id);
+    assert.equal(lesson.level, 'master');
+    assert.deepEqual(lessonProblems(lesson), [], pack.specId + '/' + lesson.id);
+    assert.ok(lesson.sections.length >= 3);
+    assert.ok(lesson.quiz.length >= 6);
+    assert.ok(lesson.lab && lesson.lab.steps.length >= 3);
+    assert.ok(lesson.terms.length >= 3);
+    assert.ok(!existingIds.has(lesson.id), lesson.id);
+  }
 });
