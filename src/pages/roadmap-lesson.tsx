@@ -9,7 +9,7 @@ import WebExercises from "@/components/learn/WebExercises";
 import { ActivityView, FlipCards, LabView } from "@/components/learn/Activities";
 import type { GradeResult, Lesson, Question } from "@/lib/learn";
 
-interface Payload { sessionId: string; retryAfter?: number; lesson: Lesson; questions: Question[]; next: string | null; trackTitle: string; passPercent: number }
+interface Payload { sessionId: string; labSessionId?: string | null; retryAfter?: number; lesson: Lesson; questions: Question[]; next: string | null; trackTitle: string; passPercent: number }
 
 export default function RoadmapLessonPage() {
   const [, p] = useRoute("/roadmap/:trackId/:lessonId");
@@ -49,6 +49,12 @@ export default function RoadmapLessonPage() {
   const submit = async (answers: Record<string, number | number[]>): Promise<GradeResult> => {
     const r = await api<GradeResult>("POST", `/api/learn/lessons/${l.id}/submit`, { sessionId: d!.sessionId, answers, labDone: labScore !== null });
     if (r.passed) { setPassed(true); refreshUser?.(); }
+    return r;
+  };
+  const submitLab = async (answers: Record<string, number>) => {
+    if (!d?.labSessionId) throw new Error("جلسة المختبر غير متاحة. أعد تحميل الدرس.");
+    const r = await api<{ score: number; passed: boolean; detail: { q: string; ok: boolean; why: string }[] }>("POST", `/api/learn/lessons/${l.id}/lab/submit`, { sessionId: d.labSessionId, answers });
+    if (r.passed) { setLabScore(r.score); refreshUser?.(); }
     return r;
   };
   const reload = () => api<Payload>("GET", `/api/learn/lessons/${l.id}`).then(setD).catch(() => {});
