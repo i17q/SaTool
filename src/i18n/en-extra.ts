@@ -420,4 +420,15 @@ export const EXTRA: Record<string, string> = {
   "يحتوي على عنوان واضح، وملخص قابل للفهم، وأثر مبرر، ودليل تدريبي لا يكشف أسراراً، ومعالجة قابلة للتنفيذ، وخطوة تحقق بعد الإصلاح. تجنب المبالغة في مستوى الخطورة أو كتابة ادعاء لا يدعمه السيناريو.": "A good report has a clear title, understandable summary, justified impact, non-sensitive training evidence, actionable remediation, and a verification step. Avoid overstating severity or making claims unsupported by the scenario.",
   "كيف تكتب إجابة تحليلية قوية؟": "How to write a strong analytical answer",
   "اكتب الإجابة بهذا الترتيب: الملاحظة التي ظهرت في الحالة، الدليل الذي يدعمها، سبب أهميتها، الأثر المحتمل، ثم الإجراء التصحيحي وطريقة التأكد منه. إذا لم تتوفر معلومة، اذكر أنها غير معروفة بدلاً من اختراعها.": "Write your answer in this order: the observation, supporting evidence, why it matters, potential impact, corrective action, and how to verify it. If information is unavailable, say it is unknown rather than inventing it."
+
+  "حدد الملاحظة الأساسية واربطها بجزء محدد من وصف الحالة.": "Identify the main observation and connect it to a specific part of the case description.",
+  "اكتب الدليل المتاح، وميّز بين ما ثبت وما يحتاج إلى تحقق.": "Record the available evidence and distinguish confirmed facts from items needing verification.",
+  "اشرح الأثر المحتمل على المستخدم أو البيانات أو الخدمة.": "Explain the potential impact on the user, data, or service.",
+  "اقترح معالجة محددة ثم اذكر كيف ستتحقق من نجاحها.": "Recommend a specific remediation and explain how you would verify it.",
+  "إجابتي مرتبطة بمعلومات السيناريو وليست افتراضاً.": "My answer is based on scenario information, not an assumption.",
+  "شرحت السبب والأثر بلغة واضحة.": "I explained the cause and impact clearly.",
+  "قدمت معالجة قابلة للتنفيذ والتحقق.": "I provided actionable and verifiable remediation.",
+  "ملاحظة مختصرة تشمل المشكلة والدليل والأثر والمعالجة وخطوة التحقق.": "A concise finding covering the issue, evidence, impact, remediation, and verification step.",
+  "خطوات التحليل المقترحة": "Suggested analysis steps",
+  "المخرج المتوقع:": "Expected deliverable:"
 };
