@@ -185,10 +185,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const changeLanguage = (lang: "ar" | "en") => {
     setLanguage(lang);
-    localStorage.setItem('site_language', lang);
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    localStorage.setItem("site_language", lang);
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = lang;
-    window.location.reload();
+    const url = new URL(window.location.href);
+    url.searchParams.set("lang", lang);
+    window.location.replace(url.toString());
   };
 
   useEffect(() => {
