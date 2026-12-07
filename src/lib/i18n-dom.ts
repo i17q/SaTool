@@ -167,9 +167,9 @@ export async function setDomLanguage(next: "ar" | "en") {
     return;
   }
   if (!dict) {
-    const [mod, extra] = await Promise.all([import("@/i18n/en"), import("@/i18n/en-extra")]);
+    const [mod, extra, curriculum1, curriculum2] = await Promise.all([import("@/i18n/en"), import("@/i18n/en-extra"), import("@/i18n/en-curriculum-1"), import("@/i18n/en-curriculum-2")]);
     if (lang !== "en") return; // switched back while loading
-    dict = { EXACT: { ...mod.EXACT, ...extra.EXTRA }, PATTERNS: mod.PATTERNS };
+    dict = { EXACT: { ...mod.EXACT, ...extra.EXTRA, ...curriculum1.CURRICULUM_EXTRA_1, ...curriculum2.CURRICULUM_EXTRA_2 }, PATTERNS: mod.PATTERNS };
     buildPatterns(dict);
   }
   startObserver();
