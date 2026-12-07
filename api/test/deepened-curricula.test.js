@@ -52,3 +52,10 @@ test('new deepening units do not collide with any existing unit ID', () => {
   assert.equal(new Set(newUnitIds).size, newUnitIds.length);
   for (const id of newUnitIds) assert.ok(!existingUnitIds.has(id), id);
 });
+
+test('new lesson IDs do not collide with existing bundled lessons', () => {
+  const existingLessonIds = new Set(BASE_TRACKS.flatMap((pack) => pack.lessons.map((lesson) => lesson.id)));
+  const newLessonIds = DEEPENED_CURRICULA.flatMap((pack) => pack.lessons.map((lesson) => lesson.id));
+  assert.equal(new Set(newLessonIds).size, newLessonIds.length);
+  for (const id of newLessonIds) assert.ok(!existingLessonIds.has(id), id);
+});
