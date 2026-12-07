@@ -139,7 +139,7 @@ export default function RoadmapLessonPage() {
       )}
 
       {name === "التدريب" && l.exercises && (
-        <section className="space-y-3"><h2 className="text-lg font-bold">تدريب عملي</h2>{l.exercises[0]?.kind === "web" ? <WebExercises items={l.exercises} onAllDone={() => setLabScore(100)} /> : <CodeExercises saveKey={l.id} items={l.exercises} onAllDone={() => setLabScore(100)} />}</section>
+        <section className="space-y-3"><h2 className="text-lg font-bold">تدريب عملي</h2>{l.exercises[0]?.kind === "web" ? <WebExercises items={l.exercises} onAllDone={() => {}} /> : <CodeExercises saveKey={l.id} items={l.exercises} onAllDone={() => {}} />}</section>
       )}
 
       {name === "الاختبار" && (
