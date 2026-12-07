@@ -419,8 +419,7 @@ export const EXTRA: Record<string, string> = {
   "معيار التقرير الجيد": "What makes a good report",
   "يحتوي على عنوان واضح، وملخص قابل للفهم، وأثر مبرر، ودليل تدريبي لا يكشف أسراراً، ومعالجة قابلة للتنفيذ، وخطوة تحقق بعد الإصلاح. تجنب المبالغة في مستوى الخطورة أو كتابة ادعاء لا يدعمه السيناريو.": "A good report has a clear title, understandable summary, justified impact, non-sensitive training evidence, actionable remediation, and a verification step. Avoid overstating severity or making claims unsupported by the scenario.",
   "كيف تكتب إجابة تحليلية قوية؟": "How to write a strong analytical answer",
-  "اكتب الإجابة بهذا الترتيب: الملاحظة التي ظهرت في الحالة، الدليل الذي يدعمها، سبب أهميتها، الأثر المحتمل، ثم الإجراء التصحيحي وطريقة التأكد منه. إذا لم تتوفر معلومة، اذكر أنها غير معروفة بدلاً من اختراعها.": "Write your answer in this order: the observation, supporting evidence, why it matters, potential impact, corrective action, and how to verify it. If information is unavailable, say it is unknown rather than inventing it."
-
+  "اكتب الإجابة بهذا الترتيب: الملاحظة التي ظهرت في الحالة، الدليل الذي يدعمها، سبب أهميتها، الأثر المحتمل، ثم الإجراء التصحيحي وطريقة التأكد منه. إذا لم تتوفر معلومة، اذكر أنها غير معروفة بدلاً من اختراعها.": "Write your answer in this order: the observation, supporting evidence, why it matters, potential impact, corrective action, and how to verify it. If information is unavailable, say it is unknown rather than inventing it.",
   "حدد الملاحظة الأساسية واربطها بجزء محدد من وصف الحالة.": "Identify the main observation and connect it to a specific part of the case description.",
   "اكتب الدليل المتاح، وميّز بين ما ثبت وما يحتاج إلى تحقق.": "Record the available evidence and distinguish confirmed facts from items needing verification.",
   "اشرح الأثر المحتمل على المستخدم أو البيانات أو الخدمة.": "Explain the potential impact on the user, data, or service.",
@@ -430,8 +429,7 @@ export const EXTRA: Record<string, string> = {
   "قدمت معالجة قابلة للتنفيذ والتحقق.": "I provided actionable and verifiable remediation.",
   "ملاحظة مختصرة تشمل المشكلة والدليل والأثر والمعالجة وخطوة التحقق.": "A concise finding covering the issue, evidence, impact, remediation, and verification step.",
   "خطوات التحليل المقترحة": "Suggested analysis steps",
-  "المخرج المتوقع:": "Expected deliverable:"
-
+  "المخرج المتوقع:": "Expected deliverable:",
   "ورشة تطبيقية: من الفهم إلى التسليم": "Applied workshop: From understanding to delivery",
   "في هذه الورشة تجمع المهارات التي تعلمتها في التخصص وتحولها إلى عمل منظم له هدف واضح ومخرج يمكن مراجعته. ستتعامل مع حالة افتراضية، وتحدد ما تحتاج إلى معرفته، وتختار طريقة تحقق مناسبة، ثم توثق النتيجة والقيود. لا تعتمد على التخمين أو تنفيذ تغييرات خارج بيئة التدريب.": "In this workshop, combine the skills learned in your specialization into structured work with a clear goal and reviewable output. Work through a fictional case, identify what you need to know, choose an appropriate verification method, and document the result and limitations. Do not guess or make changes outside the training environment.",
   "تحويل مفهوم من التخصص إلى مهمة قابلة للتنفيذ والقياس": "Turn a specialization concept into an actionable, measurable task",
