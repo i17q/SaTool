@@ -186,6 +186,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const changeLanguage = (lang: "ar" | "en") => {
     setLanguage(lang);
     try { localStorage.setItem("site_language", lang); } catch { /* storage may be unavailable */ }
+    // Keep direct-language links in sync so a refresh never overrides the user's latest choice.
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("lang", lang);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch { /* URL history may be unavailable in an embedded browser */ }
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = lang;
   };
