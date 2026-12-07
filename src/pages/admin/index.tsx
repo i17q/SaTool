@@ -85,8 +85,6 @@ export default function AdminDashboardPage() {
     totalUsers: 0,
     totalTools: 0,
     totalCategories: 0,
-    totalTickets: 0,
-    openTickets: 0,
     totalChats: 0,
     totalWarnings: 0,
     proSubscribers: 0,
@@ -118,7 +116,7 @@ export default function AdminDashboardPage() {
   const loadStats = () => {
     api<any>("GET", "/api/admin/stats").then((r) => setStats((p: any) => ({
       ...p,
-      totalUsers: r.users, totalTools: r.tools, totalCategories: r.categories, totalTickets: r.tickets, openTickets: r.openTickets ?? 0,
+      totalUsers: r.users, totalTools: r.tools, totalCategories: r.categories,
       totalChats: r.chatMessages, totalWarnings: r.bannedUsers, proSubscribers: r.proUsers, totalPoints: r.totalPoints, treasury: r.treasury, submissions: r.eventEntries ?? 0,
     }))).catch(() => {});
   };
