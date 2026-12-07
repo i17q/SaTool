@@ -2470,4 +2470,68 @@ export const PATTERNS: [string, string][] = [
 "تم إنشاء دورة {0}",
 "Course {0} created"
 ],
+[
+"(${0} من ${1})",
+"({0} of {1})"
+],
+[
+"حذف \"{0}\" نهائياً؟",
+"Permanently delete \"{0}\"?"
+],
+[
+"⚠️ رصيدك غير كافٍ للإهداء. تحتاج {0} نقطة",
+"⚠️ Insufficient balance to gift. You need {0} points."
+],
+[
+"مرحباً، أريد الاشتراك في خطة {0} بسعر {1}. اسم المستخدم: {2}",
+"Hello, I'd like to subscribe to the {0} plan for {1}. Username: {2}"
+],
+[
+"📱 أكمل الدفع عبر واتساب. بعد التأكيد ستستلم كود شحن، أدخله في خانة \"{0}\" لإضافة النقاط.",
+"📱 Complete payment via WhatsApp. After confirmation, you'll receive a top-up code. Enter it in the \"{0}\" field to add points."
+],
+[
+"❌ الكود غير صالح أو مستخدم أو منتهي",
+"❌ The code is invalid, already used, or expired."
+],
+[
+"مرحباً، أحتاج مساعدة بخصوص شحن نقاط SaTool.",
+"Hello, I need help with SaTool points top-up."
+],
+[
+"الحجم الأقصى {0} ك.ب",
+"Maximum size: {0} KB"
+],
+[
+"· غير محفوظ",
+"· Unsaved"
+],
+[
+"${0} نقطة؟",
+"{0} points?"
+],
+[
+"تم تحويل {0} نقطة لـ {1}",
+"Transferred {0} points to {1}"
+],
+[
+"تحويل {0} نقطة إلى {1}؟",
+"Transfer {0} points to {1}?"
+],
+[
+"لم يُعثر على مستخدم: {0}",
+"No user found: {0}"
+],
+[
+"لا يمكنك نشر أداة جديدة الآن. النشر متاح مرة كل 3 أيام للخطة المجانية والأساسية، والمتاح التالي: {0}. اشترك في الخطة الاحترافية أو النخبة للنشر بلا انتظار.",
+"You cannot publish a new tool right now. Free and Basic plans can publish once every 3 days. Next available: {0}. Subscribe to Pro or Elite to publish without waiting."
+],
+[
+"— ملف: {0}",
+"— File: {0}"
+],
+[
+"🎯 ترتيبك من {0}",
+"🎯 Your rank out of {0}"
+],
 ];
