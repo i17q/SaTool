@@ -26,20 +26,11 @@ export default function AdminTickets() {
     }
   }, [user, isLoading, setLocation]);
 
-  // refresh when another user's changes arrive from the server
-  const [syncTick, setSyncTick] = useState(0);
+  // Tickets are currently browser-local; do not imply cross-device/server synchronization.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key && e.key.startsWith("satool_ticket")) setSyncTick((n) => n + 1); };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    const p = readJSON<any>("satool_tickets", []);
+    if (Array.isArray(p)) setTickets(p);
   }, []);
-
-  useEffect(() => {
-    try {
-      const p = readJSON<any>("satool_tickets", []);
-      if (Array.isArray(p)) setTickets(p);
-    } catch { /* ignore */ }
-  }, [syncTick]);
 
   const updateStatus = (id: number, status: "open" | "in_progress" | "closed") => {
     const updated = tickets.map(ticket =>
@@ -76,6 +67,10 @@ export default function AdminTickets() {
           ← العودة
         </Link>
         <h1 className="text-3xl font-bold text-white">إدارة التذاكر</h1>
+      </div>
+
+      <div className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+        <strong>تنبيه مهم:</strong> نظام التذاكر الحالي يحفظ البيانات في المتصفح (localStorage)، وليس في قاعدة بيانات السيرفر. لذلك هذه القائمة محلية لهذا الجهاز والمتصفح فقط، وتغيير الحالة هنا لا يصل إلى بقية المستخدمين أو الأجهزة. لا تعتمد عليها كسجل دعم رسمي إلى أن يتم ربط التذاكر بواجهة API وقاعدة بيانات مشتركة.
       </div>
 
       <div className="bg-card border border-border rounded-xl overflow-hidden">
