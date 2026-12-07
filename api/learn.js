@@ -668,15 +668,24 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       console.log(`learn sync: repaired ${l.id}`);
     }
     if (!added.length) return;
-    const fresh = await trackRow(track.id); const units = fresh.data.units || [];
-    const bundled = new Set(track.units.flatMap((u) => u.lessons));
-    const current = units.flatMap((u) => u.lessons);
-    if (current.every((x) => bundled.has(x))) {
-      await saveUnits(track.id, { ...fresh.data, units: track.units.map((u) => ({ ...u, lessons: u.lessons.filter((x) => bundled.has(x)) })) });
-    } else {
-      for (const id of added) { if (!units.some((u) => u.lessons.includes(id))) { const u = units[units.length - 1]; if (u) u.lessons.push(id); } }
-      await saveUnits(track.id, { ...fresh.data, units });
+    const fresh = await trackRow(track.id);
+    const units = Array.isArray(fresh.data.units) ? fresh.data.units.map((u) => ({ ...u, lessons: Array.isArray(u.lessons) ? [...u.lessons] : [] })) : [];
+    const addedSet = new Set(added);
+    const existingUnitIds = new Set(units.map((u) => u.id));
+    // Merge only newly declared unit IDs. Existing unit order and learner progress are never rewritten.
+    const incomingUnits = track.units
+      .filter((u) => !existingUnitIds.has(u.id))
+      .map((u) => ({ ...u, lessons: u.lessons.filter((id) => addedSet.has(id)) }))
+      .filter((u) => u.lessons.length);
+    const placed = new Set([...units.flatMap((u) => u.lessons), ...incomingUnits.flatMap((u) => u.lessons)]);
+    const unplaced = added.filter((id) => !placed.has(id));
+    const nextUnits = [...units, ...incomingUnits];
+    if (unplaced.length) {
+      let target = nextUnits[nextUnits.length - 1];
+      if (!target) { target = { id: 'u-main', title: 'الدروس', lessons: [] }; nextUnits.push(target); }
+      target.lessons.push(...unplaced);
     }
+    await saveUnits(track.id, { ...fresh.data, units: nextUnits });
     console.log(`learn sync: ${track.id} +${added.join(',')}`);
   };
 
