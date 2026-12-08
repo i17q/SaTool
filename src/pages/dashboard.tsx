@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
-  Activity, Award, BookOpen, CalendarDays, ChevronLeft, ChevronRight,
-  CircleHelp, Code2, Compass, Flame, Gamepad2, GraduationCap,
+  Activity, Award, BookOpen, ChevronLeft, ChevronRight,
+  Code2, Compass, Flame, Gamepad2, GraduationCap,
   LayoutDashboard, LogOut, MessageCircle, Rocket, Shield, Sparkles,
   Star, Target, Trophy, User, Users, Wallet, Wrench, Zap
 } from "lucide-react";
