@@ -35,8 +35,8 @@ export default function ForgotPasswordPage() {
           <p className="text-center text-emerald-400 leading-7">إذا كان البريد مسجلاً لدينا فقد أرسلنا إليه رابط الاستعادة (صالح لمدة ساعة). تفقد البريد المزعج أيضاً.</p>
         ) : mailOn === false ? (
           <div className="text-center space-y-3">
-            <p className="text-muted-foreground leading-7">الاستعادة بالبريد غير مفعلة حالياً. افتح تذكرة دعم وسنعيد تعيين كلمة المرور لك.</p>
-            <Link href="/support" className="inline-block px-5 py-2 bg-primary text-white rounded-lg font-bold">فتح تذكرة دعم</Link>
+            <p className="text-muted-foreground leading-7">استعادة كلمة المرور عبر البريد غير مفعّلة حالياً. يمكنك التواصل مع فريق SaTool عبر ديسكورد للمساعدة. لا ترسل كلمة مرورك أو رموز التحقق لأي شخص.</p>
+            <a href="https://discord.gg/bRfjPtp8ST" target="_blank" rel="noopener noreferrer" className="inline-block px-5 py-2 bg-primary text-white rounded-lg font-bold">التواصل عبر ديسكورد</a>
           </div>
         ) : (
           <form onSubmit={send} className="space-y-4">
