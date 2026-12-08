@@ -50,7 +50,7 @@ test('private chats: only the two people, unread counter, read marker, staff can
   assert.equal(list.items.length, 1); assert.equal(list.items[0].unread, 3); assert.equal(list.unread, 3);
   assert.equal(list.items[0].user.id, a.user.id);
   assert.equal((await call('GET', '/api/chat/dms', null, a.token)).body.unread, 0); // own message is not unread
-  await call('POST', `/api/chat/read/${ch}`, {}, b.token);
+  await Promise.all(Array.from({ length: 8 }, () => call('POST', `/api/chat/read/${ch}`, {}, b.token)));
   assert.equal((await call('GET', '/api/chat/dms', null, b.token)).body.unread, 0);
   assert.equal((await call('GET', '/api/chat/dms', null, c.token)).body.items.length, 0);
   const adminView = (await call('GET', '/api/admin/chat/messages', null, boss)).body.messages;
