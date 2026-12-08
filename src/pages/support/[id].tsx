@@ -1,15 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRoute, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { ChevronRight, Shield, User as UserIcon } from "lucide-react";
-
-import { readJSON } from "@/lib/safe-storage";
-const readList = (key: string): any[] => {
-  try {
-    const v = readJSON<any>(key, []);
-    return Array.isArray(v) ? v : [];
-  } catch { return []; }
-};
+import { ChevronRight, Shield, User as UserIcon, Loader2, Send, LockKeyhole } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
 
 interface Reply {
   id: number;
@@ -31,223 +24,163 @@ interface Ticket {
   username: string;
   displayName: string;
   createdAt: string;
+  category?: string;
+  priority?: "normal" | "urgent";
 }
 
 export default function TicketView() {
   const [, params] = useRoute("/support/:id");
-  const ticketId = params?.id ? parseInt(params.id) : 0;
+  const ticketId = params?.id ? Number(params.id) : 0;
   const { user } = useAuth();
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [replies, setReplies] = useState<Reply[]>([]);
   const [content, setContent] = useState("");
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const [error, setError] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  // refresh when another user's changes arrive from the server
-  const [syncTick, setSyncTick] = useState(0);
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key && e.key.startsWith("satool_ticket")) setSyncTick((n) => n + 1); };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    
-    const tickets = readList("satool_tickets");
-    const found = tickets.find((t: Ticket) => t.id === ticketId);
-    
-    // التحقق من صلاحية الوصول
-    if (!found) {
+  const load = useCallback(async () => {
+    if (!user || !Number.isSafeInteger(ticketId) || ticketId <= 0) {
+      setLoading(false);
       setAccessDenied(true);
       return;
     }
-    
-    // المستخدم العادي يرى فقط تذاكره، الأدمن يرى الكل
-    if (user.role !== "admin" && found.userId !== user.id) {
-      setAccessDenied(true);
-      return;
+    setLoading(true);
+    setError("");
+    try {
+      const [ticketData, replyData] = await Promise.all([
+        api<{ items: Ticket[] }>("GET", "/api/shared/satool_tickets"),
+        api<{ items: Reply[] }>("GET", "/api/shared/satool_ticket_replies"),
+      ]);
+      const found = (ticketData.items || []).find((t) => Number(t.id) === ticketId);
+      if (!found) {
+        setTicket(null);
+        setReplies([]);
+        setAccessDenied(true);
+      } else {
+        setTicket(found);
+        setReplies((replyData.items || []).filter((r) => Number(r.ticketId) === ticketId));
+        setAccessDenied(false);
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
     }
-    
-    setTicket(found);
+  }, [user?.id, user?.role, ticketId]);
 
-    const allReplies = readList("satool_ticket_replies");
-    const ticketReplies = allReplies.filter((r: Reply) => r.ticketId === ticketId);
-    setReplies(ticketReplies);
-    setAccessDenied(false);
-  }, [ticketId, user, syncTick]);
-
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [replies]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [replies]);
 
   if (!user) {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <p className="text-muted-foreground">يجب تسجيل الدخول</p>
-        <Link href="/login" className="text-primary">تسجيل الدخول</Link>
-      </div>
-    );
+    return <div className="container mx-auto px-4 py-16 text-center"><p className="mb-3 text-muted-foreground">يجب تسجيل الدخول</p><Link href="/login" className="text-primary">تسجيل الدخول</Link></div>;
   }
 
-  if (accessDenied) {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-white mb-4">⛔ غير مصرح</h1>
-        <p className="text-muted-foreground mb-6">لا يمكنك الوصول إلى هذه التذكرة</p>
-        <Link href="/support" className="text-primary hover:underline">العودة للدعم</Link>
-      </div>
-    );
+  if (loading) {
+    return <div className="container mx-auto px-4 py-16 text-center text-muted-foreground"><Loader2 className="mx-auto mb-3 h-6 w-6 animate-spin" />جارٍ تحميل التذكرة من الخادم...</div>;
   }
 
-  if (!ticket) {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <p className="text-muted-foreground">التذكرة غير موجودة</p>
-        <Link href="/support" className="text-primary">العودة للدعم</Link>
-      </div>
-    );
+  if (accessDenied || !ticket) {
+    return <div className="container mx-auto px-4 py-16 text-center">
+      <LockKeyhole className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+      <h1 className="mb-3 text-2xl font-bold">التذكرة غير متاحة</h1>
+      <p className="mb-6 text-muted-foreground">قد لا تكون موجودة أو لا تملك صلاحية الوصول إليها.</p>
+      <Link href="/support" className="text-primary hover:underline">العودة للدعم</Link>
+    </div>;
   }
 
   const isAdmin = user.role === "admin";
   const canReply = ticket.status !== "closed";
 
-  const sendReply = () => {
-    if (!content.trim()) return;
-
+  const sendReply = async () => {
+    if (!content.trim() || saving || !canReply) return;
+    setSaving(true);
+    setError("");
     const newReply: Reply = {
       id: Date.now(),
       ticketId: ticket.id,
       userId: user.id,
       username: user.username,
       displayName: user.displayName,
-      content: content.trim(),
-      isAdmin: isAdmin,
+      content: content.trim().slice(0, 5000),
+      isAdmin,
       createdAt: new Date().toISOString(),
     };
-
-    const allReplies = readList("satool_ticket_replies");
-    const updated = [...allReplies, newReply];
-    setReplies(prev => [...prev, newReply]);
-    localStorage.setItem("satool_ticket_replies", JSON.stringify(updated));
-    setContent("");
-
-    if (isAdmin && ticket.status === "open") {
-      const tickets = readList("satool_tickets");
-      const updatedTickets = tickets.map((t: Ticket) =>
-        t.id === ticket.id ? { ...t, status: "in_progress" } : t
-      );
-      localStorage.setItem("satool_tickets", JSON.stringify(updatedTickets));
-      setTicket(prev => prev ? { ...prev, status: "in_progress" } : null);
+    try {
+      const update = isAdmin && ticket.status === "open" ? [{ ...ticket, status: "in_progress" as const }] : [];
+      const result = await api<{ items: Reply[] }>("POST", "/api/shared/satool_ticket_replies/ops", { add: [newReply] });
+      setReplies(result.items || [...replies, newReply]);
+      if (update.length) {
+        const changed = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { update });
+        setTicket(changed.items?.find((t) => Number(t.id) === ticket.id) || { ...ticket, status: "in_progress" });
+      }
+      setContent("");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const closeTicket = () => {
-    if (!isAdmin) return;
-    const tickets = readList("satool_tickets");
-    const updatedTickets = tickets.map((t: Ticket) =>
-      t.id === ticket.id ? { ...t, status: "closed" } : t
-    );
-    localStorage.setItem("satool_tickets", JSON.stringify(updatedTickets));
-    setTicket(prev => prev ? { ...prev, status: "closed" } : null);
+  const closeTicket = async () => {
+    if (!isAdmin || saving || ticket.status === "closed") return;
+    setSaving(true);
+    setError("");
+    try {
+      const r = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { update: [{ ...ticket, status: "closed" }] });
+      setTicket(r.items?.find((t) => Number(t.id) === ticket.id) || { ...ticket, status: "closed" });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
+  const statusText = ticket.status === "open" ? "مفتوح" : ticket.status === "in_progress" ? "قيد المعالجة" : "مغلق";
+
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl h-[calc(100vh-140px)] flex flex-col">
-      <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/support" className="p-2 hover:bg-secondary rounded-full transition-colors">
-            <ChevronRight className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-white">تذكرة #{ticket.id}: {ticket.subject}</h1>
-            <p className="text-muted-foreground text-sm">
-              بواسطة: {ticket.displayName || ticket.username} | 
-              الحالة: {ticket.status === "open" ? "مفتوح" : ticket.status === "in_progress" ? "قيد المعالجة" : "مغلق"}
-            </p>
+    <div className="container mx-auto flex h-[calc(100vh-140px)] max-w-4xl flex-col px-4 py-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/support" aria-label="العودة للدعم" className="rounded-full p-2 transition-colors hover:bg-secondary"><ChevronRight className="h-5 w-5" /></Link>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold sm:text-2xl">تذكرة #{ticket.id}: {ticket.subject}</h1>
+            <p className="text-sm text-muted-foreground">بواسطة: {ticket.displayName || ticket.username} · الحالة: {statusText}</p>
           </div>
         </div>
-        {isAdmin && ticket.status !== "closed" && (
-          <button
-            onClick={closeTicket}
-            className="px-4 py-2 bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg hover:bg-red-500/30 transition-colors"
-          >
-            إغلاق التذكرة
-          </button>
-        )}
+        {isAdmin && ticket.status !== "closed" && <button onClick={() => void closeTicket()} disabled={saving} className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-400 disabled:opacity-50">إغلاق التذكرة</button>}
       </div>
 
-      <div className="flex-1 bg-card border border-border rounded-xl flex flex-col overflow-hidden">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* الرسالة الأصلية */}
+      {error && <div role="alert" className="mb-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</div>}
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
+        <div ref={scrollRef} className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
           <div className="flex flex-col items-start">
-            <div className="flex items-center gap-2 mb-1 text-sm text-muted-foreground">
-              <UserIcon className="w-3 h-3" />
-              <span>{ticket.displayName || ticket.username}</span>
-              <span className="text-xs opacity-50">
-                {new Date(ticket.createdAt).toLocaleString('ar-EG')}
-              </span>
-            </div>
-            <div className="px-4 py-3 rounded-2xl bg-secondary text-secondary-foreground rounded-tr-none w-full">
-              {ticket.message}
-            </div>
+            <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground"><UserIcon className="h-3 w-3" /><span>{ticket.displayName || ticket.username}</span><span className="text-xs opacity-50">{new Date(ticket.createdAt).toLocaleString("ar-EG")}</span></div>
+            <div className="w-full rounded-2xl rounded-tr-none bg-secondary px-4 py-3 text-secondary-foreground">{ticket.message}</div>
           </div>
-
-          <div className="border-t border-border my-4" />
-
-          {/* الردود */}
-          {replies.map((rep) => {
-            const isMe = rep.userId === user.id;
-            return (
-              <div key={rep.id} className={`flex flex-col ${isMe ? "items-start" : "items-end"}`}>
-                <div className="flex items-center gap-2 mb-1 text-sm text-muted-foreground">
-                  {rep.isAdmin ? <Shield className="w-3 h-3 text-primary" /> : <UserIcon className="w-3 h-3" />}
-                  <span className={rep.isAdmin ? "text-primary font-bold" : ""}>
-                    {rep.isAdmin ? "فريق الدعم" : (rep.displayName || rep.username)}
-                  </span>
-                  <span className="text-xs opacity-50">
-                    {new Date(rep.createdAt).toLocaleString('ar-EG')}
-                  </span>
-                </div>
-                <div className={`px-4 py-3 rounded-2xl max-w-[85%] ${
-                  isMe 
-                    ? "bg-secondary text-secondary-foreground rounded-tr-none" 
-                    : "bg-primary/20 text-white border border-primary/30 rounded-tl-none"
-                }`}>
-                  {rep.content}
-                </div>
+          <div className="my-4 border-t border-border" />
+          {replies.map((reply) => {
+            const mine = reply.userId === user.id;
+            return <div key={reply.id} className={`flex flex-col ${mine ? "items-start" : "items-end"}`}>
+              <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
+                {reply.isAdmin ? <Shield className="h-3 w-3 text-primary" /> : <UserIcon className="h-3 w-3" />}
+                <span className={reply.isAdmin ? "font-bold text-primary" : ""}>{reply.isAdmin ? "فريق الدعم" : (reply.displayName || reply.username)}</span>
+                <span className="text-xs opacity-50">{new Date(reply.createdAt).toLocaleString("ar-EG")}</span>
               </div>
-            );
+              <div className={`max-w-[90%] rounded-2xl px-4 py-3 ${mine ? "rounded-tr-none bg-secondary text-secondary-foreground" : "rounded-tl-none border border-primary/30 bg-primary/10"}`}>{reply.content}</div>
+            </div>;
           })}
         </div>
 
-        {canReply ? (
-          <div className="p-4 bg-background border-t border-border">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                className="flex-1 px-4 py-2 bg-card border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
-                placeholder="اكتب ردك هنا..."
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && sendReply()}
-              />
-              <button
-                onClick={sendReply}
-                disabled={!content.trim()}
-                className="px-4 py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                إرسال الرد
-              </button>
-            </div>
+        {canReply ? <div className="border-t border-border bg-background p-4">
+          <div className="flex gap-2">
+            <input type="text" maxLength={5000} className="min-w-0 flex-1 rounded-lg border border-border bg-card px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary" placeholder="اكتب ردك هنا..." value={content} onChange={(e) => setContent(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && void sendReply()} />
+            <button onClick={() => void sendReply()} disabled={!content.trim() || saving} aria-label="إرسال الرد" className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50"><Send className="h-4 w-4" />{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "إرسال"}</button>
           </div>
-        ) : (
-          <div className="p-4 bg-background border-t border-border text-center text-muted-foreground">
-            هذه التذكرة مغلقة ولا يمكن الرد عليها.
-          </div>
-        )}
+        </div> : <div className="border-t border-border bg-background p-4 text-center text-sm text-muted-foreground">هذه التذكرة مغلقة ولا يمكن الرد عليها.</div>}
       </div>
     </div>
   );
