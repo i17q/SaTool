@@ -131,3 +131,56 @@ test('reports reach the admin queue; admin handles them; every admin change is l
   assert.ok(!log.some((l) => l.method === 'GET'));
   close();
 });
+
+
+test('support tickets are private on the server; staff replies and status changes notify the owner', async () => {
+  const { call, boss, reg, db, close } = await mk();
+  const owner = await reg('ticket_owner');
+  const other = await reg('ticket_other');
+  const adminId = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).rows[0].id;
+  const ticket = {
+    id: 177001, subject: 'Cannot open lesson', message: 'The lesson page does not load.',
+    status: 'open', userId: owner.user.id, username: owner.user.username,
+    displayName: owner.user.displayName, createdAt: new Date().toISOString(),
+  };
+
+  assert.equal((await call('POST', '/api/shared/satool_tickets/ops', { add: [ticket] }, owner.token)).status, 200);
+  assert.equal((await call('GET', '/api/shared/satool_tickets', null, owner.token)).body.items.length, 1);
+  assert.equal((await call('GET', '/api/shared/satool_tickets', null, other.token)).body.items.length, 0);
+  assert.equal((await call('GET', '/api/shared/satool_tickets', null, boss)).body.items.length, 1);
+
+  const forgedReply = {
+    id: 177002, ticketId: ticket.id, userId: other.user.id, username: other.user.username,
+    displayName: other.user.displayName, content: 'I should not be able to reply here.',
+    isAdmin: false, createdAt: new Date().toISOString(),
+  };
+  await call('POST', '/api/shared/satool_ticket_replies/ops', { add: [forgedReply] }, other.token);
+  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items.length, 0);
+
+  const ownerReply = {
+    id: 177003, ticketId: ticket.id, userId: owner.user.id, username: owner.user.username,
+    displayName: owner.user.displayName, content: 'I have attached the error details.',
+    isAdmin: false, createdAt: new Date().toISOString(),
+  };
+  assert.equal((await call('POST', '/api/shared/satool_ticket_replies/ops', { add: [ownerReply] }, owner.token)).status, 200);
+  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, owner.token)).body.items.length, 1);
+  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items.length, 0);
+
+  const changed = { ...ticket, status: 'in_progress' };
+  assert.equal((await call('POST', '/api/shared/satool_tickets/ops', { update: [changed] }, boss)).status, 200);
+  const staffReply = {
+    id: 177004, ticketId: ticket.id, userId: adminId, username: 'boss',
+    displayName: 'Support Team', content: 'We are checking this issue.',
+    isAdmin: true, createdAt: new Date().toISOString(),
+  };
+  assert.equal((await call('POST', '/api/shared/satool_ticket_replies/ops', { add: [staffReply] }, boss)).status, 200);
+
+  const ownerReplies = (await call('GET', '/api/shared/satool_ticket_replies', null, owner.token)).body.items;
+  assert.equal(ownerReplies.length, 2);
+  assert.ok(ownerReplies.some((r) => r.isAdmin && r.content === staffReply.content));
+  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items.length, 0);
+  const notices = (await call('GET', '/api/notifications', null, owner.token)).body.items;
+  assert.ok(notices.some((n) => n.link === `/support/${ticket.id}` && n.title.includes('تحديث')));
+  assert.ok(notices.some((n) => n.link === `/support/${ticket.id}` && n.title.includes('رد')));
+  close();
+});
