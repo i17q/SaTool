@@ -324,14 +324,27 @@ export default function Home() {
   return (
     <div className="satool-home-page flex flex-col gap-16 pb-16">
       {/* SaTool visual hero — restore original artwork, keep metrics in the stats strip below */}
-      <section className="relative isolate overflow-hidden border-y border-cyan-300/15 bg-[#07111f] text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_40%,rgba(8,145,178,.18),transparent_55%)]" />
-        <div className="relative mx-auto grid min-h-[520px] max-w-7xl items-center gap-8 px-4 py-10 md:grid-cols-[1.08fr_.92fr] md:py-14">
+      <section className="sat-hero relative isolate overflow-hidden border-y border-cyan-300/15 bg-[#06101d] text-white">
+        <div className="sat-hero-grid absolute inset-0 pointer-events-none" />
+        <div className="sat-hero-aurora absolute inset-0 pointer-events-none" />
+        <div className="sat-hero-beam absolute inset-y-0 left-0 w-1/2 pointer-events-none" />
+        <div className="absolute -left-28 top-16 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl pointer-events-none" />
+        <div className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+        <div className="relative mx-auto grid min-h-[620px] max-w-[1480px] items-center gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.08fr_.92fr] md:gap-14 md:px-10 md:py-20">
           <div className="relative order-2 min-w-0 md:order-1">
             <div className="absolute -inset-4 rounded-[2rem] bg-cyan-400/10 blur-3xl" />
-            <div className="relative overflow-hidden rounded-[1.8rem] border border-cyan-200/20 bg-[#0b1b2b] shadow-2xl shadow-cyan-950/40">
-              <img src="/hero.jpg" alt={language === "ar" ? "مشهد بصري لمنصة SaTool للأمن السيبراني" : "SaTool cybersecurity learning environment"} className="block aspect-[5/4] w-full object-cover object-center md:aspect-[4/3]" />
+            <div className="sat-hero-art relative overflow-hidden rounded-[1.8rem] border border-cyan-200/25 bg-[#0b1b2b] shadow-2xl shadow-cyan-950/50">
+              <img src="/hero.jpg" alt={language === "ar" ? "مشهد بصري لمنصة SaTool للأمن السيبراني" : "SaTool cybersecurity learning environment"} className="sat-hero-image block aspect-[5/4] w-full object-cover object-center md:aspect-[4/3]" />
+              <div className="sat-hero-scan absolute inset-0 pointer-events-none" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#06111f]/90 via-transparent to-[#06111f]/10" />
+              <div className="sat-hero-corner absolute left-4 top-4 rounded-lg border border-cyan-200/25 bg-[#06111f]/70 px-3 py-2 text-[10px] font-mono tracking-[.18em] text-cyan-100 backdrop-blur-md">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 mr-2 animate-pulse" />SYSTEM ONLINE
+              </div>
+              <div className="sat-hero-float absolute right-4 top-1/3 hidden rounded-xl border border-cyan-200/25 bg-[#071827]/75 p-3 text-xs text-cyan-100 shadow-xl backdrop-blur-md sm:block">
+                <div className="flex items-center gap-2"><Shield className="h-4 w-4 text-cyan-300" /><span className="font-bold">DEFENSE LAYER</span></div>
+                <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-4/5 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300" /></div>
+                <div className="mt-1 text-[10px] text-slate-400">Learning environment</div>
+              </div>
               <div className="absolute bottom-0 left-0 right-0 flex flex-wrap items-end justify-between gap-3 p-4 md:p-6">
                 <div>
                   <div className="text-[10px] font-bold tracking-[.28em] text-cyan-200">SATool / CYBER ACADEMY</div>
@@ -348,11 +361,11 @@ export default function Home() {
               <div className="mt-1">{language === "ar" ? "ابدأ من الأساسيات" : "Start with the fundamentals"}</div>
             </div>
           </div>
-          <div className="relative order-1 text-center md:order-2 md:text-right">
+          <div className="sat-hero-copy relative order-1 text-center md:order-2 md:text-right">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-[11px] font-bold tracking-[.16em] text-cyan-200">
               <Shield className="h-4 w-4" /> CYBERSECURITY LEARNING PLATFORM
             </div>
-            <h1 className="text-4xl font-black leading-[1.15] tracking-tight md:text-6xl">
+            <h1 className="sat-hero-title text-4xl font-black leading-[1.15] tracking-tight md:text-6xl">
               Sa<span className="text-cyan-300">Tool</span>
               <span className="mt-4 block text-2xl leading-tight text-white md:text-3xl">
                 {language === "ar" ? "طوّر مهاراتك في الأمن السيبراني بالتطبيق العملي." : "Build cybersecurity skills through hands-on practice."}
@@ -362,10 +375,10 @@ export default function Home() {
               {language === "ar" ? "اكتشف مسارات تعليمية واضحة، مختبرات تدريب آمنة، أدوات تقنية، وتحديات تساعدك على الانتقال من المعرفة إلى التطبيق." : "Explore structured learning paths, safe practice labs, technical tools, and challenges that turn knowledge into practical skills."}
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3 md:justify-start">
-              <Link href={user ? "/roadmap" : "/register"} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-black text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:-translate-y-0.5 hover:bg-cyan-200">
+              <Link href={user ? "/roadmap" : "/register"} className="sat-hero-primary inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-black text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:-translate-y-0.5 hover:bg-cyan-200">
                 <Rocket className="h-5 w-5" />{language === "ar" ? "ابدأ التعلّم" : "Start learning"}
               </Link>
-              <Link href="/bounty-lab" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[.06] px-6 py-3.5 font-bold text-white transition hover:bg-white/10">
+              <Link href="/bounty-lab" className="sat-hero-secondary inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[.06] px-6 py-3.5 font-bold text-white transition hover:bg-white/10">
                 <Terminal className="h-5 w-5" /> Bounty Lab
               </Link>
             </div>
