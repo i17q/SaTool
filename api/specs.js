@@ -256,11 +256,15 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     if (!d.ar) return res.status(400).json({ error: 'title_required', message: 'اسم التخصص بالعربية مطلوب' });
     if (d.desc.length < 10) return res.status(400).json({ error: 'desc_required', message: 'اكتب وصفاً للتخصص (10 أحرف على الأقل)' });
     const ex = (await db.query('SELECT 1 AS x FROM custom_specs WHERE id = $1', [id])).rows[0];
-    if (ex) await db.query('UPDATE custom_specs SET data = $1 WHERE id = $2', [JSON.stringify(d), id]);
-    else await db.query('INSERT INTO custom_specs (id, data, created_at) VALUES ($1,$2,$3)', [id, JSON.stringify(d), new Date().toISOString()]);
-    // a new specialization starts hidden and under maintenance until the admin attaches a published track and opens it
-    const st = (await db.query('SELECT 1 AS x FROM spec_settings WHERE spec_id = $1', [id])).rows[0];
-    if (!st) await db.query('INSERT INTO spec_settings (spec_id, published, track_ids, maintenance) VALUES ($1,0,$2,1)', [id, '[]']);
+    await db.query(
+      `INSERT INTO custom_specs (id, data, created_at) VALUES ($1,$2,$3)
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+      [id, JSON.stringify(d), new Date().toISOString()]);
+    // A new specialization starts hidden and under maintenance until the admin attaches a published track and opens it.
+    await db.query(
+      `INSERT INTO spec_settings (spec_id, published, track_ids, maintenance) VALUES ($1,0,$2,1)
+       ON CONFLICT (spec_id) DO NOTHING`,
+      [id, '[]']);
     res.json({ ok: true, created: !ex });
   }));
   app.delete('/api/admin/learn/spec-catalog/:id', auth, adminOnly, wrap(async (req, res) => {
@@ -285,9 +289,13 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     const published = req.body?.published ? 1 : 0;
     const maint = req.body?.maintenance === undefined ? null : req.body.maintenance ? 1 : 0;
     const trackIds = (Array.isArray(req.body?.trackIds) ? req.body.trackIds : []).map((x) => String(x).slice(0, 60)).slice(0, 10);
-    const ex = (await db.query('SELECT 1 AS x FROM spec_settings WHERE spec_id = $1', [req.params.id])).rows[0];
-    if (ex) await db.query('UPDATE spec_settings SET published = $1, track_ids = $2, maintenance = COALESCE($3, maintenance) WHERE spec_id = $4', [published, JSON.stringify(trackIds), maint, req.params.id]);
-    else await db.query('INSERT INTO spec_settings (spec_id, published, track_ids, maintenance) VALUES ($1,$2,$3,$4)', [req.params.id, published, JSON.stringify(trackIds), maint]);
+    await db.query(
+      `INSERT INTO spec_settings (spec_id, published, track_ids, maintenance) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (spec_id) DO UPDATE SET
+         published = EXCLUDED.published,
+         track_ids = EXCLUDED.track_ids,
+         maintenance = COALESCE(EXCLUDED.maintenance, spec_settings.maintenance)`,
+      [req.params.id, published, JSON.stringify(trackIds), maint]);
     res.json({ ok: true });
   }));
 }
