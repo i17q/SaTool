@@ -1268,3 +1268,145 @@ main a[class*="rounded"]:hover { text-decoration: none; }
     scroll-behavior: auto !important;
   }
 }
+
+
+/* SaTool page finishing pass — dashboard, library, roadmap and practice lab */
+.satool-dashboard-page,
+.satool-tools-page { isolation: isolate; }
+.satool-dashboard-page > .relative.z-10,
+.satool-tools-page > .relative.z-10 { position: relative; }
+.satool-dashboard-page > .relative.z-10 > section:first-child,
+.satool-tools-page > .relative.z-10 > section:first-child,
+.satool-roadmap-page > header {
+  border-radius: 30px;
+  box-shadow: 0 28px 80px rgba(2,12,27,.22), inset 0 1px 0 rgba(255,255,255,.08);
+  background-image:
+    radial-gradient(ellipse at 85% 5%, rgba(34,211,238,.13), transparent 36%),
+    radial-gradient(ellipse at 5% 95%, rgba(20,184,166,.10), transparent 35%);
+}
+.satool-dashboard-page > .relative.z-10 > section:first-child h1,
+.satool-tools-page > .relative.z-10 > section:first-child h1,
+.satool-roadmap-page > header h1 {
+  text-wrap: balance;
+  letter-spacing: -.045em;
+  text-shadow: 0 8px 34px rgba(34,211,238,.10);
+}
+.satool-dashboard-page > .relative.z-10 > section:first-child > div,
+.satool-tools-page > .relative.z-10 > section:first-child > div,
+.satool-roadmap-page > header > div {
+  position: relative;
+}
+.satool-dashboard-page .grid.grid-cols-2 > *,
+.satool-dashboard-page .grid.grid-cols-2.md\:grid-cols-4 > *,
+.satool-dashboard-page .grid.lg\:grid-cols-3 > *,
+.satool-roadmap-page .grid > * {
+  min-width: 0;
+}
+.satool-dashboard-page .grid > div[class*="rounded"],
+.satool-dashboard-page .grid > a[class*="rounded"] {
+  border-radius: 19px;
+}
+.satool-dashboard-page .bg-card\/80 {
+  border-color: rgba(148,163,184,.20);
+  box-shadow: 0 14px 40px rgba(2,12,27,.07);
+}
+.dark .satool-dashboard-page .bg-card\/80 {
+  border-color: rgba(103,232,249,.13);
+  box-shadow: 0 14px 40px rgba(0,0,0,.16);
+}
+
+/* Tool catalogue: quieter gradients, clearer hierarchy and stronger focus. */
+.satool-tools-page .grid.grid-cols-1 > .group,
+.satool-tools-page .grid.sm\:grid-cols-2 > .group,
+.satool-tools-page .grid.md\:grid-cols-3 > .group,
+.satool-tools-page .grid.lg\:grid-cols-4 > .group {
+  min-height: 265px;
+  border-radius: 21px;
+  box-shadow: 0 12px 32px rgba(2,12,27,.09);
+}
+.satool-tools-page .group > .relative.z-10 > div:first-child {
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: 0 10px 24px rgba(2,12,27,.16);
+}
+.satool-tools-page .group button {
+  min-height: 43px;
+}
+.satool-tools-page .bg-card\/80 {
+  border-radius: 20px;
+  box-shadow: 0 12px 34px rgba(2,12,27,.07);
+}
+.satool-tools-page input {
+  min-height: 48px;
+}
+
+/* Roadmap: make the learning sequence feel like a guided product. */
+.satool-roadmap-page > section {
+  border-radius: 22px;
+  box-shadow: 0 12px 34px rgba(2,12,27,.055);
+}
+.dark .satool-roadmap-page > section {
+  border-color: rgba(103,232,249,.13);
+  box-shadow: 0 12px 34px rgba(0,0,0,.14);
+}
+.satool-roadmap-page > section h2 {
+  letter-spacing: -.02em;
+}
+.satool-roadmap-page > section .grid > div {
+  border-radius: 16px;
+  transition: transform .2s ease, border-color .2s ease, background .2s ease;
+}
+.satool-roadmap-page > section .grid > div:hover {
+  transform: translateY(-2px);
+  border-color: rgba(20,184,166,.35);
+}
+.satool-roadmap-page > section a {
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.satool-roadmap-page > section a:hover {
+  transform: translateY(-2px);
+}
+
+/* Bounty Lab: coherent dark cyber workspace with readable light content panels. */
+.satool-bounty-page {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(20,184,166,.08), transparent 30%),
+    #f4f7fb !important;
+}
+.dark .satool-bounty-page {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(20,184,166,.10), transparent 30%),
+    #071321 !important;
+  color: #e5edf7 !important;
+}
+.satool-bounty-page > section:first-child {
+  border-radius: 30px;
+  box-shadow: 0 28px 80px rgba(2,12,27,.24);
+}
+.satool-bounty-page > section:not(:first-child) {
+  border-radius: 20px;
+  box-shadow: 0 12px 34px rgba(2,12,27,.055);
+}
+.satool-bounty-page article,
+.satool-bounty-page [class*="rounded-2xl"][class*="border"] {
+  border-radius: 18px;
+}
+.satool-bounty-page input,
+.satool-bounty-page select,
+.satool-bounty-page textarea {
+  min-height: 46px;
+  border-radius: 12px;
+}
+.satool-bounty-page button,
+.satool-bounty-page a {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 767px) {
+  .satool-dashboard-page > .relative.z-10,
+  .satool-tools-page > .relative.z-10 { padding-top: 18px; padding-bottom: 28px; }
+  .satool-dashboard-page > .relative.z-10 > section:first-child,
+  .satool-tools-page > .relative.z-10 > section:first-child,
+  .satool-roadmap-page > header,
+  .satool-bounty-page > section:first-child { border-radius: 22px; }
+  .satool-tools-page .grid.grid-cols-1 > .group { min-height: 0; }
+  .satool-bounty-page > section:not(:first-child) { margin-top: 14px; }
+}
