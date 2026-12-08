@@ -1,15 +1,8 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
-import { MessageSquare, Plus, Clock, CheckCircle2, AlertCircle } from "lucide-react";
-
-import { readJSON } from "@/lib/safe-storage";
-const readList = (key: string): any[] => {
-  try {
-    const v = readJSON<any>(key, []);
-    return Array.isArray(v) ? v : [];
-  } catch { return []; }
-};
+import { MessageSquare, Plus, Clock, CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
 
 interface Ticket {
   id: number;
@@ -36,38 +29,34 @@ export default function Support() {
   const [urgent, setUrgent] = useState(false);
   const [filter, setFilter] = useState<"all" | Ticket["status"]>("all");
   const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  // refresh when another user's changes arrive from the server
-  const [syncTick, setSyncTick] = useState(0);
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key && e.key.startsWith("satool_ticket")) setSyncTick((n) => n + 1); };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  useEffect(() => {
-    {
-      const allTickets = readList("satool_tickets");
-      if (user) {
-        if (user.role === "admin") {
-          // الأدمن يشوف جميع التذاكر
-          setTickets(allTickets);
-        } else {
-          // المستخدم العادي يشوف فقط تذاكره
-          setTickets(allTickets.filter((t: Ticket) => t.userId === user.id));
-        }
-      }
-    }
-  }, [user, syncTick]);
-
-  const createTicket = () => {
+  const loadTickets = useCallback(async () => {
     if (!user) return;
-    if (!subject.trim() || !message.trim()) return;
+    setLoading(true);
+    setError("");
+    try {
+      const r = await api<{ items: Ticket[] }>("GET", "/api/shared/satool_tickets");
+      setTickets(Array.isArray(r.items) ? r.items : []);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id, user?.role]);
 
+  useEffect(() => { void loadTickets(); }, [loadTickets]);
+
+  const createTicket = async () => {
+    if (!user || !subject.trim() || !message.trim() || saving) return;
+    setSaving(true);
+    setError("");
     const newTicket: Ticket = {
       id: Date.now(),
-      subject: subject.trim(),
-      message: message.trim(),
+      subject: subject.trim().slice(0, 120),
+      message: message.trim().slice(0, 5000),
       status: "open",
       category,
       priority: urgent ? "urgent" : "normal",
@@ -76,167 +65,104 @@ export default function Support() {
       displayName: user.displayName,
       createdAt: new Date().toISOString(),
     };
-
-    const allTickets = readList("satool_tickets");
-    const updated = [...allTickets, newTicket];
-    setTickets(user.role === "admin" ? updated : updated.filter((t: Ticket) => t.userId === user.id));
-    localStorage.setItem("satool_tickets", JSON.stringify(updated));
-    setShowForm(false);
-    setSubject("");
-    setMessage("");
-    setUrgent(false);
+    try {
+      const r = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { add: [newTicket] });
+      setTickets(Array.isArray(r.items) ? r.items : [...tickets, newTicket]);
+      setShowForm(false);
+      setSubject("");
+      setMessage("");
+      setUrgent(false);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case "open":
-        return <span className="flex items-center gap-1 text-sm bg-blue-500/10 text-blue-500 px-2 py-1 rounded"><AlertCircle className="w-3 h-3"/> مفتوح</span>;
-      case "in_progress":
-        return <span className="flex items-center gap-1 text-sm bg-amber-500/10 text-amber-500 px-2 py-1 rounded"><Clock className="w-3 h-3"/> قيد المعالجة</span>;
-      case "closed":
-        return <span className="flex items-center gap-1 text-sm bg-primary/10 text-primary px-2 py-1 rounded"><CheckCircle2 className="w-3 h-3"/> مغلق</span>;
-      default:
-        return null;
+      case "open": return <span className="flex items-center gap-1 text-sm rounded bg-blue-500/10 px-2 py-1 text-blue-500"><AlertCircle className="h-3 w-3" /> مفتوح</span>;
+      case "in_progress": return <span className="flex items-center gap-1 text-sm rounded bg-amber-500/10 px-2 py-1 text-amber-500"><Clock className="h-3 w-3" /> قيد المعالجة</span>;
+      case "closed": return <span className="flex items-center gap-1 text-sm rounded bg-primary/10 px-2 py-1 text-primary"><CheckCircle2 className="h-3 w-3" /> مغلق</span>;
+      default: return null;
     }
   };
 
   if (!user) {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-white mb-4">الدعم الفني</h1>
-        <p className="text-muted-foreground mb-6">يجب تسجيل الدخول لعرض تذاكر الدعم</p>
-        <Link href="/login" className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90">
-          تسجيل الدخول
-        </Link>
-      </div>
-    );
+    return <div className="container mx-auto px-4 py-16 text-center">
+      <h1 className="mb-4 text-2xl font-bold">الدعم الفني</h1>
+      <p className="mb-6 text-muted-foreground">يجب تسجيل الدخول لعرض تذاكر الدعم</p>
+      <Link href="/login" className="rounded-xl bg-primary px-6 py-3 text-primary-foreground">تسجيل الدخول</Link>
+    </div>;
   }
 
   const isAdmin = user.role === "admin";
-  const userTickets = tickets
+  const userTickets = useMemo(() => tickets
     .filter((t) => filter === "all" || t.status === filter)
     .filter((t) => !q.trim() || `${t.subject} ${t.message} ${t.username}`.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [tickets, filter, q]);
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-8">
+    <div className="container mx-auto max-w-5xl px-4 py-8">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">الدعم الفني</h1>
-          <p className="text-muted-foreground">
-            {isAdmin ? "جميع تذاكر الدعم" : "تذاكر الدعم الخاصة بك"}
-          </p>
+          <h1 className="mb-2 text-3xl font-bold">الدعم الفني</h1>
+          <p className="text-muted-foreground">{isAdmin ? "جميع تذاكر الدعم" : "تذاكر الدعم الخاصة بك"} · محفوظة على الخادم</p>
         </div>
-        
-        {!showForm ? (
-          <button
-            onClick={() => setShowForm(true)}
-            className="px-4 py-2 bg-primary text-white rounded-lg flex items-center gap-2 hover:bg-primary/90 transition-colors"
-          >
-            <Plus className="w-4 h-4" /> تذكرة جديدة
+        <div className="flex gap-2">
+          <button onClick={() => void loadTickets()} disabled={loading} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
+          <button onClick={() => setShowForm((v) => !v)} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /> {showForm ? "إلغاء" : "تذكرة جديدة"}
           </button>
-        ) : (
-          <button
-            onClick={() => setShowForm(false)}
-            className="px-4 py-2 bg-secondary text-white rounded-lg hover:bg-secondary/80 transition-colors"
-          >
-            إلغاء
+        </div>
+      </div>
+
+      {error && <div role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</div>}
+
+      {showForm && <div className="mb-8 rounded-xl border border-border bg-card p-6">
+        <h2 className="mb-2 text-xl font-bold">إنشاء تذكرة جديدة</h2>
+        <p className="mb-4 text-sm leading-6 text-muted-foreground">تذكرتك وردودها خاصة بينك وبين الإدارة فقط. يمكنك متابعة الردود وتحديث الحالة من صفحة التذكرة.</p>
+        <div className="space-y-4">
+          <div><label className="mb-1 block text-sm font-medium">الموضوع</label><input maxLength={120} value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2" placeholder="مشكلة في..." /></div>
+          <div className="flex flex-wrap gap-3">
+            <div className="min-w-[10rem] flex-1"><label className="mb-1 block text-sm font-medium">نوع المشكلة</label><select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+            <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} /> عاجلة</label>
+          </div>
+          <div><label className="mb-1 block text-sm font-medium">الرسالة</label><textarea rows={4} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2" placeholder="اشرح مشكلتك بالتفصيل..." /></div>
+          <button onClick={() => void createTicket()} disabled={!subject.trim() || !message.trim() || saving} className="flex items-center gap-2 rounded-lg bg-primary px-6 py-2 font-bold text-primary-foreground disabled:opacity-50">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} إرسال التذكرة
           </button>
+        </div>
+      </div>}
+
+      <div className="mb-6 grid grid-cols-3 gap-3">
+        {([["open", "مفتوحة", "text-blue-400"], ["in_progress", "قيد المعالجة", "text-amber-400"], ["closed", "مغلقة", "text-emerald-400"]] as const).map(([status, label, color]) =>
+          <div key={status} className="rounded-2xl border border-border bg-card p-4 text-center"><div className={`text-2xl font-bold ${color}`}>{tickets.filter((t) => t.status === status).length}</div><div className="mt-1 text-xs text-muted-foreground">{label}</div></div>
         )}
       </div>
 
-      {showForm && (
-        <div className="bg-card border border-border rounded-xl p-6 mb-8">
-          <h2 className="text-xl font-bold text-white mb-2">إنشاء تذكرة جديدة</h2>
-          <p className="text-sm text-muted-foreground mb-4">تذكرتك وردودها خاصة بينك وبين الإدارة فقط، ولا يراها أي مستخدم آخر. قبل الإرسال جرّب <Link href="/ai-bot" className="text-primary underline">المساعد الذكي</Link> فقد يجيبك فوراً عن أسئلة الموقع.</p>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">الموضوع</label>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
-                placeholder="مشكلة في..."
-              />
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <div className="flex-1 min-w-[10rem]">
-                <label className="block text-sm font-medium mb-1">نوع المشكلة</label>
-                <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-3 py-2 bg-background border border-border rounded-lg">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-              </div>
-              <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />عاجلة</label>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">الرسالة</label>
-              <textarea
-                rows={4}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
-                placeholder="اشرح مشكلتك بالتفصيل..."
-              />
-            </div>
-            <button
-              onClick={createTicket}
-              disabled={!subject.trim() || !message.trim()}
-              className="px-6 py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
-            >
-              إرسال التذكرة
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        {([
-          ["open", "مفتوحة", "text-blue-400"],
-          ["in_progress", "قيد المعالجة", "text-amber-400"],
-          ["closed", "مغلقة", "text-emerald-400"],
-        ] as const).map(([status, label, color]) => (
-          <div key={status} className="bg-card border border-border rounded-2xl p-4 text-center">
-            <div className={`text-2xl font-bold ${color}`}>
-              {tickets.filter((t: Ticket) => t.status === status).length}
-            </div>
-            <div className="text-xs text-muted-foreground mt-1">{label}</div>
-          </div>
-        ))}
+      <div className="mb-3 flex flex-wrap gap-2">
+        {([["all", "الكل"], ["open", "مفتوحة"], ["in_progress", "قيد المعالجة"], ["closed", "مغلقة"]] as const).map(([id, label]) =>
+          <button key={id} onClick={() => setFilter(id)} className={`rounded-lg border px-3 py-1.5 text-sm ${filter === id ? "border-primary bg-primary/10" : "border-border"}`}>{label}</button>
+        )}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث في التذاكر" className="min-w-[10rem] flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm" />
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-3">
-        {([["all", "الكل"], ["open", "مفتوحة"], ["in_progress", "قيد المعالجة"], ["closed", "مغلقة"]] as const).map(([id, l]) => (
-          <button key={id} onClick={() => setFilter(id)} className={`px-3 py-1.5 rounded-lg border text-sm ${filter === id ? "border-primary bg-primary/10" : "border-border"}`}>{l}</button>
-        ))}
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث في التذاكر" className="flex-1 min-w-[10rem] px-3 py-1.5 bg-background border border-border rounded-lg text-sm" />
-      </div>
-
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        {userTickets.length === 0 ? (
-          <div className="p-8 text-center text-muted-foreground">
-            <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-20" />
-            <p>لا توجد تذاكر دعم حالياً</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {userTickets.map(ticket => (
-              <Link key={ticket.id} href={`/support/${ticket.id}`} className="block p-4 hover:bg-secondary/50 transition-colors">
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <h3 className="font-bold text-lg mb-1">{ticket.subject}{ticket.priority === "urgent" && <span className="mr-2 text-xs bg-red-500/10 text-red-400 px-2 py-0.5 rounded">عاجلة</span>}{ticket.category && <span className="mr-2 text-xs bg-secondary/40 px-2 py-0.5 rounded font-normal">{ticket.category}</span>}</h3>
-                    <p className="text-sm text-muted-foreground line-clamp-1">{ticket.message}</p>
-                    <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
-                      <span>بواسطة: {ticket.displayName || ticket.username}</span>
-                      <span>تم الإنشاء: {new Date(ticket.createdAt).toLocaleDateString('ar-EG')}</span>
-                    </div>
-                  </div>
-                  <div>
-                    {getStatusBadge(ticket.status)}
-                  </div>
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        {loading ? <div className="p-8 text-center text-muted-foreground"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />جارٍ تحميل التذاكر...</div>
+          : userTickets.length === 0 ? <div className="p-8 text-center text-muted-foreground"><MessageSquare className="mx-auto mb-4 h-12 w-12 opacity-20" /><p>لا توجد تذاكر دعم حالياً</p></div>
+          : <div className="divide-y divide-border">{userTickets.map((ticket) =>
+            <Link key={ticket.id} href={`/support/${ticket.id}`} className="block p-4 transition-colors hover:bg-secondary/50">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h3 className="mb-1 text-lg font-bold">{ticket.subject}{ticket.priority === "urgent" && <span className="mr-2 rounded bg-red-500/10 px-2 py-0.5 text-xs text-red-400">عاجلة</span>}{ticket.category && <span className="mr-2 rounded bg-secondary/40 px-2 py-0.5 text-xs font-normal">{ticket.category}</span>}</h3>
+                  <p className="line-clamp-1 text-sm text-muted-foreground">{ticket.message}</p>
+                  <div className="mt-2 flex gap-3 text-xs text-muted-foreground"><span>بواسطة: {ticket.displayName || ticket.username}</span><span>تم الإنشاء: {new Date(ticket.createdAt).toLocaleDateString("ar-EG")}</span></div>
                 </div>
-              </Link>
-            ))}
-          </div>
-        )}
+                {getStatusBadge(ticket.status)}
+              </div>
+            </Link>
+          )}</div>}
       </div>
     </div>
   );
