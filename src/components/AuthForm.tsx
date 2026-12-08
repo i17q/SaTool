@@ -3,7 +3,7 @@ import { readAccounts, rememberAccount, forgetAccount, type KnownAccount } from 
 import { Link, useLocation } from "wouter";
 import { useAuth, getAuthError, getAuthErrorCode, getPendingVerify } from "@/lib/auth";
 import { api, API_BASE } from "@/lib/api";
-import { User, Lock, Eye, EyeOff, Mail, AtSign, AlertCircle, CheckCircle, Loader2, Map, Award, Trophy, MessageSquare, ShieldCheck } from "lucide-react";
+import { User, Lock, Eye, EyeOff, Mail, AtSign, AlertCircle, CheckCircle, Loader2, ShieldCheck } from "lucide-react";
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -308,7 +308,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
             )}
             <Field icon={Lock} label="كلمة المرور" name="password" inputRef={pwRef} type={showPw ? "text" : "password"} value={f.password} onChange={set("password")} dir="ltr"
               autoComplete={mode === "login" ? "current-password" : "new-password"} error={mode === "register" ? errs.password : ""}
-              right={<button type="button" onClick={() => setShowPw((v) => !v)} className="p-2 -m-2 text-muted-foreground hover:text-foreground" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{showPw ? <EyeOff className="w-4 h-4"  disabled={!isOn} /> : <Eye className="w-4 h-4" />}</button>} />
+              right={<button type="button" disabled={!isOn} onClick={() => setShowPw((v) => !v)} className="p-2 -m-2 text-muted-foreground hover:text-foreground disabled:opacity-40" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>} disabled={!isOn} />
             {mode === "login" && needCode && (
               <Field icon={Lock} label="رمز المصادقة الثنائية" name="otp" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="6 أرقام" hint="من تطبيق المصادقة مثل Google Authenticator"  disabled={!isOn} />
             )}
