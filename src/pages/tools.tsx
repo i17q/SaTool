@@ -117,19 +117,36 @@ const defaultTools = [
     code: `import json\n\ndef format_json(json_string):\n    try:\n        parsed = json.loads(json_string)\n        return json.dumps(parsed, indent=2, ensure_ascii=False)\n    except json.JSONDecodeError as e:\n        return f"خطأ: {e}"` 
   },
   { 
-    id: 7, 
-    name: "مسح المنافذ", 
-    nameEn: "Port Scanner",
-    description: "اكتشف المنافذ المفتوحة على جهاز",
-    descriptionEn: "Discover open ports on a device",
-    icon: "Shield", 
+    id: 7,
+    name: "فحص منافذ الجهاز المحلي",
+    nameEn: "Localhost Port Checker",
+    description: "تعرّف على المنافذ المفتوحة على جهازك المحلي فقط",
+    descriptionEn: "Learn about open ports on your own local device only",
+    icon: "Shield",
     category: "security",
     categoryName: "أمان",
     categoryNameEn: "Security",
-    isPremium: true, 
-    slug: "port-scanner", 
-    pointsCost: 50, 
-    code: `import socket\n\ndef scan_ports(host, start_port=1, end_port=1024):\n    open_ports = []\n    for port in range(start_port, end_port + 1):\n        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n        sock.settimeout(0.5)\n        result = sock.connect_ex((host, port))\n        if result == 0:\n            open_ports.append(port)\n        sock.close()\n    return open_ports` 
+    isPremium: true,
+    slug: "port-scanner",
+    pointsCost: 50,
+    code: `import socket
+
+# This learning example checks localhost only, never a remote host.
+HOST = "127.0.0.1"
+
+def check_local_ports(start_port=1, end_port=1024):
+    if not (1 <= start_port <= end_port <= 1024):
+        raise ValueError("Use a port range between 1 and 1024.")
+    open_ports = []
+    for port in range(start_port, end_port + 1):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(0.25)
+            if sock.connect_ex((HOST, port)) == 0:
+                open_ports.append(port)
+    return open_ports
+
+if __name__ == "__main__":
+    print("Open localhost ports:", check_local_ports())` 
   },
   { 
     id: 8, 
