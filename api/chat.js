@@ -178,8 +178,10 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const c = req.params.channel;
     if (!(await channelOk(req, c))) return res.status(404).json({ error: 'not_found' });
     const last = (await db.query('SELECT MAX(id) AS m FROM chat_messages WHERE channel = $1', [c])).rows[0]?.m || 0;
-    await db.query('DELETE FROM chat_reads WHERE user_id = $1 AND channel = $2', [req.user.id, c]);
-    await db.query('INSERT INTO chat_reads (user_id, channel, last_id) VALUES ($1,$2,$3)', [req.user.id, c, last]);
+    await db.query(
+      `INSERT INTO chat_reads (user_id, channel, last_id) VALUES ($1,$2,$3)
+       ON CONFLICT (user_id, channel) DO UPDATE SET last_id = GREATEST(chat_reads.last_id, EXCLUDED.last_id)`,
+      [req.user.id, c, last]);
     res.json({ ok: true });
   }));
 
