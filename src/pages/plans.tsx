@@ -88,7 +88,6 @@ interface Plan {
   icon: any;
   price: number;
   pricePoints: number;
-  period: "monthly" | "yearly" | "lifetime";
   features: string[];
   popular?: boolean;
   recommended?: boolean;
@@ -109,7 +108,6 @@ const plansData: Plan[] = [
     icon: Star,
     price: 0,
     pricePoints: 0,
-    period: "monthly",
     color: "from-gray-500 to-gray-600",
     points: 100,
     tools: 5,
@@ -131,7 +129,6 @@ const plansData: Plan[] = [
     icon: Shield,
     price: 4.99,
     pricePoints: 5000,
-    period: "monthly",
     color: "from-blue-500 to-blue-600",
     popular: true,
     points: 500,
@@ -157,7 +154,6 @@ const plansData: Plan[] = [
     icon: Crown,
     price: 9.99,
     pricePoints: 15000,
-    period: "monthly",
     color: "from-purple-500 to-purple-600",
     recommended: true,
     points: 1500,
@@ -186,7 +182,6 @@ const plansData: Plan[] = [
     icon: Gem,
     price: 19.99,
     pricePoints: 25000,
-    period: "monthly",
     color: "from-amber-500 to-orange-600",
     points: 4000,
     tools: 999,
@@ -220,7 +215,6 @@ export default function PlansPage() {
     return (localStorage.getItem('plans_theme') as "light" | "dark" | "system") || "dark";
   });
   const [isThemeOpen, setIsThemeOpen] = useState(false);
-  const [period, setPeriod] = useState<"monthly" | "yearly" | "lifetime">("monthly");
   const [currentPlan, setCurrentPlan] = useState<string | null>(null);
   const [eco, setEco] = useState<EconomyConfig | null>(null);
   const [userPoints, setUserPoints] = useState(0);
@@ -384,9 +378,6 @@ export default function PlansPage() {
     title: language === 'ar' ? '📦 الخطط والاشتراكات' : '📦 Plans & Subscriptions',
     description: language === 'ar' ? 'اختر الخطة المناسبة لك وابدأ رحلتك في الأمن السيبراني' : 'Choose the right plan for you and start your cybersecurity journey',
     currentPlan: language === 'ar' ? '✅ خطتك الحالية' : '✅ Your Current Plan',
-    monthly: language === 'ar' ? 'شهري' : 'Monthly',
-    yearly: language === 'ar' ? 'سنوي' : 'Yearly',
-    lifetime: language === 'ar' ? 'مدى الحياة' : 'Lifetime',
     popular: language === 'ar' ? 'الأكثر شيوعاً' : 'Most Popular',
     recommended: language === 'ar' ? 'موصى به' : 'Recommended',
     choose: language === 'ar' ? 'اختر الخطة' : 'Choose Plan',
@@ -549,9 +540,6 @@ export default function PlansPage() {
                       </span>
                       <span className="text-sm text-muted-foreground mb-1">{tPlans.points}</span>
                     </div>
-                    {plan.period === "lifetime" && (
-                      <span className="text-xs text-amber-400">{tPlans.lifetime}</span>
-                    )}
                   </div>
 
                   <div className="space-y-2 mb-4">
@@ -688,9 +676,6 @@ export default function PlansPage() {
                   <span className="text-3xl font-bold text-amber-400">{selectedPlan.pricePoints}</span>
                   <span className="text-sm text-amber-400">{tPlans.points}</span>
                 </div>
-                {selectedPlan.period === "lifetime" && (
-                  <span className="text-xs text-amber-400">{tPlans.lifetime}</span>
-                )}
               </div>
 
               <div>
