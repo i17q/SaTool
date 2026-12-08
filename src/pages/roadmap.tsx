@@ -51,7 +51,7 @@ export default function RoadmapPage() {
     && (!favoritesOnly || favorites.includes(s.id))), [data, q, cat, level, only, favoritesOnly, favorites]);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6" dir="rtl">
+    <div className="satool-roadmap-page max-w-6xl mx-auto px-4 py-6 space-y-6" dir="rtl">
       <header className="rounded-3xl border bg-gradient-to-br from-primary/20 via-card to-card p-6">
         <div className="flex items-center gap-3"><Rocket className="w-7 h-7 text-primary" /><h1 className="text-2xl font-bold">خريطة التعلم</h1></div>
         <p className="mt-2 text-sm text-muted-foreground max-w-2xl">
