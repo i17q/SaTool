@@ -323,30 +323,60 @@ export default function Home() {
 
   return (
     <div className="satool-home-page flex flex-col gap-16 pb-16">
-      {/* SaTool command-center landing hero */}
-      <section className="relative isolate overflow-hidden bg-[#07111f] text-white border-y border-cyan-400/15">
-        <div className="absolute inset-0 opacity-50" style={{backgroundImage:"linear-gradient(rgba(34,211,238,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.06) 1px,transparent 1px)",backgroundSize:"42px 42px"}} />
-        <div className="absolute -top-40 -left-20 w-[520px] h-[520px] rounded-full bg-cyan-500/10 blur-3xl"/>
-        <div className="relative z-10 container mx-auto px-4 py-16 md:py-24 grid lg:grid-cols-[1.1fr_.9fr] gap-12 items-center">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-xs font-bold tracking-widest text-cyan-200"><Shield className="w-4 h-4"/> CYBER LEARNING ENVIRONMENT <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"/></div>
-            <h1 className="mt-7 text-6xl md:text-8xl font-black tracking-tight leading-none">Sa<span className="text-cyan-400">Tool</span><span className="block text-2xl md:text-4xl mt-5 leading-tight text-white">{language === 'ar' ? 'تعلّم الأمن السيبراني بالتطبيق، لا بالمشاهدة فقط.' : 'Learn cybersecurity by doing, not just watching.'}</span></h1>
-            <p className="mt-6 text-base md:text-lg leading-8 text-slate-300 max-w-xl">{language === 'ar' ? 'مسارات تعليمية، مختبرات تدريب آمنة، أدوات تقنية، وتحديات عملية — كل ما تحتاجه لبناء مهاراتك في بيئة واحدة.' : 'Structured learning paths, safe practice labs, technical tools and practical challenges in one place.'}</p>
-            <div className="flex flex-wrap gap-3 mt-8">
-              <Link href={user ? "/roadmap" : "/register"} className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-6 py-3.5 font-black text-slate-950 hover:bg-cyan-300 transition"><Rocket className="w-5 h-5"/>{language === 'ar' ? 'ابدأ مسارك' : 'Start learning'}</Link>
-              <Link href="/bounty-lab" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 font-bold text-white hover:bg-white/10 transition"><Terminal className="w-5 h-5"/>Bounty Lab</Link>
-            </div>
-            <div className="mt-8 max-w-xl relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-cyan-300 w-5 h-5"/><input type="text" className="w-full rounded-xl border border-cyan-300/20 bg-[#0d1b2b] py-4 pr-12 pl-4 text-white placeholder:text-slate-500 outline-none focus:border-cyan-300" placeholder={tHome.searchPlaceholder} value={search} onChange={e=>setSearch(e.target.value)}/></div>
-          </div>
-          <div className="relative">
-            <div className="absolute -inset-5 rounded-[2rem] bg-cyan-400/10 blur-2xl"/>
-            <div className="relative rounded-[2rem] border border-cyan-300/20 bg-[#0c1b2c]/90 p-5 md:p-7 shadow-2xl shadow-cyan-950/40">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4"><div><div className="text-xs tracking-[.25em] text-cyan-300">SATool / OVERVIEW</div><div className="text-lg font-bold mt-1">{language === 'ar' ? 'مركز العمليات التعليمية' : 'Learning operations center'}</div></div><div className="rounded-xl bg-emerald-400/10 p-3 text-emerald-300"><Activity className="w-6 h-6"/></div></div>
-              <div className="grid grid-cols-2 gap-3 mt-5">
-                {[[stats.totalTools,language === 'ar'?'أداة تقنية':'Tools'],[stats.totalMembers,language === 'ar'?'عضو مسجّل':'Members'],[stats.activeUsers,language === 'ar'?'نشط الآن':'Online now'],[stats.totalVisitors,language === 'ar'?'زائر':'Visitors']].map(([v,l])=><div key={String(l)} className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><div className="text-3xl font-black text-cyan-300 tabular-nums">{Number(v).toLocaleString('en-US')}</div><div className="text-xs text-slate-400 mt-1">{l}</div></div>)}
+      {/* SaTool visual hero — restore original artwork, keep metrics in the stats strip below */}
+      <section className="relative isolate overflow-hidden border-y border-cyan-300/15 bg-[#07111f] text-white">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_40%,rgba(8,145,178,.18),transparent_55%)]" />
+        <div className="relative mx-auto grid min-h-[520px] max-w-7xl items-center gap-8 px-4 py-10 md:grid-cols-[1.08fr_.92fr] md:py-14">
+          <div className="relative order-2 min-w-0 md:order-1">
+            <div className="absolute -inset-4 rounded-[2rem] bg-cyan-400/10 blur-3xl" />
+            <div className="relative overflow-hidden rounded-[1.8rem] border border-cyan-200/20 bg-[#0b1b2b] shadow-2xl shadow-cyan-950/40">
+              <img src="/hero.jpg" alt={language === "ar" ? "مشهد بصري لمنصة SaTool للأمن السيبراني" : "SaTool cybersecurity learning environment"} className="block aspect-[5/4] w-full object-cover object-center md:aspect-[4/3]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#06111f]/90 via-transparent to-[#06111f]/10" />
+              <div className="absolute bottom-0 left-0 right-0 flex flex-wrap items-end justify-between gap-3 p-4 md:p-6">
+                <div>
+                  <div className="text-[10px] font-bold tracking-[.28em] text-cyan-200">SATool / CYBER ACADEMY</div>
+                  <div className="mt-1 text-lg font-black md:text-2xl">{language === "ar" ? "تعلّم. طبّق. تطوّر." : "Learn. Practice. Evolve."}</div>
+                </div>
+                <div className="rounded-xl border border-emerald-300/25 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-200 backdrop-blur">
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                  {language === "ar" ? "بيئة تدريب آمنة" : "Safe practice environment"}
+                </div>
               </div>
-              <div className="mt-5 rounded-2xl border border-cyan-300/15 bg-cyan-300/[.05] p-4"><div className="flex items-center justify-between text-xs"><span className="text-slate-300">{language === 'ar'?'منهج SaTool':'SaTool workflow'}</span><span className="text-cyan-300">01 — 04</span></div><div className="grid grid-cols-4 gap-2 mt-3">{['LEARN','PRACTICE','BUILD','GROW'].map((x,i)=><div key={x} className="text-center"><div className="h-1.5 rounded-full bg-cyan-400/70"/><div className="text-[9px] tracking-wider text-slate-400 mt-2">{x}</div></div>)}</div></div>
-              <div className="mt-4 flex items-center gap-3 text-xs text-slate-400"><span className="h-2 w-2 rounded-full bg-emerald-400"/> {language === 'ar'?'بيئة تعلم وتدريب آمنة':'Safe learning and practice environment'}</div>
+            </div>
+            <div className="absolute -right-3 -top-3 hidden rounded-xl border border-cyan-300/20 bg-[#0b1b2b]/95 px-4 py-3 text-xs text-cyan-100 shadow-xl sm:block">
+              <div className="font-bold tracking-widest text-cyan-300">MISSION / 001</div>
+              <div className="mt-1">{language === "ar" ? "ابدأ من الأساسيات" : "Start with the fundamentals"}</div>
+            </div>
+          </div>
+          <div className="relative order-1 text-center md:order-2 md:text-right">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-[11px] font-bold tracking-[.16em] text-cyan-200">
+              <Shield className="h-4 w-4" /> CYBERSECURITY LEARNING PLATFORM
+            </div>
+            <h1 className="text-4xl font-black leading-[1.15] tracking-tight md:text-6xl">
+              Sa<span className="text-cyan-300">Tool</span>
+              <span className="mt-4 block text-2xl leading-tight text-white md:text-3xl">
+                {language === "ar" ? "طوّر مهاراتك في الأمن السيبراني بالتطبيق العملي." : "Build cybersecurity skills through hands-on practice."}
+              </span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-sm leading-8 text-slate-300 md:mx-0 md:text-base">
+              {language === "ar" ? "اكتشف مسارات تعليمية واضحة، مختبرات تدريب آمنة، أدوات تقنية، وتحديات تساعدك على الانتقال من المعرفة إلى التطبيق." : "Explore structured learning paths, safe practice labs, technical tools, and challenges that turn knowledge into practical skills."}
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3 md:justify-start">
+              <Link href={user ? "/roadmap" : "/register"} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-black text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:-translate-y-0.5 hover:bg-cyan-200">
+                <Rocket className="h-5 w-5" />{language === "ar" ? "ابدأ التعلّم" : "Start learning"}
+              </Link>
+              <Link href="/bounty-lab" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[.06] px-6 py-3.5 font-bold text-white transition hover:bg-white/10">
+                <Terminal className="h-5 w-5" /> Bounty Lab
+              </Link>
+            </div>
+            <div className="relative mx-auto mt-7 max-w-xl md:mx-0">
+              <Search className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-cyan-300" />
+              <input type="text" className="w-full rounded-xl border border-cyan-300/20 bg-[#0d1b2b] py-4 pl-4 pr-12 text-white outline-none placeholder:text-slate-500 focus:border-cyan-300" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
+            </div>
+            <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400 md:justify-start">
+              <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />{language === "ar" ? "مسارات منظّمة" : "Structured paths"}</span>
+              <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />{language === "ar" ? "تدريب آمن" : "Safe practice"}</span>
+              <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-violet-300" />{language === "ar" ? "أدوات ومشاريع" : "Tools & projects"}</span>
             </div>
           </div>
         </div>
