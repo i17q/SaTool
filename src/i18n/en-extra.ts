@@ -3007,4 +3007,6 @@ export const EXTRA: Record<string, string> = {
   "تعذر تحميل التذاكر": "Could not load tickets",
   "تعذر تحميل التذكرة": "Could not load the ticket",
   "تعذر حفظ التذكرة": "Could not save the ticket",
+  "فحص منافذ الجهاز المحلي": "Localhost Port Checker",
+  "تعرّف على المنافذ المفتوحة على جهازك المحلي فقط": "Learn about open ports on your own local device only",
 };
