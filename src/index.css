@@ -1,3 +1,112 @@
+
+/* ===== SaTool animated cyber hero system ===== */
+.sat-hero {
+  min-height: 620px;
+  background:
+    radial-gradient(ellipse at 78% 42%, rgba(8,145,178,.18), transparent 48%),
+    linear-gradient(118deg,#050d18 0%,#071827 52%,#061321 100%);
+}
+.sat-hero-grid {
+  opacity: .26;
+  background-image:
+    linear-gradient(rgba(66,211,220,.12) 1px, transparent 1px),
+    linear-gradient(90deg,rgba(66,211,220,.12) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(90deg,black,transparent 95%);
+  animation: sat-grid-drift 26s linear infinite;
+}
+.sat-hero-aurora {
+  background:
+    radial-gradient(ellipse at 24% 72%,rgba(14,165,233,.13),transparent 42%),
+    radial-gradient(ellipse at 72% 12%,rgba(20,184,166,.12),transparent 36%);
+  animation: sat-aurora 12s ease-in-out infinite alternate;
+}
+.sat-hero-beam {
+  background: linear-gradient(105deg,transparent 25%,rgba(34,211,238,.075) 48%,transparent 70%);
+  transform: translateX(-120%);
+  animation: sat-beam 13s ease-in-out infinite;
+}
+.sat-hero-art {
+  isolation: isolate;
+  box-shadow: 0 30px 90px rgba(0,0,0,.38), 0 0 0 1px rgba(103,232,249,.08), 0 0 70px rgba(6,182,212,.12);
+  animation: sat-art-enter .9s cubic-bezier(.2,.8,.2,1) both;
+}
+.sat-hero-art::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 1px solid rgba(165,243,252,.16);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.sat-hero-image {
+  transform: scale(1.035);
+  filter: saturate(1.08) contrast(1.04);
+  animation: sat-image-breathe 24s ease-in-out infinite alternate;
+}
+.sat-hero-scan {
+  z-index: 3;
+  opacity: .34;
+  background: linear-gradient(180deg,transparent 0%,rgba(103,232,249,.12) 48%,transparent 100%);
+  height: 32%;
+  animation: sat-scan 8s linear infinite;
+}
+.sat-hero-corner { z-index: 4; box-shadow: 0 8px 28px rgba(0,0,0,.22); }
+.sat-hero-float {
+  z-index: 4;
+  animation: sat-float 6s ease-in-out infinite;
+}
+.sat-hero-copy { animation: sat-copy-enter .85s .08s cubic-bezier(.2,.8,.2,1) both; }
+.sat-hero-title { text-shadow: 0 10px 48px rgba(0,0,0,.25); }
+.sat-hero-primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(34,211,238,.2);
+}
+.sat-hero-primary::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -45%;
+  width: 30%;
+  transform: skewX(-22deg);
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);
+  transition: left .65s ease;
+}
+.sat-hero-primary:hover::after { left: 125%; }
+.sat-hero-secondary:hover { border-color: rgba(103,232,249,.55); box-shadow: 0 10px 30px rgba(8,145,178,.12); }
+.satool-home-page > section:nth-of-type(2) > div > div {
+  transition: transform .25s ease, color .25s ease, background .25s ease;
+}
+.satool-home-page > section:nth-of-type(2) > div > div:hover {
+  transform: translateY(-3px);
+  color: #a5f3fc;
+}
+@keyframes sat-grid-drift { from { background-position: 0 0; } to { background-position: 48px 48px; } }
+@keyframes sat-aurora { from { opacity: .55; transform: translate3d(-1%,0,0) scale(1); } to { opacity: 1; transform: translate3d(1%,1%,0) scale(1.08); } }
+@keyframes sat-beam { 0%,18% { transform: translateX(-120%); opacity: 0; } 35% { opacity: .8; } 65% { opacity: .45; } 85%,100% { transform: translateX(220%); opacity: 0; } }
+@keyframes sat-image-breathe { from { transform: scale(1.035); } to { transform: scale(1.09); } }
+@keyframes sat-scan { from { top: -35%; } to { top: 115%; } }
+@keyframes sat-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes sat-art-enter { from { opacity: 0; transform: translateY(20px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sat-copy-enter { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 767px) {
+  .sat-hero { min-height: auto; }
+  .sat-hero-grid { background-size: 34px 34px; opacity: .2; }
+  .sat-hero-image { animation-duration: 30s; }
+  .sat-hero-art { border-radius: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sat-hero-grid, .sat-hero-aurora, .sat-hero-beam, .sat-hero-art,
+  .sat-hero-image, .sat-hero-scan, .sat-hero-float, .sat-hero-copy {
+    animation: none !important;
+    transform: none !important;
+  }
+  .sat-hero-primary::after { display: none; }
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
