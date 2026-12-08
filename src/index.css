@@ -1691,3 +1691,69 @@ main pre {
   html { scroll-behavior: auto; }
   main button:active { transform: none; }
 }
+
+
+/* ===== SaTool accessibility + polished light/dark themes ===== */
+html.light body {
+  background:
+    radial-gradient(900px 480px at 100% -10%, rgba(37,99,235,.075), transparent 60%),
+    radial-gradient(800px 520px at -10% 0%, rgba(13,148,136,.06), transparent 60%),
+    #f4f7fb;
+  color: #172033;
+}
+.light .sat-header { background:rgba(255,255,255,.94); border-bottom-color:#dbe4ef; }
+.light .sat-search { background:#f8fafc; color:#172033; border-color:#cbd5e1; }
+.light .sat-chip { background:#f1f5f9; border-color:#d5deea; color:#243247; }
+.light .sat-menu { background:#fff; color:#172033; border-color:#dbe4ef; box-shadow:0 20px 50px rgba(15,23,42,.14); }
+.light .sat-dashboard-rail { background:linear-gradient(160deg,#fff,#f4f8ff); border-color:#d7e2ef; box-shadow:0 16px 42px rgba(30,64,100,.09); }
+.light .sat-rail-group h3 { color:#2563a6; font-size:12px; }
+.light .sat-rail-link { color:#42536b; font-size:14px; min-height:44px; }
+.light .sat-rail-link:hover,.light .sat-rail-link.active { color:#075985; background:#e0f2fe; }
+.light .sat-admin-toggle { color:#92400e; background:#fff7ed; border-color:#fed7aa; }
+.light .sat-admin-link { color:#7c4a16; }
+.dark .sat-admin-toggle { color:#fde68a; background:rgba(245,158,11,.08); border-color:rgba(245,158,11,.22); }
+.sat-admin-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:10px 12px; border:1px solid rgba(245,158,11,.22); border-radius:12px; font-size:14px; font-weight:800; text-align:start; }
+.sat-admin-toggle svg:first-child { width:18px; height:18px; flex:none; }
+.sat-admin-toggle svg:last-child { width:16px; height:16px; margin-inline-start:auto; transition:transform .2s; }
+.sat-admin-toggle svg:last-child.is-open { transform:rotate(180deg); }
+.sat-admin-link { margin-top:2px; padding-inline-start:18px; }
+.sat-dashboard-rail { width:270px; flex-basis:270px; padding:16px; }
+.sat-rail-group h3 { font-size:12px; padding:9px 10px 6px; }
+.sat-rail-link { font-size:14px; min-height:43px; padding:10px 12px; }
+.sat-rail-link svg { width:18px; height:18px; }
+.sat-dashboard-content { font-size:15px; line-height:1.65; }
+.sat-dashboard-content button,.sat-dashboard-content a { -webkit-tap-highlight-color:transparent; }
+.light .satool-dashboard { color:#172033 !important; }
+.light .satool-dashboard .text-white { color:#172033 !important; }
+.light .satool-dashboard .text-slate-200 { color:#26364c !important; }
+.light .satool-dashboard .text-slate-300 { color:#3e5068 !important; }
+.light .satool-dashboard .text-slate-400 { color:#53657c !important; }
+.light .satool-dashboard .text-slate-500 { color:#64748b !important; }
+.light .satool-dashboard .bg-\[\#071321\]\/85,
+.light .satool-dashboard .bg-\[\#081625\]\/70,
+.light .satool-dashboard .bg-\[\#0d2639\],
+.light .satool-dashboard .bg-\[\#0a192b\],
+.light .satool-dashboard .bg-\[\#11132c\] { background:#fff !important; }
+.light .satool-dashboard .border-white\/10,
+.light .satool-dashboard .border-white\/\[\.08\],
+.light .satool-dashboard .border-white\/15 { border-color:#dbe4ef !important; }
+.light .satool-dashboard .bg-white\/\[\.03\],
+.light .satool-dashboard .bg-white\/\[\.04\],
+.light .satool-dashboard .bg-white\/\[\.05\],
+.light .satool-dashboard .bg-slate-950\/35 { background:rgba(226,236,247,.72) !important; }
+.light .satool-dashboard .text-cyan-100,
+.light .satool-dashboard .text-cyan-200 { color:#075985 !important; }
+.light .satool-dashboard .text-cyan-300 { color:#0e7490 !important; }
+.light .satool-dashboard .text-emerald-200 { color:#047857 !important; }
+.light .satool-dashboard .text-amber-300 { color:#b45309 !important; }
+.light .satool-dashboard .satool-sidebar { background:#fff !important; border-color:#dbe4ef !important; }
+.light .satool-dashboard section[class*="from-\[\#0d2639\]"] { background:linear-gradient(135deg,#eaf6ff,#f1f5ff) !important; border-color:#bfdbfe !important; }
+.light .satool-dashboard .shadow-2xl { box-shadow:0 18px 48px rgba(30,64,100,.10) !important; }
+.dark .sat-dashboard-rail { background:linear-gradient(155deg,rgba(8,25,42,.97),rgba(7,15,29,.96)); }
+@media (max-width:1023px) {
+  .sat-dashboard-rail { display:none !important; }
+  .sat-dashboard-content { font-size:15px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sat-admin-toggle svg:last-child { transition:none; }
+}
