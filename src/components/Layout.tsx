@@ -441,28 +441,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
 
             <nav className="sat-nav hidden md:flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label="main">
-              {primaryLinks.map((link) => {
-                const active = link.href === '/' ? location === '/' : location === link.href || location.startsWith(link.href + '/');
-                const tone = link.isSpecial ? 'sat-pill-special' : link.isChat ? 'sat-pill-chat' : '';
-                return (
-                  <Link key={link.href} href={link.href} className={`sat-pill ${tone} ${active ? 'is-active' : ''}`}>
-                    <link.icon className="w-4 h-4" />
-                    <span>{link.label}</span>
-                  </Link>
-                );
-              })}
-              <div className="relative">
-                <button ref={moreBtn} onClick={() => setIsMoreOpen(!isMoreOpen)} className={`sat-pill ${isMoreOpen ? 'is-active' : ''}`} aria-expanded={isMoreOpen} aria-haspopup="true">
-                  <span>{language === 'ar' ? 'المزيد' : 'More'}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isMoreOpen ? 'rotate-180' : ''}`} />
-                </button>
-              </div>
-              {user?.role === 'admin' && (
-                <Link href="/admin" className={`sat-pill sat-pill-admin ${location.startsWith('/admin') ? 'is-active' : ''}`}>
-                  <Shield className="w-4 h-4" />
-                  <span>{t.admin}</span>
-                </Link>
-              )}
+              <Link href="/" className={`sat-pill ${location === '/' ? 'is-active' : ''}`}><Home className="w-4 h-4"/><span>{t.home}</span></Link>
+              {user && <Link href="/dashboard" className={`sat-pill ${location !== '/' ? 'is-active' : ''}`}><LayoutDashboard className="w-4 h-4"/><span>{t.dashboard}</span></Link>}
             </nav>
           </div>
         </header>
@@ -510,7 +490,51 @@ export function Layout({ children }: { children: React.ReactNode }) {
             صيانة مجدولة تبدأ {new Date(maint.startAt).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}. احفظ عملك قبل ذلك الوقت.
           </div>
         )}
-        <main className="flex-1">{children}</main>
+        <div className={`flex-1 w-full ${user && location !== '/' ? 'sat-dashboard-shell' : ''}`}>
+          {user && location !== '/' && (
+            <aside className="sat-dashboard-rail hidden lg:flex" aria-label={language === 'ar' ? 'التنقل داخل لوحة التحكم' : 'Dashboard navigation'}>
+              <Link href="/dashboard" className={`sat-rail-link ${location === '/dashboard' ? 'active' : ''}`}><LayoutDashboard/><span>{language === 'ar' ? 'نظرة عامة' : 'Overview'}</span></Link>
+              {navGroups.map(group => (
+                <section key={group.title} className="sat-rail-group">
+                  <h3>{group.title}</h3>
+                  {group.items.map((item: any) => (
+                    <Link key={item.href} href={item.href} className={`sat-rail-link ${location === item.href || location.startsWith(item.href + '/') ? 'active' : ''}`}>
+                      <item.icon/><span>{item.label}</span>
+                    </Link>
+                  ))}
+                </section>
+              ))}
+              {user.role === 'admin' && (
+                <section className="sat-rail-group">
+                  <h3>{language === 'ar' ? 'الإدارة' : 'Administration'}</h3>
+                  {[
+                    ['/admin', language === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'],
+                    ['/admin/users', language === 'ar' ? 'المستخدمون' : 'Users'],
+                    ['/admin/learning', language === 'ar' ? 'إدارة التعلم' : 'Learning management'],
+                    ['/admin/tools', language === 'ar' ? 'إدارة الأدوات' : 'Manage tools'],
+                    ['/admin/reports', language === 'ar' ? 'التقارير' : 'Reports'],
+                    ['/admin/settings', language === 'ar' ? 'الإعدادات' : 'Settings'],
+                    ['/admin/audit', language === 'ar' ? 'سجل التدقيق' : 'Audit log'],
+                  ].map(([href, label]) => <Link key={href} href={href} className={`sat-rail-link ${location === href ? 'active' : ''}`}><Shield/><span>{label}</span></Link>)}
+                </section>
+              )}
+            </aside>
+          )}
+          <main className="sat-dashboard-content min-w-0">{children}</main>
+        </div>
+        <style>{`
+          .sat-dashboard-shell { display:flex; align-items:stretch; gap:18px; max-width:1680px; margin:0 auto; padding:18px 20px; }
+          .sat-dashboard-rail { width:250px; flex:0 0 250px; flex-direction:column; gap:5px; align-self:flex-start; position:sticky; top:18px; max-height:calc(100dvh - 36px); overflow:auto; padding:14px; border:1px solid rgba(103,232,249,.14); border-radius:22px; background:linear-gradient(155deg,rgba(8,25,42,.96),rgba(7,15,29,.94)); box-shadow:0 18px 48px rgba(0,0,0,.18); }
+          .sat-rail-group { display:grid; gap:3px; margin-top:12px; }
+          .sat-rail-group h3 { padding:8px 10px 5px; color:#67e8f9; font-size:10px; font-weight:800; letter-spacing:.08em; }
+          .sat-rail-link { display:flex; align-items:center; gap:10px; min-height:39px; padding:9px 10px; border-radius:11px; color:#9aafc4; font-size:12px; transition:background .18s,color .18s; }
+          .sat-rail-link svg { width:16px; height:16px; flex:none; }
+          .sat-rail-link:hover,.sat-rail-link.active { color:#d9fbff; background:rgba(34,211,238,.11); }
+          .sat-dashboard-content { flex:1; min-width:0; }
+          @media(max-width:1023px) { .sat-dashboard-shell { padding:10px 12px 84px; } }
+          @media(prefers-reduced-motion:reduce) { .sat-rail-link { transition:none; } }
+          .satool-dashboard .satool-sidebar { display:none !important; }
+        `}</style>
 
         {/* شريط التنقل السفلي للهاتف */}
         <nav className="sat-tabbar md:hidden" aria-label="mobile">
