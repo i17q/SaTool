@@ -13,7 +13,7 @@ const nav = [
   { href: "/admin/users", label: "المستخدمون" },
   { href: "/admin/learning", label: "التعلّم" },
   { href: "/admin/specializations", label: "المسارات" },
-  { href: "/admin/tools", label: "الأدوات" },
+  { href: "/admin/upload-tool", label: "الأدوات" },
   { href: "/admin/tickets", label: "الدعم" },
   { href: "/admin/chat", label: "المجتمع" },
   { href: "/admin/reports", label: "التقارير" },
