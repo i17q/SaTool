@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
-export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env = process.env }) {
+export function mountAuthExtras(app, { db, wrap, issue, publicUser, jwtSecret, fetchImpl, bcryptRounds, env = process.env }) {
   const appUrl = (env.APP_URL || 'https://satool.onrender.com').replace(/\/$/, '');
   const apiUrl = (env.API_URL || 'https://satool-api.onrender.com').replace(/\/$/, '');
   const mailOn = Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
@@ -74,12 +74,17 @@ export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fe
   const fail = (res, code) => res.redirect(`${appUrl}/login?oauth_error=${encodeURIComponent(code)}`);
   const form = (o) => new URLSearchParams(o).toString();
   const json = async (r) => r.json().catch(() => ({}));
+  const stateCookie = 'satool_oauth_state';
+  const cookieValue = (header, name) => String(header || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(name + '='))?.slice(name.length + 1) || '';
 
   app.get('/api/auth/oauth/:provider/start', (req, res) => {
     const p = req.params.provider;
     if (!providers[p]) return fail(res, 'provider_disabled');
-    const state = jwt.sign({ p, n: randomBytes(8).toString('hex') }, jwtSecret, { expiresIn: '10m' });
-    const redirect_uri = `${apiUrl}/api/auth/oauth/${p}/callback`;
+    const state = jwt.sign({ p, n: randomBytes(16).toString('hex') }, jwtSecret, { expiresIn: '10m' });
+    const callbackPath = `/api/auth/oauth/${p}/callback`;
+    // SameSite=Lax sends this HttpOnly cookie on the provider's top-level GET callback.
+    res.cookie(stateCookie, state, { httpOnly: true, secure: true, sameSite: 'lax', path: callbackPath, maxAge: 10 * 60 * 1000 });
+    const redirect_uri = `${apiUrl}${callbackPath}`;
     const url = p === 'google'
       ? `https://accounts.google.com/o/oauth2/v2/auth?${form({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri, response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' })}`
       : `https://github.com/login/oauth/authorize?${form({ client_id: env.GITHUB_CLIENT_ID, redirect_uri, scope: 'read:user user:email', state })}`;
@@ -115,9 +120,13 @@ export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fe
     const p = req.params.provider;
     if (!providers[p]) return fail(res, 'provider_disabled');
     const { code, state } = req.query;
+    const callbackPath = `/api/auth/oauth/${p}/callback`;
+    const cookieState = cookieValue(req.headers.cookie, stateCookie);
+    res.clearCookie(stateCookie, { httpOnly: true, secure: true, sameSite: 'lax', path: callbackPath });
     try {
+      if (!cookieState || cookieState !== String(state || '')) throw new Error('state_mismatch');
       const s = jwt.verify(String(state || ''), jwtSecret, { algorithms: ['HS256'] });
-      if (s.p !== p) throw new Error('state');
+      if (s.p !== p || typeof s.n !== 'string' || s.n.length < 16) throw new Error('state');
     } catch { return fail(res, 'bad_state'); }
     if (typeof code !== 'string' || !code) return fail(res, 'cancelled');
     let prof;
@@ -126,6 +135,7 @@ export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fe
 
     let { rows } = await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [prof.email]);
     let user = rows[0];
+    if (user && user.banned) return fail(res, 'banned');
     if (user && user.role === 'admin') return fail(res, 'admin_use_password');
     if (user) { const f2 = (await db.query('SELECT enabled FROM user_2fa WHERE user_id = $1', [user.id])).rows[0]; if (f2 && f2.enabled) return fail(res, 'use_password_2fa'); }
     if (!user) {
@@ -145,6 +155,6 @@ export function mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fe
         user = ins.rows[0];
       } catch { return fail(res, 'already_exists'); }
     }
-    res.redirect(`${appUrl}/auth-callback#token=${sign(user)}`);
+    res.redirect(`${appUrl}/auth-callback#token=${await issue(user, req)}`);
   }));
 }
