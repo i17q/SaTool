@@ -300,91 +300,27 @@ export default function Dashboard() {
       </div>
 
       <div className="relative z-10 container mx-auto px-4 py-8 max-w-7xl">
-        {/* رأس الصفحة */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-          <div>
-            <div className="flex items-center gap-3">
-              <Shield className="w-8 h-8 text-primary" />
-              <h1 className="text-3xl md:text-4xl font-bold text-foreground flex items-center gap-3">
-                <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                  {tDashboard.title}
-                </span>
-              </h1>
-            </div>
-            <p className="text-muted-foreground mt-1">{tDashboard.description}</p>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-sm text-muted-foreground flex items-center gap-1">
-              <ClockIcon className="w-4 h-4" />
-              {new Date().toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US', { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
-              })}
-            </span>
-            {user?.role === 'admin' && (
-              <Link href="/admin" className="px-3 py-1.5 bg-primary/20 text-primary rounded-lg text-sm hover:bg-primary/30 transition flex items-center gap-1">
-                <Shield className="w-4 h-4" /> {tDashboard.admin}
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {/* بطاقة الترحيب والمستوى */}
-        <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-6 mb-8">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-gradient-to-br from-primary to-purple-600 rounded-full flex items-center justify-center text-3xl font-bold text-white">
-                {user.displayName?.charAt(0) || user.username?.charAt(0) || 'U'}
-              </div>
-              <div>
-                <h2 className="text-xl font-bold">{tDashboard.welcome}, {user.displayName || user.username}!</h2>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  <span className="flex items-center gap-1 bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full">
-                    <Crown className="w-3 h-3" /> {stats.rankName}
-                  </span>
-                  <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded-full">
-                    <Zap className="w-3 h-3" /> {tDashboard.level} {stats.level}
-                  </span>
-                  <span className="flex items-center gap-1 bg-green-500/10 text-green-400 px-2 py-0.5 rounded-full">
-                    <Coins className="w-3 h-3" /> {stats.earnedPoints} {tDashboard.points}
-                  </span>
-                  {stats.streakDays > 0 && (
-                    <span className="flex items-center gap-1 bg-orange-500/10 text-orange-400 px-2 py-0.5 rounded-full">
-                      <Flame className="w-3 h-3" /> {stats.streakDays} 🔥
-                    </span>
-                  )}
-                </div>
+        {/* Personal cyber command center */}
+        <section className="relative overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-[#071321] text-white p-6 md:p-9 mb-8">
+          <div className="absolute inset-0 opacity-30" style={{backgroundImage:"linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px)",backgroundSize:"34px 34px"}}/>
+          <div className="relative z-10">
+            <div className="flex flex-wrap justify-between gap-4 items-start">
+              <div><div className="text-xs tracking-[.25em] text-cyan-300 font-bold">SATOOL / MEMBER CONSOLE</div><h1 className="text-3xl md:text-5xl font-black mt-3">{language === 'ar'?'مركز قيادتك':'Your command center'}</h1><p className="text-slate-400 mt-2">{tDashboard.welcome}، {user.displayName || user.username} — {tDashboard.description}</p></div>
+              <div className="flex gap-2 flex-wrap">
+                {user?.role === 'admin' && <Link href="/admin" className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-200 flex items-center gap-2"><Shield className="w-4 h-4"/>{tDashboard.admin}</Link>}
+                <Link href="/profile" className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm flex items-center gap-2"><User className="w-4 h-4"/>{tDashboard.profile}</Link>
+                <button onClick={logout} className="rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-2 text-sm text-rose-200 flex items-center gap-2"><LogOutIcon className="w-4 h-4"/>{tDashboard.logout}</button>
               </div>
             </div>
-            <div className="flex gap-2">
-              <Link href="/profile" className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition flex items-center gap-2 text-sm">
-                <User className="w-4 h-4" /> {tDashboard.profile}
-              </Link>
-              <button
-                onClick={logout}
-                className="px-4 py-2 bg-red-500/20 text-red-400 rounded-xl hover:bg-red-500/30 transition flex items-center gap-2 text-sm"
-              >
-                <LogOutIcon className="w-4 h-4" /> {tDashboard.logout}
-              </button>
+            <div className="grid lg:grid-cols-[1fr_260px] gap-6 mt-8 items-end">
+              <div className="rounded-2xl border border-white/10 bg-white/[.04] p-5">
+                <div className="flex items-center gap-4"><div className="w-16 h-16 rounded-2xl bg-cyan-300 text-slate-950 flex items-center justify-center text-3xl font-black">{user.displayName?.charAt(0) || user.username?.charAt(0) || 'U'}</div><div><div className="text-xl font-bold">{user.displayName || user.username}</div><div className="flex flex-wrap gap-2 mt-2 text-xs"><span className="rounded-full bg-amber-300/10 text-amber-200 px-3 py-1">{stats.rankName}</span><span className="rounded-full bg-cyan-300/10 text-cyan-200 px-3 py-1">{tDashboard.level} {stats.level}</span><span className="rounded-full bg-emerald-300/10 text-emerald-200 px-3 py-1">{stats.earnedPoints} {tDashboard.points}</span></div></div></div>
+                <div className="mt-6"><div className="flex justify-between text-xs text-slate-400 mb-2"><span>{tDashboard.experience}</span><span>{stats.experience} / {stats.experienceToNext}</span></div><div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" style={{width:`${(stats.experience / stats.experienceToNext) * 100}%`}}/></div></div>
+              </div>
+              <div className="rounded-2xl border border-cyan-300/20 bg-cyan-300/[.06] p-5"><div className="text-xs text-cyan-200 tracking-widest">CURRENT LEVEL</div><div className="text-6xl font-black text-white mt-2">{stats.level.toString().padStart(2,'0')}</div><div className="text-sm text-slate-400 mt-1">{stats.streakDays} {language==='ar'?'يوم من الاستمرارية':'day streak'}</div><div className="flex items-center gap-2 text-xs text-slate-400 mt-5"><ClockIcon className="w-4 h-4"/>{new Date().toLocaleDateString(language==='ar'?'ar-SA':'en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</div></div>
             </div>
           </div>
-
-          {/* شريط الخبرة */}
-          <div className="mt-4">
-            <div className="flex justify-between text-sm mb-1">
-              <span className="text-muted-foreground">{tDashboard.experience}</span>
-              <span className="text-primary">{stats.experience} / {stats.experienceToNext} {tDashboard.toNextLevel}</span>
-            </div>
-            <div className="w-full bg-secondary/20 rounded-full h-2.5 overflow-hidden">
-              <div 
-                className="bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 h-full rounded-full transition-all duration-1000" 
-                style={{ width: `${(stats.experience / stats.experienceToNext) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
+        </section>
 
         {/* البطاقات الإحصائية - إنجازات المستخدم */}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-8">
