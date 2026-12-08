@@ -82,6 +82,14 @@ export default function TicketView() {
     return <div className="container mx-auto px-4 py-16 text-center text-muted-foreground"><Loader2 className="mx-auto mb-3 h-6 w-6 animate-spin" />جارٍ تحميل التذكرة من الخادم...</div>;
   }
 
+  if (error && !ticket) {
+    return <div className="container mx-auto px-4 py-16 text-center">
+      <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>
+      <button onClick={() => void load()} className="mr-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">إعادة المحاولة</button>
+      <Link href="/support" className="text-primary hover:underline">العودة للدعم</Link>
+    </div>;
+  }
+
   if (accessDenied || !ticket) {
     return <div className="container mx-auto px-4 py-16 text-center">
       <LockKeyhole className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
@@ -111,7 +119,7 @@ export default function TicketView() {
     try {
       const update = isAdmin && ticket.status === "open" ? [{ ...ticket, status: "in_progress" as const }] : [];
       const result = await api<{ items: Reply[] }>("POST", "/api/shared/satool_ticket_replies/ops", { add: [newReply] });
-      setReplies(result.items || [...replies, newReply]);
+      setReplies((result.items || [...replies, newReply]).filter((r) => Number(r.ticketId) === ticket.id));
       if (update.length) {
         const changed = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { update });
         setTicket(changed.items?.find((t) => Number(t.id) === ticket.id) || { ...ticket, status: "in_progress" });
