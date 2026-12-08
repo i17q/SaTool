@@ -349,15 +349,6 @@ export default function AdminDashboardPage() {
       borderColor: "border-blue-500/30"
     },
     {
-      id: 2,
-      title: language === 'ar' ? "إدارة الأقسام" : "Manage Categories",
-      description: language === 'ar' ? "إدارة تصنيفات الأدوات" : "Manage tool categories",
-      icon: <FolderOpen className="w-6 h-6" />,
-      href: "/admin/categories",
-      color: "from-green-500/20 to-green-600/20",
-      borderColor: "border-green-500/30"
-    },
-    {
       id: 3,
       title: language === 'ar' ? "إدارة التذاكر" : "Manage Tickets",
       description: language === 'ar' ? "مراجعة تذاكر الدعم" : "Review support tickets",
