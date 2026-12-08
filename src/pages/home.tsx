@@ -232,8 +232,8 @@ export default function Home() {
     viewAll: language === 'ar' ? 'عرض الكل' : 'View All',
     bestSellers: language === 'ar' ? '🏆 أفضل المنتجات' : '🏆 Best Sellers',
     bestSellersDesc: language === 'ar' ? 'أكثر 5 أدوات مبيعاً (حسب عدد المشتريات الحقيقية) - يتم التحديث فوراً عند الشراء' : 'Top 5 best-selling tools (based on actual purchases) - updates instantly',
-    userFavorites: language === 'ar' ? '⭐ أفضل 5 أدوات للمستخدمين' : '⭐ Top 5 User Favorites',
-    userFavoritesDesc: language === 'ar' ? 'الأدوات الأكثر تفضيلاً وتقييماً من قبل المستخدمين' : 'Most preferred and highly rated tools by users',
+    userFavorites: language === 'ar' ? '🔥 الأدوات الأكثر استخدامًا' : '🔥 Most Used Tools',
+    userFavoritesDesc: language === 'ar' ? 'ترتيب الأدوات حسب عمليات الشراء المسجّلة فعليًا' : 'Ranked by recorded purchases',
     startFree: language === 'ar' ? 'ابدأ مجاناً اليوم' : 'Start Free Today',
     startFreeDesc: language === 'ar' ? 'سجّل حسابك، أكمل المهام اليومية، واكسب نقاط لاستخدام الأدوات المميزة' : 'Sign up, complete daily tasks, and earn points to use premium tools',
     startTasks: language === 'ar' ? '📋 ابدأ المهام' : '📋 Start Tasks',
@@ -784,7 +784,6 @@ export default function Home() {
               {topTools.slice(0, 5).map((tool, index) => {
                 const isPurchased = purchasedTools.includes(tool.id);
                 const purchases = (serverPurchases[String(tool.id)] ?? 0);
-                const rating = Math.min(5, Math.floor(purchases / 10) + 3);
                 
                 const colors = [
                   'from-pink-500/30 to-rose-600/20 border-pink-500/40 shadow-pink-500/20',
@@ -822,16 +821,7 @@ export default function Home() {
                         {tool.description}
                       </p>
                       
-                      <div className="flex items-center gap-0.5 mb-3">
-                        {[...Array(5)].map((_, i) => (
-                          <svg key={i} className={`w-4 h-4 ${i < rating ? "text-yellow-400 fill-yellow-400" : "text-gray-500"}`} fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                          </svg>
-                        ))}
-                        <span className="text-xs text-muted-foreground ml-1">({purchases})</span>
-                      </div>
-                      
-                      <div className="flex items-center justify-between mb-3">
+                      <div className="mb-3 text-xs text-muted-foreground">{purchases} {language === 'ar' ? 'عملية شراء' : 'purchases'}</div><div className="flex items-center justify-between mb-3">
                         <span className="text-xs bg-white/10 backdrop-blur-sm text-foreground/70 px-2.5 py-1 rounded-full border border-white/10">
                           {tool.categoryName}
                         </span>
