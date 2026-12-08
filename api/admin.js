@@ -33,18 +33,25 @@ export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
     res.json({ secret, uri: otpauth(secret, req.user.username) });
   }));
   app.post('/api/auth/2fa/enable', auth, wrap(async (req, res) => {
-    const r = (await db.query('SELECT secret, enabled FROM user_2fa WHERE user_id = $1', [req.user.id])).rows[0];
+    const r = (await db.query('SELECT secret, enabled, last_step FROM user_2fa WHERE user_id = $1', [req.user.id])).rows[0];
     if (!r || r.enabled) return res.status(409).json({ error: 'not_pending' });
-    const step = verify(r.secret, String(req.body?.code || '').trim());
+    const step = verify(r.secret, String(req.body?.code || '').trim(), r.last_step);
     if (!step) return res.status(400).json({ error: 'invalid_code' });
-    await db.query('UPDATE user_2fa SET enabled = 1, last_step = $1 WHERE user_id = $2', [step, req.user.id]);
+    const enabled = await db.query(
+      'UPDATE user_2fa SET enabled = 1, last_step = $1 WHERE user_id = $2 AND enabled = 0 AND last_step < $1 RETURNING user_id',
+      [step, req.user.id]);
+    if (!enabled.rows[0]) return res.status(409).json({ error: 'not_pending' });
     res.json({ enabled: true });
   }));
   app.post('/api/auth/2fa/disable', auth, wrap(async (req, res) => {
     const r = (await db.query('SELECT secret, enabled, last_step FROM user_2fa WHERE user_id = $1', [req.user.id])).rows[0];
     if (!r?.enabled) return res.status(409).json({ error: 'not_enabled' });
-    if (!verify(r.secret, String(req.body?.code || '').trim(), r.last_step)) return res.status(400).json({ error: 'invalid_code' });
-    await db.query('DELETE FROM user_2fa WHERE user_id = $1', [req.user.id]);
+    const step = verify(r.secret, String(req.body?.code || '').trim(), r.last_step);
+    if (!step) return res.status(400).json({ error: 'invalid_code' });
+    const removed = await db.query(
+      'DELETE FROM user_2fa WHERE user_id = $1 AND enabled = 1 AND last_step < $2 RETURNING user_id',
+      [req.user.id, step]);
+    if (!removed.rows[0]) return res.status(409).json({ error: 'not_enabled' });
     res.json({ enabled: false });
   }));
 
