@@ -535,7 +535,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       for (const [id, draft] of Object.entries(source.reportDrafts).slice(0, 100)) {
         if (!id || id.length > 120 || !isObject(draft)) continue;
         reportDrafts[id] = Object.fromEntries(['reportTitle', 'summary', 'impact', 'evidence', 'fix'].filter((k) => typeof draft[k] === 'string').map((k) => [k, draft[k].slice(0, 5000)]));
-        if (['منخفض', 'متوسط', 'عالٍ', 'حرج'].includes(draft.severity)) reportDrafts[id].severity = draft.severity;
+        if (['منخفض', 'متوسط', 'مرتفع', 'حرج'].includes(draft.severity)) reportDrafts[id].severity = draft.severity;
       }
     }
     const reviewChecks = {};
