@@ -18,7 +18,7 @@ if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
 if (!JWT_SECRET) throw new Error('JWT_SECRET is required');
 
 const databaseHost = new URL(DATABASE_URL).hostname;
-const databaseIsPrivate = databaseHost === 'localhost' || databaseHost === '127.0.0.1' || databaseHost.endsWith('.internal');
+const databaseIsPrivate = databaseHost === 'localhost' || databaseHost === '127.0.0.1' || databaseHost.endsWith('.internal') || !databaseHost.includes('.');
 // Render's internal Postgres network does not require TLS; external connections must validate the server certificate.
 const databaseSsl = databaseIsPrivate ? false : { rejectUnauthorized: true };
 const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: databaseSsl, max: 10 });
