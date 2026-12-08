@@ -1,360 +1,183 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Coins, Edit, Eye, EyeOff, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useLocation, Link } from "wouter";
-import { Trash2, Edit, Plus, Coins } from "lucide-react";
+import AdminShell, { box, btn, btn2, danger, inp } from "@/components/admin/AdminShell";
 
-import { parseOr } from "@/lib/safe-storage";
-interface UploadedTool {
-  id: number;
+interface SharedTool {
+  id: number | string;
   name: string;
   description: string;
   language: string;
   code: string;
-  isPremium: boolean;
-  isActive: boolean;
-  pointsCost: number;
-  categoryName: string;
-  createdAt: string;
+  isPublic: boolean;
+  price: number;
+  userId: number;
+  username?: string;
+  uses?: number;
+  createdAt?: string;
+  featured?: boolean;
+  fileId?: number;
+  fileName?: string;
 }
 
-const languageOptions = [
-  { value: "python", label: "Python", icon: "🐍" },
-  { value: "javascript", label: "JavaScript", icon: "📜" },
-  { value: "html", label: "HTML", icon: "🌐" },
-  { value: "css", label: "CSS", icon: "🎨" },
-  { value: "bash", label: "Bash", icon: "⚡" },
-  { value: "php", label: "PHP", icon: "🐘" },
-  { value: "json", label: "JSON", icon: "📋" },
-  { value: "text", label: "نص عادي", icon: "📝" },
-];
+const blank = { name: "", description: "", language: "python", code: "", isPublic: true, price: 0, featured: false };
 
 export default function AdminUploadTool() {
-  const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
-  const [uploadedTools, setUploadedTools] = useState<UploadedTool[]>([]);
+  const { user } = useAuth();
+  const [tools, setTools] = useState<SharedTool[]>([]);
+  const [form, setForm] = useState(blank);
+  const [editing, setEditing] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    language: "python",
-    code: "",
-    isPremium: false,
-    isActive: true,
-    pointsCost: 5,
-    categoryName: "أدوات متقدمة",
-  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
 
-  useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) {
-      setLocation("/");
-    }
-  }, [user, isLoading, setLocation]);
-
-  useEffect(() => {
-    const stored = localStorage.getItem("satool_uploaded_tools");
-    if (stored) {
-      setUploadedTools(parseOr<any>(stored, []));
+  const load = useCallback(async () => {
+    setLoading(true);
+    setMsg("");
+    try {
+      const r = await api<{ items: SharedTool[] }>("GET", "/api/shared/satool_user_tools");
+      setTools(r.items || []);
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  if (isLoading || !user || user.role !== "admin") return null;
+  useEffect(() => { void load(); }, [load]);
 
-  const saveTools = (newTools: UploadedTool[]) => {
-    setUploadedTools(newTools);
-    localStorage.setItem("satool_uploaded_tools", JSON.stringify(newTools));
-    updateMainToolsList(newTools);
+  const persist = async (next: SharedTool[]) => {
+    const currentIds = new Set(tools.map((t) => String(t.id)));
+    const nextIds = new Set(next.map((t) => String(t.id)));
+    const add = next.filter((t) => !currentIds.has(String(t.id)));
+    const update = next.filter((t) => currentIds.has(String(t.id)));
+    const remove = tools.filter((t) => !nextIds.has(String(t.id))).map((t) => t.id);
+    const r = await api<{ items: SharedTool[] }>("POST", "/api/shared/satool_user_tools/ops", { add, update, remove });
+    setTools(r.items || []);
   };
 
-  const updateMainToolsList = (uploaded: UploadedTool[]) => {
-    const defaultTools = [
-      { id: 1, name: "بحث IP", description: "اعرف معلومات أي عنوان IP", icon: "Globe", categoryName: "شبكات", isPremium: false, slug: "ip-lookup", pointsCost: 0 },
-      { id: 2, name: "فحص DNS", description: "استعلم عن سجلات DNS", icon: "Activity", categoryName: "شبكات", isPremium: false, slug: "dns-lookup", pointsCost: 0 },
-      { id: 3, name: "اختبار Ping", description: "اختبر سرعة الاستجابة", icon: "Zap", categoryName: "شبكات", isPremium: false, slug: "ping", pointsCost: 0 },
-      { id: 4, name: "HTTP Headers", description: "اعرض ترويسات HTTP", icon: "Globe", categoryName: "تطوير", isPremium: false, slug: "http-headers", pointsCost: 0 },
-      { id: 5, name: "مولد كلمة مرور", description: "أنشئ كلمات مرور قوية", icon: "Lock", categoryName: "أمان", isPremium: false, slug: "password-gen", pointsCost: 0 },
-      { id: 6, name: "محرر JSON", description: "تحقق من صحة JSON", icon: "Terminal", categoryName: "تطوير", isPremium: false, slug: "json-editor", pointsCost: 0 },
-    ];
-
-    const uploadedAsTools = uploaded.filter(t => t.isActive).map(t => ({
-      id: t.id,
-      name: t.name,
-      description: t.description,
-      icon: "Terminal",
-      categoryName: t.categoryName,
-      isPremium: t.isPremium,
-      slug: t.name.replace(/\s+/g, "_"),
-      pointsCost: t.pointsCost,
-    }));
-
-    const allTools = [...defaultTools, ...uploadedAsTools];
-    localStorage.setItem("satool_tools", JSON.stringify(allTools));
-  };
-
-  const handleSubmit = () => {
-    if (!formData.name || !formData.code) {
-      alert("❌ يرجى إدخال اسم الأداة والكود");
+  const submit = async () => {
+    if (!user || saving) return;
+    if (form.name.trim().length < 2 || form.description.trim().length < 5 || form.code.trim().length < 3) {
+      setMsg("أدخل اسماً ووصفاً وكوداً صالحاً للأداة.");
       return;
     }
-
-    if (editingId) {
-      const updated = uploadedTools.map(tool =>
-        tool.id === editingId ? { ...tool, ...formData } : tool
-      );
-      saveTools(updated);
-      alert(`✅ تم تحديث الأداة "${formData.name}"`);
-    } else {
-      const newTool: UploadedTool = {
-        id: Date.now(),
-        ...formData,
-        createdAt: new Date().toISOString(),
-      };
-      saveTools([...uploadedTools, newTool]);
-      alert(`✅ تم نشر الأداة "${formData.name}" بنجاح`);
+    const price = Math.max(0, Math.min(100000, Math.floor(Number(form.price) || 0)));
+    const item: SharedTool = {
+      id: editing ?? Date.now(),
+      ...form,
+      name: form.name.trim().slice(0, 80),
+      description: form.description.trim().slice(0, 500),
+      code: form.code.slice(0, 20000),
+      price,
+      userId: editing ? (tools.find((t) => String(t.id) === editing)?.userId ?? user.id) : user.id,
+      username: editing ? (tools.find((t) => String(t.id) === editing)?.username ?? user.username) : user.username,
+      uses: editing ? (tools.find((t) => String(t.id) === editing)?.uses ?? 0) : 0,
+      createdAt: editing ? (tools.find((t) => String(t.id) === editing)?.createdAt ?? new Date().toISOString()) : new Date().toISOString(),
+    };
+    setSaving(true);
+    setMsg("");
+    try {
+      const next = editing ? tools.map((t) => String(t.id) === editing ? item : t) : [...tools, item];
+      await persist(next);
+      setShowForm(false);
+      setEditing(null);
+      setForm(blank);
+      setMsg(editing ? "تم تحديث الأداة على الخادم." : "تم نشر الأداة في مخزن المجتمع المحمي.");
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setSaving(false);
     }
-    resetForm();
   };
 
-  const handleEdit = (tool: UploadedTool) => {
-    setFormData({
-      name: tool.name,
-      description: tool.description,
-      language: tool.language,
-      code: tool.code,
-      isPremium: tool.isPremium,
-      isActive: tool.isActive,
-      pointsCost: tool.pointsCost,
-      categoryName: tool.categoryName,
-    });
-    setEditingId(tool.id);
+  const edit = (tool: SharedTool) => {
+    setEditing(String(tool.id));
+    setForm({ name: tool.name, description: tool.description || "", language: tool.language || "python", code: tool.code || "", isPublic: tool.isPublic !== false, price: tool.price || 0, featured: !!tool.featured });
     setShowForm(true);
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm("هل أنت متأكد من حذف هذه الأداة؟")) {
-      saveTools(uploadedTools.filter(tool => tool.id !== id));
-      alert("✅ تم حذف الأداة");
+  const remove = async (tool: SharedTool) => {
+    if (!confirm(`حذف الأداة «${tool.name}» نهائياً؟`) || saving) return;
+    setSaving(true);
+    setMsg("");
+    try {
+      await persist(tools.filter((t) => String(t.id) !== String(tool.id)));
+      setMsg("تم حذف الأداة من الخادم.");
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleToggleActive = (id: number, currentActive: boolean) => {
-    const updated = uploadedTools.map(tool =>
-      tool.id === id ? { ...tool, isActive: !currentActive } : tool
-    );
-    saveTools(updated);
-    alert(currentActive ? "⛔ تم تعطيل الأداة" : "✅ تم تفعيل الأداة");
+  const toggleVisibility = async (tool: SharedTool) => {
+    if (saving) return;
+    setSaving(true);
+    setMsg("");
+    try {
+      await persist(tools.map((t) => String(t.id) === String(tool.id) ? { ...t, isPublic: t.isPublic === false } : t));
+      setMsg("تم تحديث ظهور الأداة.");
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const resetForm = () => {
-    setFormData({
-      name: "",
-      description: "",
-      language: "python",
-      code: "",
-      isPremium: false,
-      isActive: true,
-      pointsCost: 5,
-      categoryName: "أدوات متقدمة",
-    });
-    setEditingId(null);
-    setShowForm(false);
-  };
+  const cancel = () => { setShowForm(false); setEditing(null); setForm(blank); };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-8">
-        <div className="flex items-center gap-3">
-          <Link href="/admin" className="text-muted-foreground hover:text-white">
-            ← العودة
-          </Link>
-          <h1 className="text-3xl font-bold text-white">نشر أداة جديدة (كود نصي)</h1>
-          <Link href="/publish" className="mt-1 inline-block text-sm text-primary">لرفع ملف (py, zip, rar, 7z) استخدم صفحة النشر الموحدة</Link>
-        </div>
-        {!showForm ? (
-          <button
-            onClick={() => setShowForm(true)}
-            className="px-4 py-2 bg-primary text-white rounded-lg flex items-center gap-2 hover:bg-primary/90"
-          >
-            <Plus className="w-4 h-4" /> نشر أداة جديدة
-          </button>
-        ) : (
-          <button onClick={resetForm} className="px-4 py-2 bg-secondary text-white rounded-lg hover:bg-secondary/80">
-            إلغاء
-          </button>
-        )}
+    <AdminShell
+      title="إدارة أدوات المجتمع"
+      subtitle="إدارة الأدوات المنشورة من مكان واحد. الحفظ يتم على الخادم، وأكواد الأدوات المدفوعة تبقى خلف تحقق الشراء."
+      msg={msg}
+      actions={<button onClick={() => void load()} disabled={loading} className="rounded-xl border border-white/15 px-3 py-2 text-sm text-white disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-lg font-bold">الأدوات المنشورة</h2><p className="text-sm text-muted-foreground">{tools.length} أداة في المخزن المشترك</p></div>
+        <button className={btn} onClick={() => { cancel(); setShowForm(true); }}><Plus className="ml-1 inline h-4 w-4" /> أداة جديدة</button>
       </div>
 
-      {showForm && (
-        <div className="bg-card border border-border rounded-xl p-6 mb-8">
-          <h2 className="text-xl font-bold text-white mb-4">
-            {editingId ? "تعديل الأداة" : "بيانات الأداة الجديدة"}
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">اسم الأداة</label>
-              <input
-                type="text"
-                value={formData.name}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                placeholder="مثال: أداة تحليل"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">الوصف</label>
-              <input
-                type="text"
-                value={formData.description}
-                onChange={e => setFormData({ ...formData, description: e.target.value })}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                placeholder="وصف مختصر"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">لغة البرمجة</label>
-              <select
-                value={formData.language}
-                onChange={e => setFormData({ ...formData, language: e.target.value })}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-              >
-                {languageOptions.map(lang => (
-                  <option key={lang.value} value={lang.value}>
-                    {lang.icon} {lang.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">القسم</label>
-              <input
-                type="text"
-                value={formData.categoryName}
-                onChange={e => setFormData({ ...formData, categoryName: e.target.value })}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-                placeholder="أدوات متقدمة"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">تكلفة النقاط</label>
-              <input
-                type="number"
-                min="0"
-                value={formData.pointsCost}
-                onChange={e => setFormData({ ...formData, pointsCost: parseInt(e.target.value) })}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white"
-              />
-            </div>
-          </div>
-
-          <div className="flex gap-4 mb-4">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={formData.isPremium}
-                onChange={e => setFormData({ ...formData, isPremium: e.target.checked })}
-                className="w-4 h-4"
-              />
-              <span className="text-sm">⭐ أداة مميزة (مدفوعة)</span>
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={formData.isActive}
-                onChange={e => setFormData({ ...formData, isActive: e.target.checked })}
-                className="w-4 h-4"
-              />
-              <span className="text-sm">✅ منشورة (مفعلة)</span>
-            </label>
-          </div>
-
-          <div className="mb-4">
-            <label className="block text-sm font-medium mb-1">📝 الكود (اكتبه أو الصقه هنا)</label>
-            <textarea
-              rows={12}
-              value={formData.code}
-              onChange={e => setFormData({ ...formData, code: e.target.value })}
-              className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white font-mono text-sm"
-              placeholder="# اكتب الكود هنا
-print('مرحبا بالعالم')
-
-for i in range(10):
-    print(i)"
-              dir="ltr"
-            />
-          </div>
-
-          <div className="flex gap-3">
-            <button
-              onClick={handleSubmit}
-              className="px-6 py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90"
-            >
-              {editingId ? "تحديث ونشر" : "📤 نشر الأداة"}
-            </button>
-            <button
-              onClick={resetForm}
-              className="px-6 py-2 bg-secondary text-white rounded-lg hover:bg-secondary/80"
-            >
-              إلغاء
-            </button>
-          </div>
+      {showForm && <section className={`${box} space-y-4`}>
+        <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editing ? "تعديل الأداة" : "نشر أداة إدارية"}</h3><button className={btn2} onClick={cancel}>إلغاء</button></div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="space-y-1 text-sm">اسم الأداة<input className={inp} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="space-y-1 text-sm">الوصف<input className={inp} maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+          <label className="space-y-1 text-sm">لغة البرمجة<select className={inp} value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}>{["python", "javascript", "html", "css", "bash", "php", "json", "text"].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+          <label className="space-y-1 text-sm">السعر بالنقاط<input className={inp} type="number" min={0} max={100000} value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} /></label>
         </div>
-      )}
-
-      {/* قائمة الأدوات المنشورة */}
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-border">
-          <h2 className="text-lg font-bold text-white">📦 الأدوات المنشورة</h2>
-          <p className="text-sm text-muted-foreground">الأدوات التي تم نشرها (تظهر تلقائياً في الصفحة الرئيسية)</p>
+        <label className="block space-y-1 text-sm">الكود<textarea className={`${inp} min-h-56 font-mono`} dir="ltr" maxLength={20000} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
+        <div className="flex flex-wrap gap-5 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.isPublic} onChange={(e) => setForm({ ...form, isPublic: e.target.checked })} /> ظاهرة في المجتمع</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} /> مميزة</label>
         </div>
-        
-        {uploadedTools.length === 0 ? (
-          <div className="p-8 text-center text-muted-foreground">
-            <p>📭 لا توجد أدوات منشورة حالياً</p>
-            <p className="text-xs mt-2">اضغط على "نشر أداة جديدة"</p>
+        <button className={btn} disabled={saving} onClick={() => void submit()}>{saving ? "جارٍ الحفظ..." : editing ? "حفظ التعديلات" : "نشر الأداة"}</button>
+      </section>}
+
+      <section className="grid gap-3 md:grid-cols-2">
+        {tools.map((tool) => <article key={String(tool.id)} className={box}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0"><h3 className="font-bold">{tool.name}</h3><p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{tool.description || "بدون وصف"}</p></div>
+            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${tool.isPublic === false ? "bg-secondary text-muted-foreground" : "bg-emerald-500/10 text-emerald-400"}`}>{tool.isPublic === false ? "خاصة" : "عامة"}</span>
           </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {uploadedTools.map(tool => (
-              <div key={tool.id} className="p-4 hover:bg-secondary/20 transition-colors">
-                <div className="flex items-center justify-between flex-wrap gap-3">
-                  <div>
-                    <h3 className="font-bold text-white">{tool.name}</h3>
-                    <p className="text-sm text-muted-foreground">{tool.description || "لا يوجد وصف"}</p>
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      <span className="text-xs bg-secondary px-2 py-0.5 rounded">{tool.language}</span>
-                      <span className="text-xs bg-secondary px-2 py-0.5 rounded">{tool.categoryName}</span>
-                      {tool.isPremium && (
-                        <span className="text-xs bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded flex items-center gap-1">
-                          <Coins className="w-3 h-3" /> {tool.pointsCost} نقطة
-                        </span>
-                      )}
-                      {!tool.isActive && (
-                        <span className="text-xs bg-red-500/10 text-red-400 px-2 py-0.5 rounded">معطلة</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => handleEdit(tool)} className="p-2 text-blue-400 hover:text-blue-300" title="تعديل">
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleToggleActive(tool.id, tool.isActive)} className={`p-2 transition-colors ${tool.isActive ? 'text-green-400' : 'text-gray-400'}`} title={tool.isActive ? "تعطيل" : "تفعيل"}>
-                      {tool.isActive ? "🟢" : "🔴"}
-                    </button>
-                    <button onClick={() => handleDelete(tool.id)} className="p-2 text-red-400 hover:text-red-300" title="حذف">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+            <span className="rounded-lg bg-secondary px-2 py-1">{tool.language || "غير محدد"}</span>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-secondary px-2 py-1"><Coins className="h-3 w-3" />{tool.price || 0} نقطة</span>
+            <span className="rounded-lg bg-secondary px-2 py-1">المالك: {tool.username || `#${tool.userId}`}</span>
+            {tool.featured && <span className="rounded-lg bg-amber-500/10 px-2 py-1 text-amber-400">مميزة</span>}
           </div>
-        )}
-      </div>
-    </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button className={btn2} onClick={() => edit(tool)}><Edit className="ml-1 inline h-3.5 w-3.5" /> تعديل</button>
+            <button className={btn2} onClick={() => void toggleVisibility(tool)}><Eye className="ml-1 inline h-3.5 w-3.5" />{tool.isPublic === false ? "إظهار" : "إخفاء"}</button>
+            <button className={danger} onClick={() => void remove(tool)}><Trash2 className="ml-1 inline h-3.5 w-3.5" /> حذف</button>
+          </div>
+        </article>)}
+      </section>
+      {!loading && tools.length === 0 && <div className={`${box} py-10 text-center text-sm text-muted-foreground`}>لا توجد أدوات في المخزن حالياً.</div>}
+      {loading && <div className={`${box} py-10 text-center text-sm text-muted-foreground`}>جارٍ تحميل الأدوات...</div>}
+    </AdminShell>
   );
 }
