@@ -107,7 +107,7 @@ export default function BountyLabPage() {
   const closeTarget = () => setSelected(null);
   const reportReady = reportTitle.trim().length>=5 && summary.trim().length>=20 && impact.trim().length>=10 && fix.trim().length>=15;
 
-  return <main dir="rtl" className="min-h-screen bg-slate-50 text-slate-900 pb-12">
+  return <main dir="rtl" className="satool-bounty-page min-h-screen bg-slate-50 text-slate-900 pb-12">
     <section className="relative overflow-hidden rounded-[28px] mx-3 mt-4 md:mx-6 bg-gradient-to-l from-slate-950 via-slate-900 to-blue-950 text-white border border-slate-800 shadow-xl">
       <div className="absolute inset-0 opacity-20" style={{backgroundImage:"radial-gradient(circle at 15% 20%,#60a5fa 0,transparent 28%),radial-gradient(circle at 85% 85%,#ef4444 0,transparent 25%)"}}/>
       <div className="relative z-10 p-6 md:p-10 lg:p-12 grid lg:grid-cols-[1fr_300px] gap-8 items-center">
