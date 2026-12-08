@@ -88,6 +88,12 @@ export default function Support() {
     }
   };
 
+  const isAdmin = user?.role === "admin";
+  const userTickets = useMemo(() => tickets
+    .filter((t) => filter === "all" || t.status === filter)
+    .filter((t) => !q.trim() || `${t.subject} ${t.message} ${t.username}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [tickets, filter, q]);
+
   if (!user) {
     return <div className="container mx-auto px-4 py-16 text-center">
       <h1 className="mb-4 text-2xl font-bold">الدعم الفني</h1>
@@ -95,12 +101,6 @@ export default function Support() {
       <Link href="/login" className="rounded-xl bg-primary px-6 py-3 text-primary-foreground">تسجيل الدخول</Link>
     </div>;
   }
-
-  const isAdmin = user.role === "admin";
-  const userTickets = useMemo(() => tickets
-    .filter((t) => filter === "all" || t.status === filter)
-    .filter((t) => !q.trim() || `${t.subject} ${t.message} ${t.username}`.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [tickets, filter, q]);
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8">
