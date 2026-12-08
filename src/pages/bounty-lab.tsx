@@ -67,8 +67,37 @@ export default function BountyLabPage() {
   const [copied,setCopied] = useState(false);
   const [reportDrafts,setReportDrafts] = useState<Record<string,any>>(() => { try { return JSON.parse(localStorage.getItem("satool:bounty-lab:reports") || "{}"); } catch { return {}; } });
   const [reviewChecks,setReviewChecks] = useState<Record<string,boolean[]>>(() => { try { return JSON.parse(localStorage.getItem("satool:bounty-lab:review") || "{}"); } catch { return {}; } });
+  const [progressReady,setProgressReady] = useState(false);
   useEffect(() => { try { localStorage.setItem("satool:bounty-lab:reports", JSON.stringify(reportDrafts)); } catch {} }, [reportDrafts]);
   useEffect(() => { try { localStorage.setItem("satool:bounty-lab:review", JSON.stringify(reviewChecks)); } catch {} }, [reviewChecks]);
+
+  // Signed-in learners keep the same Bounty Lab progress across devices; guests retain local-only progress.
+  useEffect(() => {
+    let alive = true;
+    if (!user) { setProgressReady(true); return () => { alive = false; }; }
+    setProgressReady(false);
+    api<{ progress?: { completed?: Record<string,boolean>; missionAnswers?: Record<string,string>; reportDrafts?: Record<string,any>; reviewChecks?: Record<string,boolean[]> } }>("GET", "/api/bounty-lab/progress")
+      .then(({ progress }) => {
+        if (!alive || !progress || !Object.keys(progress).length) return;
+        setCompleted(progress.completed || {});
+        setMissionAnswers(progress.missionAnswers || {});
+        setReportDrafts(progress.reportDrafts || {});
+        setReviewChecks(progress.reviewChecks || {});
+      })
+      .catch(() => { /* Local progress remains available if the network is unavailable. */ })
+      .finally(() => { if (alive) setProgressReady(true); });
+    return () => { alive = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || !progressReady) return;
+    const timer = window.setTimeout(() => {
+      api("PUT", "/api/bounty-lab/progress", { progress: { completed, missionAnswers, reportDrafts, reviewChecks } }).catch(() => {
+        /* The browser copy remains saved if account sync is temporarily unavailable. */
+      });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, progressReady, completed, missionAnswers, reportDrafts, reviewChecks]);
   const exportProgress = () => {
     const payload = { product:"SaTool Bounty Lab", exportedAt:new Date().toISOString(), completed, missionAnswers, reportDrafts, reviewChecks };
     const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json;charset=utf-8"});
@@ -127,7 +156,7 @@ export default function BountyLabPage() {
           <div className="flex items-center justify-between text-sm"><span className="text-slate-300">تقدمك في الجلسة</span><Activity className="w-5 h-5 text-blue-300"/></div>
           <div className="text-4xl font-black mt-3">{doneCount}<span className="text-lg text-slate-400"> / {targets.reduce((n,t)=>n+t.missions.length,0)}</span></div>
           <div className="h-2 rounded-full bg-white/10 mt-4 overflow-hidden"><div className="h-full bg-blue-400 rounded-full" style={{width:(doneCount/(targets.reduce((n,t)=>n+t.missions.length,0)))*100+"%"}}/></div>
-          <p className="text-xs text-slate-400 mt-3">يُحفظ تقدمك وإجاباتك على هذا الجهاز والمتصفح فقط، ولا تتم مزامنتها مع حسابك.</p>
+          <p className="text-xs text-slate-400 mt-3">{user ? 'تتم مزامنة تقدمك وإجاباتك مع حسابك لتكمل من أجهزتك المختلفة.' : 'يُحفظ تقدمك على هذا الجهاز والمتصفح. سجّل الدخول لمزامنته مع حسابك.'}</p>
         </div>
       </div>
     </section>
@@ -204,7 +233,7 @@ export default function BountyLabPage() {
               <button onClick={()=>setTab("report")} className="mt-5 rounded-xl bg-slate-900 text-white px-5 py-3 font-bold text-sm">انتقل إلى كتابة التقرير</button>
             </div>}
             {tab==="report"&&<div><h3 className="font-bold text-lg">اكتب تقريرك التدريبي</h3><p className="text-sm text-slate-500 mt-1 leading-7">استخدم هذا النموذج لتوثيق ملاحظتك. لا ترسل بيانات حقيقية أو أسراراً أو معلومات شخصية.</p>
-              {submitted?<div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-5"><div className="flex items-center gap-2 font-bold text-emerald-800"><ClipboardCheck className="w-5 h-5"/>تم إعداد التقرير محلياً</div><p className="text-sm text-emerald-800 mt-2">تم إنشاء تقرير تدريبي داخل هذه الجلسة فقط. لم يُرسل إلى أي جهة خارجية ولا يمثل بلاغاً حقيقياً.</p><div className="mt-4 rounded-xl bg-white border border-emerald-100 p-4 text-sm text-slate-700 space-y-2"><p><b>الهدف:</b> {selected.name}</p><p><b>العنوان:</b> {reportTitle}</p><p><b>الأثر:</b> {severity}</p><p><b>الملخص:</b> {summary}</p><p><b>الأثر المحتمل:</b> {impact}</p><p><b>الدليل التدريبي:</b> {evidence||"لم يذكر"}</p><p><b>المعالجة:</b> {fix}</p></div><div className="flex flex-wrap gap-2 mt-4"><button onClick={async()=>{const text=["تقرير تدريبي - SaTool Bounty Lab","الهدف: "+selected.name,"العنوان: "+reportTitle,"الأثر: "+severity,"الملخص: "+summary,"الأثر المحتمل: "+impact,"الدليل التدريبي: "+(evidence||"لم يذكر"),"المعالجة: "+fix,"تنبيه: تقرير خيالي للتدريب فقط."].join("\n");try{await navigator.clipboard.writeText(text);setCopied(true);}catch{setCopied(false);}}} className="rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-bold">{copied?"تم النسخ":"نسخ التقرير"}</button><button onClick={()=>{setSubmitted(false);setCopied(false);}} className="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-bold">تعديل التقرير</button></div><button onClick={()=>downloadReport(selected)} className="mt-3 rounded-lg border border-emerald-300 px-4 py-2 text-sm font-bold text-emerald-800">تنزيل التقرير TXT مع إجابات المهام</button><p className="text-xs text-emerald-800 mt-3">مسودتك محفوظة محلياً؛ نزّل التقرير للاحتفاظ بنسخة مستقلة.</p></div>:<div className="space-y-4 mt-5">
+              {submitted?<div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-5"><div className="flex items-center gap-2 font-bold text-emerald-800"><ClipboardCheck className="w-5 h-5"/>تم إعداد التقرير محلياً</div><p className="text-sm text-emerald-800 mt-2">تم إنشاء تقرير تدريبي داخل هذه الجلسة فقط. لم يُرسل إلى أي جهة خارجية ولا يمثل بلاغاً حقيقياً.</p><div className="mt-4 rounded-xl bg-white border border-emerald-100 p-4 text-sm text-slate-700 space-y-2"><p><b>الهدف:</b> {selected.name}</p><p><b>العنوان:</b> {reportTitle}</p><p><b>الأثر:</b> {severity}</p><p><b>الملخص:</b> {summary}</p><p><b>الأثر المحتمل:</b> {impact}</p><p><b>الدليل التدريبي:</b> {evidence||"لم يذكر"}</p><p><b>المعالجة:</b> {fix}</p></div><div className="flex flex-wrap gap-2 mt-4"><button onClick={async()=>{const text=["تقرير تدريبي - SaTool Bounty Lab","الهدف: "+selected.name,"العنوان: "+reportTitle,"الأثر: "+severity,"الملخص: "+summary,"الأثر المحتمل: "+impact,"الدليل التدريبي: "+(evidence||"لم يذكر"),"المعالجة: "+fix,"تنبيه: تقرير خيالي للتدريب فقط."].join("\n");try{await navigator.clipboard.writeText(text);setCopied(true);}catch{setCopied(false);}}} className="rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-bold">{copied?"تم النسخ":"نسخ التقرير"}</button><button onClick={()=>{setSubmitted(false);setCopied(false);}} className="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-bold">تعديل التقرير</button></div><button onClick={()=>downloadReport(selected)} className="mt-3 rounded-lg border border-emerald-300 px-4 py-2 text-sm font-bold text-emerald-800">تنزيل التقرير TXT مع إجابات المهام</button><p className="text-xs text-emerald-800 mt-3">مسودتك محفوظة تلقائياً؛ عند تسجيل الدخول تتم مزامنتها مع حسابك. نزّل التقرير للاحتفاظ بنسخة مستقلة.</p></div>:<div className="space-y-4 mt-5">
                 <label className="block"><span className="text-sm font-bold">عنوان الملاحظة</span><input value={reportTitle} onChange={e=>setReportTitle(e.target.value)} maxLength={100} placeholder="مثال: سياسة أمان غير مكتملة" className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"/></label>
                 <label className="block"><span className="text-sm font-bold">مستوى الأثر التقديري</span><select value={severity} onChange={e=>setSeverity(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm"><option>منخفض</option><option>متوسط</option><option>مرتفع</option><option>حرج</option></select></label>
                 <label className="block"><span className="text-sm font-bold">ملخص المشكلة</span><textarea value={summary} onChange={e=>setSummary(e.target.value)} rows={3} maxLength={1200} placeholder="اشرح الملاحظة ضمن السيناريو التدريبي..." className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"/></label>
