@@ -277,7 +277,7 @@ export default function Dashboard() {
 
 
   return (
-    <div className="relative overflow-hidden min-h-screen">
+    <div className="satool-dashboard-page relative overflow-hidden min-h-screen">
       {/* ✅ خلفية متحركة */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-pink-900/20 animate-gradient-xy"></div>
       
