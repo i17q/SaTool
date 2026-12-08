@@ -13,7 +13,6 @@ import {
 
 import { parseOr } from "@/lib/safe-storage";
 import { toolCategories, catalogTools, LEGACY_CATEGORY } from "@/data/tools-catalog";
-import { api } from "@/lib/api";
 const getIcon = (name: string) => {
   const icons: Record<string, React.ElementType> = {
     Terminal, Activity, Globe, Shield, Zap, Search, Lock, 
@@ -153,13 +152,15 @@ const defaultTools = [
 const OLD_CAT: Record<string, string> = { networks: "network", security: "defense", development: "dev", encryption: "crypto", database: "dev" };
 const normCat = (c: string) => OLD_CAT[c] || c;
 
-const getAllTools = (uploadedTools: any[] = []) => {
+const getAllTools = () => {
+  const stored = localStorage.getItem("satool_uploaded_tools");
+  const uploadedTools = stored ? parseOr<any>(stored, []) : [];
   const legacy = defaultTools.map((t: any) => {
     const cat = LEGACY_CATEGORY[t.id];
     const meta = toolCategories.find((c) => c.id === cat);
     return cat && meta ? { ...t, category: cat, categoryName: meta.nameAr, categoryNameEn: meta.nameEn } : t;
   });
-  return [...legacy, ...catalogTools, ...uploadedTools.filter((tool) => tool && tool.isActive !== false)];
+  return [...legacy, ...catalogTools, ...uploadedTools];
 };
 
 export default function ToolsPage() {
@@ -181,15 +182,8 @@ export default function ToolsPage() {
     loadPurchasedTools();
   }, [user]);
 
-  const loadTools = async () => {
-    try {
-      const response = await api<{ config: Record<string, any> }>("GET", "/api/config");
-      const uploaded = Array.isArray(response.config?.satool_uploaded_tools) ? response.config.satool_uploaded_tools : [];
-      setTools(getAllTools(uploaded));
-    } catch {
-      // Keep the built-in catalog available if the configuration service is temporarily unavailable.
-      setTools(getAllTools());
-    }
+  const loadTools = () => {
+    setTools(getAllTools());
   };
 
   const loadPurchasedTools = () => {
