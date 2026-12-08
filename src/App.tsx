@@ -160,26 +160,26 @@ function App() {
               <Route path="/bounty-lab" component={BountyLabPage} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
-              <Route path="/admin" component={AdminDashboardPage} />
-              <Route path="/admin/tools" component={AdminToolsPage} />
-              <Route path="/admin/categories" component={AdminCategoriesPage} />
-              <Route path="/admin/tickets" component={AdminTicketsPage} />
-              <Route path="/admin/chat" component={AdminChatPage} />
-              <Route path="/admin/plans" component={AdminPlansPage} />
-              <Route path="/admin/points" component={AdminPointsPage} />
-              <Route path="/admin/upload-tool" component={AdminUploadToolPage} />
-              <Route path="/admin/roulette" component={AdminRouletteControlPage} />
-              <Route path="/admin/users" component={AdminUsersPage} />
-              <Route path="/admin/recharge-codes" component={AdminRechargeCodesPage} />
-              <Route path="/admin/bot" component={AdminBotSettings} />
-              <Route path="/admin/stats" component={AdminStatsPage} />
-              <Route path="/admin/2fa" component={Admin2FAPage} />
-              <Route path="/admin/audit" component={AdminAuditPage} />
-              <Route path="/admin/specializations" component={AdminSpecsPage} />
-              <Route path="/admin/learning" component={AdminLearningPage} />
-              <Route path="/admin/reports" component={AdminReportsPage} />
-              <Route path="/admin/database" component={AdminDatabasePage} />
-              <Route path="/admin/settings" component={AdminSettingsPage} />
+              <Route path="/admin">{() => <AdminOnly><AdminDashboardPage /></AdminOnly>}</Route>
+              <Route path="/admin/tools">{() => <AdminOnly><AdminToolsPage /></AdminOnly>}</Route>
+              <Route path="/admin/categories">{() => <AdminOnly><AdminCategoriesPage /></AdminOnly>}</Route>
+              <Route path="/admin/tickets">{() => <AdminOnly><AdminTicketsPage /></AdminOnly>}</Route>
+              <Route path="/admin/chat">{() => <AdminOnly><AdminChatPage /></AdminOnly>}</Route>
+              <Route path="/admin/plans">{() => <AdminOnly><AdminPlansPage /></AdminOnly>}</Route>
+              <Route path="/admin/points">{() => <AdminOnly><AdminPointsPage /></AdminOnly>}</Route>
+              <Route path="/admin/upload-tool">{() => <AdminOnly><AdminUploadToolPage /></AdminOnly>}</Route>
+              <Route path="/admin/roulette">{() => <AdminOnly><AdminRouletteControlPage /></AdminOnly>}</Route>
+              <Route path="/admin/users">{() => <AdminOnly><AdminUsersPage /></AdminOnly>}</Route>
+              <Route path="/admin/recharge-codes">{() => <AdminOnly><AdminRechargeCodesPage /></AdminOnly>}</Route>
+              <Route path="/admin/bot">{() => <AdminOnly><AdminBotSettings /></AdminOnly>}</Route>
+              <Route path="/admin/stats">{() => <AdminOnly><AdminStatsPage /></AdminOnly>}</Route>
+              <Route path="/admin/2fa">{() => <AdminOnly><Admin2FAPage /></AdminOnly>}</Route>
+              <Route path="/admin/audit">{() => <AdminOnly><AdminAuditPage /></AdminOnly>}</Route>
+              <Route path="/admin/specializations">{() => <AdminOnly><AdminSpecsPage /></AdminOnly>}</Route>
+              <Route path="/admin/learning">{() => <AdminOnly><AdminLearningPage /></AdminOnly>}</Route>
+              <Route path="/admin/reports">{() => <AdminOnly><AdminReportsPage /></AdminOnly>}</Route>
+              <Route path="/admin/database">{() => <AdminOnly><AdminDatabasePage /></AdminOnly>}</Route>
+              <Route path="/admin/settings">{() => <AdminOnly><AdminSettingsPage /></AdminOnly>}</Route>
               
               {/* 404 - صفحة غير موجودة */}
               <Route path="/about">{() => <LegalPage kind="about" />}</Route>
@@ -191,7 +191,7 @@ function App() {
               <Route path="/submit" component={SubmitPage} />
               <Route path="/admin/learn">{() => <AdminOnly><AdminLearnPage /></AdminOnly>}</Route>
               <Route path="/admin/maintenance">{() => <AdminOnly><AdminMaintenancePage /></AdminOnly>}</Route>
-              <Route path="/admin/submissions" component={AdminSubmissionsPage} />
+              <Route path="/admin/submissions">{() => <AdminOnly><AdminSubmissionsPage /></AdminOnly>}</Route>
               <Route path="/admin/weekly-event">{() => <AdminOnly><AdminWeeklyEventPage /></AdminOnly>}</Route>
               <Route component={NotFoundPage} />
             </Switch>
