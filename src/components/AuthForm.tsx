@@ -3,7 +3,7 @@ import { readAccounts, rememberAccount, forgetAccount, type KnownAccount } from 
 import { Link, useLocation } from "wouter";
 import { useAuth, getAuthError, getAuthErrorCode, getPendingVerify } from "@/lib/auth";
 import { api, API_BASE } from "@/lib/api";
-import { User, Lock, Eye, EyeOff, Mail, AtSign, AlertCircle, CheckCircle, Loader2, Map, Award, Trophy, MessageSquare } from "lucide-react";
+import { User, Lock, Eye, EyeOff, Mail, AtSign, AlertCircle, CheckCircle, Loader2, Map, Award, Trophy, MessageSquare, Sparkles, ArrowRight, ShieldCheck } from "lucide-react";
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -58,6 +58,9 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
   const { login, register, verifyEmail, user } = useAuth();
   const [, setLocation] = useLocation();
   const [mode, setMode] = useState<"login" | "register">(initial);
+  const [isOn, setIsOn] = useState(true);
+  const [isPulling, setIsPulling] = useState(false);
+  const toggleLamp = () => { setIsPulling(true); setIsOn((v) => !v); window.setTimeout(() => setIsPulling(false), 300); };
   const [providers, setProviders] = useState({ google: false, github: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -102,6 +105,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isOn) return;
     setTouched(true); setError("");
     if (mode === "login") {
       if (!f.username.trim() || !f.password) return setError("أدخل البريد الإلكتروني وكلمة المرور");
@@ -164,60 +168,66 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
   const hasProviders = providers.google || providers.github;
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] grid lg:grid-cols-2">
-      {/* brand panel */}
-      <aside className="force-dark hidden lg:flex flex-col justify-between p-12 relative overflow-hidden" style={{ background: "linear-gradient(160deg,#0a1230 0%,#0f2a5c 55%,#12356f 100%)" }}>
-        <div className="absolute -top-24 -start-24 w-96 h-96 rounded-full bg-sky-400/10 blur-3xl" aria-hidden />
-        <div className="relative">
-          <div className="flex items-center gap-3">
-            <span className="sat-logo" aria-hidden="true">S</span>
-            <span className="text-2xl font-extrabold tracking-wide text-white">SaTool</span>
+    <div className="relative min-h-[calc(100dvh-4rem)] grid grid-cols-1 lg:grid-cols-[.9fr_1.1fr] items-center overflow-hidden bg-[#070d19] text-white">\n      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 18% 35%,rgba(14,116,190,.16),transparent 48%),radial-gradient(ellipse at 85% 70%,rgba(30,64,110,.14),transparent 48%)" }} />
+      {/* Interactive SaTool lamp */}
+      <aside className="relative z-10 flex flex-col items-center justify-center min-h-[330px] lg:min-h-screen px-5 py-8 lg:py-12 overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 transition-opacity duration-700" style={{ opacity: isOn ? 1 : 0.08, background: "radial-gradient(circle at 50% 38%, rgba(35,145,255,.22), transparent 62%)" }} />
+        <div className="relative flex flex-col items-center">
+          <div className="absolute -top-5 h-44 w-64 rounded-full blur-3xl transition-opacity duration-700" style={{ opacity: isOn ? .8 : 0, background: "radial-gradient(circle, rgba(56,189,248,.42), transparent 72%)" }} />
+          <button type="button" onClick={toggleLamp} aria-label={isOn ? "إطفاء المصباح" : "تشغيل المصباح"} title="اضغط لتشغيل أو إطفاء المصباح" className="relative z-10 flex flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded-2xl">
+            <span className="h-2 w-24 rounded-t-full border-b border-sky-100/30 bg-slate-700" />
+            <span className="relative block h-28 w-44 overflow-hidden transition-all duration-500" style={{ clipPath: "polygon(18% 0%,82% 0%,100% 100%,0% 100%)", background: isOn ? "linear-gradient(180deg,#dff5ff 0%,#72c8ff 54%,#1873bd 100%)" : "linear-gradient(180deg,#3b485b 0%,#1c293c 100%)", boxShadow: isOn ? "0 18px 50px rgba(56,189,248,.38), inset 0 -10px 22px rgba(7,45,91,.35)" : "0 12px 28px rgba(0,0,0,.45)" }}>
+              <span className="absolute inset-0 opacity-30" style={{ backgroundImage: "repeating-linear-gradient(90deg,transparent,transparent 10px,rgba(7,35,65,.4) 11px,transparent 13px)" }} />
+            </span>
+            <span className="h-1.5 w-44 rounded-b bg-sky-200/70" />
+          </button>
+          <button type="button" onClick={toggleLamp} aria-label="اسحب لتبديل إضاءة المصباح" className="absolute right-12 top-[112px] z-20 flex flex-col items-center">
+            <span className="h-20 w-0.5 transition-colors duration-500" style={{ background: isOn ? "#7dd3fc" : "#64748b", transform: isPulling ? "translateY(9px)" : "none", transition: "transform .18s ease, background .4s" }} />
+            <span className="h-4 w-3 rounded-full border transition-all duration-500" style={{ background: isOn ? "#38bdf8" : "#475569", borderColor: isOn ? "#bae6fd" : "#64748b", boxShadow: isOn ? "0 0 14px rgba(56,189,248,.9)" : "none" }} />
+          </button>
+          <div className="relative -mt-1 flex h-36 w-44 justify-center">
+            <span className="h-36 w-1.5 rounded-full" style={{ background: isOn ? "linear-gradient(#7dd3fc,#2563a6,#334155)" : "linear-gradient(#64748b,#1e293b)" }} />
+            <span className="absolute top-8 h-28 w-1.5 origin-top -rotate-[14deg] rounded-full" style={{ background: isOn ? "linear-gradient(#7dd3fc,#334155)" : "#334155" }} />
+            <span className="absolute top-8 h-28 w-1.5 origin-top rotate-[14deg] rounded-full" style={{ background: isOn ? "linear-gradient(#7dd3fc,#334155)" : "#334155" }} />
           </div>
-          <h1 className="mt-14 text-4xl font-extrabold leading-snug text-white">تعلّم الأمن السيبراني<br />بالتطبيق، لا بالقراءة فقط</h1>
-          <p className="mt-4 text-slate-300 max-w-md leading-relaxed">مسار تعلّم واضح، أنشطة عملية في كل درس، واختبارات تنتهي بشهادة باسمك.</p>
         </div>
-        <ul className="relative space-y-5 text-slate-200">
-          {[
-            [Map, "خريطة تعلم ذهنية", "من الأساسيات إلى التخصص، وتتبّع تقدمك"],
-            [Award, "شهادات باسمك", "اجتز الاختبار واحصل على شهادة موقّعة"],
-            [Trophy, "مسابقة كل أسبوع", "أرسل حلك أو ملفك واكسب نقاطاً"],
-            [MessageSquare, "مجتمع ودردشة", "قنوات للنقاش مع المدربين والأعضاء"],
-          ].map(([Icon, t, d]: any) => (
-            <li key={t} className="flex items-start gap-4">
-              <span className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0"><Icon className="w-5 h-5 text-sky-300" /></span>
-              <span><b className="block text-white">{t}</b><span className="text-sm text-slate-400">{d}</span></span>
-            </li>
-          ))}
-        </ul>
+        <div className="relative mt-1 text-center">
+          <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[.28em] text-sky-200/90"><ShieldCheck className="h-4 w-4" /> SaTool Security</div>
+          <h1 className="mt-4 text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">تعلّم. طبّق. احمِ.</h1>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-slate-300">مساحتك العملية لتعلّم الأمن السيبراني وبناء مهاراتك خطوة بخطوة.</p>
+          <button type="button" onClick={toggleLamp} className="mt-4 rounded-full border border-sky-300/20 bg-sky-300/5 px-4 py-2 text-[11px] font-semibold tracking-wider text-sky-200 transition hover:bg-sky-300/10">
+            {isOn ? "اضغط لإطفاء الإضاءة" : "اضغط لإضاءة المكان"}
+          </button>
+        </div>
       </aside>
 
       {/* form panel */}
-      <main className="flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md">
+      <main className="relative z-10 flex items-center justify-center px-4 py-8 sm:px-8 lg:py-12">
+        <div className={`force-dark w-full max-w-md rounded-3xl border border-white/10 bg-[#101a2b]/85 p-6 shadow-[0_28px_90px_rgba(0,0,0,.55)] backdrop-blur-2xl transition-all duration-500 sm:p-9 ${isOn ? "brightness-100" : "brightness-75"}`}>
           <div className="lg:hidden flex items-center justify-center gap-3 mb-6">
             <span className="sat-logo" aria-hidden="true">S</span>
-            <span className="text-2xl font-extrabold tracking-wide">SaTool</span>
+            <span className="text-2xl font-extrabold tracking-wide text-white">SaTool</span>
           </div>
 
           {!verifying && (
           <>
-          <div role="tablist" className="grid grid-cols-2 p-1 rounded-xl bg-secondary/40 mb-6">
+          <div role="tablist" className="grid grid-cols-2 p-1 rounded-xl border border-white/10 bg-black/20 mb-6">
             {(["login", "register"] as const).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchTo(m)}
-                className={`min-h-[44px] rounded-lg text-sm font-bold transition ${mode === m ? "bg-primary text-white shadow" : "text-muted-foreground hover:text-foreground"}`}>
+                className={`min-h-[44px] rounded-lg text-sm font-bold transition ${mode === m ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow" : "text-slate-400 hover:text-white"}`}>
                 {m === "login" ? "تسجيل الدخول" : "إنشاء حساب"}
               </button>
             ))}
           </div>
 
-          <h2 className="text-2xl font-extrabold">{mode === "login" ? "مرحباً بعودتك" : "أنشئ حسابك مجاناً"}</h2>
-          <p className="text-sm text-muted-foreground mt-1 mb-5">{mode === "login" ? "ادخل لمتابعة تعلّمك ونقاطك." : "بريدك الإلكتروني لتأكيد الحساب، واسم وكلمة مرور."}</p>
+          <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="text-2xl font-extrabold text-white">{mode === "login" ? "مرحباً بعودتك" : "أنشئ حسابك مجاناً"}</h2><p className="mt-1 text-sm text-slate-300">{mode === "login" ? "سجّل الدخول لمتابعة رحلتك في SaTool." : "أنشئ حسابك وابدأ رحلتك في الأمن السيبراني."}</p></div><span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold ${isOn ? "border-sky-300/30 bg-sky-300/10 text-sky-200" : "border-white/10 bg-white/5 text-slate-400"}`}>{isOn ? "LIGHT ON" : "LIGHT OFF"}</span></div>
+          
 
           {hasProviders && (
             <>
               <div className="space-y-2.5">
                 {providers.github && (
-                  <a href={`${API_BASE}/api/auth/oauth/github/start`} className={providerBtn}>
+                  <a href={`${API_BASE}/api/auth/oauth/github/start`} className={`${providerBtn} ${isOn ? "" : "pointer-events-none opacity-40"}`}>
                     <span className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center"><GithubIcon className="w-5 h-5" /></span>
                     المتابعة عبر GitHub
                   </a>
@@ -229,7 +239,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
                   </a>
                 )}
               </div>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground my-5"><span className="flex-1 h-px bg-border" />أو بالبريد الإلكتروني<span className="flex-1 h-px bg-border" /></div>
+              <div className="flex items-center gap-3 text-xs text-slate-400 my-5"><span className="flex-1 h-px bg-border" />أو بالبريد الإلكتروني<span className="flex-1 h-px bg-border" /></div>
             </>
           )}
 
@@ -243,12 +253,12 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
               {info && <div role="status" className="rounded-xl border border-primary/30 bg-primary/10 text-sm p-3">{info}</div>}
               {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 text-sm p-3"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /><span>{error}</span></div>}
               {done && <div role="status" className="flex items-center gap-2 rounded-xl border border-green-500/30 bg-green-500/10 text-green-400 text-sm p-3"><CheckCircle className="w-4 h-4 shrink-0" /> تم تأكيد حسابك، جاري التوجيه...</div>}
-              <Field icon={Lock} label="رمز التحقق" name="otp" value={vcode} onChange={(e) => setVcode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="000000" autoFocus />
-              <button type="submit" disabled={busy || done} className="w-full min-h-[48px] rounded-xl bg-primary text-white font-bold flex items-center justify-center gap-2 disabled:opacity-60 hover:brightness-110 transition">
+              <Field icon={Lock} label="رمز التحقق" name="otp" value={vcode} onChange={(e) => setVcode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="000000" autoFocus  disabled={!isOn} />
+              <button type="submit" disabled={busy || done || !isOn} className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-sky-400 to-blue-600 text-white font-bold flex items-center justify-center gap-2 disabled:opacity-50 hover:brightness-110 transition shadow-[0_12px_28px_rgba(37,99,235,.22)]">
                 {busy ? <><Loader2 className="w-4 h-4 animate-spin" /> لحظة...</> : "تأكيد"}
               </button>
               <div className="flex items-center justify-between text-sm">
-                <button type="button" onClick={resend} disabled={cooldown > 0} className="text-primary hover:underline disabled:text-muted-foreground disabled:no-underline">{cooldown > 0 ? `إعادة الإرسال بعد ${cooldown} ثانية` : "إعادة إرسال الرمز"}</button>
+                <button type="button" onClick={resend} disabled={cooldown > 0} className="text-sky-300 hover:underline disabled:text-muted-foreground disabled:no-underline">{cooldown > 0 ? `إعادة الإرسال بعد ${cooldown} ثانية` : "إعادة إرسال الرمز"}</button>
                 <button type="button" onClick={() => { setVerifying(null); setError(""); setInfo(""); }} className="text-muted-foreground hover:text-foreground">رجوع</button>
               </div>
             </form>
@@ -282,24 +292,24 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
             )}
 
             {mode === "register" && (
-              <Field icon={User} label="الاسم الظاهر" value={f.displayName} onChange={set("displayName")} placeholder="كما تحب أن يظهر للآخرين" autoComplete="name" maxLength={60} />
+              <Field icon={User} label="الاسم الظاهر" value={f.displayName} onChange={set("displayName")} placeholder="كما تحب أن يظهر للآخرين" autoComplete="name" maxLength={60}  disabled={!isOn} />
             )}
             {mode === "login" ? (
               <Field icon={Mail} label="البريد الإلكتروني" name="username" value={f.username} onChange={set("username")} autoComplete="username" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr" placeholder="name@example.com"
-                hint="الحسابات القديمة بلا بريد تدخل باسم المستخدم" />
+                hint="الحسابات القديمة بلا بريد تدخل باسم المستخدم"  disabled={!isOn} />
             ) : (
               <>
                 <Field icon={Mail} label="البريد الإلكتروني" name="email" type="email" inputMode="email" value={f.email} onChange={set("email")} autoComplete="email" autoCapitalize="none" dir="ltr" placeholder="name@example.com" required
-                  error={errs.email} hint="لتأكيد حسابك واستعادة كلمة المرور" />
+                  error={errs.email} hint="لتأكيد حسابك واستعادة كلمة المرور"  disabled={!isOn} />
                 <Field icon={AtSign} label="اسم المستخدم" name="reg-username" value={f.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr"
-                  error={errs.username} hint="يظهر للآخرين، ولا يمكن تكراره" />
+                  error={errs.username} hint="يظهر للآخرين، ولا يمكن تكراره"  disabled={!isOn} />
               </>
             )}
             <Field icon={Lock} label="كلمة المرور" name="password" inputRef={pwRef} type={showPw ? "text" : "password"} value={f.password} onChange={set("password")} dir="ltr"
               autoComplete={mode === "login" ? "current-password" : "new-password"} error={mode === "register" ? errs.password : ""}
-              right={<button type="button" onClick={() => setShowPw((v) => !v)} className="p-2 -m-2 text-muted-foreground hover:text-foreground" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>} />
+              right={<button type="button" onClick={() => setShowPw((v) => !v)} className="p-2 -m-2 text-muted-foreground hover:text-foreground" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{showPw ? <EyeOff className="w-4 h-4"  disabled={!isOn} /> : <Eye className="w-4 h-4" />}</button>} />
             {mode === "login" && needCode && (
-              <Field icon={Lock} label="رمز المصادقة الثنائية" name="otp" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="6 أرقام" hint="من تطبيق المصادقة مثل Google Authenticator" />
+              <Field icon={Lock} label="رمز المصادقة الثنائية" name="otp" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="6 أرقام" hint="من تطبيق المصادقة مثل Google Authenticator"  disabled={!isOn} />
             )}
             {mode === "register" && f.password && (
               <div aria-live="polite">
@@ -308,7 +318,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
               </div>
             )}
             {mode === "register" && (
-              <Field icon={Lock} label="تأكيد كلمة المرور" type={showPw ? "text" : "password"} value={f.confirm} onChange={set("confirm")} dir="ltr" autoComplete="new-password" error={errs.confirm} />
+              <Field icon={Lock} label="تأكيد كلمة المرور" type={showPw ? "text" : "password"} value={f.confirm} onChange={set("confirm")} dir="ltr" autoComplete="new-password" error={errs.confirm}  disabled={!isOn} />
             )}
 
             {mode === "login" && (
@@ -321,13 +331,13 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
           </form>
           )}
 
-          <p className="text-center text-sm text-muted-foreground mt-5">
+          <p className="text-center text-sm text-slate-400 mt-5">
             {mode === "login" ? "ليس لديك حساب؟" : "لديك حساب بالفعل؟"}{" "}
-            <button type="button" onClick={() => switchTo(mode === "login" ? "register" : "login")} className="text-primary font-bold hover:underline">
+            <button type="button" onClick={() => switchTo(mode === "login" ? "register" : "login")} className="text-sky-300 font-bold hover:underline">
               {mode === "login" ? "أنشئ حساباً" : "سجّل الدخول"}
             </button>
           </p>
-          {mode === "register" && <p className="text-center text-xs text-muted-foreground mt-3">بإنشاء الحساب فإنك توافق على <Link href="/terms" className="underline">الشروط</Link> و<Link href="/privacy" className="underline">الخصوصية</Link>.</p>}
+          {mode === "register" && <p className="text-center text-xs text-slate-400 mt-3">بإنشاء الحساب فإنك توافق على <Link href="/terms" className="underline">الشروط</Link> و<Link href="/privacy" className="underline">الخصوصية</Link>.</p>}
         </div>
       </main>
     </div>
