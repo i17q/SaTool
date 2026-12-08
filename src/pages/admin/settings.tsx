@@ -1,32 +1,93 @@
-import { useEffect } from "react";
-import { useAuth } from "@/lib/auth";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
+import {
+  Activity, BarChart3, BookOpen, Coins, Database, FileText, Gauge,
+  KeyRound, Layers3, LifeBuoy, ShieldCheck, Ticket, Users, Wrench, Zap,
+} from "lucide-react";
+import AdminShell, { box } from "@/components/admin/AdminShell";
+
+const groups = [
+  {
+    title: "تشغيل المنصة",
+    description: "التحكم في حالة الموقع والميزات التي تظهر للأعضاء.",
+    items: [
+      { href: "/admin/maintenance", title: "إدارة الصيانة", detail: "تفعيل وضع الصيانة والتحكم في الرسائل والاستثناءات.", Icon: Wrench },
+      { href: "/admin/weekly-event", title: "الفعالية الأسبوعية", detail: "إدارة الفعالية ومتابعة المشاركات.", Icon: Zap },
+      { href: "/admin/categories", title: "التصنيفات", detail: "تنظيم تصنيفات المحتوى والأدوات.", Icon: Layers3 },
+      { href: "/admin/bot", title: "المساعد الذكي", detail: "إعدادات مساعد SaTool وسلوكه.", Icon: Activity },
+    ],
+  },
+  {
+    title: "الأعضاء والاقتصاد",
+    description: "إدارة الحسابات والخطط والنقاط دون تعديل بيانات المتصفح.",
+    items: [
+      { href: "/admin/users", title: "المستخدمون", detail: "الحسابات والأدوار والحظر وإدارة العضوية.", Icon: Users },
+      { href: "/admin/plans", title: "الخطط والأسعار", detail: "إدارة الخطط ومدد الاشتراك والأسعار.", Icon: Gauge },
+      { href: "/admin/points", title: "النقاط", detail: "مراجعة أرصدة النقاط وسجل العمليات.", Icon: Coins },
+      { href: "/admin/recharge-codes", title: "رموز الشحن", detail: "إنشاء رموز شحن النقاط وإدارتها.", Icon: Ticket },
+    ],
+  },
+  {
+    title: "الأمان والرقابة",
+    description: "أدوات التحقق والمراجعة ومتابعة نشاط الإدارة.",
+    items: [
+      { href: "/admin/2fa", title: "المصادقة الثنائية", detail: "إعداد طبقة تحقق إضافية لحساب الإدارة.", Icon: KeyRound },
+      { href: "/admin/audit", title: "سجل التدقيق", detail: "مراجعة الإجراءات الإدارية المسجلة.", Icon: ShieldCheck },
+      { href: "/admin/reports", title: "البلاغات", detail: "مراجعة البلاغات والإجراءات المتعلقة بها.", Icon: LifeBuoy },
+      { href: "/admin/submissions", title: "المشاركات", detail: "مراجعة العناصر والطلبات المرسلة من الأعضاء.", Icon: FileText },
+    ],
+  },
+  {
+    title: "البيانات والأداء",
+    description: "متابعة مؤشرات المنصة ومحتوى التعلم والبيانات.",
+    items: [
+      { href: "/admin/stats", title: "الإحصائيات", detail: "مؤشرات الاستخدام والنشاط العام.", Icon: BarChart3 },
+      { href: "/admin/learning", title: "أداء التعلّم", detail: "متابعة تقدم الدروس والاختبارات بشكل مجمّع.", Icon: BookOpen },
+      { href: "/admin/database", title: "قاعدة البيانات", detail: "عرض الجداول المتاحة والتصدير المسموح.", Icon: Database },
+      { href: "/admin/specializations", title: "المسارات التعليمية", detail: "إدارة التخصصات والمسارات المنشورة.", Icon: Layers3 },
+    ],
+  },
+];
 
 export default function AdminSettingsPage() {
-  const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
-  useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) setLocation("/");
-  }, [user, isLoading, setLocation]);
-  if (isLoading || !user || user.role !== "admin") return null;
-
-  const links = [
-    { href: "/admin/maintenance", title: "إدارة الصيانة", detail: "إعدادات الصيانة الفعلية التي يطبقها الخادم" },
-    { href: "/admin/economy", title: "الخطط والأسعار", detail: "إعدادات الخطط والنقاط ووسيلة التواصل" },
-    { href: "/admin/roulette", title: "إعدادات الروليت", detail: "تفعيل الروليت والجوائز" },
-  ];
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      <h1 className="mb-2 text-2xl font-bold">إعدادات الموقع</h1>
-      <p className="mb-6 text-sm text-muted-foreground">مركز الوصول إلى الإعدادات التي يدعمها الخادم حالياً.</p>
-      <div className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-        <strong>تنبيه:</strong> أزلنا عناصر إعدادات قديمة كانت تُحفظ في متصفح المسؤول فقط، ولا تغيّر إعدادات الموقع الفعلية. لن تظهر كأنها إعدادات عامة أو مطبقة على جميع المستخدمين.
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        {links.map((item) => <Link key={item.href} href={item.href} className="rounded-xl border border-border bg-card p-5 transition hover:border-primary">
-          <h2 className="font-semibold">{item.title}</h2><p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
-        </Link>)}
-      </div>
-    </div>
+    <AdminShell
+      title="مركز إعدادات SaTool"
+      subtitle="الوصول المباشر إلى إعدادات التشغيل والأعضاء والأمان والبيانات. كل بطاقة تفتح صفحة الإدارة الفعلية المرتبطة بالخادم."
+    >
+      <section className="rounded-2xl border border-cyan-400/20 bg-cyan-500/[.06] p-4 text-sm leading-7 text-muted-foreground">
+        <div className="flex items-center gap-2 font-bold text-foreground">
+          <ShieldCheck className="h-4 w-4 text-cyan-400" />
+          إعدادات فعلية وليست محلية
+        </div>
+        تُدار الخيارات من صفحاتها المخصصة وتتصل بواجهات الخادم عند توفرها. لا تعرض هذه الصفحة مفاتيح سرية أو بيانات اعتماد.
+      </section>
+
+      {groups.map((group) => (
+        <section key={group.title} className="space-y-3">
+          <div>
+            <h2 className="text-lg font-black">{group.title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {group.items.map(({ href, title, detail, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`${box} group flex min-h-32 items-start gap-3 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-400/40 hover:shadow-lg`}
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-500 transition group-hover:bg-cyan-400/15">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-bold text-foreground">{title}</span>
+                  <span className="mt-1 block text-xs leading-6 text-muted-foreground">{detail}</span>
+                  <span className="mt-3 inline-flex text-xs font-semibold text-primary">فتح الإعدادات ←</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
+    </AdminShell>
   );
 }
