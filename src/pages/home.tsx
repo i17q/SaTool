@@ -401,7 +401,7 @@ export default function Home() {
           {[
             { icon: Wrench, text: language === 'ar' ? 'أدوات احترافية' : 'Pro tools', color: 'text-sky-300' },
             { icon: Target, text: language === 'ar' ? 'مختبرات عملية' : 'Hands-on labs', color: 'text-fuchsia-300' },
-            { icon: Award, text: language === 'ar' ? 'شهادات معتمدة' : 'Certificates', color: 'text-amber-300' },
+            { icon: Award, text: language === 'ar' ? 'شهادات إتمام قابلة للتحقق' : 'Verifiable completion certificates', color: 'text-amber-300' },
             { icon: Users, text: language === 'ar' ? 'مجتمع نشط' : 'Active community', color: 'text-sky-300' },
             { icon: Star, text: language === 'ar' ? 'مسارات تعلم منظمة' : 'Structured paths', color: 'text-violet-300' },
           ].map((f) => (
