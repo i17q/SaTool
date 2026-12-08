@@ -3,7 +3,6 @@ import { Link, useLocation } from "wouter";
 import { Coins, FileText, Gauge, Clock, CloudUpload, Paperclip, Send, Tag, Layers, UploadCloud, X, Star, Users } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { parseOr } from "@/lib/safe-storage";
 import { fmtBytes, fmtTime, uploadToolFile, type UploadJob, type UploadProgress } from "@/lib/upload";
 
 const LANGS = [["python", "Python", "🐍"], ["javascript", "JavaScript", "📜"], ["html", "HTML", "🌐"], ["css", "CSS", "🎨"], ["bash", "Bash", "⚡"], ["php", "PHP", "🐘"], ["other", "أخرى", "📦"]];
@@ -65,8 +64,7 @@ export default function PublishPage() {
         userId: user.id, username: user.username, uses: 0, createdAt: new Date().toISOString(),
         ...(fileId && file ? { fileId, fileName: file.name, fileSize: file.size } : {}), ...(isAdmin && f.featured ? { featured: true } : {}),
       };
-      const all = parseOr<any>(localStorage.getItem("satool_user_tools") || "[]", []);
-      localStorage.setItem("satool_user_tools", JSON.stringify([...all, tool]));
+      await api("POST", "/api/shared/satool_user_tools/ops", { add: [tool] });
       nav("/my-tools");
     } catch (e) { setErr(errorMessage(e)); }
     setBusy(false);
