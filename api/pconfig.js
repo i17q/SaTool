@@ -10,9 +10,11 @@ export function makeConfig(db) {
     },
     async set(name, value, ownerId = 0) {
       const data = JSON.stringify(value);
-      const ex = (await db.query('SELECT seq FROM shared_items WHERE key = $1 AND item_id = $2', ['private_config', name])).rows[0];
-      if (ex) await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [data, 'private_config', name]);
-      else await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['private_config', name, ownerId, data]);
+      await db.query(
+        `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data)
+         VALUES ($1,$2,$3,$3,$4)
+         ON CONFLICT (key, item_id) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`,
+        ['private_config', name, ownerId, data]);
     },
     // public site settings written by the admin settings page
     // cached for a few seconds because every request may ask; invalidate() after a save
