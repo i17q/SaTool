@@ -41,6 +41,11 @@ test('two-factor sign-in: setup, enable, required at login, replay refused, disa
   const next = await call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 1) });
   assert.equal(next.status, 200); assert.ok(next.body.token);
   assert.equal((await call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 1) })).status, 401); // replay
+  const concurrent = await Promise.all([
+    call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 2) }),
+    call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 2) }),
+  ]);
+  assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 401]); // only one concurrent request can claim a time-step
   close();
 });
 
