@@ -367,26 +367,14 @@ export default function ToolsPage() {
       </div>
 
       <div className="relative z-10 container mx-auto px-4 py-8 max-w-6xl">
-        {/* رأس الصفحة */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2 flex items-center gap-3">
-              <span className="text-4xl">🛠️</span>
-              <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                {tTools.title}
-              </span>
-            </h1>
-            <p className="text-muted-foreground">{tTools.description}</p>
+        {/* Technical tools workspace */}
+        <section className="relative overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-[#071321] text-white p-6 md:p-9 mb-7">
+          <div className="absolute inset-0 opacity-30" style={{backgroundImage:"linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px)",backgroundSize:"34px 34px"}}/>
+          <div className="relative z-10 grid lg:grid-cols-[1fr_260px] gap-7 items-center">
+            <div><div className="text-xs tracking-[.25em] text-cyan-300 font-bold">SATOOL / TOOLKIT</div><div className="flex items-center gap-3 mt-4"><div className="rounded-2xl bg-cyan-300 text-slate-950 p-3"><Wrench className="w-7 h-7"/></div><h1 className="text-3xl md:text-5xl font-black">{tTools.title}</h1></div><p className="text-slate-300 mt-4 leading-7 max-w-2xl">{tTools.description}</p><div className="flex flex-wrap gap-2 mt-5"><span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1.5 text-xs text-cyan-100">{tools.length} {language==='ar'?'أداة في المكتبة':'tools in library'}</span><span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-xs text-emerald-100">{language==='ar'?'أدوات مجانية ومدفوعة':'Free and premium tools'}</span></div></div>
+            <div className="rounded-2xl border border-white/10 bg-white/[.04] p-5"><div className="text-xs text-slate-400 tracking-widest">YOUR WORKSPACE</div><div className="text-4xl font-black text-cyan-300 mt-2">{user?.points ?? 0}</div><div className="text-sm text-slate-400">{language==='ar'?'رصيد النقاط':'Points balance'}</div><div className="h-px bg-white/10 my-4"/><Link href="/my-tools" className="flex items-center justify-between text-sm text-cyan-200 hover:text-white"><span>{language==='ar'?'أدواتي المحفوظة':'My tools'}</span><ChevronLeft className="w-4 h-4"/></Link></div>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            {user && (
-              <div className="bg-primary/10 border border-primary/20 rounded-xl px-4 py-2">
-                <p className="text-sm text-primary">✨ {tTools.welcome} {user.displayName} | {language === 'ar' ? 'رصيدك' : 'Balance'}: <span className="font-bold">{user.points}</span> {tTools.points}</p>
-              </div>
-            )}
-          </div>
-        </div>
-
+        </section>
         {/* شريط البحث والتصفية */}
         <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-4 mb-8">
           <div className="flex flex-col md:flex-row gap-4">
