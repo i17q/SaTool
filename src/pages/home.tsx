@@ -396,7 +396,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Interactive cybersecurity demo */}\n      <CyberCoderAnimation language={language} />\n\n      {/* شريط المميزات */}
+      {/* Interactive cybersecurity demo */}
+      <CyberCoderAnimation language={language} />
+
       <section className="container mx-auto px-4 -mt-10 relative z-10">
         <div className="bg-card/80 border border-border rounded-2xl px-4 py-3 grid grid-cols-2 md:grid-cols-5 gap-3 text-sm text-white">
           {[
