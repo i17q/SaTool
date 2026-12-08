@@ -307,7 +307,7 @@ export default function CertificatePage() {
   // ترجمات
   const tCert = {
     title: language === 'ar' ? '🎓 الشهادات' : '🎓 Certificates',
-    description: language === 'ar' ? 'احصل على شهادات معتمدة في الأمن السيبراني' : 'Get certified in cybersecurity',
+    description: language === 'ar' ? 'أكمل المسارات واحصل على شهادات إتمام قابلة للتحقق' : 'Complete learning paths and earn verifiable certificates',
     myCertificates: language === 'ar' ? 'شهاداتي' : 'My Certificates',
     noCertificates: language === 'ar' ? 'لا توجد شهادات' : 'No certificates',
     getStarted: language === 'ar' ? 'ابدأ رحلتك للحصول على الشهادات' : 'Start your certification journey',
