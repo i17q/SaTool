@@ -67,6 +67,7 @@ export default function MyTools() {
       alert("يرجى إدخال اسم الأداة والكود");
       return;
     }
+    if (formData.code.length > 16000) { alert("الكود يتجاوز الحد المسموح (16,000 حرف)."); return; }
 
     setSaving(true);
     try {
@@ -184,7 +185,7 @@ export default function MyTools() {
           <div className="flex gap-4 mb-4">
             <label className="flex items-center gap-2"><input type="checkbox" checked={formData.isPublic} onChange={e => setFormData({...formData, isPublic: e.target.checked})} className="w-4 h-4" /><span>عامة (يشوفها الجميع)</span></label>
           </div>
-          <textarea rows={10} placeholder="اكتب الكود هنا..." value={formData.code} onChange={e => setFormData({...formData, code: e.target.value})} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white font-mono text-sm" dir="ltr" />
+          <textarea rows={10} maxLength={16000} placeholder="اكتب الكود هنا..." value={formData.code} onChange={e => setFormData({...formData, code: e.target.value})} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white font-mono text-sm" dir="ltr" />
           <button onClick={handleSubmit} disabled={saving} className="mt-4 px-6 py-2 bg-primary text-white rounded-lg font-bold disabled:opacity-50">{saving ? "جارٍ الحفظ..." : editingId ? "تحديث" : "إضافة"}</button>
         </div>
       )}
