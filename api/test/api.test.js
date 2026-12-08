@@ -74,14 +74,14 @@ test('me requires a valid token', async () => {
 });
 
 test('per-user data store isolates users and blocks protected keys', async () => {
-  assert.equal((await call('PUT', '/api/data/notes', { value: 'hello' }, alice.token)).status, 200);
+  assert.equal((await call('PUT', '/api/data/notes', { value: 'hello' }, a.body.token)).status, 200);
   assert.equal((await call('PUT', '/api/data/user_points_1', { value: '999999' }, alice.token)).status, 400);
   assert.equal((await call('PUT', '/api/data/app_user', { value: '{}' }, alice.token)).status, 400);
   assert.equal((await call('PUT', '/api/data/bad key', { value: 'x' }, alice.token)).status, 400);
   assert.equal((await call('PUT', '/api/data/n', { value: 5 }, alice.token)).status, 400);
   assert.deepEqual((await call('GET', '/api/data', null, alice.token)).body.data, { notes: 'hello' });
   assert.deepEqual((await call('GET', '/api/data', null, bob.token)).body.data, {});
-  await call('DELETE', '/api/data/notes', null, alice.token);
+  await call('DELETE', '/api/data/notes', null, a.body.token);
   assert.deepEqual((await call('GET', '/api/data', null, alice.token)).body.data, {});
 });
 
@@ -473,6 +473,10 @@ test('sign-up needs a real, unused email', async () => {
 
 test('Bounty Lab progress sync is authenticated, private, and bounded', async () => {
   assert.equal((await call('GET', '/api/bounty-lab/progress')).status, 401);
+  await call('POST', '/api/auth/register', { username: 'bounty_a', email: 'bounty_a@t.example', password: 'longenough1' });
+  await call('POST', '/api/auth/register', { username: 'bounty_b', email: 'bounty_b@t.example', password: 'longenough2' });
+  const a = await call('POST', '/api/auth/login', { username: 'bounty_a', password: 'longenough1' });
+  const b = await call('POST', '/api/auth/login', { username: 'bounty_b', password: 'longenough2' });
   const progress = {
     completed: { 'scenario-a:0': true },
     missionAnswers: { 'scenario-a:0': 'Reviewed the training evidence.' },
@@ -483,8 +487,8 @@ test('Bounty Lab progress sync is authenticated, private, and bounded', async ()
   const mine = await call('GET', '/api/bounty-lab/progress', null, alice.token);
   assert.equal(mine.status, 200);
   assert.deepEqual(mine.body.progress, progress);
-  const other = await call('GET', '/api/bounty-lab/progress', null, bob.token);
+  const other = await call('GET', '/api/bounty-lab/progress', null, b.body.token);
   assert.equal(other.status, 200);
   assert.deepEqual(other.body.progress, {});
-  assert.equal((await call('PUT', '/api/bounty-lab/progress', { progress: [] }, alice.token)).status, 400);
+  assert.equal((await call('PUT', '/api/bounty-lab/progress', { progress: [] }, a.body.token)).status, 400);
 });
