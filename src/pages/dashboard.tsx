@@ -1,531 +1,266 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
+import {
+  Activity, Award, BookOpen, CalendarDays, ChevronLeft, ChevronRight,
+  CircleHelp, Code2, Compass, Flame, Gamepad2, GraduationCap,
+  LayoutDashboard, LogOut, MessageCircle, Rocket, Shield, Sparkles,
+  Star, Target, Trophy, User, Users, Wallet, Wrench, Zap
+} from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
-import { 
-  Shield, 
-  User, 
-  Trophy, 
-  Coins, 
-  LogOut,
-  Activity,
-  Users,
-  Wrench,
-  BookOpen,
-  Award,
-  Clock,
-  ArrowUp,
-  ArrowDown,
-  TrendingUp,
-  Star,
-  Target,
-  Rocket,
-  MessageCircle,
-  Eye,
-  Zap,
-  Calendar as CalendarIcon,
-  Clock as ClockIcon,
-  LogOut as LogOutIcon,
-  Gamepad2,
-  CheckCircle,
-  AlertTriangle,
-  Landmark,
-  Upload,
-  ShoppingCart,
-  Gift,
-  Flame,
-  Sparkles,
-  Crown,
-  BarChart3,
-  PieChart,
-  FileText,
-  UserCheck,
-  UserPlus,
-  Calendar,
-  ChevronRight,
-  ChevronLeft,
-  MoreHorizontal,
-  Download,
-  RefreshCw,
-  Plus,
-  Minus,
-  Settings,
-  CreditCard,
-  Wallet,
-  BookMarked,
-  Brain,
-  Code,
-  Database,
-  Server,
-  Cloud,
-  Lock,
-  Key,
-  Fingerprint,
-  Smartphone,
-  Monitor,
-  Cpu,
-  HardDrive,
-  Network,
-  Wifi,
-  Bluetooth,
-  Radio,
-  Satellite,
-  MapPin,
-  Compass,
-  Navigation,
-  Clock3,
-  Timer,
-  Hourglass,
-  CalendarDays,
-  CalendarRange,
-  CalendarCheck,
-  CalendarX,
-  CalendarPlus,
-  CalendarMinus,
-  CalendarClock
-} from "lucide-react";
-
-// ✅ استيراد نظام الصيانة
-
 import { readJSON } from "@/lib/safe-storage";
 import { readActivity, activityDays, timeAgoAr } from "@/lib/activity";
 import { COURSES_COUNT } from "@/pages/courses";
+
+type ActivityItem = { id: string; kind: string; text: string; ts: number };
+
 export default function Dashboard() {
   const { user, logout } = useAuth();
-  const { language, t } = useLanguage();
+  const { language } = useLanguage();
+  const isAr = language === "ar";
   const [stats, setStats] = useState({
-    completedCourses: 0,
-    totalCourses: 32,
-    completedChallenges: 0,
-    totalChallenges: 50,
-    earnedPoints: 0,
-    nextLevelPoints: 500,
-    toolsPurchased: 0,
-    totalTools: 156,
-    gamesPlayed: 0,
-    certificates: 0,
-    rank: 0,
-    rankName: "",
-    level: 1,
-    experience: 0,
-    experienceToNext: 100,
-    daysActive: 0,
-    totalVisits: 0,
-    streakDays: 0,
-    achievements: 0,
-    totalAchievements: 20,
-    submissions: 0,
-    approvedSubmissions: 0,
-    totalTasks: 0,
-    completedTasks: 0,
+    completedCourses: 0, totalCourses: COURSES_COUNT, earnedPoints: 0,
+    toolsPurchased: 0, gamesPlayed: 0, certificates: 0, level: 1,
+    experience: 0, daysActive: 0, streakDays: 0, achievements: 0,
+    totalAchievements: 0, rankName: "🥉 مبتدئ"
   });
-  const [recentActivity, setRecentActivity] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [recentActivity, setRecentActivity] = useState<ActivityItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // ✅ التحقق من الصيانة
-
-  // تحميل إحصائيات المستخدم
   useEffect(() => {
-    const loadUserStats = () => {
-      setIsLoading(true);
-      setTimeout(() => {
-        if (!user) return;
-
-        // جلب بيانات المستخدم من localStorage
-        const userPoints = user.points || 0; // الرصيد يملكه الخادم
-        
-        // جلب الدورات المكتملة
-        const completedCourses = readJSON<any>(`completed_courses_${user.id}`, []);
-        
-        // جلب الأدوات المشتراة
-        const purchasedTools = readJSON<any>(`satool_purchased_tools_${user.id}`, []);
-        
-        // الإنجازات (من مخزن الإنجازات الفعلي)
-        const achievementList = readJSON<any>(`user_achievements_${user.id}`, []);
-        const achievements = achievementList.filter((a: any) => a && a.achieved);
-
-        // الشهادات المجتازة
-        const certificates = readJSON<any>(`completed_certs_${user.id}`, []);
-
-        // سجل النشاط الحقيقي
-        const log = readActivity(user.id);
-        const gamesPlayed = log.filter((a) => a.kind === 'game');
-        const { days: activeDays, streak } = activityDays(log);
-
-        // حساب المستوى بدقة
-        const level = Math.floor(userPoints / 100) + 1;
-        const experience = userPoints % 100;
-        const experienceToNext = 100;
-
-        // حساب الرتبة بدقة
-        const ranks = [
-          { name: "🥉 مبتدئ", min: 0, max: 99 },
-          { name: "🥈 متعلم", min: 100, max: 299 },
-          { name: "🥇 محترف", min: 300, max: 599 },
-          { name: "💎 خبير", min: 600, max: 999 },
-          { name: "👑 أسطورة", min: 1000, max: 1999 },
-          { name: "🌟 نجم", min: 2000, max: 4999 },
-          { name: "🔥 أسطورة خارقة", min: 5000, max: 9999 },
-          { name: "👾 أسطورة مطلقة", min: 10000, max: Infinity },
-        ];
-        let rank = ranks[0];
-        for (const r of ranks) {
-          if (userPoints >= r.min) rank = r;
-        }
-
-
-        setStats({
-          completedCourses: completedCourses.length,
-          totalCourses: COURSES_COUNT,
-          completedChallenges: 0,
-          totalChallenges: 0,
-          earnedPoints: userPoints,
-          nextLevelPoints: (level) * 100,
-          toolsPurchased: purchasedTools.length,
-          totalTools: 156,
-          gamesPlayed: gamesPlayed.length,
-          certificates: certificates.length,
-          rank: userPoints,
-          rankName: rank.name,
-          level: level,
-          experience: experience,
-          experienceToNext: experienceToNext,
-          daysActive: activeDays,
-          totalVisits: 0,
-          streakDays: streak,
-          achievements: achievements.length,
-          totalAchievements: achievementList.length,
-          submissions: 0,
-          approvedSubmissions: 0,
-          totalTasks: 0,
-          completedTasks: 0,
-        });
-
-        setRecentActivity(log.slice(0, 15));
-        setIsLoading(false);
-      }, 500);
+    if (!user) { setLoading(false); return; }
+    const load = () => {
+      const points = Number(user.points || 0);
+      const courses = readJSON<any[]>(`completed_courses_${user.id}`, []);
+      const tools = readJSON<any[]>(`satool_purchased_tools_${user.id}`, []);
+      const achievementList = readJSON<any[]>(`user_achievements_${user.id}`, []);
+      const certificates = readJSON<any[]>(`completed_certs_${user.id}`, []);
+      const log = readActivity(user.id);
+      const { days, streak } = activityDays(log);
+      const ranks = [
+        { name: "🥉 مبتدئ", min: 0 }, { name: "🥈 متعلم", min: 100 },
+        { name: "🥇 محترف", min: 300 }, { name: "💎 خبير", min: 600 },
+        { name: "👑 أسطورة", min: 1000 }, { name: "🌟 نجم", min: 2000 },
+        { name: "🔥 أسطورة خارقة", min: 5000 }, { name: "👾 أسطورة مطلقة", min: 10000 }
+      ];
+      const rank = [...ranks].reverse().find(item => points >= item.min) || ranks[0];
+      setStats({
+        completedCourses: courses.length, totalCourses: COURSES_COUNT,
+        earnedPoints: points, toolsPurchased: tools.length,
+        gamesPlayed: log.filter(item => item.kind === "game").length,
+        certificates: certificates.length, level: Math.floor(points / 100) + 1,
+        experience: points % 100, daysActive: days, streakDays: streak,
+        achievements: achievementList.filter(item => item?.achieved).length,
+        totalAchievements: achievementList.length, rankName: rank.name
+      });
+      setRecentActivity(log.slice(0, 8));
+      setLoading(false);
     };
-    
-    loadUserStats();
-    const onAct = () => loadUserStats();
-    window.addEventListener('satool-activity', onAct);
-    return () => window.removeEventListener('satool-activity', onAct);
+    load();
+    window.addEventListener("satool-activity", load);
+    window.addEventListener("focus", load);
+    return () => {
+      window.removeEventListener("satool-activity", load);
+      window.removeEventListener("focus", load);
+    };
   }, [user]);
 
-  // ترجمات
-  const tDashboard = {
-    title: language === 'ar' ? '📊 لوحة تحكمي' : '📊 My Dashboard',
-    description: language === 'ar' ? 'تتبع تقدمك وإنجازاتك على المنصة' : 'Track your progress and achievements on the platform',
-    welcome: language === 'ar' ? 'مرحباً بعودتك' : 'Welcome back',
-    level: language === 'ar' ? 'المستوى' : 'Level',
-    rank: language === 'ar' ? 'الرتبة' : 'Rank',
-    points: language === 'ar' ? 'نقطة' : 'points',
-    experience: language === 'ar' ? 'خبرة' : 'XP',
-    toNextLevel: language === 'ar' ? 'للمستوى التالي' : 'to next level',
-    completedCourses: language === 'ar' ? 'الدورات المكتملة' : 'Completed Courses',
-    totalCourses: language === 'ar' ? 'إجمالي الدورات' : 'Total Courses',
-    completedChallenges: language === 'ar' ? 'التحديات المكتملة' : 'Completed Challenges',
-    totalChallenges: language === 'ar' ? 'إجمالي التحديات' : 'Total Challenges',
-    toolsPurchased: language === 'ar' ? 'الأدوات المشتراة' : 'Purchased Tools',
-    totalTools: language === 'ar' ? 'إجمالي الأدوات' : 'Total Tools',
-    gamesPlayed: language === 'ar' ? 'الألعاب التي لعبتها' : 'Games Played',
-    certificates: language === 'ar' ? 'الشهادات' : 'Certificates',
-    daysActive: language === 'ar' ? 'أيام النشاط' : 'Active Days',
-    totalVisits: language === 'ar' ? 'إجمالي الزيارات' : 'Total Visits',
-    streakDays: language === 'ar' ? 'أيام التواجد المتتالية' : 'Streak Days',
-    achievements: language === 'ar' ? 'الإنجازات' : 'Achievements',
-    totalAchievements: language === 'ar' ? 'إجمالي الإنجازات' : 'Total Achievements',
-    submissions: language === 'ar' ? 'المشاركات' : 'Submissions',
-    approvedSubmissions: language === 'ar' ? 'المشاركات المقبولة' : 'Approved Submissions',
-    totalTasks: language === 'ar' ? 'المهام' : 'Tasks',
-    completedTasks: language === 'ar' ? 'المهام المكتملة' : 'Completed Tasks',
-    progress: language === 'ar' ? 'التقدم' : 'Progress',
-    recentActivity: language === 'ar' ? 'نشاطاتي الأخيرة' : 'My Recent Activity',
-    noActivity: language === 'ar' ? 'لا توجد نشاطات' : 'No activities',
-    viewAll: language === 'ar' ? 'عرض الكل' : 'View All',
-    profile: language === 'ar' ? 'الملف الشخصي' : 'Profile',
-    logout: language === 'ar' ? 'تسجيل الخروج' : 'Logout',
-    role: {
-      admin: language === 'ar' ? 'مدير' : 'Admin',
-      user: language === 'ar' ? 'مستخدم' : 'User',
-    },
-    completed: language === 'ar' ? 'مكتمل' : 'Completed',
-    remaining: language === 'ar' ? 'متبقي' : 'Remaining',
-    quickLinks: language === 'ar' ? 'روابط سريعة' : 'Quick Links',
-    tools: language === 'ar' ? 'الأدوات' : 'Tools',
-    courses: language === 'ar' ? 'الدورات' : 'Courses',
-    games: language === 'ar' ? 'الألعاب' : 'Games',
-    challenges: language === 'ar' ? 'التحديات' : 'Challenges',
-    chat: language === 'ar' ? 'الدردشة' : 'Chat',
-    admin: language === 'ar' ? 'لوحة التحكم' : 'Admin Panel',
+  const weeklyActivity = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - (6 - index));
+      const count = recentActivity.filter(item => {
+        const activityDate = new Date(item.ts);
+        return activityDate.toDateString() === date.toDateString();
+      }).length;
+      return { label: date.toLocaleDateString(isAr ? "ar-AE" : "en", { weekday: "short" }), count };
+    });
+    const max = Math.max(1, ...days.map(day => day.count));
+    return days.map(day => ({ ...day, height: Math.max(day.count ? 14 : 4, (day.count / max) * 100) }));
+  }, [recentActivity, isAr]);
+
+  const copy = {
+    welcome: isAr ? "مرحباً بعودتك" : "Welcome back",
+    subtitle: isAr ? "هذه مساحتك لمتابعة رحلتك في الأمن السيبراني" : "Your personal space to track your cybersecurity journey",
+    overview: isAr ? "نظرة عامة" : "Overview",
+    learning: isAr ? "التعلم" : "Learning",
+    courses: isAr ? "الدورات" : "Courses",
+    roadmap: isAr ? "خارطة التعلم" : "Learning roadmap",
+    tools: isAr ? "الأدوات" : "Tools",
+    challenges: isAr ? "التحديات" : "Challenges",
+    community: isAr ? "المجتمع" : "Community",
+    chat: isAr ? "المحادثات" : "Chat",
+    profile: isAr ? "ملفي الشخصي" : "My profile",
+    admin: isAr ? "الإدارة" : "Admin",
+    level: isAr ? "المستوى" : "Level",
+    points: isAr ? "النقاط" : "Points",
+    rank: isAr ? "رتبتك الحالية" : "Current rank",
+    xp: isAr ? "الخبرة للمستوى التالي" : "Experience to next level",
+    progress: isAr ? "تقدمك التعليمي" : "Learning progress",
+    completed: isAr ? "مكتمل" : "Completed",
+    certificates: isAr ? "الشهادات" : "Certificates",
+    streak: isAr ? "أيام الاستمرارية" : "Day streak",
+    activeDays: isAr ? "أيام النشاط" : "Active days",
+    toolsOwned: isAr ? "أدواتك" : "Your tools",
+    games: isAr ? "الألعاب" : "Games",
+    achievements: isAr ? "الإنجازات" : "Achievements",
+    activity: isAr ? "نشاطك خلال الأسبوع" : "Your activity this week",
+    recent: isAr ? "آخر نشاطاتك" : "Recent activity",
+    noActivity: isAr ? "ابدأ رحلتك! ستظهر نشاطاتك هنا." : "Start your journey! Your activity will appear here.",
+    quick: isAr ? "ابدأ من هنا" : "Quick access",
+    viewAll: isAr ? "استكشف" : "Explore",
+    logout: isAr ? "تسجيل الخروج" : "Sign out",
+    command: isAr ? "مركز قيادة المتعلم" : "LEARNER COMMAND CENTER"
   };
 
   if (!user) {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <div className="max-w-md mx-auto bg-card border border-border rounded-2xl p-8">
-          <Shield className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-2xl font-bold mb-2">{language === 'ar' ? 'غير مصرح' : 'Unauthorized'}</h2>
-          <p className="text-muted-foreground mb-6">{language === 'ar' ? 'يرجى تسجيل الدخول للوصول إلى لوحة التحكم' : 'Please login to access the dashboard'}</p>
-          <Link href="/login" className="px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition">
-            {language === 'ar' ? 'تسجيل الدخول' : 'Login'}
-          </Link>
-        </div>
-      </div>
-    );
+    return <div className="min-h-[65vh] flex items-center justify-center px-4"><div className="satool-glass w-full max-w-md rounded-3xl p-8 text-center"><Shield className="mx-auto mb-4 h-12 w-12 text-cyan-400" /><h1 className="text-2xl font-bold mb-2">{isAr ? "يلزم تسجيل الدخول" : "Sign in required"}</h1><p className="text-muted-foreground mb-6">{isAr ? "سجل دخولك للوصول إلى لوحة التحكم." : "Sign in to access your dashboard."}</p><Link href="/login" className="inline-flex rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-slate-950">{isAr ? "تسجيل الدخول" : "Sign in"}</Link></div></div>;
   }
 
-
-  return (
-    <div className="satool-dashboard-page relative overflow-hidden min-h-screen">
-      {/* ✅ خلفية متحركة */}
-      <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-pink-900/20 animate-gradient-xy"></div>
-      
-      {/* جسيمات متحركة */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {[...Array(30)].map((_, i) => (
-          <div
-            key={i}
-            className="absolute w-1.5 h-1.5 bg-primary/20 rounded-full animate-float"
-            style={{
-              top: `${Math.random() * 100}%`,
-              left: `${Math.random() * 100}%`,
-              animationDuration: `${3 + Math.random() * 5}s`,
-              animationDelay: `${Math.random() * 5}s`,
-              width: `${2 + Math.random() * 4}px`,
-              height: `${2 + Math.random() * 4}px`,
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="relative z-10 container mx-auto px-4 py-8 max-w-7xl">
-        {/* Personal cyber command center */}
-        <section className="relative overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-[#071321] text-white p-6 md:p-9 mb-8">
-          <div className="absolute inset-0 opacity-30" style={{backgroundImage:"linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px)",backgroundSize:"34px 34px"}}/>
-          <div className="relative z-10">
-            <div className="flex flex-wrap justify-between gap-4 items-start">
-              <div><div className="text-xs tracking-[.25em] text-cyan-300 font-bold">SATOOL / MEMBER CONSOLE</div><h1 className="text-3xl md:text-5xl font-black mt-3">{language === 'ar'?'مركز قيادتك':'Your command center'}</h1><p className="text-slate-400 mt-2">{tDashboard.welcome}، {user.displayName || user.username} — {tDashboard.description}</p></div>
-              <div className="flex gap-2 flex-wrap">
-                {user?.role === 'admin' && <Link href="/admin" className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-200 flex items-center gap-2"><Shield className="w-4 h-4"/>{tDashboard.admin}</Link>}
-                <Link href="/profile" className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm flex items-center gap-2"><User className="w-4 h-4"/>{tDashboard.profile}</Link>
-                <button onClick={logout} className="rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-2 text-sm text-rose-200 flex items-center gap-2"><LogOutIcon className="w-4 h-4"/>{tDashboard.logout}</button>
-              </div>
-            </div>
-            <div className="grid lg:grid-cols-[1fr_260px] gap-6 mt-8 items-end">
-              <div className="rounded-2xl border border-white/10 bg-white/[.04] p-5">
-                <div className="flex items-center gap-4"><div className="w-16 h-16 rounded-2xl bg-cyan-300 text-slate-950 flex items-center justify-center text-3xl font-black">{user.displayName?.charAt(0) || user.username?.charAt(0) || 'U'}</div><div><div className="text-xl font-bold">{user.displayName || user.username}</div><div className="flex flex-wrap gap-2 mt-2 text-xs"><span className="rounded-full bg-amber-300/10 text-amber-200 px-3 py-1">{stats.rankName}</span><span className="rounded-full bg-cyan-300/10 text-cyan-200 px-3 py-1">{tDashboard.level} {stats.level}</span><span className="rounded-full bg-emerald-300/10 text-emerald-200 px-3 py-1">{stats.earnedPoints} {tDashboard.points}</span></div></div></div>
-                <div className="mt-6"><div className="flex justify-between text-xs text-slate-400 mb-2"><span>{tDashboard.experience}</span><span>{stats.experience} / {stats.experienceToNext}</span></div><div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" style={{width:`${(stats.experience / stats.experienceToNext) * 100}%`}}/></div></div>
-              </div>
-              <div className="rounded-2xl border border-cyan-300/20 bg-cyan-300/[.06] p-5"><div className="text-xs text-cyan-200 tracking-widest">CURRENT LEVEL</div><div className="text-6xl font-black text-white mt-2">{stats.level.toString().padStart(2,'0')}</div><div className="text-sm text-slate-400 mt-1">{stats.streakDays} {language==='ar'?'يوم من الاستمرارية':'day streak'}</div><div className="flex items-center gap-2 text-xs text-slate-400 mt-5"><ClockIcon className="w-4 h-4"/>{new Date().toLocaleDateString(language==='ar'?'ar-SA':'en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</div></div>
-            </div>
-          </div>
-        </section>
-
-        {/* البطاقات الإحصائية - إنجازات المستخدم */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-8">
-          <StatCard 
-            icon={BookOpen} 
-            value={`${stats.completedCourses}/${stats.totalCourses}`} 
-            label={tDashboard.completedCourses}
-            color="blue"
-            sub={`${Math.round((stats.completedCourses / Math.max(stats.totalCourses, 1)) * 100)}%`}
-          />
-          <StatCard 
-            icon={ShoppingCart} 
-            value={stats.toolsPurchased} 
-            label={tDashboard.toolsPurchased}
-            color="green"
-            sub="مفتوحة"
-          />
-          <StatCard 
-            icon={Award} 
-            value={stats.certificates} 
-            label={tDashboard.certificates}
-            color="gold"
-            sub="🎓 شهادات"
-          />
-          <StatCard 
-            icon={Gamepad2} 
-            value={stats.gamesPlayed} 
-            label={tDashboard.gamesPlayed}
-            color="orange"
-            sub="🎮 لعبة"
-          />
-          <StatCard 
-            icon={Flame} 
-            value={stats.streakDays} 
-            label={tDashboard.streakDays}
-            color="red"
-            sub="🔥 متتالية"
-          />
-          <StatCard 
-            icon={Star} 
-            value={stats.totalAchievements > 0 ? `${stats.achievements}/${stats.totalAchievements}` : stats.achievements} 
-            label={tDashboard.achievements}
-            color="yellow"
-            sub={stats.totalAchievements > 0 ? `${Math.round((stats.achievements / stats.totalAchievements) * 100)}%` : "مكتسبة"}
-          />
-          <StatCard 
-            icon={Calendar} 
-            value={stats.daysActive} 
-            label={tDashboard.daysActive}
-            color="blue"
-            sub="📅 يوم"
-          />
-          <StatCard 
-            icon={Coins} 
-            value={stats.earnedPoints} 
-            label={tDashboard.points}
-            color="yellow"
-            sub={`💎 ${stats.earnedPoints}`}
-          />
-        </div>
-
-        {/* الصف الثاني - النشاطات والتقدم */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* النشاطات الأخيرة للمستخدم */}
-          <div className="lg:col-span-2 bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-bold flex items-center gap-2">
-                <Activity className="w-5 h-5 text-primary" />
-                {tDashboard.recentActivity}
-              </h3>
-              <button className="text-sm text-primary hover:text-primary/80 transition">
-                {tDashboard.viewAll}
-              </button>
-            </div>
-            <div className="space-y-3">
-              {recentActivity.map((activity: any) => {
-                const iconMap: Record<string, any> = { course: BookOpen, cert: Award, tool: Wrench, game: Gamepad2, daily: Calendar, quiz: Target, ai: MessageCircle, points: Coins, gift: Star };
-                const Icon = iconMap[activity.kind] || Activity;
-                return (
-                  <div key={activity.id} className="flex items-center gap-3 p-2 hover:bg-secondary/10 rounded-xl transition-all">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center bg-primary/15 text-primary">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <p className="flex-1 text-sm">{activity.text}</p>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">{timeAgoAr(activity.ts)}</span>
-                  </div>
-                );
-              })}
-              {recentActivity.length === 0 && (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>{tDashboard.noActivity}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* نسبة التقدم الإجمالي */}
-          <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-6">
-            <h3 className="text-lg font-bold flex items-center gap-2 mb-4">
-              <TrendingUp className="w-5 h-5 text-primary" />
-              {tDashboard.progress}
-            </h3>
-            <div className="space-y-4">
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">{tDashboard.courses}</span>
-                  <span className="text-primary">{Math.round((stats.completedCourses / Math.max(stats.totalCourses, 1)) * 100)}%</span>
-                </div>
-                <div className="w-full bg-secondary/20 rounded-full h-2 overflow-hidden">
-                  <div className="bg-gradient-to-r from-blue-500 to-cyan-500 h-full rounded-full transition-all" style={{ width: `${(stats.completedCourses / Math.max(stats.totalCourses, 1)) * 100}%` }} />
-                </div>
-              </div>
-              {stats.totalAchievements > 0 && (
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">{tDashboard.achievements}</span>
-                  <span className="text-primary">{Math.round((stats.achievements / stats.totalAchievements) * 100)}%</span>
-                </div>
-                <div className="w-full bg-secondary/20 rounded-full h-2 overflow-hidden">
-                  <div className="bg-gradient-to-r from-yellow-500 to-orange-500 h-full rounded-full transition-all" style={{ width: `${(stats.achievements / stats.totalAchievements) * 100}%` }} />
-                </div>
-              </div>
-              )}
-            </div>
-
-            <div className="mt-4 p-3 bg-primary/10 rounded-xl text-center">
-              <p className="text-sm text-primary">
-                {stats.completedCourses + stats.certificates + stats.achievements} {language === 'ar' ? 'إنجاز مكتمل' : 'achievements completed'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* الروابط السريعة */}
-        <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-6">
-          <h3 className="text-lg font-bold flex items-center gap-2 mb-4">
-            <Rocket className="w-5 h-5 text-primary" />
-            {tDashboard.quickLinks}
-          </h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            <QuickLink href="/tools" icon={Wrench} label={tDashboard.tools} color="purple" />
-            <QuickLink href="/courses" icon={BookOpen} label={tDashboard.courses} color="blue" />
-            <QuickLink href="/games" icon={Gamepad2} label={tDashboard.games} color="green" />
-            <QuickLink href="/challenges" icon={Target} label={tDashboard.challenges} color="orange" />
-            <QuickLink href="/chat" icon={MessageCircle} label={tDashboard.chat} color="cyan" />
-            <QuickLink href="/profile" icon={User} label={tDashboard.profile} color="pink" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ======== مكونات مساعدة ========
-
-function StatCard({ icon: Icon, value, label, color, sub }: any) {
-  const colors: Record<string, string> = {
-    blue: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    purple: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    green: "bg-green-500/10 text-green-400 border-green-500/20",
-    orange: "bg-orange-500/10 text-orange-400 border-orange-500/20",
-    gold: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-    yellow: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-    red: "bg-red-500/10 text-red-400 border-red-500/20",
-    pink: "bg-pink-500/10 text-pink-400 border-pink-500/20",
-    cyan: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  const firstName = user.displayName || user.username || (isAr ? "متعلم" : "Learner");
+  const progress = Math.round((stats.completedCourses / Math.max(stats.totalCourses, 1)) * 100);
+  const nav = [
+    { href: "/dashboard", label: copy.overview, icon: LayoutDashboard, active: true },
+    { href: "/courses", label: copy.courses, icon: GraduationCap },
+    { href: "/roadmap", label: copy.roadmap, icon: Compass },
+    { href: "/tools", label: copy.tools, icon: Wrench },
+    { href: "/challenges", label: copy.challenges, icon: Target },
+    { href: "/chat", label: copy.chat, icon: MessageCircle },
+    { href: "/profile", label: copy.profile, icon: User }
+  ];
+  const statsCards = [
+    { label: copy.completed, value: `${stats.completedCourses}/${stats.totalCourses}`, note: `${progress}%`, icon: BookOpen, tone: "cyan" },
+    { label: copy.points, value: stats.earnedPoints.toLocaleString(), note: stats.rankName, icon: Wallet, tone: "violet" },
+    { label: copy.certificates, value: stats.certificates, note: isAr ? "إنجازات موثقة" : "Verified achievements", icon: Award, tone: "amber" },
+    { label: copy.streak, value: stats.streakDays, note: isAr ? "واصل التقدم" : "Keep it going", icon: Flame, tone: "rose" }
+  ];
+  const activityIcon = (kind: string) => {
+    if (kind === "course" || kind === "quiz") return BookOpen;
+    if (kind === "cert") return Award;
+    if (kind === "tool") return Wrench;
+    if (kind === "game") return Gamepad2;
+    if (kind === "points" || kind === "gift") return Star;
+    return Activity;
   };
 
   return (
-    <div className={`p-3 rounded-xl border ${colors[color] || colors.blue} transition-all hover:scale-[1.02]`}>
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-[10px] opacity-70 uppercase tracking-wider">{label}</p>
-          <p className="text-lg font-bold">{value}</p>
-        </div>
-        <Icon className="w-6 h-6 opacity-50" />
+    <div dir={isAr ? "rtl" : "ltr"} className="satool-dashboard min-h-screen text-white">
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -top-40 left-[15%] h-96 w-96 rounded-full bg-cyan-500/10 blur-[120px]" />
+        <div className="absolute top-[38%] right-[-8rem] h-96 w-96 rounded-full bg-indigo-500/10 blur-[120px]" />
+        <div className="absolute bottom-0 left-[35%] h-72 w-72 rounded-full bg-violet-500/10 blur-[110px]" />
       </div>
-      {sub && (
-        <div className="mt-0.5">
-          <span className="text-[10px] opacity-60">{sub}</span>
-        </div>
-      )}
+
+      <div className="relative mx-auto flex w-full max-w-[1600px] gap-5 px-3 py-4 sm:px-5 lg:px-7">
+        <aside className="satool-sidebar hidden w-[250px] shrink-0 flex-col rounded-[28px] border border-white/10 bg-[#071321]/85 p-4 backdrop-blur-2xl lg:flex">
+          <Link href="/dashboard" className="mb-8 flex items-center gap-3 rounded-2xl p-2">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-600 text-slate-950 shadow-lg shadow-cyan-500/20"><Shield size={23} /></div>
+            <div><div className="text-lg font-black tracking-wide">SaTool</div><div className="text-[10px] tracking-[.22em] text-cyan-300/70">CYBER LEARNING</div></div>
+          </Link>
+          <div className="mb-3 px-3 text-[10px] font-bold tracking-[.2em] text-slate-500">{copy.learning.toUpperCase()}</div>
+          <nav className="space-y-1.5">
+            {nav.map(item => {
+              const Icon = item.icon;
+              return <Link key={item.href} href={item.href} className={`group flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-all ${item.active ? "bg-gradient-to-r from-cyan-400/20 to-blue-500/10 text-cyan-200 ring-1 ring-cyan-300/20 shadow-lg shadow-cyan-950/20" : "text-slate-400 hover:bg-white/[.06] hover:text-white"}`}><Icon size={17} /><span className="flex-1">{item.label}</span>{item.active && <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_#67e8f9]" />}</Link>;
+            })}
+          </nav>
+          {user.role === "admin" && <Link href="/admin" className="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-amber-200 hover:bg-amber-400/10"><Shield size={17} />{copy.admin}</Link>}
+          <div className="mt-auto rounded-2xl border border-cyan-300/15 bg-gradient-to-br from-cyan-400/10 to-indigo-500/10 p-4">
+            <div className="mb-2 flex items-center gap-2 text-cyan-200"><Sparkles size={16} /><span className="text-xs font-bold">{isAr ? "استمر في التعلم" : "Keep learning"}</span></div>
+            <p className="text-xs leading-6 text-slate-400">{isAr ? "كل درس تنهيه يقربك من هدفك في الأمن السيبراني." : "Every lesson brings you closer to your cybersecurity goals."}</p>
+            <Link href="/roadmap" className="mt-3 flex items-center justify-between rounded-lg bg-cyan-300/10 px-3 py-2 text-xs font-semibold text-cyan-200">{copy.viewAll}{isAr ? <ChevronLeft size={14}/> : <ChevronRight size={14}/>}</Link>
+          </div>
+        </aside>
+
+        <main className="min-w-0 flex-1 space-y-5 pb-8">
+          <header className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-white/[.08] bg-[#081625]/70 px-4 py-3 backdrop-blur-xl sm:px-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200 lg:hidden"><Shield size={20}/></div>
+              <div><div className="text-[10px] font-bold tracking-[.2em] text-cyan-300">{copy.command}</div><div className="text-sm text-slate-400">{new Date().toLocaleDateString(isAr ? "ar-AE" : "en", { weekday: "long", month: "long", day: "numeric" })}</div></div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link href="/profile" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-sm hover:bg-white/[.08]"><div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-300 to-indigo-500 text-xs font-black text-slate-950">{firstName.charAt(0).toUpperCase()}</div><span className="hidden max-w-28 truncate sm:inline">{firstName}</span></Link>
+              <button onClick={logout} className="rounded-xl border border-rose-300/15 bg-rose-400/[.06] p-2.5 text-rose-200 transition hover:bg-rose-400/15" aria-label={copy.logout} title={copy.logout}><LogOut size={17}/></button>
+            </div>
+          </header>
+
+          <nav className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
+            {nav.map(item => { const Icon = item.icon; return <Link key={item.href} href={item.href} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs ${item.active ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-white/[.03] text-slate-400"}`}><Icon size={14}/>{item.label}</Link>; })}
+          </nav>
+
+          <section className="relative overflow-hidden rounded-[30px] border border-cyan-300/20 bg-gradient-to-br from-[#0d2639] via-[#0a192b] to-[#11132c] p-5 shadow-2xl shadow-cyan-950/20 sm:p-7 lg:p-8">
+            <div className="pointer-events-none absolute inset-0 opacity-[.12]" style={{ backgroundImage: "linear-gradient(rgba(103,232,249,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(103,232,249,.3) 1px,transparent 1px)", backgroundSize: "32px 32px", maskImage: "linear-gradient(120deg,black,transparent 75%)" }} />
+            <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border border-cyan-300/10 shadow-[0_0_90px_rgba(34,211,238,.12)]" />
+            <div className="relative grid gap-7 xl:grid-cols-[1fr_280px] xl:items-center">
+              <div>
+                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/[.07] px-3 py-1.5 text-[11px] font-semibold text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_9px_#6ee7b7]"/>{isAr ? "مساحتك التعليمية جاهزة" : "Your learning space is ready"}</div>
+                <p className="text-sm text-slate-400">{copy.welcome}،</p>
+                <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">{firstName}<span className="text-cyan-300">.</span></h1>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">{copy.subtitle}</p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Link href="/roadmap" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-300 to-blue-400 px-4 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/15 transition hover:-translate-y-0.5"><Rocket size={16}/>{isAr ? "تابع مسارك" : "Continue learning"}</Link>
+                  <Link href="/challenges" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[.05] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10"><Target size={16}/>{copy.challenges}</Link>
+                </div>
+              </div>
+              <div className="rounded-3xl border border-white/10 bg-slate-950/35 p-5 backdrop-blur-xl">
+                <div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-400">{copy.rank}</span><Trophy className="text-amber-300" size={18}/></div>
+                <div className="mt-3 text-2xl font-black">{stats.rankName}</div>
+                <div className="mt-5 flex items-end justify-between"><div><div className="text-xs text-slate-500">{copy.level}</div><div className="text-4xl font-black text-cyan-200">{String(stats.level).padStart(2, "0")}</div></div><div className="text-end"><div className="text-xs text-slate-500">{copy.points}</div><div className="text-xl font-bold">{stats.earnedPoints.toLocaleString()}</div></div></div>
+                <div className="mt-4 flex items-center justify-between text-[11px] text-slate-400"><span>{copy.xp}</span><span>{stats.experience}/100 XP</span></div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-blue-500 transition-all duration-700" style={{ width: `${stats.experience}%` }}/></div>
+              </div>
+            </div>
+          </section>
+
+          <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {statsCards.map((card, index) => { const Icon = card.icon; return <div key={card.label} className="satool-glass group relative overflow-hidden rounded-2xl p-4 transition duration-300 hover:-translate-y-1 hover:border-cyan-300/25 sm:p-5"><div className={`absolute -right-8 -top-8 h-24 w-24 rounded-full blur-3xl ${card.tone === "cyan" ? "bg-cyan-400/20" : card.tone === "violet" ? "bg-violet-400/20" : card.tone === "amber" ? "bg-amber-400/20" : "bg-rose-400/20"}`}/><div className="relative flex items-start justify-between gap-2"><div><p className="text-[11px] text-slate-400 sm:text-xs">{card.label}</p><p className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">{loading ? "—" : card.value}</p></div><div className={`rounded-xl border p-2.5 ${card.tone === "cyan" ? "border-cyan-300/20 bg-cyan-300/10 text-cyan-200" : card.tone === "violet" ? "border-violet-300/20 bg-violet-300/10 text-violet-200" : card.tone === "amber" ? "border-amber-300/20 bg-amber-300/10 text-amber-200" : "border-rose-300/20 bg-rose-300/10 text-rose-200"}`}><Icon size={18}/></div></div><div className="relative mt-4 truncate text-[10px] text-slate-500 sm:text-xs">{card.note}</div></div>; })}
+          </section>
+
+          <section className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+            <div className="satool-glass rounded-3xl p-5 sm:p-6">
+              <div className="mb-6 flex items-start justify-between gap-3"><div><div className="flex items-center gap-2 text-sm font-bold"><Activity size={17} className="text-cyan-300"/>{copy.activity}</div><p className="mt-1 text-xs text-slate-500">{isAr ? "ملخص من سجل نشاطك المسجل" : "Based on your recorded activity"}</p></div><span className="rounded-lg border border-cyan-300/15 bg-cyan-300/[.06] px-2.5 py-1 text-[10px] text-cyan-200">{isAr ? "آخر 7 أيام" : "Last 7 days"}</span></div>
+              <div className="flex h-40 items-end gap-2 sm:gap-4">{weeklyActivity.map((day, index) => <div key={index} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><div className="flex h-full w-full items-end rounded-lg bg-white/[.025] p-1"><div className="w-full rounded-md bg-gradient-to-t from-blue-600/70 to-cyan-300 shadow-[0_0_18px_rgba(34,211,238,.12)] transition-all" style={{ height: `${day.height}%` }}/></div><span className="text-[10px] text-slate-500">{day.label}</span></div>)}</div>
+            </div>
+            <div className="satool-glass rounded-3xl p-5 sm:p-6">
+              <div className="mb-5 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-bold"><Target size={17} className="text-violet-300"/>{copy.progress}</div><span className="text-xl font-black text-cyan-200">{progress}%</span></div>
+              <div className="flex items-center gap-5">
+                <div className="relative flex h-28 w-28 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(#67e8f9 ${progress * 3.6}deg, rgba(255,255,255,.08) 0deg)` }}><div className="flex h-20 w-20 flex-col items-center justify-center rounded-full bg-[#0b1928]"><span className="text-xl font-black">{progress}%</span><span className="text-[9px] text-slate-500">{copy.completed}</span></div></div>
+                <div className="min-w-0 flex-1"><div className="text-sm font-bold">{isAr ? "رحلتك التعليمية" : "Your learning journey"}</div><p className="mt-1 text-xs leading-5 text-slate-500">{isAr ? `أنهيت ${stats.completedCourses} من ${stats.totalCourses} دورة متاحة.` : `You completed ${stats.completedCourses} of ${stats.totalCourses} available courses.`}</p><Link href="/courses" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-cyan-300 hover:text-cyan-100">{copy.courses}{isAr ? <ChevronLeft size={13}/> : <ChevronRight size={13}/>}</Link></div>
+              </div>
+              <div className="mt-5 grid grid-cols-2 gap-2"><div className="rounded-xl border border-white/[.06] bg-white/[.025] p-3"><div className="text-[10px] text-slate-500">{copy.activeDays}</div><div className="mt-1 text-lg font-bold">{stats.daysActive}</div></div><div className="rounded-xl border border-white/[.06] bg-white/[.025] p-3"><div className="text-[10px] text-slate-500">{copy.achievements}</div><div className="mt-1 text-lg font-bold">{stats.achievements}/{stats.totalAchievements}</div></div></div>
+            </div>
+          </section>
+
+          <section className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
+            <div className="satool-glass rounded-3xl p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-bold"><Zap size={17} className="text-amber-300"/>{copy.quick}</div><span className="text-[10px] text-slate-500">SATOOL HUB</span></div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {[
+                  { href: "/courses", label: copy.courses, desc: isAr ? "تعلم خطوة بخطوة" : "Learn step by step", icon: BookOpen, color: "cyan" },
+                  { href: "/tools", label: copy.tools, desc: isAr ? "مختبر الأدوات" : "Explore the toolkit", icon: Code2, color: "violet" },
+                  { href: "/challenges", label: copy.challenges, desc: isAr ? "اختبر مهاراتك" : "Test your skills", icon: Target, color: "amber" },
+                  { href: "/roadmap", label: copy.roadmap, desc: isAr ? "خطتك القادمة" : "Plan your next step", icon: Compass, color: "blue" },
+                  { href: "/chat", label: copy.community, desc: isAr ? "تواصل مع المجتمع" : "Connect with learners", icon: Users, color: "green" },
+                  { href: "/profile", label: copy.profile, desc: isAr ? "إنجازاتك وشهاداتك" : "Your profile & awards", icon: Trophy, color: "rose" }
+                ].map(item => { const Icon = item.icon; return <Link key={item.href} href={item.href} className="group rounded-2xl border border-white/[.07] bg-white/[.025] p-3 transition hover:-translate-y-0.5 hover:border-cyan-300/20 hover:bg-white/[.05] sm:p-4"><div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-300/15 bg-cyan-300/[.07] text-cyan-200"><Icon size={17}/></div><div className="text-sm font-bold">{item.label}</div><div className="mt-1 text-[10px] text-slate-500">{item.desc}</div></Link>; })}
+              </div>
+            </div>
+            <div className="satool-glass rounded-3xl p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-bold"><Activity size={17} className="text-cyan-300"/>{copy.recent}</div><span className="text-[10px] text-slate-500">{recentActivity.length} {isAr ? "أنشطة" : "events"}</span></div>
+              {recentActivity.length ? <div className="space-y-1">{recentActivity.slice(0, 6).map(item => { const Icon = activityIcon(item.kind); return <div key={item.id} className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-white/[.035]"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-300/10 bg-cyan-300/[.06] text-cyan-200"><Icon size={16}/></div><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-slate-200">{item.text}</p><p className="mt-1 text-[10px] text-slate-500">{timeAgoAr(item.ts)}</p></div></div>; })}</div> : <div className="flex min-h-36 flex-col items-center justify-center text-center"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[.04] text-slate-500"><Activity size={20}/></div><p className="text-xs text-slate-400">{copy.noActivity}</p><Link href="/courses" className="mt-3 text-xs font-semibold text-cyan-300">{copy.courses}</Link></div>}
+            </div>
+          </section>
+
+          <footer className="flex flex-wrap items-center justify-between gap-3 px-2 pb-3 text-[10px] text-slate-600"><span>SaTool · {isAr ? "مساحة تعلم الأمن السيبراني" : "Cybersecurity learning space"}</span><span className="flex items-center gap-1"><Shield size={11}/> {isAr ? "تعلم بمسؤولية" : "Learn responsibly"}</span></footer>
+        </main>
+      </div>
+      <style>{`
+        .satool-dashboard { background: radial-gradient(ellipse at 18% 0%, rgba(14,116,144,.15), transparent 34%), radial-gradient(ellipse at 88% 45%, rgba(79,70,229,.12), transparent 35%), #050d18; }
+        .satool-glass { background: linear-gradient(145deg, rgba(15,32,49,.82), rgba(8,20,34,.78)); border: 1px solid rgba(148,163,184,.12); box-shadow: 0 18px 50px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.035); backdrop-filter: blur(20px); }
+        .satool-sidebar { min-height: calc(100vh - 2rem); position: sticky; top: 1rem; height: calc(100vh - 2rem); }
+        @media (prefers-reduced-motion: reduce) { .satool-dashboard *, .satool-dashboard *::before, .satool-dashboard *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+      `}</style>
     </div>
-  );
-}
-
-function QuickLink({ href, icon: Icon, label, color }: any) {
-  const colors: Record<string, string> = {
-    purple: "hover:bg-purple-500/10 border-purple-500/20 hover:border-purple-500/40 text-purple-400",
-    blue: "hover:bg-blue-500/10 border-blue-500/20 hover:border-blue-500/40 text-blue-400",
-    green: "hover:bg-green-500/10 border-green-500/20 hover:border-green-500/40 text-green-400",
-    orange: "hover:bg-orange-500/10 border-orange-500/20 hover:border-orange-500/40 text-orange-400",
-    cyan: "hover:bg-cyan-500/10 border-cyan-500/20 hover:border-cyan-500/40 text-cyan-400",
-    pink: "hover:bg-pink-500/10 border-pink-500/20 hover:border-pink-500/40 text-pink-400",
-    red: "hover:bg-red-500/10 border-red-500/20 hover:border-red-500/40 text-red-400",
-    yellow: "hover:bg-yellow-500/10 border-yellow-500/20 hover:border-yellow-500/40 text-yellow-400",
-  };
-
-  return (
-    <Link
-      href={href}
-      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border border-border bg-secondary/5 hover:bg-secondary/20 transition-all duration-300 ${colors[color] || colors.blue}`}
-    >
-      <Icon className="w-4 h-4" />
-      <span className="text-sm">{label}</span>
-    </Link>
   );
 }
