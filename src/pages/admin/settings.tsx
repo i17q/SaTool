@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import {
-  Activity, BarChart3, BookOpen, Coins, Database, FileText, Gauge,
+  Activity, BarChart3, BookOpen, Coins, Database, FileText, Gauge, Hammer,
   KeyRound, Layers3, LifeBuoy, ShieldCheck, Ticket, Users, Wrench, Zap,
 } from "lucide-react";
 import AdminShell, { box } from "@/components/admin/AdminShell";
@@ -12,7 +12,7 @@ const groups = [
     items: [
       { href: "/admin/maintenance", title: "إدارة الصيانة", detail: "تفعيل وضع الصيانة والتحكم في الرسائل والاستثناءات.", Icon: Wrench },
       { href: "/admin/weekly-event", title: "الفعالية الأسبوعية", detail: "إدارة الفعالية ومتابعة المشاركات.", Icon: Zap },
-      { href: "/admin/categories", title: "التصنيفات", detail: "تنظيم تصنيفات المحتوى والأدوات.", Icon: Layers3 },
+      { href: "/admin/upload-tool", title: "أدوات المجتمع", detail: "نشر الأدوات وإدارتها من مخزن الخادم المحمي.", Icon: Hammer },
       { href: "/admin/bot", title: "المساعد الذكي", detail: "إعدادات مساعد SaTool وسلوكه.", Icon: Activity },
     ],
   },
