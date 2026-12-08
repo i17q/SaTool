@@ -49,6 +49,9 @@ export default function TicketView() {
     }
     setLoading(true);
     setError("");
+    setTicket(null);
+    setReplies([]);
+    setAccessDenied(false);
     try {
       const [ticketData, replyData] = await Promise.all([
         api<{ items: Ticket[] }>("GET", "/api/shared/satool_tickets"),
