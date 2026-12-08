@@ -1,27 +1,5 @@
-// نظام 2FA
-export const generate2FASecret = () => {
-  return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 8);
-};
-
-export const verify2FACode = (secret: string, code: string): boolean => {
-  // محاكاة بسيطة - في الواقع تستخدم speakeasy
-  const expected = Math.floor(Date.now() / 30000) % 1000000;
-  return parseInt(code) === expected;
-};
-
-export const is2FAEnabled = (userId: number): boolean => {
-  return localStorage.getItem(`2fa_enabled_${userId}`) === "true";
-};
-
-export const enable2FA = (userId: number, secret: string) => {
-  localStorage.setItem(`2fa_enabled_${userId}`, "true");
-  localStorage.setItem(`2fa_secret_${userId}`, secret);
-};
-
-export const disable2FA = (userId: number) => {
-  localStorage.setItem(`2fa_enabled_${userId}`, "false");
-  localStorage.removeItem(`2fa_secret_${userId}`);
-};
+// المصادقة الثنائية الحقيقية تُدار من الخادم عبر /api/auth/2fa.
+// لا تستخدم محاكاة محلية أو Math.random للتحقق من رموز المصادقة.
 
 // نظام الرتب
 export const ranks = [
