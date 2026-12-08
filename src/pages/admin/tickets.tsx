@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth";
-import { useLocation, Link } from "wouter";
-import { ExternalLink } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "wouter";
+import { ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
+import AdminShell, { box } from "@/components/admin/AdminShell";
 
-import { readJSON } from "@/lib/safe-storage";
 interface Ticket {
   id: number;
   subject: string;
@@ -16,116 +16,70 @@ interface Ticket {
 }
 
 export default function AdminTickets() {
-  const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [msg, setMsg] = useState("");
 
-  useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) {
-      setLocation("/");
+  const load = useCallback(async () => {
+    setLoading(true);
+    setMsg("");
+    try {
+      const r = await api<{ items: Ticket[] }>("GET", "/api/shared/satool_tickets");
+      setTickets(r.items || []);
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setLoading(false);
     }
-  }, [user, isLoading, setLocation]);
-
-  // Tickets are currently browser-local; do not imply cross-device/server synchronization.
-  useEffect(() => {
-    const p = readJSON<any>("satool_tickets", []);
-    if (Array.isArray(p)) setTickets(p);
   }, []);
 
-  const updateStatus = (id: number, status: "open" | "in_progress" | "closed") => {
-    const updated = tickets.map(ticket =>
-      ticket.id === id ? { ...ticket, status } : ticket
-    );
-    setTickets(updated);
-    localStorage.setItem("satool_tickets", JSON.stringify(updated));
-  };
+  useEffect(() => { void load(); }, [load]);
 
-  if (isLoading || !user || user.role !== "admin") return null;
-
-  const getStatusClass = (status: string) => {
-    switch (status) {
-      case "open": return "bg-blue-500/10 text-blue-500";
-      case "in_progress": return "bg-amber-500/10 text-amber-500";
-      case "closed": return "bg-primary/10 text-primary";
-      default: return "";
+  const updateStatus = async (ticket: Ticket, status: Ticket["status"]) => {
+    if (savingId !== null || ticket.status === status) return;
+    setSavingId(ticket.id);
+    setMsg("");
+    try {
+      const r = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", {
+        update: [{ ...ticket, status }],
+      });
+      setTickets(r.items || []);
+      setMsg("تم تحديث حالة التذكرة على الخادم وإشعار صاحبها.");
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setSavingId(null);
     }
   };
 
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case "open": return "مفتوح";
-      case "in_progress": return "قيد المعالجة";
-      case "closed": return "مغلق";
-      default: return status;
-    }
-  };
+  const statusText = (status: string) => status === "open" ? "مفتوح" : status === "in_progress" ? "قيد المعالجة" : status === "closed" ? "مغلق" : status;
+  const statusClass = (status: string) => status === "open" ? "bg-blue-500/10 text-blue-400" : status === "in_progress" ? "bg-amber-500/10 text-amber-400" : "bg-primary/10 text-primary";
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex items-center gap-3 mb-8">
-        <Link href="/admin" className="text-muted-foreground hover:text-white transition-colors">
-          ← العودة
-        </Link>
-        <h1 className="text-3xl font-bold text-white">إدارة التذاكر</h1>
-      </div>
-
-      <div className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
-        <strong>تنبيه مهم:</strong> نظام التذاكر الحالي يحفظ البيانات في المتصفح (localStorage)، وليس في قاعدة بيانات السيرفر. لذلك هذه القائمة محلية لهذا الجهاز والمتصفح فقط، وتغيير الحالة هنا لا يصل إلى بقية المستخدمين أو الأجهزة. لا تعتمد عليها كسجل دعم رسمي إلى أن يتم ربط التذاكر بواجهة API وقاعدة بيانات مشتركة.
-      </div>
-
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
-        <table className="w-full text-right">
-          <thead className="bg-secondary/50">
-            <tr>
-              <th className="p-4">رقم</th>
-              <th className="p-4">الموضوع</th>
-              <th className="p-4">المستخدم</th>
-              <th className="p-4">التاريخ</th>
-              <th className="p-4">الحالة</th>
-              <th className="p-4 text-left">تغيير الحالة</th>
-              <th className="p-4 text-left">عرض</th>
-            </tr>
-          </thead>
+    <AdminShell title="إدارة تذاكر الدعم" subtitle="تذاكر مشتركة محفوظة في قاعدة بيانات الخادم. تغييرات الحالة تصل لصاحب التذكرة وتُرسل له إشعاراً." msg={msg} actions={<button onClick={() => void load()} disabled={loading} className="rounded-xl border border-white/15 px-3 py-2 text-sm text-white disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>}>
+      <div className={`${box} overflow-x-auto p-0`}>
+        <table className="w-full min-w-[760px] text-right text-sm">
+          <thead className="bg-secondary/50"><tr>
+            <th className="p-4">رقم</th><th className="p-4">الموضوع</th><th className="p-4">المستخدم</th><th className="p-4">التاريخ</th><th className="p-4">الحالة</th><th className="p-4">تغيير الحالة</th><th className="p-4">عرض</th>
+          </tr></thead>
           <tbody className="divide-y divide-border">
-            {tickets.map(ticket => (
-              <tr key={ticket.id} className="hover:bg-secondary/20">
-                <td className="p-4 font-medium">#{ticket.id}</td>
-                <td className="p-4">{ticket.subject}</td>
-                <td className="p-4 text-muted-foreground">{ticket.displayName || ticket.username}</td>
-                <td className="p-4 text-muted-foreground text-sm">
-                  {new Date(ticket.createdAt).toLocaleDateString('ar-EG')}
-                </td>
-                <td className="p-4">
-                  <span className={`text-xs px-2 py-1 rounded ${getStatusClass(ticket.status)}`}>
-                    {getStatusText(ticket.status)}
-                  </span>
-                </td>
-                <td className="p-4 text-left">
-                  <select
-                    value={ticket.status}
-                    onChange={(e) => updateStatus(ticket.id, e.target.value as any)}
-                    className="px-2 py-1 text-sm rounded bg-background border border-border text-white"
-                  >
-                    <option value="open">مفتوح</option>
-                    <option value="in_progress">قيد المعالجة</option>
-                    <option value="closed">مغلق</option>
-                  </select>
-                </td>
-                <td className="p-4 text-left">
-                  <Link href={`/support/${ticket.id}`}>
-                    <button className="p-1 text-primary hover:text-primary/80">
-                      <ExternalLink className="w-4 h-4" />
-                    </button>
-                  </Link>
-                </td>
-              </tr>
-            ))}
+            {tickets.map((ticket) => <tr key={ticket.id} className="hover:bg-secondary/20">
+              <td className="p-4 font-medium">#{ticket.id}</td>
+              <td className="max-w-[260px] p-4"><div className="font-semibold">{ticket.subject}</div><div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{ticket.message}</div></td>
+              <td className="p-4 text-muted-foreground">{ticket.displayName || ticket.username}</td>
+              <td className="p-4 text-xs text-muted-foreground">{new Date(ticket.createdAt).toLocaleDateString("ar-EG")}</td>
+              <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs ${statusClass(ticket.status)}`}>{statusText(ticket.status)}</span></td>
+              <td className="p-4"><select aria-label={`حالة التذكرة ${ticket.id}`} disabled={savingId === ticket.id} value={ticket.status} onChange={(e) => void updateStatus(ticket, e.target.value as Ticket["status"])} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs">
+                <option value="open">مفتوح</option><option value="in_progress">قيد المعالجة</option><option value="closed">مغلق</option>
+              </select>{savingId === ticket.id && <Loader2 className="mr-2 inline h-3 w-3 animate-spin" />}</td>
+              <td className="p-4"><Link aria-label={`فتح التذكرة ${ticket.id}`} href={`/support/${ticket.id}`} className="inline-flex rounded-lg p-2 text-primary hover:bg-primary/10"><ExternalLink className="h-4 w-4" /></Link></td>
+            </tr>)}
           </tbody>
         </table>
-        {tickets.length === 0 && (
-          <div className="p-8 text-center text-muted-foreground">لا توجد تذاكر</div>
-        )}
+        {!loading && tickets.length === 0 && <div className="p-8 text-center text-muted-foreground">لا توجد تذاكر دعم حالياً</div>}
+        {loading && <div className="p-8 text-center text-muted-foreground"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />جارٍ تحميل التذاكر...</div>}
       </div>
-    </div>
+    </AdminShell>
   );
 }
