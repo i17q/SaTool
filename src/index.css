@@ -1410,3 +1410,99 @@ main a[class*="rounded"]:hover { text-decoration: none; }
   .satool-tools-page .grid.grid-cols-1 > .group { min-height: 0; }
   .satool-bounty-page > section:not(:first-child) { margin-top: 14px; }
 }
+
+
+/* SaTool — finishing layer for learning, account, community and utility screens */
+.satool-courses-page, .satool-profile-page, .satool-challenges-page,
+.satool-certificates-page, .satool-plans-page { isolation: isolate; }
+.satool-courses-page .grid > *, .satool-challenges-page .grid > *,
+.satool-certificates-page .grid > *, .satool-plans-page .grid > * { min-width: 0; }
+.satool-courses-page [class*="rounded-2xl"][class*="border"],
+.satool-profile-page [class*="rounded-2xl"][class*="border"],
+.satool-challenges-page [class*="rounded-2xl"][class*="border"],
+.satool-certificates-page [class*="rounded-2xl"][class*="border"],
+.satool-plans-page [class*="rounded-2xl"][class*="border"] {
+  border-color: rgba(148,163,184,.24);
+  box-shadow: 0 12px 34px rgba(2,12,27,.07);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.dark .satool-courses-page [class*="rounded-2xl"][class*="border"],
+.dark .satool-profile-page [class*="rounded-2xl"][class*="border"],
+.dark .satool-challenges-page [class*="rounded-2xl"][class*="border"],
+.dark .satool-certificates-page [class*="rounded-2xl"][class*="border"],
+.dark .satool-plans-page [class*="rounded-2xl"][class*="border"] {
+  border-color: rgba(103,232,249,.14);
+  box-shadow: 0 14px 38px rgba(0,0,0,.16);
+}
+.satool-courses-page .grid > a:hover,
+.satool-courses-page .grid > button:hover,
+.satool-certificates-page .grid > div:hover,
+.satool-plans-page .grid > div:hover {
+  transform: translateY(-3px);
+  border-color: rgba(20,184,166,.38);
+  box-shadow: 0 18px 42px rgba(2,12,27,.12);
+}
+.satool-profile-page [role="tablist"],
+.satool-profile-page .profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.satool-profile-page button, .satool-challenges-page button,
+.satool-certificates-page button, .satool-plans-page button {
+  min-height: 40px;
+}
+.satool-challenges-page [class*="h-"][class*="rounded-xl"] {
+  min-width: 0;
+}
+.satool-challenges-page form input,
+.satool-challenges-page textarea,
+.satool-courses-page input,
+.satool-courses-page select,
+.satool-profile-page input,
+.satool-profile-page select,
+.satool-plans-page input,
+.satool-plans-page select {
+  min-height: 44px;
+}
+.satool-certificates-page .font-mono { letter-spacing: .045em; }
+.satool-plans-page [class*="bg-gradient"] { color: #fff; }
+.satool-plans-page [class*="bg-gradient"] :is(h1,h2,h3,p,span,li) { text-wrap: pretty; }
+
+/* Account and authentication forms: clear hierarchy and comfortable touch targets. */
+main form { min-width: 0; }
+main form label { line-height: 1.45; }
+main form button[type="submit"] { min-height: 46px; }
+main input[type="checkbox"], main input[type="radio"] { accent-color: var(--sat-accent-strong); }
+main textarea { min-height: 104px; resize: vertical; }
+main [role="dialog"] { max-width: min(94vw, 760px); }
+main pre, main code { overflow-wrap: anywhere; }
+main table { width: 100%; border-collapse: separate; border-spacing: 0; }
+main table th, main table td { padding: .7rem .85rem; }
+main table thead th { color: var(--sat-accent-strong); font-weight: 750; }
+
+/* Keep dense workspaces usable on phones and small tablets. */
+@media (max-width: 767px) {
+  .satool-courses-page, .satool-profile-page, .satool-challenges-page,
+  .satool-certificates-page, .satool-plans-page { padding-inline: 12px; }
+  .satool-courses-page .grid, .satool-challenges-page .grid,
+  .satool-certificates-page .grid, .satool-plans-page .grid {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .satool-profile-page [role="tablist"],
+  .satool-profile-page .profile-tabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; }
+  .satool-profile-page [role="tablist"] > *,
+  .satool-profile-page .profile-tabs > * { flex: 0 0 auto; }
+  .satool-challenges-page .flex.h-\[26rem\] { height: min(62vh, 26rem); }
+  main table { display: block; overflow-x: auto; white-space: nowrap; }
+  main form .flex.gap-2 { flex-wrap: wrap; }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  .satool-courses-page .grid, .satool-challenges-page .grid,
+  .satool-certificates-page .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (hover: none) {
+  .satool-courses-page .grid > a:hover,
+  .satool-certificates-page .grid > div:hover,
+  .satool-plans-page .grid > div:hover { transform: none; }
+}
