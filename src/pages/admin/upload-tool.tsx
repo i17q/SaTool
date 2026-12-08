@@ -64,13 +64,14 @@ export default function AdminUploadTool() {
       setMsg("أدخل اسماً ووصفاً وكوداً صالحاً للأداة.");
       return;
     }
+    if (form.code.length > 16000) { setMsg("الكود يتجاوز الحد المسموح (16,000 حرف)."); return; }
     const price = Math.max(0, Math.min(100000, Math.floor(Number(form.price) || 0)));
     const item: SharedTool = {
       id: editing ?? Date.now(),
       ...form,
       name: form.name.trim().slice(0, 80),
       description: form.description.trim().slice(0, 500),
-      code: form.code.slice(0, 20000),
+      code: form.code.slice(0, 16000),
       price,
       userId: editing ? (tools.find((t) => String(t.id) === editing)?.userId ?? user.id) : user.id,
       username: editing ? (tools.find((t) => String(t.id) === editing)?.username ?? user.username) : user.username,
@@ -149,7 +150,7 @@ export default function AdminUploadTool() {
           <label className="space-y-1 text-sm">لغة البرمجة<select className={inp} value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}>{["python", "javascript", "html", "css", "bash", "php", "json", "text"].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="space-y-1 text-sm">السعر بالنقاط<input className={inp} type="number" min={0} max={100000} value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} /></label>
         </div>
-        <label className="block space-y-1 text-sm">الكود<textarea className={`${inp} min-h-56 font-mono`} dir="ltr" maxLength={20000} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
+        <label className="block space-y-1 text-sm">الكود<textarea className={`${inp} min-h-56 font-mono`} dir="ltr" maxLength={16000} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
         <div className="flex flex-wrap gap-5 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.isPublic} onChange={(e) => setForm({ ...form, isPublic: e.target.checked })} /> ظاهرة في المجتمع</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} /> مميزة</label>
