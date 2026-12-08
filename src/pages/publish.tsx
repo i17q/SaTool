@@ -52,6 +52,7 @@ export default function PublishPage() {
     if (f.description.trim().length < 5) { setErr("اكتب وصفاً مختصراً للأداة"); return; }
     if (state === "uploading") { setErr("انتظر انتهاء رفع الملف أو ألغِه"); return; }
     if (!fileId && !f.code.trim()) { setErr("ارفع ملفاً أو الصق الكود"); return; }
+    if (f.code.length > 16000) { setErr("الكود النصي يتجاوز الحد المسموح (16,000 حرف). استخدم رفع الملف بدلاً منه."); return; }
     setBusy(true);
     try {
       if (!isAdmin) {
@@ -120,7 +121,7 @@ export default function PublishPage() {
           </div>
         )}
         <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">أو الصق الكود مباشرة</summary>
-          <textarea dir="ltr" rows={8} className={`${input} mt-2 font-mono`} placeholder="# الصق الكود هنا" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></details>
+          <textarea dir="ltr" rows={8} maxLength={16000} className={`${input} mt-2 font-mono`} placeholder="# الصق الكود هنا" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></details>
         <p className="text-xs text-muted-foreground">لا يشغَّل أي ملف على الخادم. المستخدمون يحمّلونه ويتحملون مسؤولية تشغيله، فلا تنشر ما لا تملك حق نشره.</p>
         <div className="flex flex-wrap gap-5 text-sm">
           <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={f.isPublic} onChange={(e) => setF({ ...f, isPublic: e.target.checked })} /><Users className="w-4 h-4 text-primary" />أداة متاحة للجميع</label>
