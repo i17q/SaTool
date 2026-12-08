@@ -106,3 +106,14 @@ test('a track used only by maintenance specializations is closed to learners but
   await call('PUT', '/api/admin/learn/specs/cyber-fundamentals', { published: true, trackIds: ['cyber-basics'], maintenance: false }, boss);
   assert.equal((await call('GET', '/api/learn/tracks/cyber-basics', null, t)).status, 200);
 });
+
+test('custom specialization creation is safe when duplicate admin requests race', async () => {
+  const body = { spec: { ar: 'تخصص اختباري', en: 'Test specialization', desc: 'وصف اختباري طويل بما يكفي', goals: ['هدف أول', 'هدف ثان'], skills: ['مهارة'] } };
+  const results = await Promise.all([
+    call('PUT', '/api/admin/learn/spec-catalog/race-spec', body, boss),
+    call('PUT', '/api/admin/learn/spec-catalog/race-spec', body, boss),
+  ]);
+  assert.deepEqual(results.map((r) => r.status), [200, 200]);
+  const row = await db.query('SELECT spec_id FROM spec_settings WHERE spec_id = $1', ['race-spec']);
+  assert.equal(row.rows.length, 1);
+});
