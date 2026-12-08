@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { 
   Search, Terminal, Activity, Globe, Shield, Zap, Lock, 
   Coins, ShoppingCart, Copy, Download, CheckCircle, Users, 
-  Eye, TrendingUp, Filter, ChevronDown, Wifi, Database, Code, Key
+  Eye, TrendingUp, Filter, ChevronDown, Wifi, Database, Code, Key, Wrench
 } from "lucide-react";
 
 // ✅ استيراد نظام الصيانة
