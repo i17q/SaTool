@@ -256,7 +256,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (typeof req.body.code !== 'string' || !req.body.code) return res.status(401).json({ error: 'code_required' });
       const step = verifyTotp(f.secret, req.body.code.trim(), f.last_step);
       if (!step) { noteFail(req.ip, key); return res.status(401).json({ error: 'invalid_code' }); }
-      await db.query('UPDATE user_2fa SET last_step = $1 WHERE user_id = $2', [step, rows[0].id]);
+      // Claim the time-step atomically so the same TOTP cannot authenticate two concurrent requests.
+      const claimed = await db.query(
+        'UPDATE user_2fa SET last_step = $1 WHERE user_id = $2 AND last_step < $1 RETURNING user_id',
+        [step, rows[0].id]);
+      if (!claimed.rows[0]) { noteFail(req.ip, key); return res.status(401).json({ error: 'invalid_code' }); }
     }
     loginFails.delete(`${req.ip}|${key}`);
     res.json({ token: await issue(rows[0], req), user: publicUser(rows[0]) });
@@ -267,7 +271,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig });
   mountAdmin(app, { db, auth, adminOnly, wrap, pconfig, notify });
   mountStats(app, { db, wrap, auth, adminOnly });
-  mountAuthExtras(app, { db, wrap, sign, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
+  mountAuthExtras(app, { db, wrap, issue, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
   // ---- profile picture: the browser shrinks it to a small square first; the server checks what it really is ----
   const AV_MAX = 200 * 1024;
