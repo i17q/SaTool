@@ -469,3 +469,22 @@ test('sign-up needs a real, unused email', async () => {
   assert.equal((await call('POST', '/api/auth/login', { username: 'mailer@example.com', password: 'wrong-password' })).status, 401);
   assert.equal((await call('POST', '/api/auth/login', { username: 'nobody@example.com', password: 'longenough1' })).status, 401);
 });
+
+
+test('Bounty Lab progress sync is authenticated, private, and bounded', async () => {
+  assert.equal((await call('GET', '/api/bounty-lab/progress')).status, 401);
+  const progress = {
+    completed: { 'scenario-a:0': true },
+    missionAnswers: { 'scenario-a:0': 'Reviewed the training evidence.' },
+    reportDrafts: { 'scenario-a': { reportTitle: 'Training note', severity: 'مرتفع', summary: 'A simulated configuration issue.', impact: 'Training data only.', fix: 'Apply the recommended secure configuration.' } },
+    reviewChecks: { 'scenario-a': [true, false, true] },
+  };
+  assert.equal((await call('PUT', '/api/bounty-lab/progress', { progress }, alice.token)).status, 200);
+  const mine = await call('GET', '/api/bounty-lab/progress', null, alice.token);
+  assert.equal(mine.status, 200);
+  assert.deepEqual(mine.body.progress, progress);
+  const other = await call('GET', '/api/bounty-lab/progress', null, bob.token);
+  assert.equal(other.status, 200);
+  assert.deepEqual(other.body.progress, {});
+  assert.equal((await call('PUT', '/api/bounty-lab/progress', { progress: [] }, alice.token)).status, 400);
+});
