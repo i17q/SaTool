@@ -510,11 +510,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   {[
                     ['/admin', language === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'],
                     ['/admin/users', language === 'ar' ? 'المستخدمون' : 'Users'],
-                    ['/admin/learning', language === 'ar' ? 'إدارة التعلم' : 'Learning management'],
                     ['/admin/tools', language === 'ar' ? 'إدارة الأدوات' : 'Manage tools'],
-                    ['/admin/reports', language === 'ar' ? 'التقارير' : 'Reports'],
-                    ['/admin/settings', language === 'ar' ? 'الإعدادات' : 'Settings'],
+                    ['/admin/categories', language === 'ar' ? 'تصنيفات الأدوات' : 'Tool categories'],
+                    ['/admin/tickets', language === 'ar' ? 'تذاكر الدعم' : 'Support tickets'],
+                    ['/admin/chat', language === 'ar' ? 'إدارة المحادثات' : 'Chat moderation'],
+                    ['/admin/plans', language === 'ar' ? 'الخطط' : 'Plans'],
+                    ['/admin/points', language === 'ar' ? 'النقاط' : 'Points'],
+                    ['/admin/recharge-codes', language === 'ar' ? 'أكواد الشحن' : 'Recharge codes'],
+                    ['/admin/bot', language === 'ar' ? 'إعدادات المساعد' : 'Assistant settings'],
+                    ['/admin/stats', language === 'ar' ? 'الإحصائيات' : 'Statistics'],
+                    ['/admin/2fa', language === 'ar' ? 'التحقق الثنائي' : 'Two-factor auth'],
                     ['/admin/audit', language === 'ar' ? 'سجل التدقيق' : 'Audit log'],
+                    ['/admin/specializations', language === 'ar' ? 'التخصصات' : 'Specializations'],
+                    ['/admin/learning', language === 'ar' ? 'إدارة التعلم' : 'Learning management'],
+                    ['/admin/reports', language === 'ar' ? 'التقارير' : 'Reports'],
+                    ['/admin/database', language === 'ar' ? 'قاعدة البيانات' : 'Database'],
+                    ['/admin/settings', language === 'ar' ? 'الإعدادات' : 'Settings'],
+                    ['/admin/maintenance', language === 'ar' ? 'الصيانة' : 'Maintenance'],
+                    ['/admin/submissions', language === 'ar' ? 'المشاركات' : 'Submissions'],
+                    ['/admin/weekly-event', language === 'ar' ? 'الفعالية الأسبوعية' : 'Weekly event'],
+                    ['/admin/roulette', language === 'ar' ? 'إعدادات الروليت' : 'Roulette control'],
                   ].map(([href, label]) => <Link key={href} href={href} className={`sat-rail-link ${location === href ? 'active' : ''}`}><Shield/><span>{label}</span></Link>)}
                 </section>
               )}
@@ -540,9 +555,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <nav className="sat-tabbar md:hidden" aria-label="mobile">
           {[
             { href: "/", icon: Home, label: t.home },
-            { href: "/tools", icon: Wrench, label: t.tools },
-            { href: "/roadmap", icon: Rocket, label: t.roadmap },
-            { href: "/chat", icon: MessageSquare, label: t.chat },
+            ...(user ? [{ href: "/dashboard", icon: LayoutDashboard, label: t.dashboard }] : []),
           ].map((l) => {
             const active = l.href === "/" ? location === "/" : location === l.href || location.startsWith(l.href + "/");
             return (
