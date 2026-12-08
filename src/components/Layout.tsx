@@ -305,6 +305,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { title: language === 'ar' ? 'مركز الأدوات' : 'Tools Hub', links: ['/tools', '/community-tools', '/my-tools', '/file-creator'] },
     { title: language === 'ar' ? 'المنافسات والمهام' : 'Events & Tasks', links: ['/tasks', '/contests', '/roulette'] },
     { title: language === 'ar' ? 'الحساب والخطط' : 'Account & Plans', links: ['/plans', '/recharge', '/points', '/profile'] },
+    { title: language === 'ar' ? 'المجتمع' : 'Community', links: ['/chat'] },
     { title: language === 'ar' ? 'المساعدة' : 'Help', links: ['/support'] },
   ].map(group => ({ ...group, items: group.links.map(href => navLinks.find(link => link.href === href) || (
     href === '/certificates' ? { href, icon: Award, label: language === 'ar' ? 'شهاداتي' : 'My Certificates' } :
