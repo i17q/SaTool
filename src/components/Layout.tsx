@@ -141,6 +141,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(() => window.location.pathname.startsWith('/admin'));
   const moreBtn = useRef<HTMLButtonElement>(null);
   const [morePos, setMorePos] = useState<{ top: number; left: number; width: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -316,6 +317,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
     href === '/python-lab' ? { href, icon: Bot, label: language === 'ar' ? 'مختبر بايثون' : 'Python Lab' } : null
   )).filter(Boolean) as any[] }));
 
+  const adminLinks: [string, string][] = [
+    ['/admin', language === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'],
+    ['/admin/users', language === 'ar' ? 'المستخدمون' : 'Users'],
+    ['/admin/tools', language === 'ar' ? 'إدارة الأدوات' : 'Manage tools'],
+    ['/admin/categories', language === 'ar' ? 'تصنيفات الأدوات' : 'Tool categories'],
+    ['/admin/tickets', language === 'ar' ? 'تذاكر الدعم' : 'Support tickets'],
+    ['/admin/chat', language === 'ar' ? 'إدارة المحادثات' : 'Chat moderation'],
+    ['/admin/plans', language === 'ar' ? 'الخطط' : 'Plans'],
+    ['/admin/points', language === 'ar' ? 'النقاط' : 'Points'],
+    ['/admin/recharge-codes', language === 'ar' ? 'أكواد الشحن' : 'Recharge codes'],
+    ['/admin/bot', language === 'ar' ? 'إعدادات المساعد' : 'Assistant settings'],
+    ['/admin/stats', language === 'ar' ? 'الإحصائيات' : 'Statistics'],
+    ['/admin/2fa', language === 'ar' ? 'التحقق الثنائي' : 'Two-factor auth'],
+    ['/admin/audit', language === 'ar' ? 'سجل التدقيق' : 'Audit log'],
+    ['/admin/specializations', language === 'ar' ? 'التخصصات' : 'Specializations'],
+    ['/admin/learning', language === 'ar' ? 'إدارة التعلم' : 'Learning management'],
+    ['/admin/reports', language === 'ar' ? 'التقارير' : 'Reports'],
+    ['/admin/database', language === 'ar' ? 'قاعدة البيانات' : 'Database'],
+    ['/admin/settings', language === 'ar' ? 'الإعدادات' : 'Settings'],
+    ['/admin/maintenance', language === 'ar' ? 'الصيانة' : 'Maintenance'],
+    ['/admin/submissions', language === 'ar' ? 'المشاركات' : 'Submissions'],
+    ['/admin/weekly-event', language === 'ar' ? 'الفعالية الأسبوعية' : 'Weekly event'],
+    ['/admin/roulette', language === 'ar' ? 'إعدادات الروليت' : 'Roulette control'],
+  ];
+
   // admin settings page: the name and description go on the browser tab
   useEffect(() => {
     try {
@@ -358,7 +384,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="sat-logo" aria-hidden="true">S</span>
                 <span className="leading-tight">
                   <span className="flex items-center gap-2">
-                    <span className="text-white font-extrabold text-xl tracking-wide">{t.siteName}</span>
+                    <span className="font-extrabold text-xl tracking-wide text-foreground">{t.siteName}</span>
                     <span className="sat-badge hidden sm:inline-block">TOOL</span>
                   </span>
                   <span className="hidden sm:block text-[11px] text-muted-foreground">{language === 'ar' ? 'منصة الأدوات والتعلم التقني' : 'Tools & tech learning platform'}</span>
@@ -421,9 +447,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                             <UserIcon className="w-4 h-4" />{t.profile}
                           </Link>
                           <div className="border-t border-white/10 px-4 py-2 flex items-center gap-2">
-                            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="flex-1 text-xs px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center gap-1">
-                              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}{theme === 'light' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'فاتح' : 'Light')}
-                            </button>
+                            <div className="flex w-full items-center gap-1">
+                              {(['light','dark','system'] as const).map(option => <button key={option} type="button" onClick={() => setTheme(option)} aria-pressed={theme === option} className={`flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold ${theme === option ? 'bg-blue-600 text-white' : 'bg-white/5 text-foreground hover:bg-white/10'}`}>{option === 'light' ? (language === 'ar' ? 'فاتح' : 'Light') : option === 'dark' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'النظام' : 'System')}</button>)}
+                            </div>
                           </div>
                           <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-red-500/15 text-red-400 transition w-full text-right border-t border-white/10">
                             <LogOut className="w-4 h-4" />{t.logout}
@@ -506,32 +532,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </section>
               ))}
               {user.role === 'admin' && (
-                <section className="sat-rail-group">
-                  <h3>{language === 'ar' ? 'الإدارة' : 'Administration'}</h3>
-                  {[
-                    ['/admin', language === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'],
-                    ['/admin/users', language === 'ar' ? 'المستخدمون' : 'Users'],
-                    ['/admin/tools', language === 'ar' ? 'إدارة الأدوات' : 'Manage tools'],
-                    ['/admin/categories', language === 'ar' ? 'تصنيفات الأدوات' : 'Tool categories'],
-                    ['/admin/tickets', language === 'ar' ? 'تذاكر الدعم' : 'Support tickets'],
-                    ['/admin/chat', language === 'ar' ? 'إدارة المحادثات' : 'Chat moderation'],
-                    ['/admin/plans', language === 'ar' ? 'الخطط' : 'Plans'],
-                    ['/admin/points', language === 'ar' ? 'النقاط' : 'Points'],
-                    ['/admin/recharge-codes', language === 'ar' ? 'أكواد الشحن' : 'Recharge codes'],
-                    ['/admin/bot', language === 'ar' ? 'إعدادات المساعد' : 'Assistant settings'],
-                    ['/admin/stats', language === 'ar' ? 'الإحصائيات' : 'Statistics'],
-                    ['/admin/2fa', language === 'ar' ? 'التحقق الثنائي' : 'Two-factor auth'],
-                    ['/admin/audit', language === 'ar' ? 'سجل التدقيق' : 'Audit log'],
-                    ['/admin/specializations', language === 'ar' ? 'التخصصات' : 'Specializations'],
-                    ['/admin/learning', language === 'ar' ? 'إدارة التعلم' : 'Learning management'],
-                    ['/admin/reports', language === 'ar' ? 'التقارير' : 'Reports'],
-                    ['/admin/database', language === 'ar' ? 'قاعدة البيانات' : 'Database'],
-                    ['/admin/settings', language === 'ar' ? 'الإعدادات' : 'Settings'],
-                    ['/admin/maintenance', language === 'ar' ? 'الصيانة' : 'Maintenance'],
-                    ['/admin/submissions', language === 'ar' ? 'المشاركات' : 'Submissions'],
-                    ['/admin/weekly-event', language === 'ar' ? 'الفعالية الأسبوعية' : 'Weekly event'],
-                    ['/admin/roulette', language === 'ar' ? 'إعدادات الروليت' : 'Roulette control'],
-                  ].map(([href, label]) => <Link key={href} href={href} className={`sat-rail-link ${location === href ? 'active' : ''}`}><Shield/><span>{label}</span></Link>)}
+                <section className="sat-rail-group sat-admin-group">
+                  <button type="button" className="sat-admin-toggle" aria-expanded={adminMenuOpen} onClick={() => setAdminMenuOpen(v => !v)}>
+                    <Shield/><span>{language === 'ar' ? 'الإدارة' : 'Administration'}</span><ChevronDown className={adminMenuOpen ? 'is-open' : ''}/>
+                  </button>
+                  {adminMenuOpen && adminLinks.map(([href, label]) => (
+                    <Link key={href} href={href} className={`sat-rail-link sat-admin-link ${location === href ? 'active' : ''}`}>
+                      <Shield/><span>{label}</span>
+                    </Link>
+                  ))}
                 </section>
               )}
             </aside>
@@ -592,11 +601,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     </div>
                   </section>
                 ))}
-                {user?.role === "admin" && <Link href="/admin" onClick={() => setSheetOpen(false)} className="flex items-center gap-2 p-3 rounded-xl border border-white/10"><Shield className="w-5 h-5"/>{t.admin}</Link>}
+                {user?.role === "admin" && (
+                  <section className="rounded-xl border border-amber-400/25 overflow-hidden">
+                    <button type="button" onClick={() => setAdminMenuOpen(v => !v)} aria-expanded={adminMenuOpen} className="flex w-full items-center gap-3 p-3 text-amber-700 dark:text-amber-200 font-bold">
+                      <Shield className="w-5 h-5"/><span className="flex-1 text-start">{t.admin}</span><ChevronDown className={`w-4 h-4 transition-transform ${adminMenuOpen ? 'rotate-180' : ''}`}/>
+                    </button>
+                    {adminMenuOpen && <div className="grid grid-cols-2 gap-2 p-2 pt-0">{adminLinks.map(([href,label]) => <Link key={href} href={href} onClick={() => setSheetOpen(false)} className="rounded-lg border border-amber-400/15 px-3 py-2 text-sm text-foreground">{label}</Link>)}</div>}
+                  </section>
+                )}
               </div>
               <div className="flex gap-2 mt-3">
                 <button onClick={() => { setSheetOpen(false); changeLanguage(language === "ar" ? "en" : "ar"); }} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2"><GlobeIcon className="w-4 h-4" />{language === "ar" ? "English" : "عربي"}</button>
-                <button onClick={() => setTheme(theme === "light" ? "dark" : "light")} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2">{theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}{theme === "light" ? (language === "ar" ? "داكن" : "Dark") : (language === "ar" ? "فاتح" : "Light")}</button>
+                <div className="grid grid-cols-3 flex-1 gap-1 rounded-xl bg-white/5 p-1">{(['light','dark','system'] as const).map(option => <button key={option} type="button" onClick={() => setTheme(option)} aria-pressed={theme === option} className={`rounded-lg px-1 py-2 text-xs font-semibold ${theme === option ? 'bg-blue-600 text-white' : 'text-foreground'}`}>{option === 'light' ? (language === 'ar' ? 'فاتح' : 'Light') : option === 'dark' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'النظام' : 'System')}</button>)}</div>
               </div>
             </div>
           </div>,
