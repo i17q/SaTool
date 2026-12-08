@@ -66,3 +66,14 @@ test('full backup: admin only, no secrets', async () => {
   assert.ok(!JSON.stringify(b.body).includes('$2'));
   close();
 });
+
+test('private admin config writes are safe when updates race', async () => {
+  const { call, boss, close } = await mk();
+  const payloads = [
+    { words: ['spam'], warnLimit: 3, muteMinutes: 30 },
+    { words: ['spam', 'scam'], warnLimit: 4, muteMinutes: 45 },
+  ];
+  const results = await Promise.all(payloads.map((body) => call('PUT', '/api/admin/chat/filter', body, boss)));
+  assert.deepEqual(results.map((r) => r.status), [200, 200]);
+  close();
+});
