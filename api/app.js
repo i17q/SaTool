@@ -513,6 +513,48 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     }))
   });
 
+  // Bounty Lab progress is account-synced, size-limited, and scoped to the authenticated user.
+  app.get('/api/bounty-lab/progress', auth, wrap(async (req, res) => {
+    const row = (await db.query('SELECT value FROM user_kv WHERE user_id = $1 AND key = $2', [req.user.id, 'bounty_lab_progress'])).rows[0];
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ progress: safeJson(row?.value, {}) });
+  }));
+  app.put('/api/bounty-lab/progress', auth, wrap(async (req, res) => {
+    const source = req.body?.progress;
+    const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    if (!isObject(source)) return res.status(400).json({ error: 'invalid_progress' });
+    const pickStrings = (value, maxItems, maxLength) => isObject(value)
+      ? Object.fromEntries(Object.entries(value).slice(0, maxItems).filter(([k, v]) => k.length <= 120 && typeof v === 'string').map(([k, v]) => [k, v.slice(0, maxLength)]))
+      : {};
+    const completed = isObject(source.completed)
+      ? Object.fromEntries(Object.entries(source.completed).slice(0, 300).filter(([k, v]) => k.length <= 120 && typeof v === 'boolean'))
+      : {};
+    const missionAnswers = pickStrings(source.missionAnswers, 500, 3000);
+    const reportDrafts = {};
+    if (isObject(source.reportDrafts)) {
+      for (const [id, draft] of Object.entries(source.reportDrafts).slice(0, 100)) {
+        if (!id || id.length > 120 || !isObject(draft)) continue;
+        reportDrafts[id] = Object.fromEntries(['reportTitle', 'summary', 'impact', 'evidence', 'fix'].filter((k) => typeof draft[k] === 'string').map((k) => [k, draft[k].slice(0, 5000)]));
+        if (['منخفض', 'متوسط', 'عالٍ', 'حرج'].includes(draft.severity)) reportDrafts[id].severity = draft.severity;
+      }
+    }
+    const reviewChecks = {};
+    if (isObject(source.reviewChecks)) {
+      for (const [id, checks] of Object.entries(source.reviewChecks).slice(0, 100)) {
+        if (id.length <= 120 && Array.isArray(checks)) reviewChecks[id] = checks.slice(0, 100).map((v) => v === true);
+      }
+    }
+    const progress = { completed, missionAnswers, reportDrafts, reviewChecks };
+    const serialized = JSON.stringify(progress);
+    if (serialized.length > 50_000) return res.status(413).json({ error: 'progress_too_large' });
+    await db.query(
+      'INSERT INTO user_kv (user_id, key, value) VALUES ($1,$2,$3) ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP',
+      [req.user.id, 'bounty_lab_progress', serialized]
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ ok: true });
+  }));
+
   // Bounty Lab: paid scenario details are returned only after server-side entitlement verification.
   app.get('/api/bounty-lab/scenarios', wrap(async (req, res) => {
     const viewer = await identify(req);
