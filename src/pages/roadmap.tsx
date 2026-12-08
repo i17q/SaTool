@@ -52,16 +52,16 @@ export default function RoadmapPage() {
 
   return (
     <div className="satool-roadmap-page max-w-6xl mx-auto px-4 py-6 space-y-6" dir="rtl">
-      <header className="rounded-3xl border bg-gradient-to-br from-primary/20 via-card to-card p-6">
-        <div className="flex items-center gap-3"><Rocket className="w-7 h-7 text-primary" /><h1 className="text-2xl font-bold">خريطة التعلم</h1></div>
-        <p className="mt-2 text-sm text-muted-foreground max-w-2xl">
-          تعلّم بنظام المسارات والغرف والوحدات والتحديات العملية. ابدأ بالأساسيات، ثم ابنِ تخصصك خطوة بخطوة، وافتح المختبرات المتقدمة مع خطة الاشتراك المناسبة.
-        </p>
-        {data && <div className="mt-5 grid grid-cols-3 gap-2 max-w-xl">
-          <div className="rounded-xl border bg-background/60 p-3"><div className="text-xl font-bold">{data.specs.filter((s) => s.available).length}</div><div className="text-[11px] text-muted-foreground">تخصصات متاحة</div></div>
-          <div className="rounded-xl border bg-background/60 p-3"><div className="text-xl font-bold">{data.specs.reduce((n, s) => n + s.lessons, 0)}</div><div className="text-[11px] text-muted-foreground">غرف تعليمية</div></div>
-          <div className="rounded-xl border bg-background/60 p-3"><div className="text-xl font-bold">{data.specs.reduce((n, s) => n + (s.practice?.total || 0), 0)}</div><div className="text-[11px] text-muted-foreground">تدريبات عملية</div></div>
-        </div>}
+      <header className="relative isolate overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-[#071321] text-white p-6 md:p-9">
+        <div className="absolute inset-0 opacity-30" style={{backgroundImage:"linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px)",backgroundSize:"34px 34px"}}/>
+        <div className="relative z-10 grid lg:grid-cols-[1fr_280px] gap-8 items-center">
+          <div><div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-3 py-1.5 text-xs font-bold tracking-widest text-cyan-200"><GraduationCap className="w-4 h-4"/> LEARNING PATH ARCHITECTURE</div><h1 className="text-3xl md:text-5xl font-black mt-5">خريطة التعلم <span className="text-cyan-300">/ Roadmap</span></h1><p className="mt-4 text-sm md:text-base text-slate-300 leading-8 max-w-2xl">ابنِ مهاراتك على مراحل مترابطة: افهم المفهوم، طبّقه في تدريب آمن، اختبر استيعابك، ثم انتقل إلى مستوى أعمق. كل تخصص يوضح لك ما ستتعلمه وكيف ستستخدمه.</p></div>
+          <div className="rounded-2xl border border-cyan-300/20 bg-[#0d2032] p-5"><div className="text-xs tracking-widest text-cyan-200">YOUR LEARNING MAP</div><div className="grid grid-cols-3 gap-2 mt-4">
+            <div className="rounded-xl bg-white/[.05] p-3"><div className="text-2xl font-black">{data ? data.specs.filter(s=>s.available).length : '—'}</div><div className="text-[10px] text-slate-400 mt-1">تخصص متاح</div></div>
+            <div className="rounded-xl bg-white/[.05] p-3"><div className="text-2xl font-black">{data ? data.specs.reduce((n,s)=>n+s.lessons,0) : '—'}</div><div className="text-[10px] text-slate-400 mt-1">غرفة</div></div>
+            <div className="rounded-xl bg-white/[.05] p-3"><div className="text-2xl font-black">{data ? data.specs.reduce((n,s)=>n+(s.practice?.total||0),0) : '—'}</div><div className="text-[10px] text-slate-400 mt-1">تدريب</div></div>
+          </div><div className="mt-4 text-xs text-slate-400 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-400"/>{user?'تقدمك مرتبط بحسابك':'سجّل الدخول لحفظ تقدمك'}</div></div>
+        </div>
       </header>
 
       <section className="rounded-2xl border bg-card p-5 space-y-4">
