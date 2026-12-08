@@ -344,7 +344,7 @@ export default function ToolsPage() {
   // ✅ إذا كانت الصيانة مفعلة على الأدوات
 
   return (
-    <div className="relative overflow-hidden">
+    <div className="satool-tools-page relative overflow-hidden">
       {/* ✅ خلفية متحركة */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-pink-900/20 animate-gradient-xy"></div>
       
