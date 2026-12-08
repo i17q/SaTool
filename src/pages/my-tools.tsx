@@ -4,7 +4,6 @@ import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { Plus, Trash2, Edit, Copy, Eye, Coins } from "lucide-react";
 
-import { parseOr } from "@/lib/safe-storage";
 interface UserTool {
   id: number;
   name: string;
@@ -35,23 +34,31 @@ export default function MyTools() {
     price: 0,
   });
 
-  useEffect(() => {
-    loadMyTools();
-  }, [user]);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const loadMyTools = () => {
-    if (!user) return;
-    const stored = localStorage.getItem("satool_user_tools");
-    const allTools = stored ? parseOr<any>(stored, []) : [];
-    setMyTools(allTools.filter((t: UserTool) => t.userId === user.id));
+  const loadMyTools = async () => {
+    if (!user) { setMyTools([]); return; }
+    try {
+      setLoadError("");
+      const r = await api<{ items: UserTool[] }>("GET", "/api/shared/satool_user_tools");
+      setMyTools((r.items || []).filter((t) => t.userId === user.id));
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "تعذر تحميل أدواتك");
+    }
   };
 
-  const saveTools = (tools: UserTool[]) => {
-    const stored = localStorage.getItem("satool_user_tools");
-    const allTools = stored ? parseOr<any>(stored, []) : [];
-    const otherTools = allTools.filter((t: UserTool) => t.userId !== user?.id);
-    localStorage.setItem("satool_user_tools", JSON.stringify([...otherTools, ...tools]));
-    loadMyTools();
+  useEffect(() => { void loadMyTools(); }, [user?.id]);
+
+  const saveTools = async (tools: UserTool[]) => {
+    if (!user) return;
+    const currentIds = new Set(myTools.map((t) => String(t.id)));
+    const nextIds = new Set(tools.map((t) => String(t.id)));
+    const add = tools.filter((t) => !currentIds.has(String(t.id)));
+    const update = tools.filter((t) => currentIds.has(String(t.id)));
+    const remove = myTools.filter((t) => !nextIds.has(String(t.id))).map((t) => t.id);
+    const r = await api<{ items: UserTool[] }>("POST", "/api/shared/satool_user_tools/ops", { add, update, remove });
+    setMyTools((r.items || []).filter((t) => t.userId === user.id));
   };
 
   const handleSubmit = async () => {
@@ -61,11 +68,13 @@ export default function MyTools() {
       return;
     }
 
+    setSaving(true);
+    try {
     if (editingId) {
       const updated = myTools.map(tool =>
         tool.id === editingId ? { ...tool, ...formData } : tool
       );
-      saveTools(updated);
+      await saveTools(updated);
     } else {
       // free and basic plans publish one tool every 3 days (checked again by the server)
       try {
@@ -80,10 +89,15 @@ export default function MyTools() {
         uses: 0,
         createdAt: new Date().toISOString(),
       };
-      saveTools([...myTools, newTool]);
+      await saveTools([...myTools, newTool]);
     }
     resetForm();
-    alert(editingId ? "✅ تم تحديث الأداة" : "✅ تم إضافة الأداة");
+    alert(editingId ? "تم تحديث الأداة على الخادم" : "تم نشر الأداة على الخادم");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "تعذر حفظ الأداة");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleEdit = (tool: UserTool) => {
@@ -99,10 +113,11 @@ export default function MyTools() {
     setShowForm(true);
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm("هل أنت متأكد من حذف هذه الأداة؟")) {
-      saveTools(myTools.filter(tool => tool.id !== id));
-    }
+  const handleDelete = async (id: number) => {
+    if (!confirm("هل أنت متأكد من حذف هذه الأداة؟")) return;
+    try { setSaving(true); await saveTools(myTools.filter((tool) => tool.id !== id)); }
+    catch (e) { alert(e instanceof Error ? e.message : "تعذر حذف الأداة"); }
+    finally { setSaving(false); }
   };
 
   const copyCode = (code: string, id: number) => {
@@ -170,10 +185,11 @@ export default function MyTools() {
             <label className="flex items-center gap-2"><input type="checkbox" checked={formData.isPublic} onChange={e => setFormData({...formData, isPublic: e.target.checked})} className="w-4 h-4" /><span>عامة (يشوفها الجميع)</span></label>
           </div>
           <textarea rows={10} placeholder="اكتب الكود هنا..." value={formData.code} onChange={e => setFormData({...formData, code: e.target.value})} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-white font-mono text-sm" dir="ltr" />
-          <button onClick={handleSubmit} className="mt-4 px-6 py-2 bg-primary text-white rounded-lg font-bold">{editingId ? "تحديث" : "إضافة"}</button>
+          <button onClick={handleSubmit} disabled={saving} className="mt-4 px-6 py-2 bg-primary text-white rounded-lg font-bold disabled:opacity-50">{saving ? "جارٍ الحفظ..." : {editingId ? "تحديث" : "إضافة"}}</button>
         </div>
       )}
 
+      {loadError && <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{loadError}</p>}
       {myTools.length === 0 ? (
         <div className="bg-card border border-border rounded-2xl p-12 text-center">
           <p className="text-muted-foreground">لا توجد أدوات مضافة</p>
