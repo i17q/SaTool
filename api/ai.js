@@ -108,6 +108,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const ticket = readJson(row.data);
     if (!ticket || ticket.status === 'closed') return res.status(409).json({ error: 'ticket_closed' });
     if (ticket.aiEscalated) return res.json({ escalated: true, skipped: true });
+    if (ticket.aiHandledByAdmin) return res.json({ humanHandled: true, skipped: true });
     const now = Date.now();
     const recent = (supportUse.get(req.user.id) || []).filter((stamp) => now - stamp < 60_000);
     if (recent.length >= 8) return res.status(429).json({ error: 'rate_limited' });
@@ -116,6 +117,10 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const replies = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND audience_id = $2 ORDER BY seq DESC LIMIT 100', ['satool_ticket_replies', row.owner_id])).rows
       .map((r) => readJson(r.data)).filter((r) => r && String(r.ticketId) === ticketId).reverse();
     const lastUserReply = [...replies].reverse().find((r) => !r.isAdmin && !r.isAi);
+    const lastReply = replies[replies.length - 1];
+    if (lastReply?.isAi && (!lastUserReply || new Date(lastReply.createdAt).getTime() >= new Date(lastUserReply.createdAt).getTime())) {
+      return res.json({ escalated: false, reply: lastReply, skipped: true });
+    }
     const lastMessage = lastUserReply?.content || ticket.message || '';
     const escalate = async (reason) => {
       const updated = { ...ticket, status: 'in_progress', aiEscalated: true, aiEscalatedAt: new Date().toISOString(), aiEscalationReason: reason };
