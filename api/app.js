@@ -131,6 +131,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountAudit(app, { db, auth, adminOnly, wrap });
   // registered before every route so that none of them can be reached around it
   const pconfig = makeConfig(db);
+  const notify = makeNotifier(db);
   mountFeatures(app, { pconfig, identify, wrap });
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
 
@@ -266,7 +267,6 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ token: await issue(rows[0], req), user: publicUser(rows[0]) });
   }));
 
-  const notify = makeNotifier(db);
   mountNotifications(app, { db, auth, wrap });
   mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig });
   mountAdmin(app, { db, auth, adminOnly, wrap, pconfig, notify });
