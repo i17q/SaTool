@@ -1744,3 +1744,39 @@ html[lang="ar"] main :is(h1,h2,h3,h4) { letter-spacing: 0; }
   .sat-hero-scan, .sat-hero-beam, .sat-hero-float { display: none; }
   .sat-hero-grid, .sat-hero-aurora { animation: none; }
 }
+
+/* ===== Site-wide design pass (all routes) ===== */
+html.dark { color-scheme: dark; }
+html.light { color-scheme: light; }
+
+/* Skip link: first Tab stop, visible only on focus */
+.sat-skip {
+  position: fixed; top: 8px; inset-inline-start: 8px; z-index: 100;
+  padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 14px;
+  background: #0e7490; color: #fff; text-decoration: none;
+  transform: translateY(-160%); transition: transform .15s ease;
+}
+.sat-skip:focus-visible { transform: translateY(0); }
+
+/* Readability floor: nothing smaller than 11px, tabular numbers in tables and stats */
+.text-\[9px\], .text-\[10px\] { font-size: 11px !important; line-height: 1.5; }
+main :is(td, th), .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Code is always left-to-right, even on the RTL (Arabic) layout */
+pre, code, kbd, samp { direction: ltr; unicode-bidi: isolate; }
+pre { text-align: left; }
+
+/* One global motion guard (older per-section guards stay as they are) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Comfortable tap targets for icon-only controls on touch screens */
+@media (pointer: coarse) {
+  main button:not([class*="px-"]):not([class*="p-"]) { min-width: 44px; min-height: 44px; }
+}

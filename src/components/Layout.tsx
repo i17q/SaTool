@@ -377,6 +377,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <LanguageContext.Provider value={{ language, setLanguage: changeLanguage, t }}>
       <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="min-h-screen bg-background text-foreground font-sans flex flex-col">
+        <a href="#main" className="sat-skip">{language === 'ar' ? 'تخطَّ إلى المحتوى' : 'Skip to content'}</a>
         <header className="sat-header sticky top-0 z-50">
           <div className="container mx-auto px-3 md:px-4 py-3">
             <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center gap-2 md:gap-3">
@@ -545,7 +546,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               )}
             </aside>
           )}
-          <main className="sat-dashboard-content min-w-0">{children}</main>
+          <main id="main" tabIndex={-1} className="sat-dashboard-content min-w-0 outline-none">{children}</main>
         </div>
         <style>{`
           .sat-dashboard-shell { display:flex; align-items:stretch; gap:18px; max-width:1680px; margin:0 auto; padding:18px 20px; }
