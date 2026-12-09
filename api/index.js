@@ -73,13 +73,19 @@ app.locals.learn.seed(expandedCurricula)
   .catch((e) => console.error('learn seed', e.message));
 setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
 setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
-// Align hourly admin reports to the top of each UAE hour.
-const scheduleHourlyAdminReport = () => {
-  const offset = 4 * 60 * 60 * 1000;
-  const delay = 60 * 60 * 1000 - ((Date.now() + offset) % (60 * 60 * 1000));
+// Run the daily support report at 00:00 Asia/Dubai, covering the previous UAE day.
+const scheduleDailyAdminReport = () => {
+  const now = new Date();
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+  const currentDayStart = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) - 4 * 60 * 60 * 1000;
+  const elapsed = now.getTime() - currentDayStart;
+  const delay = elapsed < 5 * 60 * 1000 ? 0 : currentDayStart + 24 * 60 * 60 * 1000 - now.getTime();
   setTimeout(() => {
-    app.locals.runDailyAdminReport?.().catch((e) => console.error('hourly admin report', e.message));
-    setInterval(() => app.locals.runDailyAdminReport?.().catch((e) => console.error('hourly admin report', e.message)), 60 * 60 * 1000);
+    app.locals.runDailyAdminReport?.().catch((e) => console.error('daily admin report', e.message));
+    setInterval(() => app.locals.runDailyAdminReport?.().catch((e) => console.error('daily admin report', e.message)), 24 * 60 * 60 * 1000);
   }, delay);
 };
-scheduleHourlyAdminReport();
+scheduleDailyAdminReport();
