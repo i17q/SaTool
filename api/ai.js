@@ -100,7 +100,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   const readJson = (value) => { try { return JSON.parse(value); } catch { return null; } };
   const supportKey = () => { const key = env.FREEMODEL_API_KEY_3 || env.FREEMODEL_API_KEY3; return typeof key === 'string' ? key.trim() : ''; };
 
-  app.post('/api/support/tickets/:id/assistant', auth, wrap(async (req, res) => {
+  const supportAiRun = wrap(async (req, res) => {
     const ticketId = String(req.params.id || '');
     if (!/^\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId])).rows[0];
@@ -175,6 +175,45 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       console.error('support ai failed', e.message);
       return escalate('support_ai_provider_error');
     }
+  });
+  const supportAiInFlight = new Set();
+  const supportAiHandler = async (req, res, next) => {
+    const id = String(req.params?.id || '');
+    if (supportAiInFlight.has(id)) return res.json({ skipped: true, processing: true });
+    supportAiInFlight.add(id);
+    try { return await supportAiRun(req, res, next); }
+    finally { supportAiInFlight.delete(id); }
+  };
+  app.locals.triggerSupportAi = async (ticketId) => {
+    const id = String(ticketId || '');
+    if (!/^\\d{1,20}$/.test(id)) return { error: 'invalid_ticket' };
+    const row = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', id])).rows[0];
+    if (!row) return { error: 'ticket_not_found' };
+    let result = null;
+    const mockRes = {
+      status(code) { this.statusCode = code; return this; },
+      json(body) { result = { status: this.statusCode || 200, ...body }; return this; },
+    };
+    await supportAiHandler({ params: { id }, user: { id: row.owner_id, role: 'member' } }, mockRes, (err) => { if (err) throw err; });
+    return result || { skipped: true };
+  };
+  app.post('/api/support/tickets/:id/assistant', auth, supportAiHandler);
+
+  // Admin-only bounded backlog sweep for tickets created before server-side automation.
+  app.post('/api/admin/support/ai-process-pending', auth, wrap(async (req, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+    const { rows } = await db.query(
+      "SELECT item_id FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq ASC LIMIT 25"
+    );
+    const results = [];
+    for (const row of rows) {
+      const ticket = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', row.item_id])).rows[0];
+      const data = readJson(ticket?.data);
+      if (!data || data.status === 'closed' || data.aiEscalated || data.aiHandledByAdmin) continue;
+      const result = await app.locals.triggerSupportAi(row.item_id);
+      results.push({ id: row.item_id, result });
+    }
+    res.json({ processed: results.length, results });
   }));
 
   const use = new Map();
