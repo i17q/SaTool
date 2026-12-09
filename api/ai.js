@@ -223,19 +223,21 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   // Daily admin intelligence report: previous UAE calendar day, stored in shared_items.
   const reportInFlight = new Set();
   const uaeParts = (date) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit'
+    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
   }).formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
   const reportWindow = () => {
-    const today = uaeParts(new Date());
-    const prev = new Date(Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day) - 1));
-    const y = prev.getUTCFullYear(), m = prev.getUTCMonth() + 1, d = prev.getUTCDate();
-    const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const start = new Date(Date.UTC(y, m - 1, d) - 4 * 60 * 60 * 1000);
-    return { dateKey, start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) };
+    const now = uaeParts(new Date());
+    const currentHourStart = Date.UTC(Number(now.year), Number(now.month) - 1, Number(now.day), Number(now.hour)) - 4 * 60 * 60 * 1000;
+    const start = new Date(currentHourStart - 60 * 60 * 1000);
+    const end = new Date(currentHourStart);
+    const localStart = uaeParts(start);
+    const dateKey = `${localStart.year}-${localStart.month}-${localStart.day}-${localStart.hour}`;
+    const label = `${localStart.year}-${localStart.month}-${localStart.day} ${localStart.hour}:00`;
+    return { dateKey, label, start, end };
   };
   async function runDailyAdminReport({ force = false } = {}) {
-    const { dateKey, start, end } = reportWindow();
-    if (reportInFlight.has(dateKey)) return { skipped: true, reason: 'already_running', date: dateKey };
+    const { dateKey, label, start, end } = reportWindow();
+    if (reportInFlight.has(dateKey)) return { skipped: true, reason: 'already_running', date: label };
     reportInFlight.add(dateKey);
     try {
       const existing = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_admin_daily_reports', dateKey])).rows[0];
@@ -270,11 +272,11 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         unresolved: ticketsData.filter((t) => t.status !== 'closed').length,
       };
       const prompt = [
-        'حلّل نشاط دعم منصة SaTool لليوم المحدد واكتب تقريراً إدارياً عربياً واضحاً وعملياً.',
+        'حلّل نشاط دعم منصة SaTool للساعة المحددة واكتب تقريراً إدارياً عربياً واضحاً وعملياً.',
         'استخرج أنواع المشكلات، ما يطلبه المستخدمون، اقتراحات التطوير، المشكلات المتكررة، الحالات العاجلة أو غير المحلولة، وأولويات العمل.',
         'لا تخترع معلومات ولا تعتبر رد الذكاء الاصطناعي حلاً مؤكداً. ميّز بين طلب التطوير والبلاغ الفني. لا تعرض كلمات مرور أو رموزاً أو مفاتيح أو بيانات شخصية حساسة. استخدم اسم المستخدم ورقم التذكرة فقط لتسهيل المتابعة.',
         'أعد JSON فقط: {"summary":"ملخص تنفيذي","issues":[{"title":"...","details":"...","count":1,"ticketIds":["..."],"priority":"high|medium|low"}],"featureRequests":[{"title":"...","details":"...","ticketIds":["..."],"priority":"high|medium|low"}],"urgent":[{"ticketId":"...","reason":"..."}],"recommendations":["..."],"notes":"..."}. إذا لم توجد بيانات، اذكر ذلك بوضوح.',
-        `تاريخ التقرير بتوقيت الإمارات: ${dateKey}`,
+        `فترة التقرير بتوقيت الإمارات: ${label} إلى ${new Date(end).toISOString()}`,
         `الإحصاءات: ${JSON.stringify(counts)}`,
         `نشاط التذاكر: ${JSON.stringify(ticketsData).slice(0, 24000)}`,
       ].join('\\n');
@@ -301,14 +303,14 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       const admin = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1")).rows[0];
       if (!admin) return { error: 'admin_not_found', date: dateKey };
       const record = {
-        id: dateKey, date: dateKey, timezone: 'Asia/Dubai', generatedAt: new Date().toISOString(),
+        id: dateKey, date: label, periodStart: start.toISOString(), periodEnd: end.toISOString(), timezone: 'Asia/Dubai', generatedAt: new Date().toISOString(),
         counts, report, aiStatus, activityTicketIds: [...new Set(activity.map((a) => a.ticketId))],
       };
       await db.query(
         'INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP',
         ['satool_admin_daily_reports', dateKey, admin.id, admin.id, JSON.stringify(record)]
       );
-      if (notify?.toAdmins) await notify.toAdmins({ kind: 'info', title: 'التقرير اليومي جاهز', body: `تقرير ${dateKey} · ${counts.activeTickets} تذكرة/نشاط`, link: '/admin/reports' });
+      if (notify?.toAdmins) await notify.toAdmins({ kind: 'info', title: 'التقرير الساعي جاهز', body: `تقرير الساعة ${label} · ${counts.activeTickets} تذكرة/نشاط`, link: '/admin/reports' });
       return { ok: true, date: dateKey, counts, aiStatus };
     } finally {
       reportInFlight.delete(dateKey);
