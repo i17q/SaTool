@@ -1780,3 +1780,12 @@ pre { text-align: left; }
 @media (pointer: coarse) {
   main button:not([class*="px-"]):not([class*="p-"]) { min-width: 44px; min-height: 44px; }
 }
+
+/* ===== Toasts + form controls ===== */
+@keyframes sat-toast-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.sat-toast { animation: sat-toast-in .22s ease-out both; }
+::selection { background: rgba(34, 211, 238, .28); }
+@media (max-width: 767px) {
+  /* 16px stops iOS Safari from zooming the page when a field gets focus */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px; }
+}
