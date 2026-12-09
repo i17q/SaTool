@@ -136,7 +136,6 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       return res.json({ escalated: true, reply, ticket: updated });
     };
 
-    if (req.user.role === 'admin') return res.status(403).json({ error: 'not_for_admin' });
     if (!supportKey()) return escalate('support_ai_key_missing');
     if (/طلب\s*(?:موظف|الإدارة|ادمن|أدمن)|(?:أبي|ابغى|أريد)\s*(?:موظف|شخص|الإدارة)|الدعم\s*البشري/i.test(lastMessage)) {
       return escalate('user_requested_human');
