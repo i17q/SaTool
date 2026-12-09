@@ -716,6 +716,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (ins.rows && ins.rows.length === 0) continue; // already existed
       if (key === 'satool_user_tools') await app.locals.economy.recordPublish(owner);
       await notifyShared('add', key, item, null, me, owner, audience);
+      // Support AI is triggered server-side, independent of the browser UI.
+      if (key === 'satool_tickets' && app.locals.triggerSupportAi) {
+        Promise.resolve().then(() => app.locals.triggerSupportAi(item.id)).catch((e) => console.error('ticket AI trigger failed', e.message));
+      } else if (key === 'satool_ticket_replies' && !item.isAdmin && !item.isAi && app.locals.triggerSupportAi) {
+        Promise.resolve().then(() => app.locals.triggerSupportAi(item.ticketId)).catch((e) => console.error('ticket AI reply trigger failed', e.message));
+      }
     }
     const canChange = (row) => isAdmin || (cfg.change === 'owner' && row.owner_id === me.id);
     for (const item of update) {
