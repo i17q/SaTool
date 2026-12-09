@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRoute, useLocation } from "wouter";
-import { ChevronLeft, Lightbulb, LockKeyhole, Crown } from "lucide-react";
+import { ChevronLeft, Lightbulb, LockKeyhole, Crown, CheckCircle2, NotebookPen, Eye, EyeOff } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Quiz from "@/components/learn/Quiz";
@@ -26,6 +26,27 @@ export default function RoadmapLessonPage() {
     setD(null); setErr(""); setStage(0); setPassed(false); started.current = Date.now(); window.scrollTo(0, 0);
     api<Payload>("GET", `/api/learn/lessons/${p.lessonId}`).then(setD).catch((e) => setErr(errorMessage(e) === "locked" ? "هذا الدرس مقفل. أكمل الدروس السابقة أولاً." : errorMessage(e) === "plan_required" ? "هذا المختبر يحتاج إلى اشتراك أساسي أو أعلى." : errorMessage(e)));
   }, [p?.lessonId, user?.id]);
+
+  useEffect(() => {
+    if (!p?.lessonId || !user?.id) return;
+    const key = `satool:lesson-room:${user.id}:${p.lessonId}`;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "{}");
+      setReviewedSections(Array.isArray(saved.reviewed) ? saved.reviewed.filter((n: unknown) => Number.isInteger(n)) : []);
+      setNotes(typeof saved.notes === "string" ? saved.notes : "");
+    } catch { setReviewedSections([]); setNotes(""); }
+    setNotesReady(true);
+  }, [p?.lessonId, user?.id]);
+
+  useEffect(() => {
+    if (!notesReady || !p?.lessonId || !user?.id) return;
+    const key = `satool:lesson-room:${user.id}:${p.lessonId}`;
+    try { localStorage.setItem(key, JSON.stringify({ reviewed: reviewedSections, notes })); } catch {}
+  }, [notesReady, reviewedSections, notes, p?.lessonId, user?.id]);
+
+  const toggleReviewed = (index: number) => setReviewedSections((old) =>
+    old.includes(index) ? old.filter((n) => n !== index) : [...old, index]
+  );
 
   const stages = useMemo(() => {
     if (!d) return [];
@@ -98,10 +119,15 @@ export default function RoadmapLessonPage() {
             </section>
           ) : (
             <>
+          <section className="rounded-2xl border border-primary/30 bg-primary/5 p-4 space-y-2">
+            <div className="flex items-center justify-between gap-3"><b className="text-sm">تقدمك في فهم الشرح</b><span className="text-xs text-muted-foreground">{reviewedSections.length}/{l.sections.length} أقسام تمت مراجعتها</span></div>
+            <div className="h-2 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${l.sections.length ? Math.min(100, reviewedSections.length / l.sections.length * 100) : 0}%` }} /></div>
+            <p className="text-xs text-muted-foreground">اقرأ الفكرة، راجع المثال، ثم علّم القسم كمفهوم. يمكنك حفظ ملاحظاتك والعودة لها لاحقاً.</p>
+          </section>
           {l.sections.map((s, i) => (
             <section key={i} className="rounded-2xl border bg-card p-5 space-y-3">
-              <h2 className="text-lg font-bold">{s.title}</h2>
-              {s.body.map((b, j) => <p key={j} className="leading-8 text-[15px]">{b}</p>)}
+              <div className="flex items-center justify-between gap-3"><div className="min-w-0"><div className="text-xs text-primary font-bold mb-1">المفهوم {i + 1} من {l.sections.length}</div><h2 className="text-lg font-bold">{s.title}</h2></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${reviewedSections.includes(i) ? "bg-emerald-500/15 text-emerald-400" : "bg-secondary text-muted-foreground"}`}>{reviewedSections.includes(i) ? "تمت المراجعة" : "قيد التعلم"}</span></div>
+              {s.body.map((b, j) => j === 0 ? <div key={j} className="rounded-xl bg-primary/5 border-r-2 border-primary p-4 leading-8 text-[15px]"><span className="block text-[11px] font-bold text-primary mb-1">الفكرة الأساسية</span>{b}</div> : <p key={j} className="leading-8 text-[15px]">{b}</p>)}
               {s.image && <figure><img src={s.image} alt={s.imageCaption || s.title} loading="lazy" className="rounded-xl max-w-full" />{s.imageCaption && <figcaption className="text-xs text-muted-foreground mt-1">{s.imageCaption}</figcaption>}</figure>}
               {s.video && <div className="aspect-video"><iframe src={s.video} title={s.title} className="w-full h-full rounded-xl" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" /></div>}
               {s.table && (
@@ -111,9 +137,16 @@ export default function RoadmapLessonPage() {
               {s.code && <pre dir="ltr" className="rounded-xl bg-black/60 p-3 text-xs overflow-x-auto">{s.code}</pre>}
               {s.example && <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-sm"><b>مثال: </b>{s.example}</div>}
               {s.note && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm flex gap-2"><Lightbulb className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" /><span>{s.note}</span></div>}
+              <button type="button" onClick={() => toggleReviewed(i)} className={`w-full rounded-xl border px-4 py-3 flex items-center justify-center gap-2 text-sm font-semibold transition ${reviewedSections.includes(i) ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "hover:border-primary hover:bg-primary/5"}`}>
+                <CheckCircle2 className="w-4 h-4" />{reviewedSections.includes(i) ? "إلغاء علامة تمت المراجعة" : "فهمت هذا المفهوم — تمّت المراجعة"}
+              </button>
             </section>))}
           {l.terms.length > 0 && <section className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-3">المصطلحات الأساسية</h2><dl className="space-y-2 text-sm">{l.terms.map((t) => <div key={t.term}><dt className="font-semibold inline">{t.term}: </dt><dd className="inline text-muted-foreground">{t.def}</dd></div>)}</dl></section>}
           <section className="rounded-2xl border border-primary/40 bg-primary/10 p-5"><h2 className="font-bold mb-2">ملخص سريع للمراجعة</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.summary.map((s) => <li key={s}>{s}</li>)}</ul></section>
+          <section className="rounded-2xl border bg-card p-5 space-y-3">
+            <button type="button" onClick={() => setShowNotes((v) => !v)} className="w-full flex items-center justify-between gap-3 text-right"><span className="flex items-center gap-2 font-bold"><NotebookPen className="w-5 h-5 text-primary" />دفتر ملاحظات الغرفة</span><span className="flex items-center gap-2 text-xs text-muted-foreground">{showNotes ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}{showNotes ? "إخفاء" : "فتح الملاحظات"}</span></button>
+            {showNotes && <><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} rows={5} placeholder="اكتب شرحك للفكرة، مثالاً من عندك، أو سؤالاً تريد مراجعته..." className="w-full rounded-xl border bg-background p-3 text-sm leading-7 outline-none focus:ring-2 focus:ring-primary" /><p className="text-xs text-muted-foreground">تُحفظ ملاحظاتك على هذا الجهاز تلقائياً. {notes.length}/5000</p></>}
+          </section>
             </>
           )}
         </div>
