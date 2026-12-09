@@ -121,14 +121,19 @@ function TaskDialog({ task, onClose, onDone }: { task: TaskRow; onClose: () => v
 }
 
 export default function ChallengesPage() {
-  const { refreshUser } = useAuth() as any;
+  const { user, refreshUser } = useAuth() as any;
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<TaskRow | null>(null);
   const [tab, setTab] = useState<"challenges" | "team">("challenges");
   const load = useCallback(() => api<Overview>("GET", "/api/teams/overview").then(setOv).catch((e) => setErr(errorMessage(e))), []);
-  useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    if (!user) { setOv(null); setErr(""); return; }
+    load();
+    const t = setInterval(load, 20000);
+    return () => clearInterval(t);
+  }, [load, user]);
   useEffect(() => { for (const k of ["season_tasks", "season_players", "team_scores", "user_team", "has_joined_team", "team_chat_messages", "help_requests"]) { try { localStorage.removeItem(k); } catch { /* ignore */ } } }, []);
 
   const join = async (team: TeamId) => {
@@ -136,6 +141,13 @@ export default function ChallengesPage() {
     try { await api("POST", "/api/teams/join", { team }); setTab("team"); load(); } catch (e) { setErr(errorMessage(e)); }
   };
 
+  if (!user) return (
+    <div dir="rtl" className="mx-auto max-w-xl p-8 text-center">
+      <h1 className="text-2xl font-bold">التحديات</h1>
+      <p className="mt-3 text-muted-foreground">سجّل الدخول للانضمام إلى الفرق ومتابعة مهامك ونتائجك.</p>
+      <a href="/login" className="mt-5 inline-flex rounded-lg bg-primary px-5 py-2 text-primary-foreground">تسجيل الدخول</a>
+    </div>
+  );
   if (!ov) return <div className="p-8 text-center text-muted-foreground">{err || "جارٍ التحميل"}</div>;
   const total = ov.scores.blue.score + ov.scores.red.score;
   const pct = total ? Math.round((ov.scores.blue.score / total) * 100) : 50;
