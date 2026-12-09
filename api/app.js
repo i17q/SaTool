@@ -134,7 +134,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountFeatures(app, { pconfig, identify, wrap });
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
 
-  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey });
+  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
