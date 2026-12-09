@@ -288,7 +288,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         const model = env.SUPPORT_AI_MODEL || env.AI_MODEL || DEFAULT_MODEL.freemodel;
         const raw = await callProvider({ name: 'freemodel', key, keys: [key], model }, fetchImpl,
           'أنت محلل تجربة مستخدم ودعم فني لمنصة تعليمية عربية. أخرج JSON صالحاً فقط دون Markdown.', [{ role: 'user', content: prompt }]);
-        const match = String(raw || '').match(/\\{[\\s\\S]*\\}/);
+        const match = String(raw || '').match(/\{[\s\S]*\}/);
         report = match ? readJson(match[0]) : null;
         if (!report || typeof report.summary !== 'string') throw new Error('invalid_report_json');
       } catch (e) {
