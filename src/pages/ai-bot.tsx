@@ -25,22 +25,22 @@ function CodeBlock({ code }: { code: string }) {
 
 // Safe lightweight Markdown display: headings, bullets, emphasis and fenced code.
 function InlineText({ value }: { value: string }) {
-  return <>{value.split(/(\\*\\*.*?\\*\\*)/g).map((part, i) => part.startsWith("**") && part.endsWith("**")
+  return <>{value.split(/(\*\*.*?\*\*)/g).map((part, i) => part.startsWith("**") && part.endsWith("**")
     ? <strong key={i} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
     : <span key={i}>{part}</span>)}</>;
 }
 function Body({ text }: { text: string }) {
   return <div className="space-y-2 text-sm leading-7">
     {text.split(/```/).map((part, i) => {
-      if (i % 2) return <CodeBlock key={i} code={part.replace(/^[\\w+-]*\\n/, "").trimEnd()} />;
-      return <div key={i} className="space-y-1">{part.trim().split("\\n").map((line, j) => {
+      if (i % 2) return <CodeBlock key={i} code={part.replace(/^[\w+-]*\n/, "").trimEnd()} />;
+      return <div key={i} className="space-y-1">{part.trim().split("\n").map((line, j) => {
         const s = line.trim();
         if (!s) return <div key={j} className="h-1" />;
         if (s.startsWith("### ")) return <h3 key={j} className="pt-2 font-bold text-foreground"><InlineText value={s.slice(4)} /></h3>;
         if (s.startsWith("## ")) return <h2 key={j} className="pt-2 text-base font-bold text-foreground"><InlineText value={s.slice(3)} /></h2>;
         if (s.startsWith("# ")) return <h2 key={j} className="pt-2 text-lg font-bold text-foreground"><InlineText value={s.slice(2)} /></h2>;
         if (/^[-*] /.test(s)) return <div key={j} className="flex gap-2"><span className="text-primary">•</span><span><InlineText value={s.slice(2)} /></span></div>;
-        if (/^\\d+\\. /.test(s)) return <div key={j}><InlineText value={s} /></div>;
+        if (/^\d+\. /.test(s)) return <div key={j}><InlineText value={s} /></div>;
         if (/^\\|/.test(s)) return null;
         return <p key={j} className="whitespace-pre-wrap break-words"><InlineText value={s} /></p>;
       })}</div>;
