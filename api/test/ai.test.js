@@ -60,6 +60,25 @@ test('FreeModel provider uses the OpenAI-compatible endpoint and server-side key
   srv.closeAllConnections?.(); srv.close();
 });
 
+
+test('FreeModel rotates to the next configured key after quota or rate-limit response', async () => {
+  const authHeaders = [];
+  const { call, token, srv } = await mk({ geminiKey: null, authEnv: {
+    FREEMODEL_API_KEY: 'test-key-one',
+    FREEMODEL_API_KEY_2: 'test-key-two',
+    FREEMODEL_API_KEY_3: 'test-key-three',
+  }, fetchImpl: async (_u, o) => {
+    authHeaders.push(o.headers.authorization);
+    if (authHeaders.length === 1) return { ok: false, status: 429 };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'rotated ok' } }] }) };
+  } });
+  const r = await call('POST', '/api/ai/ask', { question: 'مرحبا' }, token);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.answer, 'rotated ok');
+  assert.deepEqual(authHeaders, ['Bearer test-key-one', 'Bearer test-key-two']);
+  srv.closeAllConnections?.(); srv.close();
+});
+
 test('files: private per user, validated, quota by plan', async () => {
   const { call, token, srv } = await mk({ geminiKey: null, authEnv: {} });
   const other = (await call('POST', '/api/auth/register', { username: 'other1', email: `${'other1'}@t.example`, password: 'Passw0rd!long' })).body.token;
