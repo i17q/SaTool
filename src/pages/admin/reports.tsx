@@ -111,13 +111,13 @@ export default function AdminReportsPage() {
     <AdminShell title="التقارير" subtitle="تقارير مبنية على بيانات الخادم وقاعدة البيانات فقط؛ لا تُعرض مبيعات أو سجلات غير موجودة." msg={msg}>
       <section className={box + " space-y-4"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold">🤖 التقرير اليومي الذكي</h2><p className="mt-1 text-sm text-muted-foreground">يُنشأ تلقائياً بعد منتصف الليل بتوقيت الإمارات، ويحلل البلاغات والطلبات والاقتراحات.</p></div>
+          <div><h2 className="text-lg font-bold">🤖 التقرير اليومي الذكي</h2><p className="mt-1 text-sm text-muted-foreground">يُنشأ تلقائياً كل ساعة بتوقيت الإمارات، ويحلل بلاغات الساعة السابقة وطلبات المساعدة واقتراحات التطوير.</p></div>
           <button onClick={() => void generateDailyReport()} disabled={reportRunning} className={btn2}>{reportRunning ? "جارٍ إنشاء التقرير..." : "إنشاء تقرير الآن"}</button>
         </div>
-        {!dailyReports.length && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">لا توجد تقارير محفوظة حتى الآن. سيظهر أول تقرير تلقائياً بعد تشغيل المجدول، أو اضغط إنشاء تقرير الآن.</p>}
+        {!dailyReports.length && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">لا توجد تقارير محفوظة حتى الآن. سيظهر التقرير عند موعد التشغيل التالي، أو اضغط إنشاء تقرير الآن.</p>}
         <div className="space-y-4">
           {dailyReports.map((item) => <article key={item.id} className="rounded-xl border border-border p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">تقرير {item.date}</h3><p className="text-xs text-muted-foreground">تم الإنشاء: {new Date(item.generatedAt).toLocaleString("ar-AE", { timeZone: "Asia/Dubai" })} · {item.aiStatus === "available" ? "تحليل ذكي مكتمل" : "ملخص احتياطي"}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs">{item.counts?.activeTickets ?? 0} تذكرة/نشاط</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">تقرير الساعة {item.date}</h3><p className="text-xs text-muted-foreground">تم الإنشاء: {new Date(item.generatedAt).toLocaleString("ar-AE", { timeZone: "Asia/Dubai" })} · {item.aiStatus === "available" ? "تحليل ذكي مكتمل" : "ملخص احتياطي"}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs">{item.counts?.activeTickets ?? 0} تذكرة/نشاط</span></div>
             <p className="leading-7">{item.report?.summary || "لا يوجد ملخص."}</p>
             <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
               {[[ "بلاغات جديدة", item.counts?.newTickets ], [ "رسائل المستخدمين", item.counts?.userMessages ], [ "ردود الإدارة", item.counts?.adminReplies ], [ "غير المغلقة", item.counts?.unresolved ]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-secondary/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-bold">{Number(value || 0).toLocaleString("ar")}</p></div>)}
