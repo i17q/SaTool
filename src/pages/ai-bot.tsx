@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Loader2, Menu, MessageSquarePlus, Pencil, Send, Sparkles, Trash2 } from "lucide-react";
+import { Bot, Check, Copy, Loader2, Menu, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, UserRound, WandSparkles } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { readJSON } from "@/lib/safe-storage";
 
@@ -23,9 +23,29 @@ function CodeBlock({ code }: { code: string }) {
   );
 }
 
-// plain text with ``` code fences; nothing else is interpreted, so model output can never inject markup
+// Safe lightweight Markdown display: headings, bullets, emphasis and fenced code.
+function InlineText({ value }: { value: string }) {
+  return <>{value.split(/(\\*\\*.*?\\*\\*)/g).map((part, i) => part.startsWith("**") && part.endsWith("**")
+    ? <strong key={i} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
+    : <span key={i}>{part}</span>)}</>;
+}
 function Body({ text }: { text: string }) {
-  return <>{text.split(/```/).map((part, i) => i % 2 ? <CodeBlock key={i} code={part.replace(/^[\w+-]*\n/, "").trimEnd()} /> : part.trim() ? <p key={i} className="whitespace-pre-wrap break-words text-sm leading-relaxed">{part.trim()}</p> : null)}</>;
+  return <div className="space-y-2 text-sm leading-7">
+    {text.split(/```/).map((part, i) => {
+      if (i % 2) return <CodeBlock key={i} code={part.replace(/^[\\w+-]*\\n/, "").trimEnd()} />;
+      return <div key={i} className="space-y-1">{part.trim().split("\\n").map((line, j) => {
+        const s = line.trim();
+        if (!s) return <div key={j} className="h-1" />;
+        if (s.startsWith("### ")) return <h3 key={j} className="pt-2 font-bold text-foreground"><InlineText value={s.slice(4)} /></h3>;
+        if (s.startsWith("## ")) return <h2 key={j} className="pt-2 text-base font-bold text-foreground"><InlineText value={s.slice(3)} /></h2>;
+        if (s.startsWith("# ")) return <h2 key={j} className="pt-2 text-lg font-bold text-foreground"><InlineText value={s.slice(2)} /></h2>;
+        if (/^[-*] /.test(s)) return <div key={j} className="flex gap-2"><span className="text-primary">•</span><span><InlineText value={s.slice(2)} /></span></div>;
+        if (/^\\d+\\. /.test(s)) return <div key={j}><InlineText value={s} /></div>;
+        if (/^\\|/.test(s)) return null;
+        return <p key={j} className="whitespace-pre-wrap break-words"><InlineText value={s} /></p>;
+      })}</div>;
+    })}
+  </div>;
 }
 
 export default function AiBotPage() {
@@ -84,35 +104,44 @@ export default function AiBotPage() {
       </aside>
 
       <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card">
-        <header className="flex items-center justify-between border-b border-border px-4 py-3">
-          <div className="flex items-center gap-2">
-            <button aria-label="المحادثات" onClick={() => setMenu(true)} className="md:hidden"><Menu className="h-5 w-5" /></button>
-            <Sparkles className="h-5 w-5 text-primary" />
-            <div><h1 className="font-bold leading-tight">المساعد الذكي</h1><p className="text-xs text-muted-foreground">يعرف أقسام SaTool وأسعارها ويجيب عن البرمجة والأمن السيبراني</p></div>
+        <header className="relative flex items-center justify-between gap-3 overflow-hidden border-b border-border bg-gradient-to-l from-primary/10 via-card to-card px-4 py-4 md:px-6">
+          <div className="pointer-events-none absolute -left-10 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative flex min-w-0 items-center gap-3">
+            <button aria-label="المحادثات" onClick={() => setMenu(true)} className="rounded-xl border border-border bg-background/70 p-2 md:hidden"><Menu className="h-5 w-5" /></button>
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="h-6 w-6" /></div>
+            <div className="min-w-0"><h1 className="font-bold leading-tight">المساعد الذكي</h1><p className="mt-0.5 truncate text-xs text-muted-foreground">رفيقك في SaTool والبرمجة والأمن السيبراني</p></div>
           </div>
-          {status && <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${status.enabled ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400"}`}>{status.enabled ? "متصل" : "الموقع فقط"}</span>}
+          {status && <span className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${status.enabled ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500" : "border-amber-500/20 bg-amber-500/10 text-amber-500"}`}><span className={`h-1.5 w-1.5 rounded-full ${status.enabled ? "bg-emerald-500" : "bg-amber-500"}`} />{status.enabled ? "متصل" : "معلومات الموقع"}</span>}
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {chat.messages.length === 0 && (
-            <div className="mx-auto max-w-xl py-6 text-center">
-              <p className="mb-4 text-muted-foreground">اسأل عن أي شيء في المنصة أو في البرمجة والأمن. جرّب أحد هذه الأسئلة:</p>
-              <div className="flex flex-wrap justify-center gap-2">{SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)} className="rounded-full border border-border px-3 py-1.5 text-sm hover:bg-muted">{s}</button>)}</div>
-              {status && !status.enabled && <p className="mt-4 text-xs text-amber-400">الذكاء الاصطناعي العام غير مفعّل على السيرفر بعد، لذلك أجيب الآن عن أسئلة الموقع فقط.</p>}
+            <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center py-8 text-center">
+              <div className="mb-4 grid h-16 w-16 place-items-center rounded-3xl border border-primary/20 bg-primary/10 text-primary shadow-inner"><WandSparkles className="h-8 w-8" /></div>
+              <h2 className="text-xl font-bold">هلا! وش ودك نكتشف اليوم؟</h2>
+              <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">اسألني عن SaTool، أو خلّنا نتعلم برمجة وأمن سيبراني، أو حتى نسولف. أقدر أتابع سياق حديثك وأكمل معك.</p>
+              <div className="mt-7 grid w-full gap-2 sm:grid-cols-2">{SUGGESTIONS.slice(0, 4).map((s) => <button key={s} onClick={() => send(s)} className="group flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border bg-background/60 px-4 py-3 text-right text-sm transition hover:border-primary/40 hover:bg-primary/5"><span>{s}</span><Sparkles className="h-4 w-4 shrink-0 text-primary/70 transition group-hover:scale-110" /></button>)}</div>
+              {status && !status.enabled && <p className="mt-5 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-500">المساعد العام غير متصل حالياً؛ أستطيع الإجابة عن معلومات المنصة فقط.</p>}
             </div>
           )}
           {chat.messages.map((m) => (
             <div key={m.id} className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}>
-              <div className={`max-w-[88%] rounded-2xl px-4 py-2.5 ${m.role === "user" ? "bg-primary text-primary-foreground" : m.error ? "bg-destructive/10 text-destructive" : "bg-muted"}`}><Body text={m.content} /></div>
+              <div className={`flex max-w-[92%] items-end gap-2 md:max-w-[82%] ${m.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
+                <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${m.role === "user" ? "bg-primary text-primary-foreground" : "border border-primary/20 bg-primary/10 text-primary"}`}>{m.role === "user" ? <UserRound className="h-4 w-4" /> : <Bot className="h-4 w-4" />}</div>
+                <div className={`min-w-0 rounded-2xl px-4 py-3 shadow-sm ${m.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : m.error ? "rounded-bl-md bg-destructive/10 text-destructive" : "rounded-bl-md border border-border bg-background"}`}><Body text={m.content} /></div>
+              </div>
             </div>
           ))}
-          {busy && <div className="flex justify-end"><div className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-2.5 text-sm"><Loader2 className="h-4 w-4 animate-spin" />جارٍ الكتابة</div></div>}
+          {busy && <div className="flex justify-end"><div className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-background px-4 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" />يفكر ويكتب لك...</div></div>}
           <div ref={end} />
         </div>
 
-        <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-2 border-t border-border p-3">
-          <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={2} maxLength={2000} placeholder="اكتب سؤالك. Enter للإرسال وShift+Enter لسطر جديد" className="min-w-0 flex-1 resize-none rounded-xl border border-border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
-          <button disabled={busy || !input.trim()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground disabled:opacity-50"><Send className="h-4 w-4" />إرسال</button>
+        <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-border bg-card/90 p-3 md:p-4">
+          <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
+            <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={1} maxLength={2000} placeholder="اكتب رسالتك هنا..." className="max-h-36 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted-foreground" />
+            <button aria-label="إرسال الرسالة" disabled={busy || !input.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+          </div>
+          <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">قد يخطئ المساعد أحياناً؛ تحقق من المعلومات المهمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
         </form>
       </section>
     </div>
