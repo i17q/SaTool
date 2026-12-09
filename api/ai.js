@@ -220,7 +220,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   }));
 
 
-  // Daily admin intelligence report: previous UAE calendar day, stored in shared_items.
+  // Hourly admin intelligence report: previous UAE hour, stored in shared_items.
   const reportInFlight = new Set();
   const uaeParts = (date) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
@@ -241,7 +241,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     reportInFlight.add(dateKey);
     try {
       const existing = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_admin_daily_reports', dateKey])).rows[0];
-      if (existing && !force) return { skipped: true, reason: 'already_exists', date: dateKey };
+      if (existing && !force) return { skipped: true, reason: 'already_exists', date: label };
       const tickets = (await db.query("SELECT item_id, owner_id, data FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq DESC LIMIT 1500")).rows
         .map((r) => ({ id: String(r.item_id), ownerId: r.owner_id, ...readJson(r.data) })).filter((t) => t && typeof t === 'object');
       const ticketMap = new Map(tickets.map((t) => [String(t.id), t]));
@@ -294,9 +294,9 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       } catch (e) {
         aiStatus = 'fallback';
         report = {
-          summary: ticketsData.length ? `تم رصد ${ticketsData.length} تذكرة نشطة أو ذات نشاط خلال اليوم. يلزم مراجعة تفاصيلها يدوياً لأن التحليل الذكي لم يكتمل.` : 'لا توجد بلاغات أو ردود دعم مسجلة خلال هذا اليوم.',
+          summary: ticketsData.length ? `تم رصد ${ticketsData.length} تذكرة نشطة أو ذات نشاط خلال الساعة. يلزم مراجعة تفاصيلها يدوياً لأن التحليل الذكي لم يكتمل.` : 'لا توجد بلاغات أو ردود دعم مسجلة خلال هذه الساعة.',
           issues: [], featureRequests: [], urgent: [], recommendations: ticketsData.length ? ['راجع التذاكر غير المغلقة وتأكد من حل المشكلات المتكررة.'] : [],
-          notes: 'تعذر إنشاء التحليل الذكي في هذا التشغيل؛ تم حفظ إحصاءات النشاط الأساسية فقط.',
+          notes: 'تعذر إنشاء التحليل الذكي في هذا التشغيل؛ تم حفظ إحصاءات نشاط الساعة فقط.',
         };
         console.error('daily admin report AI failed', e.message);
       }
