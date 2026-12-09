@@ -51,7 +51,7 @@ export default function AdminReportsPage() {
     try {
       await api("POST", "/api/admin/daily-reports/run-now", {});
       await load();
-      setMsg("تم إنشاء التقرير اليومي وتحديث القائمة.");
+      setMsg("تم إنشاء تقرير الساعة وتحديث القائمة.");
     } catch (e) { setMsg(errorMessage(e)); }
     finally { setReportRunning(false); }
   };
@@ -111,8 +111,8 @@ export default function AdminReportsPage() {
     <AdminShell title="التقارير" subtitle="تقارير مبنية على بيانات الخادم وقاعدة البيانات فقط؛ لا تُعرض مبيعات أو سجلات غير موجودة." msg={msg}>
       <section className={box + " space-y-4"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold">🤖 التقرير اليومي الذكي</h2><p className="mt-1 text-sm text-muted-foreground">يُنشأ تلقائياً كل ساعة بتوقيت الإمارات، ويحلل بلاغات الساعة السابقة وطلبات المساعدة واقتراحات التطوير.</p></div>
-          <button onClick={() => void generateDailyReport()} disabled={reportRunning} className={btn2}>{reportRunning ? "جارٍ إنشاء التقرير..." : "إنشاء تقرير الآن"}</button>
+          <div><h2 className="text-lg font-bold">🤖 التقرير الساعي الذكي</h2><p className="mt-1 text-sm text-muted-foreground">يُنشأ تلقائياً كل ساعة بتوقيت الإمارات، ويحلل بلاغات الساعة السابقة وطلبات المساعدة واقتراحات التطوير.</p></div>
+          <button onClick={() => void generateDailyReport()} disabled={reportRunning} className={btn2}>{reportRunning ? "جارٍ إنشاء تقرير الساعة..." : "إنشاء تقرير الآن"}</button>
         </div>
         {!dailyReports.length && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">لا توجد تقارير محفوظة حتى الآن. سيظهر التقرير عند موعد التشغيل التالي، أو اضغط إنشاء تقرير الآن.</p>}
         <div className="space-y-4">
