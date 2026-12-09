@@ -5,8 +5,11 @@ const DEVICE_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const pj = (t, fb) => { try { return JSON.parse(t); } catch { return fb; } };
 const day = (value) => {
   if (value === null || value === undefined || value === '') return null;
-  const raw = value instanceof Date ? value.toISOString() : String(value).trim();
-  const date = new Date(/[zZ]|[+-]\\d\\d:?\\d\\d$/.test(raw) ? raw : raw.replace(' ', 'T') + 'Z');
+  const raw = value instanceof Date ? (Number.isFinite(value.getTime()) ? value.toISOString() : '') : String(value).trim();
+  if (!raw) return null;
+  const hasZone = /[zZ]|[+-]\d\d:?\d\d$/.test(raw);
+  const normalized = hasZone ? raw : (/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00Z` : `${raw.replace(' ', 'T')}Z`);
+  const date = new Date(normalized);
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null;
 };
 
