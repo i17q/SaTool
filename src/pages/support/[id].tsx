@@ -12,6 +12,7 @@ interface Reply {
   displayName: string;
   content: string;
   isAdmin: boolean;
+  isAi?: boolean;
   createdAt: string;
 }
 
