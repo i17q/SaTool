@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRoute, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { ChevronRight, Shield, User as UserIcon, Loader2, Send, LockKeyhole } from "lucide-react";
+import { Bot, ChevronRight, Shield, User as UserIcon, Loader2, Send, LockKeyhole, Sparkles } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 
 interface Reply {
@@ -26,6 +26,7 @@ interface Ticket {
   createdAt: string;
   category?: string;
   priority?: "normal" | "urgent";
+  aiEscalated?: boolean;
 }
 
 export default function TicketView() {
@@ -37,6 +38,7 @@ export default function TicketView() {
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -120,14 +122,26 @@ export default function TicketView() {
       createdAt: new Date().toISOString(),
     };
     try {
-      const update = isAdmin && ticket.status === "open" ? [{ ...ticket, status: "in_progress" as const }] : [];
+      const update = isAdmin && (ticket.status === "open" || ticket.aiEscalated) ? [{ ...ticket, status: "in_progress" as const, aiEscalated: false }] : [];
       const result = await api<{ items: Reply[] }>("POST", "/api/shared/satool_ticket_replies/ops", { add: [newReply] });
       setReplies((result.items || [...replies, newReply]).filter((r) => Number(r.ticketId) === ticket.id));
       if (update.length) {
         const changed = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { update });
-        setTicket(changed.items?.find((t) => Number(t.id) === ticket.id) || { ...ticket, status: "in_progress" });
+        setTicket(changed.items?.find((t) => Number(t.id) === ticket.id) || { ...ticket, status: "in_progress", aiEscalated: false });
       }
       setContent("");
+      if (!isAdmin && !ticket.aiEscalated) {
+        setAiBusy(true);
+        try {
+          const ai = await api<{ reply?: Reply; escalated: boolean; ticket?: Ticket }>("POST", `/api/support/tickets/${ticket.id}/assistant`);
+          if (ai.reply) setReplies((current) => [...current, ai.reply!]);
+          if (ai.ticket) setTicket(ai.ticket);
+        } catch (aiError) {
+          setError(errorMessage(aiError));
+        } finally {
+          setAiBusy(false);
+        }
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -158,10 +172,13 @@ export default function TicketView() {
           <Link href="/support" aria-label="العودة للدعم" className="rounded-full p-2 transition-colors hover:bg-secondary"><ChevronRight className="h-5 w-5" /></Link>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold sm:text-2xl">تذكرة #{ticket.id}: {ticket.subject}</h1>
-            <p className="text-sm text-muted-foreground">بواسطة: {ticket.displayName || ticket.username} · الحالة: {statusText}</p>
+            <p className="text-sm text-muted-foreground">بواسطة: {ticket.displayName || ticket.username} · الحالة: {ticket.aiEscalated ? "بانتظار الإدارة" : statusText}</p>
           </div>
         </div>
-        {isAdmin && ticket.status !== "closed" && <button onClick={() => void closeTicket()} disabled={saving} className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-400 disabled:opacity-50">إغلاق التذكرة</button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {ticket.aiEscalated && <span className="rounded-full bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-500">بانتظار الإدارة</span>}
+          {isAdmin && ticket.status !== "closed" && <button onClick={() => void closeTicket()} disabled={saving} className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-400 disabled:opacity-50">إغلاق التذكرة</button>}
+        </div>
       </div>
 
       {error && <div role="alert" className="mb-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</div>}
@@ -177,15 +194,17 @@ export default function TicketView() {
             const mine = reply.userId === user.id;
             return <div key={reply.id} className={`flex flex-col ${mine ? "items-start" : "items-end"}`}>
               <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
-                {reply.isAdmin ? <Shield className="h-3 w-3 text-primary" /> : <UserIcon className="h-3 w-3" />}
-                <span className={reply.isAdmin ? "font-bold text-primary" : ""}>{reply.isAdmin ? "فريق الدعم" : (reply.displayName || reply.username)}</span>
+                {reply.isAi ? <Bot className="h-3 w-3 text-emerald-500" /> : reply.isAdmin ? <Shield className="h-3 w-3 text-primary" /> : <UserIcon className="h-3 w-3" />}
+                <span className={reply.isAi ? "font-bold text-emerald-500" : reply.isAdmin ? "font-bold text-primary" : ""}>{reply.isAi ? "مساعد SaTool" : reply.isAdmin ? "فريق الدعم" : (reply.displayName || reply.username)}</span>
                 <span className="text-xs opacity-50">{new Date(reply.createdAt).toLocaleString("ar-EG")}</span>
               </div>
-              <div className={`max-w-[90%] rounded-2xl px-4 py-3 ${mine ? "rounded-tr-none bg-secondary text-secondary-foreground" : "rounded-tl-none border border-primary/30 bg-primary/10"}`}>{reply.content}</div>
+              <div className={`max-w-[90%] rounded-2xl px-4 py-3 ${reply.isAi ? "rounded-tl-none border border-emerald-500/25 bg-emerald-500/5" : mine ? "rounded-tr-none bg-secondary text-secondary-foreground" : "rounded-tl-none border border-primary/30 bg-primary/10"}`}>{reply.content}</div>
             </div>;
           })}
         </div>
 
+        {aiBusy && <div className="flex items-center gap-2 border-t border-border bg-emerald-500/5 px-4 py-3 text-sm text-emerald-500"><Sparkles className="h-4 w-4 animate-pulse" />مساعد SaTool يراجع رسالتك ويجهّز الرد...</div>}
+        {ticket.aiEscalated && !isAdmin && <div className="border-t border-border bg-amber-500/5 px-4 py-3 text-center text-xs text-amber-500">تم تحويل التذكرة إلى الإدارة. يمكنك إضافة تفاصيل أخرى وسيطلع عليها فريق الدعم.</div>}
         {canReply ? <div className="border-t border-border bg-background p-4">
           <div className="flex gap-2">
             <input type="text" maxLength={5000} className="min-w-0 flex-1 rounded-lg border border-border bg-card px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary" placeholder="اكتب ردك هنا..." value={content} onChange={(e) => setContent(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && void sendReply()} />
