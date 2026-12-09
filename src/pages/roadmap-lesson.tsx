@@ -38,7 +38,6 @@ export default function RoadmapLessonPage() {
       setReviewedSections(Array.isArray(saved.reviewed) ? saved.reviewed.filter((n: unknown) => Number.isInteger(n)) : []);
       setNotes(typeof saved.notes === "string" ? saved.notes : "");
     } catch { setReviewedSections([]); setNotes(""); }
-    setNotesReady(true);
   }, [p?.lessonId, user?.id]);
 
   const toggleReviewed = (index: number) => setReviewedSections((old) => {
@@ -100,6 +99,19 @@ export default function RoadmapLessonPage() {
         <main className="min-w-0 px-4 md:px-8 lg:px-12 py-7 md:py-10">
           <div className="max-w-4xl mx-auto">
             <div className="mb-7"><div className="text-xs text-muted-foreground mb-2">الدرس {stage+1} / {stages.length}</div><h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{l.title}</h1><p className="text-sm text-muted-foreground mt-3">{name} <span className="mx-2">•</span> {l.minutes} دقيقة تقريباً</p></div>
+
+            <section className="grid gap-3 sm:grid-cols-2 mb-7" aria-label="مساحة التعلم">
+              <button type="button" onClick={() => go(Math.max(0, stages.indexOf("الشرح")))} className={`group rounded-2xl border p-4 text-right transition-all hover:-translate-y-0.5 hover:shadow-lg ${name === "الشرح" ? "border-primary/60 bg-primary/10 ring-1 ring-primary/20" : "border-border bg-card hover:border-primary/40"}`}>
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-primary"><NotebookPen className="w-4 h-4" /> القسم الأول</span>
+                <span className="block mt-2 text-lg font-extrabold">الشرح والتحليل</span>
+                <span className="block mt-1 text-xs leading-6 text-muted-foreground">مفاهيم دقيقة، أمثلة واقعية، مصطلحات، وملاحظات تساعدك على فهم السبب قبل حفظ الخطوات.</span>
+              </button>
+              <button type="button" onClick={() => { const i = stages.indexOf("التطبيق"); go(i >= 0 ? i : Math.max(0, stages.indexOf("التدريب"))); }} className={`group rounded-2xl border p-4 text-right transition-all hover:-translate-y-0.5 hover:shadow-lg ${name === "التطبيق" || name === "التدريب" ? "border-violet-400/60 bg-violet-500/10 ring-1 ring-violet-400/20" : "border-border bg-card hover:border-violet-400/40"}`}>
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-violet-400"><Lightbulb className="w-4 h-4" /> القسم الثاني</span>
+                <span className="block mt-2 text-lg font-extrabold">التطبيق العملي</span>
+                <span className="block mt-1 text-xs leading-6 text-muted-foreground">مختبرات وتحديات قصيرة داخل بيئة التدريب، مع تحقق من إجابتك قبل الانتقال.</span>
+              </button>
+            </section>
 
                 {name === "التهيئة" && (
         <div className="space-y-4">
