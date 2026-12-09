@@ -44,6 +44,22 @@ test('anthropic provider gets site facts, history and the user question', async 
   srv.closeAllConnections?.(); srv.close();
 });
 
+test('FreeModel provider uses the OpenAI-compatible endpoint and server-side key', async () => {
+  const seen = [];
+  const { call, token, srv } = await mk({ geminiKey: null, authEnv: { FREEMODEL_API_KEY: 'test-free-model-key' }, fetchImpl: async (u, o) => {
+    seen.push([u, JSON.parse(o.body), o.headers]);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'ok' } }] }) };
+  } });
+  const r = await call('POST', '/api/ai/ask', { question: 'مرحبا' }, token);
+  assert.equal(r.body.answer, 'ok'); assert.equal(r.body.provider, 'freemodel');
+  const [url, body, headers] = seen[0];
+  assert.equal(url, 'https://freemodel.in/v1/chat/completions');
+  assert.equal(headers.authorization, 'Bearer test-free-model-key');
+  assert.equal(body.model, 'deepseek-v4.1-flash-1017');
+  assert.equal(body.messages[0].role, 'system');
+  srv.closeAllConnections?.(); srv.close();
+});
+
 test('files: private per user, validated, quota by plan', async () => {
   const { call, token, srv } = await mk({ geminiKey: null, authEnv: {} });
   const other = (await call('POST', '/api/auth/register', { username: 'other1', email: `${'other1'}@t.example`, password: 'Passw0rd!long' })).body.token;
