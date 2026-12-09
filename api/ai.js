@@ -152,7 +152,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'آخر ردود المحادثة:',
       ...replies.slice(-8).map((r) => `${r.isAi ? 'المساعد' : r.isAdmin ? 'الإدارة' : 'المستخدم'}: ${String(r.content || '').slice(0, 1500)}`),
       `رسالة المستخدم الأخيرة: ${String(lastMessage).slice(0, 2000)}`,
-    ].join('\\n');
+    ].join('\n');
     try {
       const raw = await callProvider(p, fetchImpl, system + '\n\n' + context, [{ role: 'user', content: 'حل المشكلة أو اسأل عن المعلومة الناقصة. أعد JSON المطلوب فقط.' }]);
       const match = String(raw || '').match(/\{[\s\S]*\}/);
