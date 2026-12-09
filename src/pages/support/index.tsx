@@ -70,7 +70,8 @@ export default function Support() {
       const r = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { add: [newTicket] });
       setTickets(Array.isArray(r.items) ? r.items : [...tickets, newTicket]);
       // The support assistant replies inside the ticket using only the third FreeModel key.
-      await api("POST", `/api/support/tickets/${newTicket.id}/assistant`).catch(() => null);
+      const aiResult = await api<{ ticket?: Ticket }>("POST", `/api/support/tickets/${newTicket.id}/assistant`).catch(() => null);
+      if (aiResult?.ticket) setTickets((current) => current.map((item) => item.id === newTicket.id ? aiResult.ticket! : item));
       setShowForm(false);
       setSubject("");
       setMessage("");
