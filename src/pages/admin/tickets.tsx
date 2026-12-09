@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import AdminShell, { box } from "@/components/admin/AdminShell";
 
@@ -20,6 +20,7 @@ export default function AdminTickets() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
 
   const load = useCallback(async () => {
@@ -54,6 +55,21 @@ export default function AdminTickets() {
     }
   };
 
+  const deleteTicket = async (ticket: Ticket) => {
+    if (!window.confirm(`تأكيد حذف التذكرة #${ticket.id} نهائياً؟ سيتم حذف جميع ردودها أيضاً.`)) return;
+    setDeletingId(ticket.id);
+    setMsg("");
+    try {
+      await api("DELETE", `/api/admin/tickets/${ticket.id}`);
+      setTickets((current) => current.filter((item) => item.id !== ticket.id));
+      setMsg(`تم حذف التذكرة #${ticket.id} وجميع ردودها.`);
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const statusText = (ticket: Ticket) => ticket.aiEscalated ? "بانتظار تدخل الإدارة" : ticket.status === "open" ? "مفتوح" : ticket.status === "in_progress" ? "قيد المعالجة" : ticket.status === "closed" ? "مغلق" : ticket.status;
   const statusClass = (status: string) => status === "open" ? "bg-blue-500/10 text-blue-400" : status === "in_progress" ? "bg-amber-500/10 text-amber-400" : "bg-primary/10 text-primary";
 
@@ -62,7 +78,7 @@ export default function AdminTickets() {
       <div className={`${box} overflow-x-auto p-0`}>
         <table className="w-full min-w-[760px] text-right text-sm">
           <thead className="bg-secondary/50"><tr>
-            <th className="p-4">رقم</th><th className="p-4">الموضوع</th><th className="p-4">المستخدم</th><th className="p-4">التاريخ</th><th className="p-4">الحالة</th><th className="p-4">تغيير الحالة</th><th className="p-4">عرض</th>
+            <th className="p-4">رقم</th><th className="p-4">الموضوع</th><th className="p-4">المستخدم</th><th className="p-4">التاريخ</th><th className="p-4">الحالة</th><th className="p-4">تغيير الحالة</th><th className="p-4">عرض</th><th className="p-4">حذف</th>
           </tr></thead>
           <tbody className="divide-y divide-border">
             {tickets.map((ticket) => <tr key={ticket.id} className="hover:bg-secondary/20">
@@ -74,7 +90,7 @@ export default function AdminTickets() {
               <td className="p-4"><select aria-label={`حالة التذكرة ${ticket.id}`} disabled={savingId === ticket.id} value={ticket.status} onChange={(e) => void updateStatus(ticket, e.target.value as Ticket["status"])} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs">
                 <option value="open">مفتوح</option><option value="in_progress">قيد المعالجة</option><option value="closed">مغلق</option>
               </select>{savingId === ticket.id && <Loader2 className="mr-2 inline h-3 w-3 animate-spin" />}</td>
-              <td className="p-4"><Link aria-label={`فتح التذكرة ${ticket.id}`} href={`/support/${ticket.id}`} className="inline-flex rounded-lg p-2 text-primary hover:bg-primary/10"><ExternalLink className="h-4 w-4" /></Link></td>
+              <td className="p-4"><Link aria-label={`فتح التذكرة ${ticket.id}`} href={`/support/${ticket.id}`} className="inline-flex rounded-lg p-2 text-primary hover:bg-primary/10"><ExternalLink className="h-4 w-4" /></Link></td>\n              <td className="p-4"><button type="button" aria-label={`حذف التذكرة ${ticket.id}`} title="حذف التذكرة نهائياً" disabled={deletingId === ticket.id} onClick={() => void deleteTicket(ticket)} className="inline-flex rounded-lg p-2 text-red-400 hover:bg-red-500/10 disabled:opacity-50">{deletingId === ticket.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}</button></td>
             </tr>)}
           </tbody>
         </table>
