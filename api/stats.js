@@ -3,7 +3,12 @@ const ONLINE_MS = 120_000;
 const DEVICE_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 const pj = (t, fb) => { try { return JSON.parse(t); } catch { return fb; } };
-const day = (d) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? d : String(d).replace(' ', 'T') + 'Z').toISOString().slice(0, 10);
+const day = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const raw = value instanceof Date ? value.toISOString() : String(value).trim();
+  const date = new Date(/[zZ]|[+-]\\d\\d:?\\d\\d$/.test(raw) ? raw : raw.replace(' ', 'T') + 'Z');
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null;
+};
 
 export function mountStats(app, { db, wrap, auth, adminOnly }) {
   // tool id -> number of users who opened/bought it (from every user's purchased list), cached for a minute
@@ -51,7 +56,7 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
     for (const u of users) roles[u.role] = (roles[u.role] || 0) + 1;
     const today = new Date(); const daily = {};
     for (let i = 13; i >= 0; i--) daily[new Date(today.getTime() - i * 86_400_000).toISOString().slice(0, 10)] = 0;
-    for (const u of users) { const d = day(u.created_at); if (d in daily) daily[d]++; }
+    for (const u of users) { const dateKey = day(u.created_at); if (dateKey && Object.prototype.hasOwnProperty.call(daily, dateKey)) daily[dateKey]++; }
     const kv = async (like) => (await db.query('SELECT user_id, value FROM user_kv WHERE key LIKE $1 LIMIT 20000', [like])).rows;
     const pro = Number((await db.query('SELECT COUNT(*) AS n FROM user_plans WHERE plan <> $1 AND (expires_at IS NULL OR expires_at > $2)', ['free', new Date().toISOString()])).rows[0].n);
     const count = async (like) => (await kv(like)).reduce((s, r) => { const a = pj(r.value, []); return s + (Array.isArray(a) ? a.length : 0); }, 0);
