@@ -19,6 +19,9 @@ export default function RoadmapLessonPage() {
   const [err, setErr] = useState("");
   const [stage, setStage] = useState(0);
   const [passed, setPassed] = useState(false);
+  const [reviewedSections, setReviewedSections] = useState<number[]>([]);
+  const [notes, setNotes] = useState("");
+  const [showNotes, setShowNotes] = useState(false);
   const started = useRef(Date.now());
 
   useEffect(() => {
