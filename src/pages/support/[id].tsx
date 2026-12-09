@@ -43,6 +43,7 @@ export default function TicketView() {
   const [accessDenied, setAccessDenied] = useState(false);
   const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const aiAttemptedRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user || !Number.isSafeInteger(ticketId) || ticketId <= 0) {
@@ -78,6 +79,30 @@ export default function TicketView() {
   }, [user?.id, user?.role, ticketId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Retry the support assistant when a ticket is opened if the latest message has no staff/AI response.
+  useEffect(() => {
+    if (!ticket || loading || !user || user.role === "admin" || ticket.status === "closed" || ticket.aiEscalated || ticket.aiHandledByAdmin || aiBusy) return;
+    const latest = replies[replies.length - 1];
+    if (latest?.isAdmin || latest?.isAi) return;
+    const lastUser = [...replies].reverse().find((reply) => !reply.isAdmin && !reply.isAi);
+    const attemptKey = `${ticket.id}:${lastUser?.id ?? ticket.createdAt}`;
+    if (aiAttemptedRef.current === attemptKey) return;
+    aiAttemptedRef.current = attemptKey;
+    setAiBusy(true);
+    setError("");
+    api<{ reply?: Reply; escalated: boolean; ticket?: Ticket }>("POST", `/api/support/tickets/${ticket.id}/assistant`)
+      .then((ai) => {
+        if (ai.reply) setReplies((current) => current.some((reply) => String(reply.id) === String(ai.reply!.id)) ? current : [...current, ai.reply!]);
+        if (ai.ticket) setTicket(ai.ticket);
+      })
+      .catch((aiError) => {
+        aiAttemptedRef.current = null;
+        setError(errorMessage(aiError));
+      })
+      .finally(() => setAiBusy(false));
+  }, [ticket, replies, loading, user?.id, user?.role, aiBusy]);
+
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [replies]);
 
   if (!user) {
