@@ -219,6 +219,113 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     res.json({ processed: results.length, results, nextOffset: rows.length === 25 ? offset + 25 : null });
   }));
 
+
+  // Daily admin intelligence report: previous UAE calendar day, stored in shared_items.
+  const reportInFlight = new Set();
+  const uaeParts = (date) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+  const reportWindow = () => {
+    const today = uaeParts(new Date());
+    const prev = new Date(Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day) - 1));
+    const y = prev.getUTCFullYear(), m = prev.getUTCMonth() + 1, d = prev.getUTCDate();
+    const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const start = new Date(Date.UTC(y, m - 1, d) - 4 * 60 * 60 * 1000);
+    return { dateKey, start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) };
+  };
+  async function runDailyAdminReport({ force = false } = {}) {
+    const { dateKey, start, end } = reportWindow();
+    if (reportInFlight.has(dateKey)) return { skipped: true, reason: 'already_running', date: dateKey };
+    reportInFlight.add(dateKey);
+    try {
+      const existing = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_admin_daily_reports', dateKey])).rows[0];
+      if (existing && !force) return { skipped: true, reason: 'already_exists', date: dateKey };
+      const tickets = (await db.query("SELECT item_id, owner_id, data FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq DESC LIMIT 1500")).rows
+        .map((r) => ({ id: String(r.item_id), ownerId: r.owner_id, ...readJson(r.data) })).filter((t) => t && typeof t === 'object');
+      const ticketMap = new Map(tickets.map((t) => [String(t.id), t]));
+      const replies = (await db.query("SELECT item_id, data FROM shared_items WHERE key = 'satool_ticket_replies' ORDER BY seq DESC LIMIT 8000")).rows
+        .map((r) => readJson(r.data)).filter(Boolean);
+      const inWindow = (v) => { const n = new Date(v || '').getTime(); return Number.isFinite(n) && n >= start.getTime() && n < end.getTime(); };
+      const activity = [];
+      for (const t of tickets) if (inWindow(t.createdAt)) activity.push({ ticketId: t.id, type: 'new_ticket', at: t.createdAt, ticket: t });
+      for (const r of replies) if (inWindow(r.createdAt)) {
+        const t = ticketMap.get(String(r.ticketId));
+        if (t) activity.push({ ticketId: String(r.ticketId), type: r.isAdmin ? 'admin_reply' : r.isAi ? 'ai_reply' : 'user_reply', at: r.createdAt, message: String(r.content || '').slice(0, 1200), ticket: t });
+      }
+      activity.sort((a, b) => new Date(a.at) - new Date(b.at));
+      const grouped = new Map();
+      for (const a of activity) {
+        const key = a.ticketId;
+        if (!grouped.has(key)) grouped.set(key, { ticketId: key, subject: String(a.ticket.subject || 'بدون عنوان').slice(0, 180), category: String(a.ticket.category || 'غير محدد').slice(0, 80), username: String(a.ticket.username || a.ticket.displayName || 'مستخدم').slice(0, 80), status: String(a.ticket.status || 'open'), createdAt: a.ticket.createdAt || null, messages: [] });
+        if (a.message) grouped.get(key).messages.push({ type: a.type, at: a.at, text: a.message });
+      }
+      const ticketsData = [...grouped.values()].map((t) => ({ ...t, messages: t.messages.slice(-8) }));
+      const counts = {
+        activeTickets: ticketsData.length,
+        newTickets: activity.filter((a) => a.type === 'new_ticket').length,
+        userMessages: activity.filter((a) => a.type === 'user_reply').length,
+        adminReplies: activity.filter((a) => a.type === 'admin_reply').length,
+        aiReplies: activity.filter((a) => a.type === 'ai_reply').length,
+        escalated: ticketsData.filter((t) => t.status === 'in_progress').length,
+        unresolved: ticketsData.filter((t) => t.status !== 'closed').length,
+      };
+      const prompt = [
+        'حلّل نشاط دعم منصة SaTool لليوم المحدد واكتب تقريراً إدارياً عربياً واضحاً وعملياً.',
+        'استخرج أنواع المشكلات، ما يطلبه المستخدمون، اقتراحات التطوير، المشكلات المتكررة، الحالات العاجلة أو غير المحلولة، وأولويات العمل.',
+        'لا تخترع معلومات ولا تعتبر رد الذكاء الاصطناعي حلاً مؤكداً. ميّز بين طلب التطوير والبلاغ الفني. لا تعرض كلمات مرور أو رموزاً أو مفاتيح أو بيانات شخصية حساسة. استخدم اسم المستخدم ورقم التذكرة فقط لتسهيل المتابعة.',
+        'أعد JSON فقط: {"summary":"ملخص تنفيذي","issues":[{"title":"...","details":"...","count":1,"ticketIds":["..."],"priority":"high|medium|low"}],"featureRequests":[{"title":"...","details":"...","ticketIds":["..."],"priority":"high|medium|low"}],"urgent":[{"ticketId":"...","reason":"..."}],"recommendations":["..."],"notes":"..."}. إذا لم توجد بيانات، اذكر ذلك بوضوح.',
+        `تاريخ التقرير بتوقيت الإمارات: ${dateKey}`,
+        `الإحصاءات: ${JSON.stringify(counts)}`,
+        `نشاط التذاكر: ${JSON.stringify(ticketsData).slice(0, 24000)}`,
+      ].join('\\n');
+      let report = null;
+      let aiStatus = 'available';
+      try {
+        const key = supportKey();
+        if (!key) throw new Error('support_ai_key_missing');
+        const model = env.SUPPORT_AI_MODEL || env.AI_MODEL || DEFAULT_MODEL.freemodel;
+        const raw = await callProvider({ name: 'freemodel', key, keys: [key], model }, fetchImpl,
+          'أنت محلل تجربة مستخدم ودعم فني لمنصة تعليمية عربية. أخرج JSON صالحاً فقط دون Markdown.', [{ role: 'user', content: prompt }]);
+        const match = String(raw || '').match(/\\{[\\s\\S]*\\}/);
+        report = match ? readJson(match[0]) : null;
+        if (!report || typeof report.summary !== 'string') throw new Error('invalid_report_json');
+      } catch (e) {
+        aiStatus = 'fallback';
+        report = {
+          summary: ticketsData.length ? `تم رصد ${ticketsData.length} تذكرة نشطة أو ذات نشاط خلال اليوم. يلزم مراجعة تفاصيلها يدوياً لأن التحليل الذكي لم يكتمل.` : 'لا توجد بلاغات أو ردود دعم مسجلة خلال هذا اليوم.',
+          issues: [], featureRequests: [], urgent: [], recommendations: ticketsData.length ? ['راجع التذاكر غير المغلقة وتأكد من حل المشكلات المتكررة.'] : [],
+          notes: 'تعذر إنشاء التحليل الذكي في هذا التشغيل؛ تم حفظ إحصاءات النشاط الأساسية فقط.',
+        };
+        console.error('daily admin report AI failed', e.message);
+      }
+      const admin = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1")).rows[0];
+      if (!admin) return { error: 'admin_not_found', date: dateKey };
+      const record = {
+        id: dateKey, date: dateKey, timezone: 'Asia/Dubai', generatedAt: new Date().toISOString(),
+        counts, report, aiStatus, activityTicketIds: [...new Set(activity.map((a) => a.ticketId))],
+      };
+      await db.query(
+        'INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP',
+        ['satool_admin_daily_reports', dateKey, admin.id, admin.id, JSON.stringify(record)]
+      );
+      if (notify?.toAdmins) await notify.toAdmins({ kind: 'info', title: 'التقرير اليومي جاهز', body: `تقرير ${dateKey} · ${counts.activeTickets} تذكرة/نشاط`, link: '/admin/reports' });
+      return { ok: true, date: dateKey, counts, aiStatus };
+    } finally {
+      reportInFlight.delete(dateKey);
+    }
+  }
+  app.locals.runDailyAdminReport = runDailyAdminReport;
+  app.get('/api/admin/daily-reports', auth, wrap(async (req, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+    const limit = Math.max(1, Math.min(60, Number.parseInt(req.query.limit, 10) || 30));
+    const { rows } = await db.query("SELECT data FROM shared_items WHERE key = 'satool_admin_daily_reports' ORDER BY item_id DESC LIMIT $1", [limit]);
+    res.json({ reports: rows.map((r) => readJson(r.data)).filter(Boolean) });
+  }));
+  app.post('/api/admin/daily-reports/run-now', auth, wrap(async (req, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+    res.json(await runDailyAdminReport({ force: true }));
+  }));
+
   const use = new Map();
   app.get('/api/ai/status', auth, wrap(async (_req, res) => { const p = provider(); res.json({ enabled: Boolean(p), provider: p?.name || null }); }));
 
