@@ -123,12 +123,12 @@ export default function TicketView() {
       createdAt: new Date().toISOString(),
     };
     try {
-      const update = isAdmin && (ticket.status === "open" || ticket.aiEscalated) ? [{ ...ticket, status: "in_progress" as const, aiEscalated: false }] : [];
+      const update = isAdmin && (ticket.status === "open" || ticket.aiEscalated) ? [{ ...ticket, status: "in_progress" as const, aiEscalated: false, aiHandledByAdmin: true }] : [];
       const result = await api<{ items: Reply[] }>("POST", "/api/shared/satool_ticket_replies/ops", { add: [newReply] });
       setReplies((result.items || [...replies, newReply]).filter((r) => Number(r.ticketId) === ticket.id));
       if (update.length) {
         const changed = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { update });
-        setTicket(changed.items?.find((t) => Number(t.id) === ticket.id) || { ...ticket, status: "in_progress", aiEscalated: false });
+        setTicket(changed.items?.find((t) => Number(t.id) === ticket.id) || { ...ticket, status: "in_progress", aiEscalated: false, aiHandledByAdmin: true });
       }
       setContent("");
       if (!isAdmin && !ticket.aiEscalated) {
