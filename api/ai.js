@@ -10,7 +10,7 @@ const MAX_HISTORY = 8;
 let freeModelKeyCursor = 0;
 
 export function pickProvider(env, geminiKey) {
-  const freeModelKeys = [env.FREEMODEL_API_KEY, env.FREEMODEL_API_KEY_2, env.FREEMODEL_API_KEY_3].filter((key) => typeof key === 'string' && key.trim());
+  const freeModelKeys = [env.FREEMODEL_API_KEY, env.FREEMODEL_API_KEY_2 || env.FREEMODEL_API_KEY2, env.FREEMODEL_API_KEY_3 || env.FREEMODEL_API_KEY3].filter((key) => typeof key === 'string' && key.trim());
   const keys = { freemodel: freeModelKeys[0], anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY, gemini: geminiKey || env.GEMINI_API_KEY };
   const forced = env.AI_PROVIDER;
   const name = forced && keys[forced] ? forced : ['freemodel', 'anthropic', 'openai', 'gemini'].find((k) => keys[k]);
@@ -98,7 +98,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
 
   const supportUse = new Map();
   const readJson = (value) => { try { return JSON.parse(value); } catch { return null; } };
-  const supportKey = () => typeof env.FREEMODEL_API_KEY_3 === 'string' ? env.FREEMODEL_API_KEY_3.trim() : '';
+  const supportKey = () => { const key = env.FREEMODEL_API_KEY_3 || env.FREEMODEL_API_KEY3; return typeof key === 'string' ? key.trim() : ''; };
 
   app.post('/api/support/tickets/:id/assistant', auth, wrap(async (req, res) => {
     const ticketId = String(req.params.id || '');
