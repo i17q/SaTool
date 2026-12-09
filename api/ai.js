@@ -220,19 +220,19 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   }));
 
 
-  // Hourly admin intelligence report: previous UAE hour, stored in shared_items.
+  // Daily admin intelligence report: the previous UAE calendar day, stored in shared_items.
   const reportInFlight = new Set();
   const uaeParts = (date) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit'
   }).formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
   const reportWindow = () => {
     const now = uaeParts(new Date());
-    const currentHourStart = Date.UTC(Number(now.year), Number(now.month) - 1, Number(now.day), Number(now.hour)) - 4 * 60 * 60 * 1000;
-    const start = new Date(currentHourStart - 60 * 60 * 1000);
-    const end = new Date(currentHourStart);
+    const currentDayStart = Date.UTC(Number(now.year), Number(now.month) - 1, Number(now.day)) - 4 * 60 * 60 * 1000;
+    const start = new Date(currentDayStart - 24 * 60 * 60 * 1000);
+    const end = new Date(currentDayStart);
     const localStart = uaeParts(start);
-    const dateKey = `${localStart.year}-${localStart.month}-${localStart.day}-${localStart.hour}`;
-    const label = `${localStart.year}-${localStart.month}-${localStart.day} ${localStart.hour}:00`;
+    const dateKey = `daily-${localStart.year}-${localStart.month}-${localStart.day}`;
+    const label = `${localStart.year}-${localStart.month}-${localStart.day}`;
     return { dateKey, label, start, end };
   };
   async function runDailyAdminReport({ force = false } = {}) {
@@ -310,7 +310,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         'INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP',
         ['satool_admin_daily_reports', dateKey, admin.id, admin.id, JSON.stringify(record)]
       );
-      if (notify?.toAdmins) await notify.toAdmins({ kind: 'info', title: 'التقرير الساعي جاهز', body: `تقرير الساعة ${label} · ${counts.activeTickets} تذكرة/نشاط`, link: '/admin/reports' });
+      if (notify?.toAdmins) await notify.toAdmins({ kind: 'info', title: 'التقرير اليومي جاهز', body: `تقرير يوم ${label} · ${counts.activeTickets} تذكرة/نشاط`, link: '/admin/reports' });
       return { ok: true, date: dateKey, counts, aiStatus };
     } finally {
       reportInFlight.delete(dateKey);
