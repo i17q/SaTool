@@ -15,6 +15,7 @@ interface Ticket {
   createdAt: string;
   category?: string;
   priority?: "normal" | "urgent";
+  aiEscalated?: boolean;
 }
 
 const CATEGORIES = ["حسابي", "النقاط والدفع", "الخطط والاشتراك", "الشهادات والتعلم", "مشكلة تقنية", "اقتراح", "أخرى"];
@@ -68,6 +69,8 @@ export default function Support() {
     try {
       const r = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", { add: [newTicket] });
       setTickets(Array.isArray(r.items) ? r.items : [...tickets, newTicket]);
+      // The support assistant replies inside the ticket using only the third FreeModel key.
+      await api("POST", `/api/support/tickets/${newTicket.id}/assistant`).catch(() => null);
       setShowForm(false);
       setSubject("");
       setMessage("");
@@ -155,7 +158,7 @@ export default function Support() {
             <Link key={ticket.id} href={`/support/${ticket.id}`} className="block p-4 transition-colors hover:bg-secondary/50">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <h3 className="mb-1 text-lg font-bold">{ticket.subject}{ticket.priority === "urgent" && <span className="mr-2 rounded bg-red-500/10 px-2 py-0.5 text-xs text-red-400">عاجلة</span>}{ticket.category && <span className="mr-2 rounded bg-secondary/40 px-2 py-0.5 text-xs font-normal">{ticket.category}</span>}</h3>
+                  <h3 className="mb-1 text-lg font-bold">{ticket.subject}{ticket.aiEscalated && <span className="mr-2 rounded bg-amber-500/10 px-2 py-0.5 text-xs text-amber-500">بانتظار الإدارة</span>}{ticket.priority === "urgent" && <span className="mr-2 rounded bg-red-500/10 px-2 py-0.5 text-xs text-red-400">عاجلة</span>}{ticket.category && <span className="mr-2 rounded bg-secondary/40 px-2 py-0.5 text-xs font-normal">{ticket.category}</span>}</h3>
                   <p className="line-clamp-1 text-sm text-muted-foreground">{ticket.message}</p>
                   <div className="mt-2 flex gap-3 text-xs text-muted-foreground"><span>بواسطة: {ticket.displayName || ticket.username}</span><span>تم الإنشاء: {new Date(ticket.createdAt).toLocaleDateString("ar-EG")}</span></div>
                 </div>
