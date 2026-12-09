@@ -26,7 +26,9 @@ export default function AdminReportsPage() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");\n  const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);\n  const [reportRunning, setReportRunning] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);
+  const [reportRunning, setReportRunning] = useState(false);
 
   const load = useCallback(async () => {
     setBusy(true); setMsg("");
@@ -35,8 +37,9 @@ export default function AdminReportsPage() {
         api<Stats>("GET", "/api/admin/stats"),
         api<{ users: UserRow[] }>("GET", "/api/admin/users"),
         api<{ rows: PointRow[] }>("GET", "/api/admin/database/export/points_log"),
+        api<{ reports: DailyReport[] }>("GET", "/api/admin/daily-reports"),
       ]);
-      setStats(s); setUsers(u.users || []); setPoints(p.rows || []);
+      setStats(s); setUsers(u.users || []); setPoints(p.rows || []); setDailyReports(daily.reports || []);
     } catch (e) { setMsg(errorMessage(e)); }
     finally { setBusy(false); }
   }, []);
