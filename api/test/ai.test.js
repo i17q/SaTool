@@ -20,7 +20,7 @@ const mk = async (opts) => {
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
   const token = (await call('POST', '/api/auth/register', { username: 'asker', email: `${'asker'}@t.example`, password: 'Passw0rd!long' })).body.token;
-  return { call, token, srv };
+  return { call, token, srv, db };
 };
 
 test('no provider: site questions are answered from built-in knowledge', async () => {
@@ -76,6 +76,47 @@ test('FreeModel rotates to the next configured key after quota or rate-limit res
   assert.equal(r.status, 200);
   assert.equal(r.body.answer, 'rotated ok');
   assert.deepEqual(authHeaders, ['Bearer test-key-one', 'Bearer test-key-two']);
+  srv.closeAllConnections?.(); srv.close();
+});
+
+test('support AI uses only FreeModel key three, replies in ticket, and escalates to admins when unsure', async () => {
+  let modelCalls = 0;
+  const { call, token, srv, db } = await mk({
+    geminiKey: null,
+    authEnv: { FREEMODEL_API_KEY: 'not-for-support-one', FREEMODEL_API_KEY_2: 'not-for-support-two', FREEMODEL_API_KEY_3: 'support-key-three' },
+    fetchImpl: async (url, options) => {
+      assert.equal(url, 'https://freemodel.in/v1/chat/completions');
+      assert.equal(options.headers.authorization, 'Bearer support-key-three');
+      modelCalls += 1;
+      const content = modelCalls === 1
+        ? JSON.stringify({ reply: 'جرّب تحديث الصفحة ثم سجّل الدخول مجدداً.', escalate: false, reason: '' })
+        : JSON.stringify({ reply: 'سأحوّل المشكلة إلى الإدارة.', escalate: true, reason: 'needs_staff_review' });
+      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
+    },
+  });
+  await ensureAdmin(db, { username: 'supportboss', email: 'supportboss@t.example', password: 'Sup3rSecret!pw' }, 4);
+  const adminToken = (await call('POST', '/api/auth/login', { username: 'supportboss', email: 'supportboss@t.example', password: 'Sup3rSecret!pw' })).body.token;
+  const createTicket = async (id, message) => call('POST', '/api/shared/satool_tickets/ops', { add: [{
+    id, subject: 'مشكلة تقنية', message, status: 'open', userId: 1, username: 'asker',
+    displayName: 'Asker', createdAt: new Date().toISOString(),
+  }] }, token);
+
+  assert.equal((await createTicket(88101, 'الصفحة لا تفتح')).status, 200);
+  const normal = await call('POST', '/api/support/tickets/88101/assistant', {}, token);
+  assert.equal(normal.status, 200);
+  assert.equal(normal.body.escalated, false);
+  assert.equal(normal.body.reply.isAi, true);
+  assert.match(normal.body.reply.content, /تحديث الصفحة/);
+
+  assert.equal((await createTicket(88102, 'لا أستطيع الوصول إلى حسابي')).status, 200);
+  const escalated = await call('POST', '/api/support/tickets/88102/assistant', {}, token);
+  assert.equal(escalated.status, 200);
+  assert.equal(escalated.body.escalated, true);
+  assert.equal(escalated.body.ticket.aiEscalated, true);
+  assert.equal(escalated.body.ticket.status, 'in_progress');
+  const adminNotices = (await call('GET', '/api/notifications', null, adminToken)).body.items;
+  assert.ok(adminNotices.some((n) => n.link === '/support/88102' && n.title.includes('تحتاج تدخّل الإدارة')));
+  assert.equal(modelCalls, 2);
   srv.closeAllConnections?.(); srv.close();
 });
 
