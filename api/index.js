@@ -73,3 +73,5 @@ app.locals.learn.seed(expandedCurricula)
   .catch((e) => console.error('learn seed', e.message));
 setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
 setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
+setTimeout(() => app.locals.runDailyAdminReport?.().catch((e) => console.error('daily admin report', e.message)), 60_000);
+setInterval(() => app.locals.runDailyAdminReport?.().catch((e) => console.error('daily admin report', e.message)), 60_000);
