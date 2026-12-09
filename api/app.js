@@ -667,6 +667,22 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ items: await visibleItems(req.params.key, req.user) });
   }));
 
+  // Permanent ticket deletion is reserved for the configured primary administrator.
+  app.delete('/api/admin/tickets/:id', auth, wrap(async (req, res) => {
+    const primaryAdmin = String(authEnv.ADMIN_USERNAME || '').trim().toLowerCase();
+    if (!primaryAdmin || req.user.role !== 'admin' || String(req.user.username || '').toLowerCase() !== primaryAdmin) {
+      return res.status(403).json({ error: 'primary_admin_only' });
+    }
+    const ticketId = String(req.params.id || '');
+    if (!/^\\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
+    const row = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId])).rows[0];
+    if (!row) return res.status(404).json({ error: 'ticket_not_found' });
+    await db.query('DELETE FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_ticket_replies', ticketId]);
+    await db.query("DELETE FROM shared_items WHERE key = 'satool_ticket_replies' AND data->>'ticketId' = $1", [ticketId]);
+    await db.query('DELETE FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId]);
+    return res.json({ ok: true, id: ticketId });
+  }));
+
   app.post('/api/shared/:key/ops', auth, sharedKey, wrap(async (req, res) => {
     const key = req.params.key;
     const cfg = SHARED[key];
