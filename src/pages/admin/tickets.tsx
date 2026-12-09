@@ -43,7 +43,7 @@ export default function AdminTickets() {
     setMsg("");
     try {
       const r = await api<{ items: Ticket[] }>("POST", "/api/shared/satool_tickets/ops", {
-        update: [{ ...ticket, status, aiEscalated: false }],
+        update: [{ ...ticket, status, aiEscalated: false, aiHandledByAdmin: true }],
       });
       setTickets(r.items || []);
       setMsg("تم تحديث حالة التذكرة على الخادم وإشعار صاحبها.");
