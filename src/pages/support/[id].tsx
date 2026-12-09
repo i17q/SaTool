@@ -82,7 +82,7 @@ export default function TicketView() {
 
   // Retry the support assistant when a ticket is opened if the latest message has no staff/AI response.
   useEffect(() => {
-    if (!ticket || loading || !user || user.role === "admin" || ticket.status === "closed" || ticket.aiEscalated || ticket.aiHandledByAdmin || aiBusy) return;
+    if (!ticket || loading || !user || (user.role === "admin" && Number(ticket.userId) !== Number(user.id)) || ticket.status === "closed" || ticket.aiEscalated || ticket.aiHandledByAdmin || aiBusy) return;
     const latest = replies[replies.length - 1];
     if (latest?.isAdmin || latest?.isAi) return;
     const lastUser = [...replies].reverse().find((reply) => !reply.isAdmin && !reply.isAi);
