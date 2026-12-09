@@ -19,10 +19,24 @@ export default function CyberCoderAnimation({ language = "ar" }: Props) {
   const [shown, setShown] = useState<string[]>([]);
   const [lineIndex, setLineIndex] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const current = demoLines[lineIndex];
   const isArabic = language === "ar";
 
   useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => setReduceMotion(media.matches);
+    updatePreference();
+    media.addEventListener("change", updatePreference);
+    return () => media.removeEventListener("change", updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setShown(demoLines.slice(0, 5));
+      setCharIndex(0);
+      return;
+    }
     const delay = charIndex < current.length ? 32 : 520;
     const timer = window.setTimeout(() => {
       if (charIndex < current.length) {
@@ -34,7 +48,7 @@ export default function CyberCoderAnimation({ language = "ar" }: Props) {
       }
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [charIndex, current, lineIndex]);
+  }, [charIndex, current, lineIndex, reduceMotion]);
 
   return (
     <section className="container mx-auto w-full px-4" aria-label={isArabic ? "عرض توضيحي للأمن السيبراني" : "Cybersecurity demo"}>
@@ -53,7 +67,7 @@ export default function CyberCoderAnimation({ language = "ar" }: Props) {
                 </span>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[10px] font-bold tracking-wider text-cyan-700 dark:text-cyan-300">
-                <Activity size={12} /> {isArabic ? "عرض توضيحي مباشر" : "LIVE DEMO"}
+                <Activity size={12} /> {reduceMotion ? (isArabic ? "مخرجات توضيحية" : "SAMPLE OUTPUT") : (isArabic ? "عرض توضيحي مباشر" : "LIVE DEMO")}
               </span>
             </div>
 
@@ -65,7 +79,7 @@ export default function CyberCoderAnimation({ language = "ar" }: Props) {
               ))}
               <div className="flex items-center text-cyan-700 dark:text-cyan-300">
                 <span>{current.slice(0, charIndex)}</span>
-                <span className="ml-1 inline-block h-4 w-2 animate-pulse bg-cyan-500" />
+                {!reduceMotion && <span className="ml-1 inline-block h-4 w-2 animate-pulse bg-cyan-500" />}
               </div>
             </div>
           </div>
@@ -96,7 +110,7 @@ export default function CyberCoderAnimation({ language = "ar" }: Props) {
               </div>
               <div className="hidden gap-1.5 sm:flex" dir="ltr" aria-hidden="true">
                 {Array.from({ length: 8 }, (_, index) => (
-                  <span key={index} className="h-5 w-2 rounded-sm bg-cyan-500/20 animate-pulse" style={{ animationDelay: `${index * 110}ms` }} />
+                  <span key={index} className={`h-5 w-2 rounded-sm bg-cyan-500/20 ${reduceMotion ? "" : "animate-pulse"}`} style={{ animationDelay: `${index * 110}ms` }} />
                 ))}
               </div>
             </div>
