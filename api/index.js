@@ -65,7 +65,11 @@ const expandedCurricula = [
   }),
   ...MASTERY_CURRICULA,
 ];
-await app.locals.learn.seed(expandedCurricula).catch((e) => console.error('learn seed', e.message));
+// Open the API as soon as the schema is ready. Importing the bundled learning
+// curriculum can take time on the free database tier, so it must not block the port.
+app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));
+app.locals.learn.seed(expandedCurricula)
+  .then(() => console.log('learn seed complete'))
+  .catch((e) => console.error('learn seed', e.message));
 setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
 setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
-app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));
