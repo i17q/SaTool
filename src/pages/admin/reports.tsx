@@ -6,6 +6,11 @@ type Kind = "overview" | "users" | "points";
 interface UserRow { id: number; username: string; displayName: string; email: string; role: string; points: number; banned: boolean; createdAt: string }
 interface PointRow { id: number; user_id: number; delta: number; reason: string; actor_id: number | null; created_at: string }
 interface Stats { [key: string]: any }
+interface DailyReport {
+  id: string; date: string; generatedAt: string; aiStatus: string;
+  counts: { activeTickets: number; newTickets: number; userMessages: number; adminReplies: number; aiReplies: number; escalated: number; unresolved: number };
+  report: { summary?: string; issues?: Array<{ title: string; details: string; count?: number; ticketIds?: string[]; priority?: string }>; featureRequests?: Array<{ title: string; details: string; ticketIds?: string[]; priority?: string }>; urgent?: Array<{ ticketId: string; reason: string }>; recommendations?: string[]; notes?: string };
+}
 
 const csvCell = (value: unknown) => {
   let s = String(value ?? "");
@@ -21,12 +26,12 @@ export default function AdminReportsPage() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState("");\n  const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);\n  const [reportRunning, setReportRunning] = useState(false);
 
   const load = useCallback(async () => {
     setBusy(true); setMsg("");
     try {
-      const [s, u, p] = await Promise.all([
+      const [s, u, p, daily] = await Promise.all([
         api<Stats>("GET", "/api/admin/stats"),
         api<{ users: UserRow[] }>("GET", "/api/admin/users"),
         api<{ rows: PointRow[] }>("GET", "/api/admin/database/export/points_log"),
@@ -37,6 +42,16 @@ export default function AdminReportsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const generateDailyReport = async () => {
+    setReportRunning(true); setMsg("");
+    try {
+      await api("POST", "/api/admin/daily-reports/run-now", {});
+      await load();
+      setMsg("تم إنشاء التقرير اليومي وتحديث القائمة.");
+    } catch (e) { setMsg(errorMessage(e)); }
+    finally { setReportRunning(false); }
+  };
 
   const inRange = (value: string) => {
     const t = new Date(value).getTime();
@@ -91,6 +106,27 @@ export default function AdminReportsPage() {
 
   return (
     <AdminShell title="التقارير" subtitle="تقارير مبنية على بيانات الخادم وقاعدة البيانات فقط؛ لا تُعرض مبيعات أو سجلات غير موجودة." msg={msg}>
+      <section className={box + " space-y-4"}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-lg font-bold">🤖 التقرير اليومي الذكي</h2><p className="mt-1 text-sm text-muted-foreground">يُنشأ تلقائياً بعد منتصف الليل بتوقيت الإمارات، ويحلل البلاغات والطلبات والاقتراحات.</p></div>
+          <button onClick={() => void generateDailyReport()} disabled={reportRunning} className={btn2}>{reportRunning ? "جارٍ إنشاء التقرير..." : "إنشاء تقرير الآن"}</button>
+        </div>
+        {!dailyReports.length && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">لا توجد تقارير محفوظة حتى الآن. سيظهر أول تقرير تلقائياً بعد تشغيل المجدول، أو اضغط إنشاء تقرير الآن.</p>}
+        <div className="space-y-4">
+          {dailyReports.map((item) => <article key={item.id} className="rounded-xl border border-border p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">تقرير {item.date}</h3><p className="text-xs text-muted-foreground">تم الإنشاء: {new Date(item.generatedAt).toLocaleString("ar-AE", { timeZone: "Asia/Dubai" })} · {item.aiStatus === "available" ? "تحليل ذكي مكتمل" : "ملخص احتياطي"}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs">{item.counts?.activeTickets ?? 0} تذكرة/نشاط</span></div>
+            <p className="leading-7">{item.report?.summary || "لا يوجد ملخص."}</p>
+            <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
+              {[[ "بلاغات جديدة", item.counts?.newTickets ], [ "رسائل المستخدمين", item.counts?.userMessages ], [ "ردود الإدارة", item.counts?.adminReplies ], [ "غير المغلقة", item.counts?.unresolved ]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-secondary/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-bold">{Number(value || 0).toLocaleString("ar")}</p></div>)}
+            </div>
+            {!!item.report?.issues?.length && <div><h4 className="mb-2 font-semibold">أبرز المشكلات</h4><div className="space-y-2">{item.report.issues.map((x, i) => <div key={i} className="rounded-lg bg-secondary/30 p-3"><div className="flex flex-wrap justify-between gap-2"><b>{x.title}</b><span className="text-xs text-muted-foreground">{x.priority || "—"} · {x.count || 1} بلاغ</span></div><p className="mt-1 text-sm text-muted-foreground">{x.details}</p>{!!x.ticketIds?.length && <p className="mt-1 text-xs">التذاكر: {x.ticketIds.map(id => "#" + id).join("، ")}</p>}</div>)}</div></div>}
+            {!!item.report?.featureRequests?.length && <div><h4 className="mb-2 font-semibold">طلبات التطوير</h4><div className="space-y-2">{item.report.featureRequests.map((x, i) => <div key={i} className="rounded-lg bg-secondary/30 p-3"><b>{x.title}</b><p className="mt-1 text-sm text-muted-foreground">{x.details}</p>{!!x.ticketIds?.length && <p className="mt-1 text-xs">التذاكر: {x.ticketIds.map(id => "#" + id).join("، ")}</p>}</div>)}</div></div>}
+            {!!item.report?.urgent?.length && <div><h4 className="mb-2 font-semibold text-amber-500">تحتاج متابعة عاجلة</h4>{item.report.urgent.map((x, i) => <p key={i} className="text-sm">#{x.ticketId}: {x.reason}</p>)}</div>}
+            {!!item.report?.recommendations?.length && <div><h4 className="mb-2 font-semibold">اقتراحات المساعد للإدارة</h4><ul className="list-disc space-y-1 pr-5 text-sm">{item.report.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+            {item.report?.notes && <p className="text-xs text-muted-foreground">{item.report.notes}</p>}
+          </article>)}
+        </div>
+      </section>
       <div className={`${box} space-y-4`}>
         <div className="flex flex-wrap gap-2">
           {labels.map(([id, label]) => <button key={id} onClick={() => setKind(id)} className={kind === id ? "rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground" : btn2}>{label}</button>)}
