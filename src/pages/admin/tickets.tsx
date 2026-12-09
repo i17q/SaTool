@@ -13,6 +13,7 @@ interface Ticket {
   username: string;
   displayName: string;
   createdAt: string;
+  aiEscalated?: boolean;
 }
 
 export default function AdminTickets() {
@@ -53,7 +54,7 @@ export default function AdminTickets() {
     }
   };
 
-  const statusText = (status: string) => status === "open" ? "مفتوح" : status === "in_progress" ? "قيد المعالجة" : status === "closed" ? "مغلق" : status;
+  const statusText = (ticket: Ticket) => ticket.aiEscalated ? "بانتظار تدخل الإدارة" : ticket.status === "open" ? "مفتوح" : ticket.status === "in_progress" ? "قيد المعالجة" : ticket.status === "closed" ? "مغلق" : ticket.status;
   const statusClass = (status: string) => status === "open" ? "bg-blue-500/10 text-blue-400" : status === "in_progress" ? "bg-amber-500/10 text-amber-400" : "bg-primary/10 text-primary";
 
   return (
@@ -65,11 +66,11 @@ export default function AdminTickets() {
           </tr></thead>
           <tbody className="divide-y divide-border">
             {tickets.map((ticket) => <tr key={ticket.id} className="hover:bg-secondary/20">
-              <td className="p-4 font-medium">#{ticket.id}</td>
-              <td className="max-w-[260px] p-4"><div className="font-semibold">{ticket.subject}</div><div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{ticket.message}</div></td>
+              <td className="p-4 font-medium">{ticket.aiEscalated ? <span className="text-amber-500">● </span> : null}#{ticket.id}</td>
+              <td className="max-w-[260px] p-4"><div className="font-semibold">{ticket.subject}{ticket.aiEscalated && <span className="mr-2 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-500">تصعيد من المساعد</span>}</div><div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{ticket.message}</div></td>
               <td className="p-4 text-muted-foreground">{ticket.displayName || ticket.username}</td>
               <td className="p-4 text-xs text-muted-foreground">{new Date(ticket.createdAt).toLocaleDateString("ar-EG")}</td>
-              <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs ${statusClass(ticket.status)}`}>{statusText(ticket.status)}</span></td>
+              <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs ${statusClass(ticket.status)}`}>{statusText(ticket)}</span></td>
               <td className="p-4"><select aria-label={`حالة التذكرة ${ticket.id}`} disabled={savingId === ticket.id} value={ticket.status} onChange={(e) => void updateStatus(ticket, e.target.value as Ticket["status"])} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs">
                 <option value="open">مفتوح</option><option value="in_progress">قيد المعالجة</option><option value="closed">مغلق</option>
               </select>{savingId === ticket.id && <Loader2 className="mr-2 inline h-3 w-3 animate-spin" />}</td>
