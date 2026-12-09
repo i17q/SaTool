@@ -38,15 +38,13 @@ export default function RoadmapLessonPage() {
     setNotesReady(true);
   }, [p?.lessonId, user?.id]);
 
-  useEffect(() => {
-    if (!notesReady || !p?.lessonId || !user?.id) return;
-    const key = `satool:lesson-room:${user.id}:${p.lessonId}`;
-    try { localStorage.setItem(key, JSON.stringify({ reviewed: reviewedSections, notes })); } catch {}
-  }, [notesReady, reviewedSections, notes, p?.lessonId, user?.id]);
-
-  const toggleReviewed = (index: number) => setReviewedSections((old) =>
-    old.includes(index) ? old.filter((n) => n !== index) : [...old, index]
-  );
+  const toggleReviewed = (index: number) => setReviewedSections((old) => {
+    const updated = old.includes(index) ? old.filter((n) => n !== index) : [...old, index];
+    if (p?.lessonId && user?.id) {
+      try { localStorage.setItem(`satool:lesson-room:${user.id}:${p.lessonId}`, JSON.stringify({ reviewed: updated, notes })); } catch {}
+    }
+    return updated;
+  });
 
   const stages = useMemo(() => {
     if (!d) return [];
@@ -145,7 +143,7 @@ export default function RoadmapLessonPage() {
           <section className="rounded-2xl border border-primary/40 bg-primary/10 p-5"><h2 className="font-bold mb-2">ملخص سريع للمراجعة</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.summary.map((s) => <li key={s}>{s}</li>)}</ul></section>
           <section className="rounded-2xl border bg-card p-5 space-y-3">
             <button type="button" onClick={() => setShowNotes((v) => !v)} className="w-full flex items-center justify-between gap-3 text-right"><span className="flex items-center gap-2 font-bold"><NotebookPen className="w-5 h-5 text-primary" />دفتر ملاحظات الغرفة</span><span className="flex items-center gap-2 text-xs text-muted-foreground">{showNotes ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}{showNotes ? "إخفاء" : "فتح الملاحظات"}</span></button>
-            {showNotes && <><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} rows={5} placeholder="اكتب شرحك للفكرة، مثالاً من عندك، أو سؤالاً تريد مراجعته..." className="w-full rounded-xl border bg-background p-3 text-sm leading-7 outline-none focus:ring-2 focus:ring-primary" /><p className="text-xs text-muted-foreground">تُحفظ ملاحظاتك على هذا الجهاز تلقائياً. {notes.length}/5000</p></>}
+            {showNotes && <><textarea value={notes} onChange={(e) => { const value = e.target.value; setNotes(value); if (p?.lessonId && user?.id) { try { localStorage.setItem(`satool:lesson-room:${user.id}:${p.lessonId}`, JSON.stringify({ reviewed: reviewedSections, notes: value })); } catch {} } }} maxLength={5000} rows={5} placeholder="اكتب شرحك للفكرة، مثالاً من عندك، أو سؤالاً تريد مراجعته..." className="w-full rounded-xl border bg-background p-3 text-sm leading-7 outline-none focus:ring-2 focus:ring-primary" /><p className="text-xs text-muted-foreground">تُحفظ ملاحظاتك على هذا الجهاز تلقائياً. {notes.length}/5000</p></>}
           </section>
             </>
           )}
