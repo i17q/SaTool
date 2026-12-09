@@ -1,21 +1,27 @@
 // Site assistant: answers general tech questions and anything about SaTool itself.
-// Provider is picked from the environment (ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY; AI_PROVIDER forces one, AI_MODEL overrides the model).
+// Provider is picked from environment variables. AI_PROVIDER can force one; AI_MODEL overrides its default model.
 // With no key at all it still answers questions about the site from built-in knowledge.
 import { PLANS, PACKS, AUTHOR_PERCENT, FREE_PUBLISH_DAYS } from './economy.js';
 import { MISSIONS } from './missions.js';
 
-const DEFAULT_MODEL = { anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
+const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
 const MAX_HISTORY = 8;
 
 export function pickProvider(env, geminiKey) {
-  const keys = { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY, gemini: geminiKey || env.GEMINI_API_KEY };
+  const keys = { freemodel: env.FREEMODEL_API_KEY, anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY, gemini: geminiKey || env.GEMINI_API_KEY };
   const forced = env.AI_PROVIDER;
-  const name = forced && keys[forced] ? forced : ['anthropic', 'openai', 'gemini'].find((k) => keys[k]);
+  const name = forced && keys[forced] ? forced : ['freemodel', 'anthropic', 'openai', 'gemini'].find((k) => keys[k]);
   return name ? { name, key: keys[name], model: env.AI_MODEL || DEFAULT_MODEL[name] } : null;
 }
 
 async function callProvider(p, fetchImpl, system, turns) {
+  if (p.name === 'freemodel') {
+    const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
+      body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
+    if (!r.ok) throw new Error(`freemodel ${r.status}`);
+    return (await r.json()).choices?.[0]?.message?.content || '';
+  }
   if (p.name === 'anthropic') {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns }) });
