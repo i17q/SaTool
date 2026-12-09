@@ -73,5 +73,13 @@ app.locals.learn.seed(expandedCurricula)
   .catch((e) => console.error('learn seed', e.message));
 setTimeout(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 60_000);
 setInterval(() => app.locals.runReminders().catch((e) => console.error('reminders', e.message)), 3_600_000);
-setTimeout(() => app.locals.runDailyAdminReport?.().catch((e) => console.error('daily admin report', e.message)), 60_000);
-setInterval(() => app.locals.runDailyAdminReport?.().catch((e) => console.error('daily admin report', e.message)), 60_000);
+// Align hourly admin reports to the top of each UAE hour.
+const scheduleHourlyAdminReport = () => {
+  const offset = 4 * 60 * 60 * 1000;
+  const delay = 60 * 60 * 1000 - ((Date.now() + offset) % (60 * 60 * 1000));
+  setTimeout(() => {
+    app.locals.runDailyAdminReport?.().catch((e) => console.error('hourly admin report', e.message));
+    setInterval(() => app.locals.runDailyAdminReport?.().catch((e) => console.error('hourly admin report', e.message)), 60 * 60 * 1000);
+  }, delay);
+};
+scheduleHourlyAdminReport();
