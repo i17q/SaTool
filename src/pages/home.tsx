@@ -5,6 +5,7 @@ import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { useToast } from "@/lib/toast";
 import { useLanguage } from "@/components/Layout";
 import { Search, Terminal, Activity, Globe, Shield, Zap, Users, Eye, ChevronLeft, Lock, Coins, TrendingUp, ShoppingCart, Copy, Download, CheckCircle, Calendar, Clock, AlertTriangle, Trophy, Star, Flame, Target, Rocket, Gamepad2, MessageSquare, ChevronRight, Sparkles, Gift, Award, BarChart3, Upload, FileCode, Send, Crown, X, FileText, User, Calendar as CalendarIcon, ChevronDown, Check, Plus, Minus, Wrench } from "lucide-react";
 
@@ -86,6 +87,7 @@ const getRealStats = (server?: { members: number; visitors: number; online: numb
 export default function Home() {
   const { user, removePoints, addPoints } = useAuth();
   const { language, t } = useLanguage();
+  const toast = useToast();
   const [search, setSearch] = useState("");
   const [allTools, setAllTools] = useState<any[]>([]);
   const [latestTools, setLatestTools] = useState<any[]>([]);
@@ -150,7 +152,7 @@ export default function Home() {
 
   const purchaseTool = async (tool: any) => {
     if (!user) {
-      alert("يجب تسجيل الدخول أولاً");
+      toast.warning("يجب تسجيل الدخول أولاً");
       return;
     }
     
@@ -162,7 +164,7 @@ export default function Home() {
     
     const userPoints = parseInt(localStorage.getItem(`user_points_${user.id}`) || user.points?.toString() || "0");
     if (tool.pointsCost > 0 && userPoints < tool.pointsCost) {
-      alert(`⚠️ رصيدك غير كافٍ. تحتاج ${tool.pointsCost} نقطة`);
+      toast.warning("رصيدك غير كافٍ", `تحتاج ${tool.pointsCost} نقطة`);
       return;
     }
     
@@ -172,7 +174,7 @@ export default function Home() {
       const charged = await removePoints(tool.pointsCost);
       if (!charged) {
         setPurchasing(false);
-        alert("⚠️ تعذر خصم النقاط. تحقق من رصيدك وحاول مرة أخرى");
+        toast.error("تعذر خصم النقاط", "تحقق من رصيدك وحاول مرة أخرى");
         return;
       }
     }
@@ -186,7 +188,7 @@ export default function Home() {
     window.dispatchEvent(new Event("toolsUpdated"));
     
     setPurchasing(false);
-    alert(`✅ تم شراء "${tool.name}" بنجاح!`);
+    toast.success(`تم شراء "${tool.name}" بنجاح`);
     setSelectedTool(tool);
     loadTools();
   };
@@ -338,17 +340,17 @@ export default function Home() {
               <img src="/hero.jpg" alt={language === "ar" ? "مشهد بصري لمنصة SaTool للأمن السيبراني" : "SaTool cybersecurity learning environment"} className="sat-hero-image block aspect-[5/4] w-full object-cover object-center md:aspect-[4/3]" />
               <div className="sat-hero-scan absolute inset-0 pointer-events-none" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#06111f]/90 via-transparent to-[#06111f]/10" />
-              <div className="sat-hero-corner absolute left-4 top-4 rounded-lg border border-cyan-200/25 bg-[#06111f]/70 px-3 py-2 text-[10px] font-mono tracking-[.18em] text-cyan-100 backdrop-blur-md">
+              <div className="sat-hero-corner absolute left-4 top-4 rounded-lg border border-cyan-200/25 bg-[#06111f]/70 px-3 py-2 text-[11px] font-mono tracking-[.18em] text-cyan-100 backdrop-blur-md">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 mr-2 animate-pulse" />SYSTEM ONLINE
               </div>
               <div className="sat-hero-float absolute right-4 top-1/3 hidden rounded-xl border border-cyan-200/25 bg-[#071827]/75 p-3 text-xs text-cyan-100 shadow-xl backdrop-blur-md sm:block">
                 <div className="flex items-center gap-2"><Shield className="h-4 w-4 text-cyan-300" /><span className="font-bold">DEFENSE LAYER</span></div>
                 <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-4/5 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300" /></div>
-                <div className="mt-1 text-[10px] text-slate-400">Learning environment</div>
+                <div className="mt-1 text-[11px] text-slate-400">Learning environment</div>
               </div>
               <div className="absolute bottom-0 left-0 right-0 flex flex-wrap items-end justify-between gap-3 p-4 md:p-6">
                 <div>
-                  <div className="text-[10px] font-bold tracking-[.28em] text-cyan-200">SATool / CYBER ACADEMY</div>
+                  <div className="text-[11px] font-bold tracking-[.28em] text-cyan-200">SATool / CYBER ACADEMY</div>
                   <div className="mt-1 text-lg font-black md:text-2xl">{language === "ar" ? "تعلّم. طبّق. تطوّر." : "Learn. Practice. Evolve."}</div>
                 </div>
                 <div className="rounded-xl border border-emerald-300/25 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-200 backdrop-blur">
@@ -385,7 +387,7 @@ export default function Home() {
             </div>
             <div className="relative mx-auto mt-7 max-w-xl md:mx-0">
               <Search className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-cyan-300" />
-              <input type="text" className="w-full rounded-xl border border-cyan-300/20 bg-[#0d1b2b] py-4 pl-4 pr-12 text-white outline-none placeholder:text-slate-500 focus:border-cyan-300" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
+              <input type="text" className="w-full rounded-xl border border-cyan-300/20 bg-[#0d1b2b] py-4 pl-4 pr-12 text-white outline-none placeholder:text-slate-400 focus:border-cyan-300" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
             </div>
             <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400 md:justify-start">
               <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />{language === "ar" ? "مسارات منظّمة" : "Structured paths"}</span>

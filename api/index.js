@@ -19,8 +19,19 @@ if (!JWT_SECRET) throw new Error('JWT_SECRET is required');
 
 const databaseHost = new URL(DATABASE_URL).hostname;
 const databaseIsPrivate = databaseHost === 'localhost' || databaseHost === '127.0.0.1' || databaseHost.endsWith('.internal') || !databaseHost.includes('.');
-// Render's internal Postgres network does not require TLS; external connections must validate the server certificate.
-const databaseSsl = databaseIsPrivate ? false : { rejectUnauthorized: true };
+// TLS to Postgres. Default: private/internal hosts use no TLS, public hosts verify the server certificate.
+// DATABASE_SSL overrides this when the default does not fit the host:
+//   off     - no TLS (only on a private network)
+//   require - encrypted, but the certificate chain is not verified (use for Render's external URL, whose CA is not in Node's trust store)
+//   verify  - encrypted and verified (default for public hosts); add DATABASE_CA_CERT (PEM) for a private CA
+// Preferred on Render: set DATABASE_URL to the service's *Internal* URL, which needs none of this.
+const sslMode = (process.env.DATABASE_SSL || '').toLowerCase();
+const databaseSsl =
+  sslMode === 'off' ? false
+  : sslMode === 'require' ? { rejectUnauthorized: false }
+  : sslMode === 'verify' ? { rejectUnauthorized: true, ...(process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, '\n') } : {}) }
+  : databaseIsPrivate ? false
+  : { rejectUnauthorized: true, ...(process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, '\n') } : {}) };
 const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: databaseSsl, max: 10 });
 const db = {
   query: (sql, params) => pool.query(sql, params),

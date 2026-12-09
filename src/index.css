@@ -149,35 +149,35 @@
 
 /* ✅ تطبيق المتغيرات على العناصر */
 * {
-  border-color: var(--border);
+  border-color: hsl(var(--border));
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
 /* ✅ كلاسات مساعدة للثيم */
 .bg-background {
-  background-color: var(--background);
+  background-color: hsl(var(--background));
 }
 
 .bg-card {
-  background-color: var(--card);
-  color: var(--card-foreground);
+  background-color: hsl(var(--card));
+  color: hsl(var(--card-foreground));
 }
 
 .text-foreground {
-  color: var(--foreground);
+  color: hsl(var(--foreground));
 }
 
 .text-muted-foreground {
-  color: var(--muted-foreground);
+  color: hsl(var(--muted-foreground));
 }
 
 .border-border {
-  border-color: var(--border);
+  border-color: hsl(var(--border));
 }
 
 .bg-primary {
@@ -185,8 +185,8 @@ body {
 }
 
 .bg-secondary {
-  background-color: var(--secondary);
-  color: var(--secondary-foreground);
+  background-color: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
 }
 
 /* ✅ تحسينات إضافية للوضع الفاتح */
@@ -308,8 +308,6 @@ html.dark .bg-secondary { background-color: rgba(30, 41, 80, 0.55); }
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(37, 99, 235, 0.25); border: 1px solid rgba(96, 165, 250, 0.5);
 }
-.sat-cta { background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; box-shadow: 0 6px 18px -8px rgba(99, 102, 241, 0.8); }
-.sat-cta:hover { filter: brightness(1.1); }
 
 .sat-menu {
   background: rgba(10, 16, 38, 0.96); border: 1px solid rgba(96, 140, 255, 0.25);
@@ -626,7 +624,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 ::selection { background: rgba(20, 184, 166, .22); color: inherit; }
-:focus-visible { outline: 2px solid #2dd4bf; outline-offset: 3px; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button, [role="button"], a[class*="rounded"] {
   transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease, opacity .18s ease;
@@ -682,11 +679,6 @@ a.bg-card:hover, button.bg-card:hover {
   background: linear-gradient(135deg, #0f766e, #14b8a6 58%, #38bdf8);
   box-shadow: 0 5px 18px rgba(20, 184, 166, .25);
 }
-.sat-cta {
-  background: linear-gradient(135deg, #0f766e, #0d9488 55%, #0891b2);
-  box-shadow: 0 8px 22px rgba(13, 148, 136, .2);
-}
-.sat-cta:hover { filter: brightness(1.08); box-shadow: 0 10px 26px rgba(13, 148, 136, .3); }
 .sat-pill.is-active {
   background: linear-gradient(135deg, rgba(13, 148, 136, .24), rgba(8, 145, 178, .16));
   border-color: rgba(45, 212, 191, .4);
@@ -758,11 +750,6 @@ html.light .sat-header {
 }
 html.light .sat-pill { color:#52647a; }
 html.light .sat-pill.is-active { color:#0f766e; background:#dffaf4; border-color:#a7f3e6; }
-.sat-cta {
-  border: 1px solid rgba(94,234,212,.28);
-  background: linear-gradient(115deg,#0f766e,#0d9488 52%,#0284c7);
-  box-shadow: 0 10px 28px rgba(13,148,136,.22);
-}
 .sat-search { border-radius: 14px; min-height: 44px; }
 .sat-menu { border-radius: 20px; padding: 12px; backdrop-filter: blur(24px); }
 main { width: 100%; }
@@ -1121,13 +1108,6 @@ img { max-width: 100%; }
 .sat-logo {
   letter-spacing: -.045em;
   font-weight: 900;
-}
-.sat-cta {
-  background: linear-gradient(135deg,#14b8a6,#0891b2);
-  color: #fff !important;
-  border: 1px solid rgba(255,255,255,.18);
-  box-shadow: 0 8px 22px rgba(13,148,136,.22);
-  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
 }
 .sat-cta:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(13,148,136,.30); filter: saturate(1.08); }
 .sat-pill {
@@ -1510,7 +1490,7 @@ main table thead th { color: var(--sat-accent-strong); font-weight: 750; }
 
 /* ===== SaTool Design System 2.0 — unified experience across every route ===== */
 :root {
-  --sat-accent: 14 165 233;
+  --sat-accent: #0ea5e9;
   --sat-accent-strong: #0284c7;
   --sat-accent-soft: rgba(14,165,233,.10);
   --sat-radius-card: 22px;
@@ -1518,7 +1498,7 @@ main table thead th { color: var(--sat-accent-strong); font-weight: 750; }
   --sat-shadow-hover: 0 22px 52px rgba(15, 23, 42, .13);
 }
 html.dark {
-  --sat-accent: 34 211 238;
+  --sat-accent: #22d3ee;
   --sat-accent-strong: #22d3ee;
   --sat-accent-soft: rgba(34,211,238,.11);
   --sat-shadow-card: 0 18px 48px rgba(0,0,0,.20);
@@ -1531,10 +1511,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 ::selection { background: rgba(14,165,233,.22); color: inherit; }
-:focus-visible {
-  outline: 3px solid rgba(14,165,233,.58);
-  outline-offset: 3px;
-}
 .sat-header {
   border-bottom-color: rgba(14,165,233,.18);
   box-shadow: 0 10px 34px rgba(15,23,42,.055);
@@ -1567,8 +1543,11 @@ body {
 }
 .sat-cta {
   border-radius: 13px;
+  color: #fff !important;
+  border: 1px solid rgba(255,255,255,.18);
   background: linear-gradient(120deg,#0284c7,#2563eb 58%,#0d9488);
   box-shadow: 0 8px 22px rgba(2,132,199,.20);
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
 }
 .sat-tabbar {
   background: rgba(248,251,255,.94);
@@ -1756,4 +1735,12 @@ html.light body {
 }
 @media (prefers-reduced-motion:reduce) {
   .sat-admin-toggle svg:last-child { transition:none; }
+}
+
+/* ===== Arabic typography + lighter hero motion ===== */
+html[lang="ar"] body { letter-spacing: 0; }
+html[lang="ar"] main :is(h1,h2,h3,h4) { letter-spacing: 0; }
+@media (max-width: 767px) {
+  .sat-hero-scan, .sat-hero-beam, .sat-hero-float { display: none; }
+  .sat-hero-grid, .sat-hero-aurora { animation: none; }
 }
