@@ -9,18 +9,25 @@ const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: '�
 const MAX_HISTORY = 8;
 
 export function pickProvider(env, geminiKey) {
-  const keys = { freemodel: env.FREEMODEL_API_KEY, anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY, gemini: geminiKey || env.GEMINI_API_KEY };
+  const freeModelKeys = [env.FREEMODEL_API_KEY, env.FREEMODEL_API_KEY_2, env.FREEMODEL_API_KEY_3].filter((key) => typeof key === 'string' && key.trim());
+  const keys = { freemodel: freeModelKeys[0], anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY, gemini: geminiKey || env.GEMINI_API_KEY };
   const forced = env.AI_PROVIDER;
   const name = forced && keys[forced] ? forced : ['freemodel', 'anthropic', 'openai', 'gemini'].find((k) => keys[k]);
-  return name ? { name, key: keys[name], model: env.AI_MODEL || DEFAULT_MODEL[name] } : null;
+  return name ? { name, key: keys[name], keys: name === 'freemodel' ? freeModelKeys : [keys[name]], model: env.AI_MODEL || DEFAULT_MODEL[name] } : null;
 }
 
 async function callProvider(p, fetchImpl, system, turns) {
   if (p.name === 'freemodel') {
-    const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
-    if (!r.ok) throw new Error(`freemodel ${r.status}`);
-    return (await r.json()).choices?.[0]?.message?.content || '';
+    let lastStatus = 0;
+    for (const key of (p.keys?.length ? p.keys : [p.key])) {
+      const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
+      if (r.ok) return (await r.json()).choices?.[0]?.message?.content || '';
+      lastStatus = r.status;
+      // Try the next configured key when this key is invalid, forbidden, out of quota, or rate-limited.
+      if (![401, 402, 403, 429].includes(r.status)) throw new Error(`freemodel ${r.status}`);
+    }
+    throw new Error(`freemodel ${lastStatus || 'all_keys_failed'}`);
   }
   if (p.name === 'anthropic') {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
