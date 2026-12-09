@@ -109,10 +109,12 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     if (!ticket || ticket.status === 'closed') return res.status(409).json({ error: 'ticket_closed' });
     if (ticket.aiEscalated) return res.json({ escalated: true, skipped: true });
     if (ticket.aiHandledByAdmin) return res.json({ humanHandled: true, skipped: true });
-    const now = Date.now();
-    const recent = (supportUse.get(req.user.id) || []).filter((stamp) => now - stamp < 60_000);
-    if (recent.length >= 8) return res.status(429).json({ error: 'rate_limited' });
-    recent.push(now); supportUse.set(req.user.id, recent);
+    if (!req.internal) {
+      const now = Date.now();
+      const recent = (supportUse.get(req.user.id) || []).filter((stamp) => now - stamp < 60_000);
+      if (recent.length >= 8) return res.status(429).json({ error: 'rate_limited' });
+      recent.push(now); supportUse.set(req.user.id, recent);
+    }
 
     const replies = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND audience_id = $2 ORDER BY seq DESC LIMIT 100', ['satool_ticket_replies', row.owner_id])).rows
       .map((r) => readJson(r.data)).filter((r) => r && String(r.ticketId) === ticketId).reverse();
@@ -194,7 +196,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       status(code) { this.statusCode = code; return this; },
       json(body) { result = { status: this.statusCode || 200, ...body }; return this; },
     };
-    await supportAiHandler({ params: { id }, user: { id: row.owner_id, role: 'member' } }, mockRes, (err) => { if (err) throw err; });
+    await supportAiHandler({ params: { id }, user: { id: row.owner_id, role: 'member' }, internal: true }, mockRes, (err) => { if (err) throw err; });
     return result || { skipped: true };
   };
   app.post('/api/support/tickets/:id/assistant', auth, supportAiHandler);
@@ -202,8 +204,9 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   // Admin-only bounded backlog sweep for tickets created before server-side automation.
   app.post('/api/admin/support/ai-process-pending', auth, wrap(async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+    const offset = Math.max(0, Math.min(100000, Number.parseInt(req.body?.offset, 10) || 0));
     const { rows } = await db.query(
-      "SELECT item_id FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq ASC LIMIT 25"
+      "SELECT item_id FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq ASC LIMIT 25 OFFSET $1", [offset]
     );
     const results = [];
     for (const row of rows) {
@@ -213,7 +216,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       const result = await app.locals.triggerSupportAi(row.item_id);
       results.push({ id: row.item_id, result });
     }
-    res.json({ processed: results.length, results });
+    res.json({ processed: results.length, results, nextOffset: rows.length === 25 ? offset + 25 : null });
   }));
 
   const use = new Map();
