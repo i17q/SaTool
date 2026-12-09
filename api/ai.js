@@ -7,6 +7,7 @@ import { MISSIONS } from './missions.js';
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
 const MAX_HISTORY = 8;
+let freeModelKeyCursor = 0;
 
 export function pickProvider(env, geminiKey) {
   const freeModelKeys = [env.FREEMODEL_API_KEY, env.FREEMODEL_API_KEY_2, env.FREEMODEL_API_KEY_3].filter((key) => typeof key === 'string' && key.trim());
@@ -18,8 +19,13 @@ export function pickProvider(env, geminiKey) {
 
 async function callProvider(p, fetchImpl, system, turns) {
   if (p.name === 'freemodel') {
+    const keys = p.keys?.length ? p.keys : [p.key];
+    // Distribute new requests across configured keys, then fail over if a key is limited.
+    const start = freeModelKeyCursor % keys.length;
+    freeModelKeyCursor += 1;
     let lastStatus = 0;
-    for (const key of (p.keys?.length ? p.keys : [p.key])) {
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[(start + i) % keys.length];
       const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
         body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
       if (r.ok) return (await r.json()).choices?.[0]?.message?.content || '';
