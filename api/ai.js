@@ -188,7 +188,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   };
   app.locals.triggerSupportAi = async (ticketId) => {
     const id = String(ticketId || '');
-    if (!/^\\d{1,20}$/.test(id)) return { error: 'invalid_ticket' };
+    if (!/^\d{1,20}$/.test(id)) return { error: 'invalid_ticket' };
     const row = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', id])).rows[0];
     if (!row) return { error: 'ticket_not_found' };
     let result = null;
