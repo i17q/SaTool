@@ -49,7 +49,7 @@ export default function CodeExercises({ items, onAllDone, saveKey }: { items: No
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3 text-sm"><div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${(count / items.length) * 100}%` }} /></div><span dir="ltr" className="text-muted-foreground">{count} / {items.length}</span></div>
-      <div className="grid gap-4 lg:grid-cols-2 items-start">
+      <div className="grid gap-4 xl:grid-cols-[minmax(260px,0.78fr)_minmax(0,1.45fr)] items-start">
         <div className="space-y-2">
           {items.map((t, i) => (
             <div key={i} className={`rounded-xl border bg-card ${open === i ? "border-primary/50" : ""}`}>
@@ -76,7 +76,7 @@ export default function CodeExercises({ items, onAllDone, saveKey }: { items: No
             </div>
           ))}
         </div>
-        <div className="lg:sticky lg:top-4">
+        <div className="min-w-0 xl:sticky xl:top-4">
           <PythonRunner key={open} code={codes[open]} onChange={(c) => setCodes((v) => v.map((o, i) => (i === open ? c : o)))} onResult={onResult} resetTo={x.starter} />
           <p className="mt-2 text-xs text-muted-foreground">يعمل الكود في متصفحك داخل بيئة معزولة ويتوقف بعد 10 ثوانٍ. شغّل بـ Ctrl+Enter.</p>
         </div>
