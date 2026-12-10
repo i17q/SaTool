@@ -1,10 +1,11 @@
 import ProgressRing from "@/components/learn/ProgressRing";
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { Award, CheckCircle2, ChevronLeft, FlaskConical, Code2, Lock, PlayCircle, Target, Trophy, Crown } from "lucide-react";
+import { Award, CheckCircle2, ChevronLeft, Lock, PlayCircle, Target, Crown } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import LearnCertificate from "@/components/LearnCertificate";
+import TrackMap from "@/components/learn/TrackMap";
 import { LEVEL_COLOR, LEVEL_NAME, myCertificates, type StoredCert, type TrackDetail } from "@/lib/learn";
 
 export default function RoadmapTrackPage() {
@@ -33,7 +34,7 @@ export default function RoadmapTrackPage() {
   const t = d.track;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6" dir="rtl">
+    <div className="max-w-none mx-auto px-4 md:px-8 py-6 space-y-6" dir="rtl">
       <Link href="/roadmap" className="text-sm text-muted-foreground inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4 rotate-180" />كل المسارات</Link>
       <header className="rounded-3xl border bg-gradient-to-br from-primary/20 via-card to-card p-6">
         <div className="flex items-start gap-4"><ProgressRing value={pct} size={64} stroke={6} label={t.title} /><div className="text-5xl">{t.icon}</div>
@@ -57,7 +58,10 @@ export default function RoadmapTrackPage() {
         </div>
       </header>
 
-      <section className="rounded-2xl border bg-card p-5 space-y-4">
+      <details className="rounded-2xl border bg-card p-5 group">
+        <summary className="cursor-pointer font-bold list-none flex items-center justify-between">تفاصيل المسار وأهدافه وخطة التنفيذ<span className="text-xs text-muted-foreground group-open:hidden">عرض</span><span className="text-xs text-muted-foreground hidden group-open:inline">إخفاء</span></summary>
+        <div className="mt-5 space-y-6">
+        <section className="space-y-4">
         <div><h2 className="font-bold text-lg">خطة تنفيذ المسار خطوة بخطوة</h2><p className="text-sm text-muted-foreground mt-1 leading-7">تعامل مع كل وحدة كمجموعة مهارات مترابطة. اقرأ أهدافها أولاً، ثم نفّذ الدروس بترتيبها، ولا تعتبر مشاهدة الشرح بديلاً عن حل النشاط أو تفسير النتيجة.</p></div>
         <div className="grid gap-3 sm:grid-cols-2">
           {[
@@ -78,73 +82,11 @@ export default function RoadmapTrackPage() {
           {t.requirements && <p className="text-sm text-muted-foreground mt-3">المتطلب السابق: {t.requirements}</p>}
           <p className="text-sm text-muted-foreground mt-2">شرط النجاح في كل اختبار: {d.passPercent}%. الشهادة بعد إتمام كل الدروس والوحدات والاختبار النهائي.</p></div>
       </section>
-
-      <section className="space-y-2">
-        {d.units.map((u, ui) => {
-          const doneN = u.lessons.filter((l) => l.progress?.done).length;
-          const state = doneN === u.lessons.length ? "done" : doneN > 0 ? "active" : "idle";
-          return (
-            <div key={u.id} className="relative pr-9 sm:pr-12">
-              {/* path rail: a node per unit joined by a line, like a room path */}
-              <span aria-hidden className="absolute right-[15px] sm:right-[21px] top-8 bottom-[-8px] w-0.5 bg-border" />
-              <span className={`absolute right-0 top-1 w-8 h-8 sm:w-11 sm:h-11 rounded-full grid place-items-center text-sm font-bold border-2 ${state === "done" ? "bg-emerald-500/20 border-emerald-400 text-emerald-300" : state === "active" ? "bg-primary/20 border-primary text-primary" : "bg-card border-border text-muted-foreground"}`}>
-                {state === "done" ? <CheckCircle2 className="w-5 h-5" /> : ui + 1}
-              </span>
-              <div className="flex items-center justify-between gap-3 min-h-8 sm:min-h-11 mb-2">
-                <h3 className="font-bold">{u.title}</h3>
-                <span className="text-xs text-muted-foreground shrink-0">{doneN}/{u.lessons.length} غرف</span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 pb-6">
-                {u.lessons.map((l) => {
-                  const done = Boolean(l.progress?.done);
-                  const body = (
-                    <>
-                      <div className="flex items-start gap-3">
-                        <span className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${done ? "bg-emerald-500/15 text-emerald-300" : l.unlocked ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground"}`}>
-                          {done ? <CheckCircle2 className="w-5 h-5" /> : l.unlocked ? <PlayCircle className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="font-medium leading-6">{l.title}</div>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
-                            <span className={`rounded-full border px-2 py-0.5 ${LEVEL_COLOR[l.level]}`}>{LEVEL_NAME[l.level]}</span>
-                            <span className="rounded-full bg-secondary px-2 py-0.5">{l.minutes} دقيقة</span>
-                            <span className="rounded-full bg-secondary px-2 py-0.5">{l.quiz} أسئلة</span>
-                            {l.contentPremium && <span className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 inline-flex items-center gap-1"><Crown className="w-3 h-3" />شرح اشتراك</span>}
-                            {l.hasLab && (l.labLocked ? <span className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 inline-flex items-center gap-1"><Crown className="w-3 h-3" />مختبر اشتراك</span> : <span className="rounded-full bg-violet-500/15 text-violet-300 px-2 py-0.5 inline-flex items-center gap-1"><FlaskConical className="w-3 h-3" />تدريب عملي</span>)}
-                            {l.hasExercises && <span className="rounded-full bg-sky-500/10 text-sky-300 px-2 py-0.5 inline-flex items-center gap-1"><Code2 className="w-3 h-3" />تمرين برمجي</span>}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between text-xs">
-                        <span className={done ? "text-emerald-300" : "text-muted-foreground"}>{done ? "مكتملة" : l.unlocked ? (l.progress?.best ? `أفضل نتيجة ${l.progress.best}%` : "لم تبدأ بعد") : "مقفلة. أكمل ما قبلها"}</span>
-                        <span className={`rounded-full px-2 py-0.5 ${done ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>{done ? "أُنجزت" : "+15 نقطة"}</span>
-                      </div>
-                    </>
-                  );
-                  return l.unlocked
-                    ? <Link key={l.id} href={`/roadmap/${t.id}/${l.id}`} className="rounded-2xl border bg-card p-4 hover:border-primary hover:-translate-y-0.5 transition">{body}</Link>
-                    : <div key={l.id} className="rounded-2xl border bg-card/60 p-4 opacity-60">{body}</div>;
-                })}
-                {u.lessons.length >= 2 && (u.state.examOpen ? (
-                  <Link href={`/roadmap/${t.id}/exam/unit:${t.id}:${u.id}`} className="sm:col-span-2 rounded-2xl border border-amber-400/40 bg-gradient-to-l from-amber-500/10 to-card p-4 flex items-center gap-3 hover:border-amber-400 transition">
-                    {u.exam?.passed ? <CheckCircle2 className="w-6 h-6 text-emerald-400" /> : <Trophy className="w-6 h-6 text-amber-300" />}
-                    <div className="flex-1"><div className="font-bold text-amber-200">تحدي الوحدة</div>
-                      <div className="text-xs text-muted-foreground">{u.exam ? `أفضل نتيجة ${u.exam.best}%${u.exam.passed ? " (اجتزته)" : ""}` : "10 أسئلة عشوائية من دروس الوحدة. اجتزه لفتح الوحدة التالية"}</div></div>
-                    <span className="text-xs rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5">{u.exam?.passed ? "أُنجز" : "ابدأ"}</span>
-                  </Link>
-                ) : (
-                  <div className="sm:col-span-2 rounded-2xl border border-dashed p-4 flex items-center gap-3 opacity-60"><Lock className="w-5 h-5" /><span className="text-sm">تحدي الوحدة (يفتح بعد إكمال كل غرفها)</span></div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-        <div className="rounded-2xl border bg-card p-5 flex items-center gap-3">
-          {d.final.open ? <Trophy className="w-6 h-6 text-amber-400" /> : <Lock className="w-6 h-6 text-muted-foreground" />}
-          <div className="flex-1"><div className="font-bold">الاختبار النهائي والشهادة</div>
-            <div className="text-xs text-muted-foreground">{d.final.passed ? `اجتزته بنسبة ${d.final.best}%` : d.final.open ? "20 سؤالاً من كل المسار" : "يفتح بعد إكمال كل الدروس واختبارات الوحدات"}</div></div>
-          {d.final.open && <Link href={`/roadmap/${t.id}/exam/final:${t.id}`} className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm">{d.final.passed ? "إعادة" : "ابدأ"}</Link>}
         </div>
+      </details>
+
+      <section>
+        <TrackMap d={d} onCertificate={() => myCertificates().then((l) => setCert(l.find((c) => c.trackId === t.id) || null))} />
       </section>
       {cert && <LearnCertificate info={cert} onClose={() => setCert(null)} />}
     </div>

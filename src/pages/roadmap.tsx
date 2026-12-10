@@ -51,7 +51,7 @@ export default function RoadmapPage() {
     && (!favoritesOnly || favorites.includes(s.id))), [data, q, cat, level, only, favoritesOnly, favorites]);
 
   return (
-    <div className="satool-roadmap-page max-w-6xl mx-auto px-4 py-6 space-y-6" dir="rtl">
+    <div className="satool-roadmap-page max-w-none mx-auto px-4 md:px-8 py-6 space-y-6" dir="rtl">
       <header className="relative isolate overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-[#071321] text-white p-6 md:p-9">
         <div className="absolute inset-0 opacity-30" style={{backgroundImage:"linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px)",backgroundSize:"34px 34px"}}/>
         <div className="relative z-10 grid lg:grid-cols-[1fr_280px] gap-8 items-center">
@@ -64,7 +64,10 @@ export default function RoadmapPage() {
         </div>
       </header>
 
-      <section className="rounded-2xl border bg-card p-5 space-y-4">
+      <details className="rounded-2xl border bg-card p-5 group">
+        <summary className="cursor-pointer font-bold list-none flex items-center justify-between">كيف تستخدم خريطة التعلم، وسُلّم المستويات<span className="text-xs text-muted-foreground group-open:hidden">عرض</span><span className="text-xs text-muted-foreground hidden group-open:inline">إخفاء</span></summary>
+        <div className="mt-5 space-y-6">
+        <section className="space-y-4">
         <div><h2 className="font-bold text-lg">كيف تستخدم خريطة التعلم؟</h2><p className="text-sm text-muted-foreground mt-1 leading-7">الخريطة ليست قائمة دورات فقط؛ هي خطة متدرجة تربط المعرفة بالتطبيق والقياس. اختر تخصصاً يناسب هدفك، ثم اتبع ترتيب الوحدات حتى لا تبني مهارة متقدمة على أساس غير مكتمل.</p></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
@@ -77,7 +80,7 @@ export default function RoadmapPage() {
         <p className="text-xs text-muted-foreground">نصيحة: خصص جلسة قصيرة للفهم، وجلسة للتطبيق، ثم ارجع إلى ملخص الدرس قبل الاختبار. لا تنتقل لمجرد إنهاء الصفحة؛ انتقل عندما تستطيع شرح الفكرة وتطبيقها.</p>
       </section>
 
-      <section className="rounded-2xl border bg-card p-5 space-y-3">
+        <section className="space-y-3">
         <div><h2 className="font-bold text-lg">سُلّم مستويات التعلم</h2><p className="text-sm text-muted-foreground mt-1">تدرّج من فهم المفاهيم إلى تنفيذ مشروع احترافي موثق. المستوى يصف عمق المهارة المطلوبة، وليس مجرد عدد الدروس.</p></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           {Object.entries(LEVEL_NAME).map(([id, name], i) => (
@@ -90,6 +93,9 @@ export default function RoadmapPage() {
         </div>
         <p className="text-xs text-muted-foreground">يُفتح التقدم حسب ترتيب الدروس واختبارات الوحدات والاختبار النهائي، وليس بتغيير المستوى من المتصفح.</p>
       </section>
+
+        </div>
+      </details>
 
       {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
       {err && <div className="text-sm text-rose-400">{err}</div>}

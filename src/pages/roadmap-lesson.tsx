@@ -59,6 +59,15 @@ export default function RoadmapLessonPage() {
     return s;
   }, [d]);
 
+  // Deep link from the roadmap map: /roadmap/:track/:lesson?stage=lab opens the lab step directly.
+  useEffect(() => {
+    if (!d) return;
+    if (new URLSearchParams(window.location.search).get("stage") === "lab") {
+      const i = stages.indexOf("التطبيق");
+      if (i >= 0) setStage(i);
+    }
+  }, [d, stages]);
+
   if (!user) return <div className="p-10 text-center"><Link href="/login" className="text-primary">سجّل الدخول</Link> لعرض الدرس.</div>;
   if (err) return <div className="p-10 text-center"><p className="text-rose-400 mb-3">{err}</p><Link href={`/roadmap/${p?.trackId}`} className="text-primary">العودة للمسار</Link></div>;
   if (!d) return <div className="p-10 text-center text-muted-foreground">جارٍ التحميل...</div>;
