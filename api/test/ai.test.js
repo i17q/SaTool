@@ -75,7 +75,12 @@ test('FreeModel rotates to the next configured key after quota or rate-limit res
   const r = await call('POST', '/api/ai/ask', { question: 'مرحبا' }, token);
   assert.equal(r.status, 200);
   assert.equal(r.body.answer, 'rotated ok');
-  assert.deepEqual(authHeaders, ['Bearer test-key-one', 'Bearer test-key-two']);
+  // The round-robin cursor is module-level, so the first key depends on earlier tests.
+  // What matters: the first request uses a configured key and the retry moves to the next one.
+  const keys = ['Bearer test-key-one', 'Bearer test-key-two', 'Bearer test-key-three'];
+  const first = keys.indexOf(authHeaders[0]);
+  assert.notEqual(first, -1);
+  assert.deepEqual(authHeaders, [keys[first], keys[(first + 1) % keys.length]]);
   srv.closeAllConnections?.(); srv.close();
 });
 
@@ -94,30 +99,43 @@ test('support AI uses only FreeModel key three, replies in ticket, and escalates
       return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
     },
   });
-  await ensureAdmin(db, { username: 'supportboss', email: 'supportboss@t.example', password: 'Sup3rSecret!pw' }, 4);
-  const adminToken = (await call('POST', '/api/auth/login', { username: 'supportboss', email: 'supportboss@t.example', password: 'Sup3rSecret!pw' })).body.token;
-  const createTicket = async (id, message) => call('POST', '/api/shared/satool_tickets/ops', { add: [{
-    id, subject: 'مشكلة تقنية', message, status: 'open', userId: 1, username: 'asker',
-    displayName: 'Asker', createdAt: new Date().toISOString(),
-  }] }, token);
+  try {
+    await ensureAdmin(db, { username: 'supportboss', email: 'supportboss@t.example', password: 'Sup3rSecret!pw' }, 4);
+    const adminToken = (await call('POST', '/api/auth/login', { username: 'supportboss', email: 'supportboss@t.example', password: 'Sup3rSecret!pw' })).body.token;
+    const createTicket = async (id, message) => call('POST', '/api/shared/satool_tickets/ops', { add: [{
+      id, subject: 'مشكلة تقنية', message, status: 'open', userId: 1, username: 'asker',
+      displayName: 'Asker', createdAt: new Date().toISOString(),
+    }] }, token);
+    // Support AI runs automatically when a ticket is created (fire-and-forget), so wait for it to settle.
+    const settle = async (check) => { for (let i = 0; i < 100; i += 1) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); } assert.fail('support AI did not settle'); };
+    const ticketRow = async (id) => (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', String(id)])).rows[0];
+    const repliesFor = async (id) => (await db.query('SELECT data FROM shared_items WHERE key = $1', ['satool_ticket_replies'])).rows
+      .map((r) => JSON.parse(r.data)).filter((r) => String(r.ticketId) === String(id));
 
-  assert.equal((await createTicket(88101, 'الصفحة لا تفتح')).status, 200);
-  const normal = await call('POST', '/api/support/tickets/88101/assistant', {}, token);
-  assert.equal(normal.status, 200);
-  assert.equal(normal.body.escalated, false);
-  assert.equal(normal.body.reply.isAi, true);
-  assert.match(normal.body.reply.content, /تحديث الصفحة/);
+    assert.equal((await createTicket(88101, 'الصفحة لا تفتح')).status, 200);
+    await settle(async () => (await repliesFor(88101)).some((r) => r.isAi));
+    const normal = await call('POST', '/api/support/tickets/88101/assistant', {}, token);
+    assert.equal(normal.status, 200);
+    assert.equal(normal.body.escalated, false);
+    assert.equal(normal.body.reply.isAi, true);
+    assert.match(normal.body.reply.content, /تحديث الصفحة/);
+    assert.equal(JSON.parse((await ticketRow(88101)).data).aiEscalated, undefined);
 
-  assert.equal((await createTicket(88102, 'لا أستطيع الوصول إلى حسابي')).status, 200);
-  const escalated = await call('POST', '/api/support/tickets/88102/assistant', {}, token);
-  assert.equal(escalated.status, 200);
-  assert.equal(escalated.body.escalated, true);
-  assert.equal(escalated.body.ticket.aiEscalated, true);
-  assert.equal(escalated.body.ticket.status, 'in_progress');
-  const adminNotices = (await call('GET', '/api/notifications', null, adminToken)).body.items;
-  assert.ok(adminNotices.some((n) => n.link === '/support/88102' && n.title.includes('تحتاج تدخّل الإدارة')));
-  assert.equal(modelCalls, 2);
-  srv.closeAllConnections?.(); srv.close();
+    assert.equal((await createTicket(88102, 'لا أستطيع الوصول إلى حسابي')).status, 200);
+    await settle(async () => JSON.parse((await ticketRow(88102)).data).aiEscalated === true);
+    const stored = JSON.parse((await ticketRow(88102)).data);
+    assert.equal(stored.status, 'in_progress');
+    assert.equal(stored.aiEscalationReason, 'needs_staff_review');
+    // A later manual call on an already-escalated ticket is a no-op, not a second model call.
+    const again = await call('POST', '/api/support/tickets/88102/assistant', {}, token);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.skipped, true);
+    assert.equal(modelCalls, 2);
+    const adminNotices = (await call('GET', '/api/notifications', null, adminToken)).body.items;
+    assert.ok(adminNotices.some((n) => n.link === '/support/88102' && n.title.includes('تحتاج تدخّل الإدارة')));
+  } finally {
+    srv.closeAllConnections?.(); srv.close();
+  }
 });
 
 test('files: private per user, validated, quota by plan', async () => {

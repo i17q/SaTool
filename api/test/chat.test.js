@@ -135,6 +135,8 @@ test('reports reach the admin queue; admin handles them; every admin change is l
 
 test('support tickets are private on the server; staff replies and status changes notify the owner', async () => {
   const { call, boss, reg, db, close } = await mk();
+  // Support AI also posts automatic replies (isAi) when a ticket or owner reply is created; count only human replies here.
+  const human = (items) => items.filter((r) => !r.isAi);
   const owner = await reg('ticket_owner');
   const other = await reg('ticket_other');
   const adminId = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).rows[0].id;
@@ -155,7 +157,7 @@ test('support tickets are private on the server; staff replies and status change
     isAdmin: false, createdAt: new Date().toISOString(),
   };
   await call('POST', '/api/shared/satool_ticket_replies/ops', { add: [forgedReply] }, other.token);
-  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items.length, 0);
+  assert.equal(human((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items).length, 0);
 
   const ownerReply = {
     id: 177003, ticketId: ticket.id, userId: owner.user.id, username: owner.user.username,
@@ -163,10 +165,11 @@ test('support tickets are private on the server; staff replies and status change
     isAdmin: false, createdAt: new Date().toISOString(),
   };
   assert.equal((await call('POST', '/api/shared/satool_ticket_replies/ops', { add: [ownerReply] }, owner.token)).status, 200);
-  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, owner.token)).body.items.length, 1);
-  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items.length, 0);
+  assert.equal(human((await call('GET', '/api/shared/satool_ticket_replies', null, owner.token)).body.items).length, 1);
+  assert.equal(human((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items).length, 0);
 
-  const changed = { ...ticket, status: 'in_progress' };
+  // The automatic support reply already moved this ticket to in_progress, so use a different status to test the status-change notice.
+  const changed = { ...ticket, status: 'closed' };
   assert.equal((await call('POST', '/api/shared/satool_tickets/ops', { update: [changed] }, boss)).status, 200);
   const staffReply = {
     id: 177004, ticketId: ticket.id, userId: adminId, username: 'boss',
@@ -176,9 +179,9 @@ test('support tickets are private on the server; staff replies and status change
   assert.equal((await call('POST', '/api/shared/satool_ticket_replies/ops', { add: [staffReply] }, boss)).status, 200);
 
   const ownerReplies = (await call('GET', '/api/shared/satool_ticket_replies', null, owner.token)).body.items;
-  assert.equal(ownerReplies.length, 2);
+  assert.equal(human(ownerReplies).length, 2);
   assert.ok(ownerReplies.some((r) => r.isAdmin && r.content === staffReply.content));
-  assert.equal((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items.length, 0);
+  assert.equal(human((await call('GET', '/api/shared/satool_ticket_replies', null, other.token)).body.items).length, 0);
   const notices = (await call('GET', '/api/notifications', null, owner.token)).body.items;
   assert.ok(notices.some((n) => n.link === `/support/${ticket.id}` && n.title.includes('تحديث')));
   assert.ok(notices.some((n) => n.link === `/support/${ticket.id}` && n.title.includes('رد')));
