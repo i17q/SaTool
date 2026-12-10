@@ -27,11 +27,14 @@ const mk = async () => {
   return { call, boss, reg, db, close: () => { srv.closeAllConnections?.(); srv.close(); } };
 };
 
-test('two-factor sign-in: setup, enable, required at login, replay refused, disable', async () => {
+test('two-factor sign-in: setup, enable, required at login, replay refused, disable', async (t) => {
+  // Freeze the clock mid time-step so codes for step+1/+2/+3 stay inside the server's accepted window (verify accepts step-1..step+1).
+  let fixedNow = Math.floor(Date.now() / 30000) * 30000 + 15000;
+  t.mock.method(Date, 'now', () => fixedNow);
   const { call, boss, close } = await mk();
   const setup = (await call('POST', '/api/auth/2fa/setup', {}, boss)).body;
   assert.match(setup.uri, /^otpauth:\/\/totp\/SaTool:boss\?secret=/);
-  const step = Math.floor(Date.now() / 30000);
+  const step = Math.floor(fixedNow / 30000);
   assert.equal((await call('POST', '/api/auth/2fa/enable', { code: '000000' }, boss)).status, 400);
   assert.equal((await call('POST', '/api/auth/2fa/enable', { code: codeAt(setup.secret, step) }, boss)).body.enabled, true);
   const pw = { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' };
@@ -41,11 +44,13 @@ test('two-factor sign-in: setup, enable, required at login, replay refused, disa
   const next = await call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 1) });
   assert.equal(next.status, 200); assert.ok(next.body.token);
   assert.equal((await call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 1) })).status, 401); // replay
+  fixedNow += 30000; // move to the next step so step+2 is inside the accepted window
   const concurrent = await Promise.all([
     call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 2) }),
     call('POST', '/api/auth/login', { ...pw, code: codeAt(setup.secret, step + 2) }),
   ]);
   assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 401]); // only one concurrent request can claim a time-step
+  fixedNow += 30000; // step+3 needs the clock at step+2 or later
   const disabled = await call('POST', '/api/auth/2fa/disable', { code: codeAt(setup.secret, step + 3) }, boss);
   assert.equal(disabled.status, 200);
   assert.equal((await call('POST', '/api/auth/login', pw)).status, 200);
