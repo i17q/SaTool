@@ -28,6 +28,7 @@ interface Ticket {
   category?: string;
   priority?: "normal" | "urgent";
   aiEscalated?: boolean;
+  aiHandledByAdmin?: boolean;
 }
 
 export default function TicketView() {
