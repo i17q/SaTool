@@ -73,9 +73,13 @@ export default function RoadmapLessonPage() {
   };
   const submitLab = async (answers: Record<string, number>) => {
     if (!d?.labSessionId) throw new Error("جلسة المختبر غير متاحة. أعد تحميل الدرس.");
-    const r = await api<{ score: number; passed: boolean; detail: { q: string; ok: boolean; why: string }[] }>("POST", `/api/learn/lessons/${l.id}/lab/submit`, { sessionId: d.labSessionId, answers });
-    if (r.passed) refreshUser?.();
-    return r;
+    try {
+      const r = await api<{ score: number; passed: boolean; detail: { q: string; ok: boolean; why: string }[] }>("POST", `/api/learn/lessons/${l.id}/lab/submit`, { sessionId: d.labSessionId, answers });
+      if (r.passed) refreshUser?.();
+      return r;
+    } catch (e) {
+      throw new Error(errorMessage(e));
+    }
   };
   const reload = () => api<Payload>("GET", `/api/learn/lessons/${l.id}`).then(setD).catch(() => {});
 
@@ -177,8 +181,15 @@ export default function RoadmapLessonPage() {
         </div>
       )}
 
-      {name === "التطبيق" && l.lab && (
-        <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView key={d.labSessionId || l.id} lab={l.lab} onSubmit={submitLab} onRetry={reload} /></section>
+      {name === "التطبيق" && l.lab && d.labSessionId && (
+        <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView key={d.labSessionId} lab={l.lab} onSubmit={submitLab} onRetry={reload} /></section>
+      )}
+      {name === "التطبيق" && l.lab && !d.labSessionId && (
+        <section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-5 space-y-3">
+          <h2 className="font-bold">جلسة المختبر غير جاهزة</h2>
+          <p className="text-sm text-muted-foreground">لم يتم إنشاء جلسة التدريب لهذا الدرس. أعد تجهيزها قبل البدء حتى تُحفظ إجاباتك وتُقيّم من الخادم.</p>
+          <button type="button" onClick={reload} className="rounded-xl bg-primary text-primary-foreground px-5 py-2.5 font-bold">إعادة تجهيز المختبر</button>
+        </section>
       )}
       {name === "التطبيق" && l.labLocked && (
         <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
