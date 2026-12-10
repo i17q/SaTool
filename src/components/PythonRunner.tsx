@@ -65,7 +65,7 @@ const PythonRunner = forwardRef<RunnerHandle, { code: string; onChange: (c: stri
             </button>
           </div>
         </div>
-        <CodeEditor value={code} onChange={onChange} onRun={run} errorLine={explained?.line ?? null} />
+        <div className="min-h-[440px] overflow-auto"><CodeEditor value={code} onChange={onChange} onRun={run} errorLine={explained?.line ?? null} minLines={18} /></div>
         <div className="border-t border-white/10 min-h-[120px] p-4 font-mono text-sm whitespace-pre-wrap text-left">
           {out === null ? <span className="text-white/40">الناتج يظهر هنا. اضغط تشغيل أو Ctrl+Enter.</span> : (
             <>{out.text && <span className="text-white/90">{out.text}</span>}{out.err && (explained && explained.type ? (
