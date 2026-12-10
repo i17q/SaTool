@@ -36,6 +36,8 @@ export default function TrackMap({ d, onCertificate }: { d: TrackDetail; onCerti
   const challengesPassed = d.units.filter((u) => u.exam?.passed).length;
   const challenges = d.units.filter((u) => u.lessons.length >= 2).length;
   const currentLesson = all.find((l) => l.id === current);
+  // When every open lesson is finished, the next step is an unlocked unit challenge (or the final exam).
+  const pendingChallenge = !current ? d.units.find((u) => u.state.examOpen && !u.exam?.passed) : undefined;
 
   return (
     <div className="space-y-5">
@@ -46,6 +48,16 @@ export default function TrackMap({ d, onCertificate }: { d: TrackDetail; onCerti
         <Stat label="الشهادة" value={d.final.passed ? "حصلت عليها" : d.final.open ? "الاختبار مفتوح" : "مقفلة"} />
       </div>
 
+      {!currentLesson && pendingChallenge && (
+        <Link href={`/roadmap/${t.id}/exam/unit:${t.id}:${pendingChallenge.id}`} className="flex items-center gap-4 rounded-2xl border border-amber-400/50 bg-gradient-to-l from-amber-500/15 via-card to-card p-4 hover:border-amber-400">
+          <Trophy className="w-9 h-9 text-amber-300 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="text-xs text-amber-300 font-medium">التالي في مسارك</div>
+            <div className="font-bold truncate">{pendingChallenge.title}: تحدي الوحدة</div>
+          </div>
+          <span className="rounded-xl bg-amber-400 text-background px-4 py-2 text-sm font-bold">ابدأ التحدي</span>
+        </Link>
+      )}
       {currentLesson && (
         <Link href={`/roadmap/${t.id}/${currentLesson.id}`} className="flex items-center gap-4 rounded-2xl border border-primary/50 bg-gradient-to-l from-primary/15 via-card to-card p-4 hover:border-primary">
           <PlayCircle className="w-9 h-9 text-primary shrink-0" />

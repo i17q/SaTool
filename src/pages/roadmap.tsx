@@ -103,15 +103,15 @@ export default function RoadmapPage() {
 
       {data && (
         <section className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2 rounded-2xl border border-primary/40 bg-gradient-to-l from-primary/15 via-card to-card p-5">
+          <div className="lg:col-span-2 rounded-2xl border-2 border-primary/50 bg-card p-5 shadow-sm">
             {resume && resume.next ? (
               <div className="flex flex-wrap items-center gap-4">
                 <ProgressRing value={resume.lessons ? (resume.done / resume.lessons) * 100 : 0} size={72} stroke={7} label={resume.ar} />
                 <div className="text-4xl">{resume.icon}</div>
                 <div className="flex-1 min-w-[200px]">
-                  <div className="text-xs text-primary font-medium">{resume.done > 0 ? "تابع من حيث توقفت" : "ابدأ رحلتك"}</div>
-                  <div className="font-bold text-lg mt-0.5">{resume.ar}</div>
-                  <div className="text-sm text-muted-foreground mt-0.5">الغرفة التالية: {resume.next.title} ({resume.next.minutes} دقيقة)</div>
+                  <div className="text-xs text-primary font-bold">{resume.done > 0 ? "تابع من حيث توقفت" : "ابدأ رحلتك"}</div>
+                  <div className="font-bold text-lg mt-0.5 text-foreground">{resume.ar}</div>
+                  <div className="text-sm text-foreground/80 mt-0.5">الغرفة التالية: {resume.next.title} ({resume.next.minutes} دقيقة)</div>
                   <div className="mt-2 text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{resume.done}/{resume.lessons}</div>
                 </div>
                 <Link href={`/roadmap/${resume.next.trackId}/${resume.next.lessonId}`} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold"><PlayCircle className="w-5 h-5" />{resume.done > 0 ? "تابع" : "ابدأ"}</Link>
@@ -185,7 +185,7 @@ export default function RoadmapPage() {
             ))}
           </div>
           {shown.length === 0 && <div className="text-center text-muted-foreground py-10">لا توجد تخصصات تطابق بحثك.</div>}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} favorite={favorites.includes(s.id)} onToggleFavorite={toggleFavorite} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} favorite={favorites.includes(s.id)} onToggleFavorite={toggleFavorite} />)}</div>
         </>
       )}
     </div>
