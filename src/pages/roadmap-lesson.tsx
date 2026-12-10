@@ -100,18 +100,7 @@ export default function RoadmapLessonPage() {
           <div className="max-w-4xl mx-auto">
             <div className="mb-7"><div className="text-xs text-muted-foreground mb-2">الدرس {stage+1} / {stages.length}</div><h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{l.title}</h1><p className="text-sm text-muted-foreground mt-3">{name} <span className="mx-2">•</span> {l.minutes} دقيقة تقريباً</p></div>
 
-            <section className="grid gap-3 sm:grid-cols-2 mb-7" aria-label="مساحة التعلم">
-              <button type="button" onClick={() => go(Math.max(0, stages.indexOf("الشرح")))} className={`group rounded-2xl border p-4 text-right transition-all hover:-translate-y-0.5 hover:shadow-lg ${name === "الشرح" ? "border-primary/60 bg-primary/10 ring-1 ring-primary/20" : "border-border bg-card hover:border-primary/40"}`}>
-                <span className="inline-flex items-center gap-2 text-xs font-bold text-primary"><NotebookPen className="w-4 h-4" /> القسم الأول</span>
-                <span className="block mt-2 text-lg font-extrabold">الشرح والتحليل</span>
-                <span className="block mt-1 text-xs leading-6 text-muted-foreground">مفاهيم دقيقة، أمثلة واقعية، مصطلحات، وملاحظات تساعدك على فهم السبب قبل حفظ الخطوات.</span>
-              </button>
-              <button type="button" onClick={() => { const i = stages.indexOf("التطبيق"); go(i >= 0 ? i : Math.max(0, stages.indexOf("التدريب"))); }} className={`group rounded-2xl border p-4 text-right transition-all hover:-translate-y-0.5 hover:shadow-lg ${name === "التطبيق" || name === "التدريب" ? "border-violet-400/60 bg-violet-500/10 ring-1 ring-violet-400/20" : "border-border bg-card hover:border-violet-400/40"}`}>
-                <span className="inline-flex items-center gap-2 text-xs font-bold text-violet-400"><Lightbulb className="w-4 h-4" /> القسم الثاني</span>
-                <span className="block mt-2 text-lg font-extrabold">التطبيق العملي</span>
-                <span className="block mt-1 text-xs leading-6 text-muted-foreground">مختبرات وتحديات قصيرة داخل بيئة التدريب، مع تحقق من إجابتك قبل الانتقال.</span>
-              </button>
-            </section>
+
 
                 {name === "التهيئة" && (
         <div className="space-y-4">
@@ -121,6 +110,7 @@ export default function RoadmapLessonPage() {
         </div>
       )}
 
+      <div className={name === "الشرح" ? "grid grid-cols-1 xl:grid-cols-2 gap-5 items-start" : "contents"}>
       {name === "الشرح" && (
         <div className="space-y-6">
           {l.contentLocked ? (
@@ -164,6 +154,21 @@ export default function RoadmapLessonPage() {
           )}
         </div>
       )}
+
+      {name === "الشرح" && (
+        <aside className="min-w-0 rounded-2xl border border-violet-400/30 bg-gradient-to-b from-violet-500/[0.07] to-card p-4 md:p-5 space-y-4 xl:sticky xl:top-5">
+          <div className="flex items-start justify-between gap-3">
+            <div><div className="text-xs font-bold tracking-wide text-violet-400">القسم الثاني · التطبيق</div><h2 className="mt-1 text-xl font-extrabold">المختبر والتدريب العملي</h2><p className="mt-1 text-xs leading-6 text-muted-foreground">طبّق ما تتعلمه هنا مباشرة، دون مغادرة الشرح.</p></div>
+            <span className="rounded-xl bg-violet-500/15 p-3 text-violet-300"><Lightbulb className="w-5 h-5"/></span>
+          </div>
+          {l.lab && d.labSessionId && <section className="rounded-xl border bg-background/70 p-3 space-y-3"><div><div className="text-[11px] text-violet-400 font-bold">مختبر الدرس</div><h3 className="font-bold mt-1">{l.lab.title}</h3></div><LabView key={d.labSessionId} lab={l.lab} onSubmit={submitLab} onRetry={reload}/></section>}
+          {l.lab && !d.labSessionId && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><h3 className="font-bold">جلسة المختبر غير جاهزة</h3><p className="text-xs leading-6 text-muted-foreground">تعذر تجهيز جلسة آمنة لهذا المختبر. أعد المحاولة لإنشاء جلسة جديدة.</p><button type="button" onClick={reload} className="rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">إعادة تجهيز المختبر</button></section>}
+          {l.labLocked && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><div className="flex items-center gap-2 font-bold"><LockKeyhole className="w-4 h-4 text-amber-400"/>مختبر متقدم</div><p className="text-xs leading-6 text-muted-foreground">هذا المختبر يتطلب الخطة الأساسية أو أعلى.</p><Link href="/plans" className="inline-flex rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">عرض الخطط</Link></section>}
+          {l.exercises?.length ? <section className="rounded-xl border bg-background/70 p-3 space-y-3"><div><div className="text-[11px] text-violet-400 font-bold">تدريبات إضافية</div><h3 className="font-bold mt-1">جرّب بنفسك</h3></div>{l.exercises[0]?.kind === "web" ? <WebExercises items={l.exercises} onAllDone={() => {}}/> : <CodeExercises saveKey={l.id} items={l.exercises} onAllDone={() => {}}/>}</section> : null}
+          {!l.lab && !l.labLocked && !l.exercises?.length && <div className="rounded-xl border border-dashed p-5 text-center"><p className="font-semibold">لا يوجد مختبر مرفق بهذا الدرس حتى الآن</p><p className="text-xs text-muted-foreground mt-2">يمكنك إكمال الشرح والانتقال إلى الدرس التالي.</p></div>}
+        </aside>
+      )}
+      </div>
 
       {name === "التفاعل" && (
         <div className="space-y-6">
