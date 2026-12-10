@@ -134,7 +134,7 @@ export default function RoadmapConnectedMap({ detail }: RoadmapMapProps) {
                       <div className="relative z-20 col-start-1 row-start-1 grid h-7 w-7 place-items-center rounded-full border-2 border-background bg-card md:col-start-2 md:mx-auto">
                         <span className={`h-2.5 w-2.5 rounded-full ${isDone ? "bg-emerald-400" : isUnlocked ? "bg-primary" : "bg-muted-foreground/50"}`} />
                       </div>
-                      <div className={`col-start-2 row-start-1 min-w-0 md:col-start-${lessonIndex % 2 === 0 ? "1" : "3"}`}>
+                      <div className={`col-start-2 row-start-1 min-w-0 ${lessonIndex % 2 === 0 ? "md:col-start-1" : "md:col-start-3"}`}>
                         {isUnlocked ? (
                           <Link href={`/roadmap/${detail.track.id}/${lesson.id}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                             {lessonCard}
