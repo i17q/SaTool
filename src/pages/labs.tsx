@@ -1,490 +1,125 @@
-import { safeEval } from "@/lib/safe-eval";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { useState } from "react";
-import { ArrowLeft, Play, Clock, Users, Star, Terminal, Shield, Globe, Lock, Wrench, Target, X, Code, BookOpen, CheckCircle, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, FlaskConical, Play, RotateCcw, ShieldCheck, Terminal, Wifi } from "lucide-react";
+import PythonRunner from "@/components/PythonRunner";
+
+type LabTask = { id: string; title: string; brief: string; concept: string; starter: string; expected: string; hint: string };
+type Lab = { id: string; title: string; description: string; level: string; duration: string; icon: string; accent: string; tasks: LabTask[] };
+
+const LABS: Lab[] = [
+  {
+    id: "python-core", title: "أساسيات بايثون", description: "تدرّب على المخرجات والمتغيرات والعمليات من خلال تشغيل بايثون فعلياً.", level: "مبتدئ", duration: "20 دقيقة", icon: "🐍", accent: "emerald",
+    tasks: [
+      { id: "print", title: "أول مخرجاتك", brief: "اكتب تعليمة تطبع النص SaTool Lab ready في نافذة النتائج.", concept: "print() تعرض قيمة أو نصاً في المخرجات. النصوص تكتب بين علامتي اقتباس.", starter: "# اطبع الرسالة المطلوبة\n", expected: "SaTool Lab ready", hint: "استخدم print() وضع النص بين علامتي اقتباس." },
+      { id: "variables", title: "المتغيرات والعمليات", brief: "أنشئ متغيرين بقيمتي 5 و3، ثم اطبع مجموعهما.", concept: "المتغير اسم يشير إلى قيمة. يمكن استخدام + لجمع الأعداد.", starter: "first = 5\nsecond = 3\n# اطبع مجموع المتغيرين\n", expected: "8", hint: "اطبع first + second." }
+    ]
+  },
+  {
+    id: "network-data", title: "تحليل بيانات الشبكات", description: "حلّل عناوين IP كنصوص وبيانات محلية دون الاتصال بأي شبكة.", level: "متوسط", duration: "25 دقيقة", icon: "🌐", accent: "sky",
+    tasks: [
+      { id: "octets", title: "تقسيم عنوان IPv4", brief: "قسّم العنوان إلى أجزاء باستخدام split، ثم اطبع عدد الأجزاء.", concept: "عنوان IPv4 يتكون من أربعة مقاطع رقمية تفصل بينها نقاط. هنا نتعامل مع نص تدريبي فقط.", starter: 'ip = "192.168.10.25"\noctets = ip.split(".")\nprint(len(octets))\n', expected: "4", hint: "الدالة split('.') تقسم النص عند كل نقطة." },
+      { id: "private", title: "تمييز نطاق خاص", brief: "اكتب شرطاً يحدد أن 192.168.1.10 يقع ضمن نطاق IPv4 خاص، واطبع Private.", concept: "من نطاقات IPv4 الخاصة الشائعة 10/8 و172.16/12 و192.168/16. التمرين يفحص قيمة محلية ولا يرسل أي طلب شبكة.", starter: 'ip = "192.168.1.10"\nparts = [int(x) for x in ip.split(".")]\nis_private = parts[0] == 10 or (parts[0] == 172 and 16 <= parts[1] <= 31) or (parts[0] == 192 and parts[1] == 168)\nprint("Private" if is_private else "Other")\n', expected: "Private", hint: "تحقق من أول مقطعين عندما يبدأ العنوان بـ 192." }
+    ]
+  },
+  {
+    id: "secure-code", title: "مبادئ البرمجة الآمنة", description: "افهم كيف تفصل بيانات المستخدم عن بنية الاستعلام، دون الاتصال بقاعدة بيانات.", level: "متوسط", duration: "20 دقيقة", icon: "🛡️", accent: "violet",
+    tasks: [
+      { id: "params", title: "فصل الاستعلام عن البيانات", brief: "احتفظ بعلامة %s كعنصر نائب، وضع البريد في tuple منفصلة، ثم اطبع البريد.", concept: "الاستعلام المجهز يفصل بنية SQL عن القيم. هذا مثال نصي تعليمي فقط ولا ينفذ استعلاماً حقيقياً.", starter: 'query = "SELECT * FROM users WHERE email = %s"\nparams = ("student@example.test",)\n# اطبع قيمة البريد من params\n', expected: "student@example.test", hint: "استخدم params[0] داخل print()." },
+      { id: "validate", title: "التحقق من المدخلات", brief: "تحقق أن الاسم غير فارغ بعد إزالة المسافات، واطبع Valid.", concept: "التحقق من المدخلات يبدأ بتحديد النوع والطول والصيغة قبل استخدام القيمة في النظام.", starter: 'username = " learner_01  "\nvalid = bool(username.strip()) and len(username.strip()) >= 3\nprint("Valid" if valid else "Invalid")\n', expected: "Valid", hint: "strip() تزيل المسافات من البداية والنهاية، وbool تحوّل النتيجة إلى قيمة منطقية." }
+    ]
+  },
+  {
+    id: "hashing", title: "التجزئة الرقمية", description: "أنشئ بصمة SHA-256 لقيمة نصية وتعرّف على الاستخدامات الصحيحة للتجزئة.", level: "متوسط", duration: "15 دقيقة", icon: "🔐", accent: "amber",
+    tasks: [
+      { id: "sha256", title: "إنشاء بصمة SHA-256", brief: "استخدم hashlib لإنشاء بصمة SHA-256 للنص SaTool واطبع الناتج السداسي.", concept: "التجزئة تنتج بصمة ثابتة الطول للبيانات. ليست تشفيراً قابلاً لفكّه، ولا ينبغي استخدام SHA-256 وحده لتخزين كلمات المرور.", starter: 'import hashlib\ntext = "SaTool"\ndigest = hashlib.sha256(text.encode()).hexdigest()\nprint(digest)\n', expected: "652639598353ece32c95804a1ca87f88bba33ccb594787cc3dbdde90748c72ac", hint: "الكود المبدئي يحتوي على الخطوات؛ شغّله أولاً ثم افهم encode() وhexdigest()." }
+    ]
+  }
+];
+
+const normalize = (s: string) => s.replace(/\r/g, "").trim().split("\n").map((line) => line.trimEnd()).join("\n");
 
 export default function LabsPage() {
-  const [selectedLab, setSelectedLab] = useState<any>(null);
-  const [labStarted, setLabStarted] = useState(false);
-  const [codeOutput, setCodeOutput] = useState("");
-  const [userCode, setUserCode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [isSandbox, setIsSandbox] = useState(false);
+  const [labId, setLabId] = useState(LABS[0].id);
+  const [taskIndex, setTaskIndex] = useState(0);
+  const [code, setCode] = useState(LABS[0].tasks[0].starter);
+  const [verdict, setVerdict] = useState<"pass" | "retry" | "error" | null>(null);
+  const [hintOpen, setHintOpen] = useState(false);
+  const [completed, setCompleted] = useState<Record<string, boolean>>({});
+  const lab = LABS.find((item) => item.id === labId) || LABS[0];
+  const task = lab.tasks[taskIndex];
+  const taskKey = lab.id + ":" + task.id;
+  const total = LABS.reduce((sum, item) => sum + item.tasks.length, 0);
+  const doneCount = Object.values(completed).filter(Boolean).length;
 
-  const labs = [
-    {
-      id: 1,
-      title: "مختبر بايثون الأساسي",
-      description: "تعلم أساسيات بايثون من خلال تمارين تفاعلية",
-      icon: "🐍",
-      level: "مبتدئ",
-      duration: "30 دقيقة",
-      students: 156,
-      rating: 4.8,
-      color: "from-green-500/20 to-emerald-600/20",
-      exercises: [
-        {
-          id: 1,
-          title: "تمرين 1: طباعة رسالة",
-          description: "اكتب كود يطبع 'مرحباً بالعالم!'",
-          code: `print("مرحباً بالعالم!")`,
-          solution: `print("مرحباً بالعالم!")`
-        },
-        {
-          id: 2,
-          title: "تمرين 2: جمع رقمين",
-          description: "اكتب كود يجمع رقمين 5 و 3",
-          code: `x = 5\ny = 3\nprint(x + y)`,
-          solution: `x = 5\ny = 3\nprint(x + y)`
-        }
-      ]
-    },
-    {
-      id: 2,
-      title: "محاكي الشبكات",
-      description: "افهم كيفية عمل الشبكات والأمان فيها",
-      icon: "🌐",
-      level: "متوسط",
-      duration: "45 دقيقة",
-      students: 89,
-      rating: 4.6,
-      color: "from-blue-500/20 to-cyan-600/20",
-      exercises: [
-        {
-          id: 1,
-          title: "تمرين 1: تحليل IP",
-          description: "اكتب كود يحلل عنوان IP",
-          code: `ip = "192.168.1.1"\nparts = ip.split(".")\nprint(parts)`,
-          solution: `ip = "192.168.1.1"\nparts = ip.split(".")\nprint(parts)`
-        }
-      ]
-    },
-    {
-      id: 3,
-      title: "تحليل الثغرات",
-      description: "اكتشف الثغرات الأمنية في تطبيقات وهمية",
-      icon: "🔍",
-      level: "متقدم",
-      duration: "60 دقيقة",
-      students: 45,
-      rating: 4.9,
-      color: "from-red-500/20 to-rose-600/20",
-      exercises: [
-        {
-          id: 1,
-          title: "تمرين 1: تحليل SQL Injection",
-          description: "اكشف ثغرة SQL Injection",
-          code: `query = "SELECT * FROM users WHERE id = " + user_input\nprint(query)`,
-          solution: `query = "SELECT * FROM users WHERE id = " + user_input\nprint(query)`
-        }
-      ]
-    },
-    {
-      id: 4,
-      title: "تشفير وفك تشفير",
-      description: "جرب خوارزميات التشفير المختلفة عملياً",
-      icon: "🔐",
-      level: "مبتدئ",
-      duration: "25 دقيقة",
-      students: 201,
-      rating: 4.5,
-      color: "from-purple-500/20 to-violet-600/20",
-      exercises: [
-        {
-          id: 1,
-          title: "تمرين 1: تشفير بسيط",
-          description: "اكتب كود لتشفير نص باستخدام Caesar",
-          code: `text = "HELLO"\nshift = 3\nresult = ""\nfor char in text:\n    result += chr(ord(char) + shift)\nprint(result)`,
-          solution: `text = "HELLO"\nshift = 3\nresult = ""\nfor char in text:\n    result += chr(ord(char) + shift)\nprint(result)`
-        }
-      ]
-    }
-  ];
+  useEffect(() => {
+    setCode(task.starter);
+    setVerdict(null);
+    setHintOpen(false);
+  }, [labId, taskIndex]);
 
-  const getLevelColor = (level: string) => {
-    const colors = {
-      مبتدئ: "bg-green-500/20 text-green-400",
-      متوسط: "bg-yellow-500/20 text-yellow-400",
-      متقدم: "bg-red-500/20 text-red-400"
-    };
-    return colors[level as keyof typeof colors] || colors.مبتدئ;
+  const selectLab = (id: string) => { setLabId(id); setTaskIndex(0); };
+  const onResult = (result: { ok: boolean; out: string; error?: string }) => {
+    if (!result.ok) { setVerdict("error"); return; }
+    const ok = normalize(result.out) === normalize(task.expected);
+    setVerdict(ok ? "pass" : "retry");
+    if (ok) setCompleted((old) => ({ ...old, [taskKey]: true }));
   };
-
-  const startLab = (lab: any) => {
-    setSelectedLab(lab);
-    setLabStarted(false);
-    setIsSandbox(false);
-    setUserCode(lab.exercises[0]?.code || "");
-    setCodeOutput("");
-  };
-
-  const openSandbox = () => {
-    setIsSandbox(true);
-    setLabStarted(true);
-    setUserCode(`# 🧪 ساندبوكس بايثون\n# اكتب أي كود هنا للتجربة\n\nprint("مرحباً! هذا هو الساندبوكس 🚀")\n\n# مثال: جمع رقمين\nx = 10\ny = 20\nprint(f"مجموع {x} + {y} = {x + y}")`);
-    setCodeOutput("");
-  };
-
-  const closeLab = () => {
-    setSelectedLab(null);
-    setLabStarted(false);
-    setIsSandbox(false);
-    setCodeOutput("");
-  };
-
-  const runCode = () => {
-    setLoading(true);
-    setCodeOutput("");
-
-    try {
-      const output = simulatePythonExecution(userCode);
-      setTimeout(() => {
-        setCodeOutput(output);
-        setLoading(false);
-      }, 500);
-    } catch (error: any) {
-      setTimeout(() => {
-        setCodeOutput(`❌ خطأ: ${error.message}`);
-        setLoading(false);
-      }, 500);
-    }
-  };
-
-  const simulatePythonExecution = (code: string) => {
-    try {
-      let output = "";
-      const lines = code.split("\n");
-      
-      for (let line of lines) {
-        line = line.trim();
-        
-        if (line.startsWith("print(")) {
-          const match = line.match(/print\(["'](.*?)["']\)/);
-          if (match) {
-            output += match[1] + "\n";
-            continue;
-          }
-          const match2 = line.match(/print\((.*?)\)/);
-          if (match2) {
-            try {
-              const result = safeEval(match2[1]);
-              output += String(result) + "\n";
-              continue;
-            } catch {
-              output += "نتيجة\n";
-            }
-          }
-        } else if (line.includes("=") && !line.startsWith("#")) {
-          // محاكاة تنفيذ المتغيرات
-          try {
-            safeEval(line.split("=").pop() || "");
-          } catch {}
-        } else if (line.startsWith("#")) {
-          continue;
-        } else if (line === "") {
-          continue;
-        } else if (!line.startsWith("for") && !line.startsWith("if") && !line.startsWith("def")) {
-          try {
-            const result = safeEval(line);
-            if (result !== undefined) {
-              output += String(result) + "\n";
-            }
-          } catch {}
-        }
-      }
-      
-      if (output === "") {
-        return "✅ تم تنفيذ الكود بنجاح!";
-      }
-      return output;
-    } catch (error) {
-      return `❌ خطأ في الكود: ${error}`;
-    }
-  };
-
-  const startExercise = () => {
-    setLabStarted(true);
-    setIsSandbox(false);
-  };
-
-  const clearCode = () => {
-    setUserCode("");
-    setCodeOutput("");
-  };
-
-  const resetCode = (code: string) => {
-    setUserCode(code);
-    setCodeOutput("");
-  };
-
-  if (selectedLab) {
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-5xl">
-        <button onClick={closeLab} className="text-muted-foreground hover:text-white mb-6 inline-flex items-center gap-2">
-          <ArrowLeft className="w-4 h-4" /> العودة للمختبرات
-        </button>
-
-        <div className="bg-card border border-border rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <span className="text-4xl">{selectedLab.icon}</span>
-              <div>
-                <h1 className="text-2xl font-bold">{selectedLab.title}</h1>
-                <p className="text-muted-foreground text-sm">{selectedLab.description}</p>
-              </div>
-            </div>
-            <span className={`text-xs px-3 py-1 rounded-full ${getLevelColor(selectedLab.level)}`}>
-              {selectedLab.level}
-            </span>
-          </div>
-
-          {!labStarted ? (
-            <div className="space-y-4">
-              {/* زر الساندبوكس */}
-              <div className="bg-gradient-to-r from-purple-500/20 to-pink-500/20 border border-purple-500/30 rounded-xl p-4 mb-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="font-bold flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-purple-400" />
-                      🧪 ساندبوكس للتجريب
-                    </h3>
-                    <p className="text-sm text-muted-foreground">جرب أي كود بايثون في بيئة آمنة</p>
-                  </div>
-                  <button
-                    onClick={openSandbox}
-                    className="px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg text-sm font-bold hover:from-purple-600 hover:to-pink-600 transition"
-                  >
-                    🚀 فتح الساندبوكس
-                  </button>
-                </div>
-              </div>
-
-              <h2 className="text-lg font-bold mt-4">📚 تمارين المختبر</h2>
-              {selectedLab.exercises.map((ex: any) => (
-                <div key={ex.id} className="bg-secondary/20 rounded-xl p-4 border border-border hover:border-primary/50 transition">
-                  <h3 className="font-bold">{ex.title}</h3>
-                  <p className="text-sm text-muted-foreground">{ex.description}</p>
-                  <button
-                    onClick={startExercise}
-                    className="mt-3 px-4 py-2 bg-primary text-white rounded-lg text-sm hover:bg-primary/90 transition"
-                  >
-                    بدء التمرين
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold flex items-center gap-2">
-                  {isSandbox ? (
-                    <>
-                      <Sparkles className="w-5 h-5 text-purple-400" />
-                      🧪 ساندبوكس بايثون
-                    </>
-                  ) : (
-                    <>
-                      <Code className="w-5 h-5 text-primary" />
-                      محرر الكود
-                    </>
-                  )}
-                </h2>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      if (isSandbox) {
-                        setLabStarted(false);
-                      } else {
-                        setLabStarted(false);
-                      }
-                    }}
-                    className="text-sm text-muted-foreground hover:text-white transition"
-                  >
-                    العودة للتمارين
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-black rounded-xl p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">🐍 Python</span>
-                    {isSandbox && (
-                      <span className="text-xs bg-purple-500/20 text-purple-400 px-2 py-0.5 rounded-full">🧪 Sandbox</span>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={clearCode}
-                      className="text-xs text-muted-foreground hover:text-white transition px-2 py-1 bg-secondary/20 rounded"
-                    >
-                      مسح
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (isSandbox) {
-                          resetCode(`# 🧪 ساندبوكس بايثون\n# اكتب أي كود هنا للتجربة\n\nprint("مرحباً! هذا هو الساندبوكس 🚀")\n\n# مثال: جمع رقمين\nx = 10\ny = 20\nprint(f"مجموع {x} + {y} = {x + y}")`);
-                        } else if (selectedLab.exercises[0]) {
-                          resetCode(selectedLab.exercises[0].code);
-                        }
-                      }}
-                      className="text-xs text-muted-foreground hover:text-white transition px-2 py-1 bg-secondary/20 rounded"
-                    >
-                      إعادة تعيين
-                    </button>
-                  </div>
-                </div>
-                <textarea
-                  value={userCode}
-                  onChange={(e) => setUserCode(e.target.value)}
-                  className="w-full bg-black text-green-400 font-mono text-sm p-2 outline-none resize-none min-h-[250px]"
-                  spellCheck={false}
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={runCode}
-                  disabled={loading}
-                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2"
-                >
-                  <Play className="w-4 h-4" />
-                  {loading ? "جاري التشغيل..." : "▶ تشغيل الكود"}
-                </button>
-                {!isSandbox && selectedLab.exercises[0] && (
-                  <button
-                    onClick={() => {
-                      setUserCode(selectedLab.exercises[0].solution);
-                    }}
-                    className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-lg hover:bg-secondary/30 transition"
-                  >
-                    عرض الحل
-                  </button>
-                )}
-                {isSandbox && (
-                  <button
-                    onClick={() => {
-                      setUserCode(`# 🧪 تجربة بايثون\n\n# 1. طباعة رسالة\nprint("Hello, World!")\n\n# 2. جمع رقمين\na = 5\nb = 3\nprint(a + b)\n\n# 3. قائمة\nfruits = ["تفاح", "موز", "برتقال"]\nfor fruit in fruits:\n    print(fruit)`);
-                    }}
-                    className="px-4 py-2 bg-purple-500/20 text-purple-400 rounded-lg hover:bg-purple-500/30 transition"
-                  >
-                    أمثلة جاهزة
-                  </button>
-                )}
-              </div>
-
-              {codeOutput && (
-                <div className="bg-black/50 border border-border rounded-xl p-4">
-                  <p className="text-sm text-muted-foreground mb-1">📤 المخرجات:</p>
-                  <pre className="text-green-400 font-mono text-sm whitespace-pre-wrap">{codeOutput}</pre>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      {/* رأس الصفحة */}
-      <div className="flex items-center gap-4 mb-8">
-        <Link href="/dashboard" className="text-muted-foreground hover:text-white transition">
-          <ArrowLeft className="w-6 h-6" />
-        </Link>
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Terminal className="w-8 h-8 text-primary" />
-            المختبرات التعليمية
-          </h1>
-          <p className="text-muted-foreground">تعلم عملي من خلال تجارب تفاعلية</p>
-        </div>
-      </div>
-
-      {/* الإحصائيات */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div className="bg-card border border-border rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-primary">{labs.length}</p>
-          <p className="text-xs text-muted-foreground">مختبر متاح</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-green-500">2</p>
-          <p className="text-xs text-muted-foreground">مبتدئ</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-yellow-500">1</p>
-          <p className="text-xs text-muted-foreground">متوسط</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-red-500">1</p>
-          <p className="text-xs text-muted-foreground">متقدم</p>
-        </div>
-      </div>
-
-      {/* ساندبوكس سريع */}
-      <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/30 rounded-xl p-6 mb-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold flex items-center gap-2">
-              <Sparkles className="w-6 h-6 text-purple-400" />
-              🧪 ساندبوكس بايثون
-            </h2>
-            <p className="text-muted-foreground text-sm">بيئة آمنة لتجربة كود بايثون بدون قيود</p>
-          </div>
-          <button
-            onClick={() => {
-              const sandboxLab = {
-                id: 999,
-                title: "ساندبوكس",
-                description: "بيئة تجريبية",
-                icon: "🧪",
-                level: "جميع المستويات",
-                exercises: [{ code: "", solution: "" }]
-              };
-              startLab(sandboxLab);
-              openSandbox();
-            }}
-            className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl font-bold hover:from-purple-600 hover:to-pink-600 transition flex items-center gap-2"
-          >
-            <Play className="w-5 h-5" />
-            تجربة الآن
-          </button>
-        </div>
-      </div>
-
-      {/* قائمة المختبرات */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {labs.map((lab) => (
-          <div 
-            key={lab.id} 
-            className={`bg-gradient-to-br ${lab.color} border border-border rounded-xl p-5 hover:scale-[1.02] transition-all cursor-pointer group`}
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-3xl">{lab.icon}</span>
-              <span className={`text-xs px-2 py-1 rounded-full ${getLevelColor(lab.level)}`}>
-                {lab.level}
-              </span>
+    <div className="min-h-[calc(100vh-7rem)] bg-background px-4 py-7" dir="rtl">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <header className="relative overflow-hidden rounded-3xl border bg-card p-6 md:p-8">
+          <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <Link href="/roadmap" className="mb-3 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4"/>العودة إلى الرود ماب</Link>
+              <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-2xl"><FlaskConical className="h-6 w-6 text-primary"/></span><div><p className="text-xs font-bold text-primary">SATOOL LEARNING ENVIRONMENT</p><h1 className="text-2xl font-black md:text-3xl">المختبرات التعليمية</h1></div></div>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">مختبرات تعمل فعلياً: اكتب كود Python وشغّله داخل متصفحك، ثم تحقق من النتيجة وتعلّم من الخطأ.</p>
             </div>
-            
-            <h3 className="text-lg font-bold text-white mb-1">{lab.title}</h3>
-            <p className="text-sm text-muted-foreground">{lab.description}</p>
-
-            <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-              <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {lab.duration}</span>
-              <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-400" /> {lab.rating}</span>
-              <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {lab.students}</span>
-            </div>
-
-            <button
-              onClick={() => startLab(lab)}
-              className="w-full mt-3 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 transition flex items-center justify-center gap-2"
-            >
-              <Play className="w-4 h-4" />
-              ابدأ المختبر
-            </button>
+            <div className="min-w-36 rounded-2xl border bg-background/80 p-4"><div className="text-xs text-muted-foreground">إنجاز المختبرات</div><div className="mt-1 text-3xl font-black" dir="ltr">{doneCount}<span className="text-base text-muted-foreground"> / {total}</span></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{width: (doneCount / total * 100) + "%"}}/></div></div>
           </div>
-        ))}
+        </header>
+
+        <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <aside className="space-y-3">
+            <div className="flex items-center gap-2 px-1 text-sm font-bold"><BookOpen className="h-4 w-4 text-primary"/>اختر المختبر</div>
+            {LABS.map((item) => {
+              const active = item.id === lab.id;
+              const complete = item.tasks.every((t) => completed[item.id + ":" + t.id]);
+              return <button key={item.id} type="button" onClick={() => selectLab(item.id)} className={`w-full rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md ${active ? "border-primary/50 bg-primary/5 ring-1 ring-primary/15" : "bg-card hover:border-primary/30"}`}>
+                <div className="flex items-center gap-3"><span className="text-2xl">{item.icon}</span><span className="min-w-0 flex-1"><span className="block font-bold">{item.title}</span><span className="mt-1 block text-xs text-muted-foreground">{item.level} · {item.duration}</span></span>{complete && <CheckCircle2 className="h-5 w-5 text-emerald-500"/>}</div>
+                <p className="mt-3 text-xs leading-6 text-muted-foreground">{item.description}</p>
+                <div className="mt-3 flex gap-1">{item.tasks.map((t) => <span key={t.id} className={`h-1.5 flex-1 rounded-full ${completed[item.id + ":" + t.id] ? "bg-emerald-500" : "bg-secondary"}`}/>)}</div>
+              </button>;
+            })}
+            <div className="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 text-xs leading-6 text-muted-foreground"><div className="mb-1 flex items-center gap-2 font-bold text-sky-400"><ShieldCheck className="h-4 w-4"/>بيئة تدريب آمنة</div>تشغيل الكود يتم في عامل منفصل داخل المتصفح. تمارين الشبكات هنا تعالج بيانات محلية فقط ولا تفحص أنظمة حقيقية.</div>
+          </aside>
+
+          <main className="min-w-0 space-y-4">
+            <section className="rounded-2xl border bg-card p-5 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold text-primary">المختبر الحالي</div><h2 className="mt-1 text-xl font-extrabold">{lab.title}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{lab.description}</p></div><div className="rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">{lab.duration} · {lab.level}</div></div>
+              <div className="mt-5 flex flex-wrap gap-2">{lab.tasks.map((item, i) => <button key={item.id} type="button" onClick={() => setTaskIndex(i)} className={`rounded-xl border px-3 py-2 text-sm transition ${taskIndex === i ? "border-primary bg-primary/10 text-primary" : "bg-background hover:border-primary/40"}`}>{i + 1}. {item.title}{completed[lab.id + ":" + item.id] ? " ✓" : ""}</button>)}</div>
+            </section>
+
+            <section className="grid gap-4 xl:grid-cols-2 items-start">
+              <div className="rounded-2xl border bg-card p-5 space-y-4">
+                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><Terminal className="h-5 w-5"/></span><div><div className="text-xs text-muted-foreground">التحدي العملي</div><h3 className="font-extrabold">{task.title}</h3></div></div>
+                <p className="text-sm leading-7">{task.brief}</p>
+                <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-sm leading-7"><div className="mb-1 flex items-center gap-2 font-bold text-sky-400"><Wifi className="h-4 w-4"/>المفهوم</div>{task.concept}</div>
+                <button type="button" onClick={() => setHintOpen((v) => !v)} className="text-sm font-semibold text-amber-400">{hintOpen ? "إخفاء التلميح" : "إظهار تلميح"}</button>
+                {hintOpen && <p className="rounded-xl bg-amber-500/10 p-3 text-sm leading-7">{task.hint}</p>}
+                {verdict === "pass" && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">إجابة صحيحة! تم تسجيل إكمال هذا التمرين في هذه الجلسة.</div>}
+                {verdict === "retry" && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-300">الكود اشتغل، لكن الناتج مختلف عن المطلوب. راجع النتيجة وحاول مرة أخرى.</div>}
+                {verdict === "error" && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">حدث خطأ أثناء تشغيل الكود. اقرأ رسالة الخطأ في نافذة المخرجات ثم صحح السبب.</div>}
+                <div className="rounded-xl bg-secondary/40 p-3"><div className="text-xs text-muted-foreground">الناتج المتوقع</div><pre dir="ltr" className="mt-2 overflow-x-auto whitespace-pre-wrap text-left font-mono text-xs">{task.expected}</pre></div>
+              </div>
+              <div className="min-w-0 space-y-2">
+                <PythonRunner key={taskKey} code={code} onChange={setCode} onResult={onResult} resetTo={task.starter}/>
+                <div className="flex items-center justify-between gap-2 rounded-xl border bg-card p-3 text-xs text-muted-foreground"><span>تشغيل حقيقي داخل المتصفح · لا يحتاج حساباً</span><button type="button" onClick={() => {setCode(task.starter);setVerdict(null);}} className="inline-flex items-center gap-1 text-foreground"><RotateCcw className="h-3.5 w-3.5"/>إعادة الكود</button></div>
+              </div>
+            </section>
+          </main>
+        </div>
       </div>
     </div>
   );
