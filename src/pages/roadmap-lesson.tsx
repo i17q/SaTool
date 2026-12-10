@@ -89,7 +89,7 @@ export default function RoadmapLessonPage() {
         <Link href={`/roadmap/${l.trackId}`} className="text-sm text-muted-foreground inline-flex items-center gap-2 hover:text-foreground"><ChevronLeft className="w-4 h-4 rotate-180" />{d.trackTitle}</Link>
         <div className="text-xs text-muted-foreground">أساسيات التعلّم <span className="mx-2">·</span> {stage + 1} من {stages.length} <span className="mx-2">·</span> {l.minutes} دقيقة</div>
       </div>
-      <div className="max-w-[1500px] mx-auto grid lg:grid-cols-[300px_minmax(0,1fr)] gap-0">
+      <div className="w-full max-w-none grid lg:grid-cols-[250px_minmax(0,1fr)] gap-0">
         <aside className="lg:sticky lg:top-4 lg:h-[calc(100vh-9rem)] border-b lg:border-b-0 lg:border-l border-border bg-card/40 p-4 md:p-5 overflow-y-auto">
           <div className="flex items-center justify-between mb-4"><h2 className="font-bold">محتوى الدرس</h2><span className="text-xs text-muted-foreground">{stage} من {stages.length}</span></div>
           <div className="h-1.5 rounded-full bg-secondary overflow-hidden mb-5"><div className="h-full bg-primary transition-all" style={{width:`${((stage+1)/stages.length)*100}%`}}/></div>
@@ -100,8 +100,8 @@ export default function RoadmapLessonPage() {
               </button>))}
           </nav>
         </aside>
-        <main className="min-w-0 px-4 md:px-8 lg:px-12 py-7 md:py-10">
-          <div className="max-w-[1320px] mx-auto">
+        <main className="min-w-0 px-3 md:px-5 xl:px-7 py-5 md:py-7">
+          <div className="w-full max-w-none mx-auto">
             <div className="mb-7 rounded-2xl border border-primary/20 bg-gradient-to-l from-primary/10 via-card to-card p-5 md:p-6"><div className="text-xs font-bold text-primary mb-2">مسار التعلم · {d.trackTitle}</div><div className="flex flex-wrap items-end justify-between gap-4"><div><div className="text-xs text-muted-foreground mb-2">الدرس {stage+1} من {stages.length}</div><h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{l.title}</h1><p className="text-sm text-muted-foreground mt-3">{name} <span className="mx-2">•</span> {l.minutes} دقيقة تقريباً</p></div><div className="min-w-36 rounded-xl border bg-background/70 p-3"><div className="text-xs text-muted-foreground">تقدم الدرس</div><div className="mt-1 text-2xl font-black text-primary" dir="ltr">{Math.round(((stage+1)/stages.length)*100)}%</div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${((stage+1)/stages.length)*100}%`}}/></div></div></div></div>
 
 
@@ -114,7 +114,7 @@ export default function RoadmapLessonPage() {
         </div>
       )}
 
-      <div className={name === "الشرح" ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)] gap-5 xl:gap-6 items-start" : "contents"} dir="ltr">
+      <div className={name === "الشرح" ? "grid grid-cols-1 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-4 xl:gap-5 items-start" : "contents"} dir="ltr">
       {name === "الشرح" && (
         <div dir="rtl" className="min-w-0 space-y-5">
           {l.contentLocked ? (
