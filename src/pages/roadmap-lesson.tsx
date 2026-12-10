@@ -101,8 +101,8 @@ export default function RoadmapLessonPage() {
           </nav>
         </aside>
         <main className="min-w-0 px-4 md:px-8 lg:px-12 py-7 md:py-10">
-          <div className="max-w-4xl mx-auto">
-            <div className="mb-7"><div className="text-xs text-muted-foreground mb-2">الدرس {stage+1} / {stages.length}</div><h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{l.title}</h1><p className="text-sm text-muted-foreground mt-3">{name} <span className="mx-2">•</span> {l.minutes} دقيقة تقريباً</p></div>
+          <div className="max-w-[1320px] mx-auto">
+            <div className="mb-7 rounded-2xl border border-primary/20 bg-gradient-to-l from-primary/10 via-card to-card p-5 md:p-6"><div className="text-xs font-bold text-primary mb-2">مسار التعلم · {d.trackTitle}</div><div className="flex flex-wrap items-end justify-between gap-4"><div><div className="text-xs text-muted-foreground mb-2">الدرس {stage+1} من {stages.length}</div><h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{l.title}</h1><p className="text-sm text-muted-foreground mt-3">{name} <span className="mx-2">•</span> {l.minutes} دقيقة تقريباً</p></div><div className="min-w-36 rounded-xl border bg-background/70 p-3"><div className="text-xs text-muted-foreground">تقدم الدرس</div><div className="mt-1 text-2xl font-black text-primary" dir="ltr">{Math.round(((stage+1)/stages.length)*100)}%</div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${((stage+1)/stages.length)*100}%`}}/></div></div></div></div>
 
 
 
@@ -114,9 +114,9 @@ export default function RoadmapLessonPage() {
         </div>
       )}
 
-      <div className={name === "الشرح" ? "grid grid-cols-1 xl:grid-cols-2 gap-5 items-start" : "contents"}>
+      <div className={name === "الشرح" ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)] gap-5 xl:gap-6 items-start" : "contents"} dir="ltr">
       {name === "الشرح" && (
-        <div className="space-y-6">
+        <div dir="rtl" className="min-w-0 space-y-5">
           {l.contentLocked ? (
             <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
               <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 grid place-items-center"><Crown className="w-7 h-7 text-amber-300" /></div>
@@ -160,7 +160,7 @@ export default function RoadmapLessonPage() {
       )}
 
       {name === "الشرح" && (
-        <aside className="min-w-0 rounded-2xl border border-violet-400/30 bg-gradient-to-b from-violet-500/[0.07] to-card p-4 md:p-5 space-y-4 xl:sticky xl:top-5">
+        <aside dir="rtl" className="min-w-0 rounded-2xl border border-violet-400/30 bg-gradient-to-b from-violet-500/[0.09] via-card to-card p-4 md:p-5 space-y-4 xl:sticky xl:top-5 shadow-[0_18px_55px_-35px_rgba(139,92,246,0.55)]">
           <div className="flex items-start justify-between gap-3">
             <div><div className="text-xs font-bold tracking-wide text-violet-400">القسم الثاني · التطبيق</div><h2 className="mt-1 text-xl font-extrabold">المختبر والتدريب العملي</h2><p className="mt-1 text-xs leading-6 text-muted-foreground">طبّق ما تتعلمه هنا مباشرة، دون مغادرة الشرح.</p></div>
             <span className="rounded-xl bg-violet-500/15 p-3 text-violet-300"><Lightbulb className="w-5 h-5"/></span>
