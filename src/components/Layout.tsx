@@ -354,6 +354,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // the server decides; here we only choose what to show
   const { status: maint } = useMaintenance(user?.id ?? null);
   const section = location.split('/')[1] || 'home';
+  const isLessonRoom = /^\/roadmap\/[^/]+\/[^/]+$/.test(location);
   const PUBLIC_ENTRY = ['login', 'register', 'forgot-password', 'reset-password', 'auth-callback'];
   if (maint && maint.active && !maint.bypass && !PUBLIC_ENTRY.includes(section) && affectsRoute(maint, section)) {
     return <MaintenanceScreen status={maint} section={section} />;
@@ -518,7 +519,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             صيانة مجدولة تبدأ {new Date(maint.startAt).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}. احفظ عملك قبل ذلك الوقت.
           </div>
         )}
-        <div className={`flex-1 w-full ${user && location !== '/' ? 'sat-dashboard-shell' : ''}`}>
+        <div className={`flex-1 w-full ${user && location !== '/' ? 'sat-dashboard-shell' : ''} ${isLessonRoom ? 'sat-learning-shell' : ''}`}>
           {user && location !== '/' && (
             <aside className="sat-dashboard-rail hidden lg:flex" aria-label={language === 'ar' ? 'التنقل داخل لوحة التحكم' : 'Dashboard navigation'}>
               <Link href="/dashboard" className={`sat-rail-link ${location === '/dashboard' ? 'active' : ''}`}><LayoutDashboard/><span>{language === 'ar' ? 'نظرة عامة' : 'Overview'}</span></Link>
@@ -550,6 +551,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
         <style>{`
           .sat-dashboard-shell { display:flex; align-items:stretch; gap:18px; max-width:1680px; margin:0 auto; padding:18px 20px; }
+          .sat-learning-shell { width:100%; max-width:none; gap:10px; padding:8px 10px; }
+          .sat-learning-shell .sat-dashboard-rail { width:210px; flex-basis:210px; padding:10px; }
           .sat-dashboard-rail { width:250px; flex:0 0 250px; flex-direction:column; gap:5px; align-self:flex-start; position:sticky; top:18px; max-height:calc(100dvh - 36px); overflow:auto; padding:14px; border:1px solid rgba(103,232,249,.14); border-radius:22px; background:linear-gradient(155deg,rgba(8,25,42,.96),rgba(7,15,29,.94)); box-shadow:0 18px 48px rgba(0,0,0,.18); }
           .sat-rail-group { display:grid; gap:3px; margin-top:12px; }
           .sat-rail-group h3 { padding:8px 10px 5px; color:#67e8f9; font-size:10px; font-weight:800; letter-spacing:.08em; }
@@ -558,6 +561,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           .sat-rail-link:hover,.sat-rail-link.active { color:#d9fbff; background:rgba(34,211,238,.11); }
           .sat-dashboard-content { flex:1; min-width:0; }
           @media(max-width:1023px) { .sat-dashboard-shell { padding:10px 12px 84px; } }
+          @media(min-width:1024px) { .sat-learning-shell .sat-dashboard-content { width:calc(100% - 220px); } }
           @media(prefers-reduced-motion:reduce) { .sat-rail-link { transition:none; } }
           .satool-dashboard .satool-sidebar { display:none !important; }
         `}</style>
