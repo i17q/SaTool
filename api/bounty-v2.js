@@ -169,8 +169,11 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
       evidence: evidence.map((e) => {
         const req = j(e.requires, []);
         const available = req.every((r) => opened.has(r));
-        const item = { id: e.id, title: e.title, kind: e.kind, characterId: e.character_id, occurredAt: e.occurred_at, opened: opened.has(e.id), available };
-        if (item.opened) item.content = e.content;
+        // Only opened evidence reveals its title, kind, character, time and content.
+        const item = { id: e.id, opened: opened.has(e.id), available };
+        if (item.opened) {
+          Object.assign(item, { title: e.title, kind: e.kind, characterId: e.character_id, occurredAt: e.occurred_at, content: e.content });
+        }
         return item;
       }),
       tasks: tasks.map((t) => ({

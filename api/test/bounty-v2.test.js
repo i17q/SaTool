@@ -144,6 +144,28 @@ test('progress: evidence unlocks in order and is never shown before opening', as
   assert.equal(detail.body.evidence.find((e) => e.id === 'e2').content, 'CONTENT-E2');
 });
 
+test('evidence: titles, kinds, characters and times stay hidden until the item is opened', async () => {
+  const c = '/api/bounty-lab/v2/cases/free-case';
+  const anon = await call('GET', c);
+  for (const e of anon.body.evidence) {
+    assert.equal(e.opened, false);
+    for (const k of ['title', 'kind', 'characterId', 'occurredAt', 'content']) assert.equal(e[k], undefined, `${e.id}.${k} leaked before opening`);
+  }
+  assert.equal(anon.text.includes('سجل دخول'), false, 'title of e1 leaked');
+  assert.equal(anon.text.includes('رسالة'), false, 'title of e2 leaked');
+  // A subscriber who has opened e1 sees e1's details, but e2 stays hidden.
+  assert.equal((await call('POST', `${c}/start`, null, paid)).status, 200);
+  assert.equal((await call('POST', `${c}/evidence/e1/open`, null, paid)).status, 200);
+  const sub = await call('GET', c, null, paid);
+  const e1 = sub.body.evidence.find((e) => e.id === 'e1');
+  const e2 = sub.body.evidence.find((e) => e.id === 'e2');
+  assert.equal(e1.title, 'سجل دخول');
+  assert.equal(e1.content, 'CONTENT-E1');
+  assert.equal(e2.title, undefined, 'e2 title leaked before opening');
+  assert.equal(e2.content, undefined);
+  assert.equal(sub.text.includes('CONTENT-E2'), false);
+});
+
 test('progress save: validated, server-owned fields ignored', async () => {
   const c = '/api/bounty-lab/v2/cases/free-case';
   const ok = await call('PUT', `${c}/progress`, { notes: [{ id: 'n1', text: 'ملاحظة' }], hypotheses: [{ id: 'h1', text: 'فرضية', status: 'supported' }],
