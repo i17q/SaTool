@@ -52,6 +52,8 @@ const AdminLearnPage = lazy(() => import("@/pages/admin/learn"));
 const CertificatesPage = lazy(() => import("@/pages/certificates"));
 const LabsPage = lazy(() => import("@/pages/labs"));
 const BountyLabPage = lazy(() => import("@/pages/bounty-lab"));
+const InvestigationsPage = lazy(() => import("@/pages/investigations"));
+const InvestigationRoomPage = lazy(() => import("@/pages/investigation-room"));
 
 // استيرادات صفحات المشرف (Admin)
 const AdminDashboardPage = lazy(() => import("@/pages/admin/index"));
@@ -158,6 +160,8 @@ function App() {
               <Route path="/certificates" component={CertificatesPage} />
               <Route path="/labs" component={LabsPage} />
               <Route path="/bounty-lab" component={BountyLabPage} />
+              <Route path="/investigations" component={InvestigationsPage} />
+              <Route path="/investigations/:id" component={InvestigationRoomPage} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
               <Route path="/admin">{() => <AdminOnly><AdminDashboardPage /></AdminOnly>}</Route>

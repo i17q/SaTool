@@ -181,7 +181,7 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
         hintsAvailable: HINTS_PER_TASK, solved: Boolean(progress?.answers?.[t.id]?.solved),
         attempts: progress?.answers?.[t.id]?.attempts || 0,
       })),
-      progress: progress ? { status: progress.status, score: progress.score, accuracy: progress.accuracy, opened: progress.opened, notes: progress.notes, hypotheses: progress.hypotheses, links: progress.links, timeline: progress.timeline, hintsUsed: progress.hintsUsed, completedAt: progress.completedAt } : null,
+      progress: progress ? { status: progress.status, score: progress.score, accuracy: progress.accuracy, opened: progress.opened, notes: progress.notes, hypotheses: progress.hypotheses, links: progress.links, timeline: progress.timeline, hintsUsed: progress.hintsUsed, taskPoints: progress.taskPoints, completedAt: progress.completedAt } : null,
     };
   };
 

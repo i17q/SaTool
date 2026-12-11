@@ -11,7 +11,7 @@ import {
   Bot,
   Dices, 
   LayoutDashboard,
-  Search,
+  Search, ShieldCheck,
   Home,
   Wrench,
   BookOpen,
@@ -302,7 +302,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
   const navGroups = [
     { title: language === 'ar' ? 'الأكاديمية' : 'Academy', links: ['/roadmap', '/courses', '/cert-paths', '/certificates'] },
-    { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/bounty-lab', '/challenges'] },
+    { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/bounty-lab', '/investigations', '/challenges'] },
     { title: language === 'ar' ? 'مركز الأدوات' : 'Tools Hub', links: ['/tools', '/community-tools', '/my-tools', '/file-creator'] },
     { title: language === 'ar' ? 'المنافسات والمهام' : 'Events & Tasks', links: ['/tasks', '/contests', '/roulette'] },
     { title: language === 'ar' ? 'الحساب والخطط' : 'Account & Plans', links: ['/plans', '/recharge', '/points', '/profile'] },
@@ -314,7 +314,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     href === '/points' ? { href, icon: Coins, label: t.points } :
     href === '/profile' ? { href, icon: UserIcon, label: t.profile } :
     href === '/labs' ? { href, icon: Target, label: language === 'ar' ? 'المختبرات' : 'Labs' } :
-    href === '/python-lab' ? { href, icon: Bot, label: language === 'ar' ? 'مختبر بايثون' : 'Python Lab' } : null
+    href === '/python-lab' ? { href, icon: Bot, label: language === 'ar' ? 'مختبر بايثون' : 'Python Lab' } :
+    href === '/investigations' ? { href, icon: ShieldCheck, label: language === 'ar' ? 'التحقيقات' : 'Investigations' } : null
   )).filter(Boolean) as any[] }));
 
   const adminLinks: [string, string][] = [
