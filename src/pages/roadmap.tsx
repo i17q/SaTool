@@ -51,17 +51,29 @@ export default function RoadmapPage() {
     && (!favoritesOnly || favorites.includes(s.id))), [data, q, cat, level, only, favoritesOnly, favorites]);
 
   return (
-    <div className="satool-roadmap-page max-w-none mx-auto px-4 md:px-8 py-6 space-y-6" dir="rtl">
-      <header className="relative isolate overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-[#071321] text-white p-6 md:p-9">
-        <div className="absolute inset-0 opacity-30" style={{backgroundImage:"linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px)",backgroundSize:"34px 34px"}}/>
-        <div className="relative z-10 grid lg:grid-cols-[1fr_280px] gap-8 items-center">
-          <div><div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-3 py-1.5 text-xs font-bold tracking-widest text-cyan-200"><GraduationCap className="w-4 h-4"/> LEARNING PATH ARCHITECTURE</div><h1 className="text-3xl md:text-5xl font-black mt-5">خريطة التعلم <span className="text-cyan-300">/ Roadmap</span></h1><p className="mt-4 text-sm md:text-base text-slate-300 leading-8 max-w-2xl">ابنِ مهاراتك على مراحل مترابطة: افهم المفهوم، طبّقه في تدريب آمن، اختبر استيعابك، ثم انتقل إلى مستوى أعمق. كل تخصص يوضح لك ما ستتعلمه وكيف ستستخدمه.</p></div>
-          <div className="rounded-2xl border border-cyan-300/20 bg-[#0d2032] p-5"><div className="text-xs tracking-widest text-cyan-200">YOUR LEARNING MAP</div><div className="grid grid-cols-3 gap-2 mt-4">
-            <div className="rounded-xl bg-white/[.05] p-3"><div className="text-2xl font-black">{data ? data.specs.filter(s=>s.available).length : '—'}</div><div className="text-[10px] text-slate-400 mt-1">تخصص متاح</div></div>
-            <div className="rounded-xl bg-white/[.05] p-3"><div className="text-2xl font-black">{data ? data.specs.reduce((n,s)=>n+s.lessons,0) : '—'}</div><div className="text-[10px] text-slate-400 mt-1">غرفة</div></div>
-            <div className="rounded-xl bg-white/[.05] p-3"><div className="text-2xl font-black">{data ? data.specs.reduce((n,s)=>n+(s.practice?.total||0),0) : '—'}</div><div className="text-[10px] text-slate-400 mt-1">تدريب</div></div>
-          </div><div className="mt-4 text-xs text-slate-400 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-400"/>{user?'تقدمك مرتبط بحسابك':'سجّل الدخول لحفظ تقدمك'}</div></div>
+    <div className="satool-roadmap-page mx-auto w-full max-w-7xl space-y-6 px-4 py-6 md:px-8" dir="rtl">
+      <header className="roadmap-hero relative isolate overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-br from-[#071321] via-[#0a1c2e] to-[#07111d] text-white p-6 md:p-10">
+        <div aria-hidden className="absolute inset-0 opacity-[.22]" style={{ backgroundImage: "linear-gradient(rgba(34,211,238,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.10) 1px,transparent 1px)", backgroundSize: "40px 40px" }} />
+        <div className="relative z-10 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200"><GraduationCap className="h-4 w-4" aria-hidden /> خريطة التعلم</div>
+            <h1 className="mt-4 text-3xl font-black leading-tight md:text-5xl">ابنِ مهارتك خطوة خطوة</h1>
+            <p className="mt-4 text-base leading-8 text-slate-300">مسارات مترابطة: تفهم المفهوم، تطبّقه في تدريب آمن، ثم تختبر نفسك قبل الانتقال. اختر تخصصاً، وتابع من حيث توقفت.</p>
+          </div>
+          <dl className="grid w-full grid-cols-3 gap-3 lg:w-auto lg:min-w-[380px]">
+            {[
+              [data ? data.specs.filter((s) => s.available).length : "—", "تخصص متاح"],
+              [data ? data.specs.reduce((n, s) => n + s.lessons, 0) : "—", "غرفة تعلم"],
+              [data ? data.specs.reduce((n, s) => n + (s.practice?.total || 0), 0) : "—", "تدريب عملي"],
+            ].map(([v, l]) => (
+              <div key={String(l)} className="rounded-2xl border border-white/10 bg-white/[.06] p-4 text-center">
+                <dt className="order-2 mt-1 text-xs text-slate-400">{l}</dt>
+                <dd className="order-1 text-2xl font-black tabular-nums md:text-3xl">{v}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
+        <p className="relative z-10 mt-6 flex items-center gap-2 text-xs text-slate-400"><span aria-hidden className={`h-2 w-2 rounded-full ${user ? "bg-emerald-400" : "bg-slate-500"}`} />{user ? "تقدمك محفوظ على حسابك" : "سجّل الدخول لحفظ تقدمك"}</p>
       </header>
 
       <details className="rounded-2xl border bg-card p-5 group">
@@ -103,19 +115,18 @@ export default function RoadmapPage() {
 
       {data && (
         <section className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2 rounded-2xl border-2 border-primary/50 bg-card p-5 shadow-sm">
+          <div className="lg:col-span-2 flex flex-col gap-5 rounded-3xl border border-primary/40 bg-card p-5 md:flex-row md:items-center md:p-6">
             {resume && resume.next ? (
-              <div className="flex flex-wrap items-center gap-4">
-                <ProgressRing value={resume.lessons ? (resume.done / resume.lessons) * 100 : 0} size={72} stroke={7} label={resume.ar} />
-                <div className="text-4xl">{resume.icon}</div>
-                <div className="flex-1 min-w-[200px]">
-                  <div className="text-xs text-primary font-bold">{resume.done > 0 ? "تابع من حيث توقفت" : "ابدأ رحلتك"}</div>
-                  <div className="font-bold text-lg mt-0.5 text-foreground">{resume.ar}</div>
-                  <div className="text-sm text-foreground/80 mt-0.5">الغرفة التالية: {resume.next.title} ({resume.next.minutes} دقيقة)</div>
-                  <div className="mt-2 text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{resume.done}/{resume.lessons}</div>
+              <>
+                <ProgressRing value={resume.lessons ? (resume.done / resume.lessons) * 100 : 0} size={80} stroke={7} label={resume.ar} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-primary">{resume.done > 0 ? "تابع من حيث توقفت" : "ابدأ رحلتك"}</div>
+                  <div className="mt-1 flex items-center gap-2 text-lg font-bold text-foreground"><span aria-hidden>{resume.icon}</span>{resume.ar}</div>
+                  <div className="mt-1 text-sm text-foreground/80">الغرفة التالية: {resume.next.title} <span className="text-muted-foreground">({resume.next.minutes} دقيقة)</span></div>
+                  <div className="mt-2 text-xs tabular-nums text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{resume.done} / {resume.lessons}</div>
                 </div>
-                <Link href={`/roadmap/${resume.next.trackId}/${resume.next.lessonId}`} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold"><PlayCircle className="w-5 h-5" />{resume.done > 0 ? "تابع" : "ابدأ"}</Link>
-              </div>
+                <Link href={`/roadmap/${resume.next.trackId}/${resume.next.lessonId}`} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground md:w-auto"><PlayCircle className="h-5 w-5" aria-hidden />{resume.done > 0 ? "تابع" : "ابدأ"}</Link>
+              </>
             ) : <p className="text-sm text-muted-foreground">أكملت كل الدروس المتاحة في خطتك. اختر تخصصاً جديداً من الأسفل.</p>}
           </div>
           <div className="grid grid-cols-3 lg:grid-cols-2 gap-3">
@@ -170,22 +181,24 @@ export default function RoadmapPage() {
 
       {data && (
         <>
-          <div className="flex flex-wrap gap-2 items-center">
-            <div className="relative flex-1 min-w-[220px]"><Search className="w-4 h-4 absolute top-3 right-3 text-muted-foreground" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن تخصص..." className="w-full rounded-xl border bg-background pr-9 pl-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary" /></div>
-            <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-xl border bg-background px-3 py-2.5 text-sm">
-              <option value="all">كل المستويات</option>{Object.entries(LEVEL_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((v) => !v)} className={`flex items-center gap-2 text-sm rounded-xl border px-3 py-2.5 ${favoritesOnly ? "border-amber-400/60 bg-amber-500/10 text-amber-400" : "hover:bg-secondary/40"}`}><Star className="w-4 h-4" />المفضلة ({favorites.length})</button>
-            <label className="flex items-center gap-2 text-sm rounded-xl border px-3 py-2.5 cursor-pointer"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />المتاح فقط</label>
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="relative min-w-0 flex-1"><Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن تخصص..." aria-label="ابحث عن تخصص" className="w-full rounded-xl border bg-background py-2.5 pl-3 pr-9 text-sm outline-none focus:ring-2 focus:ring-primary" /></div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="المستوى" className="rounded-xl border bg-background px-3 py-2.5 text-sm">
+                <option value="all">كل المستويات</option>{Object.entries(LEVEL_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((v) => !v)} className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm ${favoritesOnly ? "border-amber-400/60 bg-amber-500/10 text-amber-400" : "hover:bg-secondary/40"}`}><Star className="h-4 w-4" aria-hidden />المفضلة ({favorites.length})</button>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />المتاح فقط</label>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="التصنيفات" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             {[{ id: "all", name: "الكل" }, ...data.categories.filter((c) => c.id !== "core")].map((c) => (
-              <button key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-4 py-1.5 text-sm ${cat === c.id ? "bg-primary text-primary-foreground" : "border hover:bg-secondary/40"}`}>{c.name}</button>
+              <button key={c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)} className={`shrink-0 rounded-full px-4 py-1.5 text-sm ${cat === c.id ? "bg-primary text-primary-foreground" : "border hover:bg-secondary/40"}`}>{c.name}</button>
             ))}
           </div>
           {shown.length === 0 && <div className="text-center text-muted-foreground py-10">لا توجد تخصصات تطابق بحثك.</div>}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} favorite={favorites.includes(s.id)} onToggleFavorite={toggleFavorite} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} favorite={favorites.includes(s.id)} onToggleFavorite={toggleFavorite} />)}</div>
         </>
       )}
     </div>
@@ -193,32 +206,40 @@ export default function RoadmapPage() {
 }
 
 function SpecTile({ s, inPlan, favorite, onToggleFavorite }: { s: SpecCard; inPlan: boolean; favorite: boolean; onToggleFavorite: (id: string) => void }) {
+  const pct = s.lessons ? Math.round((s.done / s.lessons) * 100) : 0;
+  const status = inPlan
+    ? { label: "في خطتك", cls: "text-emerald-400", icon: <CheckCircle2 className="h-4 w-4" aria-hidden /> }
+    : s.maintenance
+      ? { label: "تحت الصيانة", cls: "text-amber-400", icon: <Wrench className="h-4 w-4" aria-hidden /> }
+      : s.available
+        ? { label: "متاح الآن", cls: "text-primary", icon: <Sparkles className="h-4 w-4" aria-hidden /> }
+        : { label: "قيد التجهيز", cls: "text-muted-foreground", icon: <Lock className="h-4 w-4" aria-hidden /> };
   return (
-    <div className={`relative rounded-2xl border bg-card p-5 flex flex-col hover:border-primary transition ${s.maintenance ? "opacity-60" : ""}`}>
-      <button type="button" aria-label={favorite ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} aria-pressed={favorite} onClick={() => onToggleFavorite(s.id)} className="absolute left-4 top-4 z-10 rounded-full border bg-background/90 p-2 hover:bg-secondary/60">
-        <Star className={`w-4 h-4 ${favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} />
+    <article className={`group relative flex flex-col rounded-2xl border bg-card p-5 transition hover:border-primary/60 hover:shadow-lg hover:shadow-primary/5 ${s.maintenance ? "opacity-70" : ""}`}>
+      <button type="button" aria-label={favorite ? `إزالة ${s.ar} من المفضلة` : `إضافة ${s.ar} إلى المفضلة`} aria-pressed={favorite} onClick={() => onToggleFavorite(s.id)} className="absolute left-4 top-4 z-10 rounded-full border bg-background/90 p-2 hover:bg-secondary/60">
+        <Star className={`h-4 w-4 ${favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} aria-hidden />
       </button>
       <Link href={`/specialization/${s.id}`} className="flex h-full flex-col">
-        <div className="flex items-start justify-between gap-3 pl-10">
-          <div className="text-4xl">{s.icon}</div>
-          <span className={`text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[s.level]}`}>{LEVEL_NAME[s.level]}</span>
+        <div className="flex items-start justify-between gap-3">
+          <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary text-2xl">{s.icon}</span>
+          <span className={`rounded-full border px-2.5 py-1 text-xs ${LEVEL_COLOR[s.level]}`}>{LEVEL_NAME[s.level]}</span>
         </div>
-        <h3 className="mt-3 font-bold">{s.ar}</h3>
+        <h3 className="mt-4 text-base font-bold">{s.ar}</h3>
         <div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{s.en}</div>
-        <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{s.desc}</p>
+        <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{s.desc}</p>
+        {s.lessons > 0 && (
+          <div className="mt-4">
+            <div className="mb-1 flex justify-between text-xs text-muted-foreground"><span>تقدمك</span><span className="tabular-nums">{s.done} / {s.lessons}</span></div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`تقدم ${s.ar}`}><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
           <span className="rounded-full bg-secondary px-2.5 py-1">{s.lessons} غرفة</span>
           <span className="rounded-full bg-secondary px-2.5 py-1">{s.practice?.total || 0} تدريب عملي</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1"><Clock className="h-3 w-3" aria-hidden />≈ {s.hours} ساعة</span>
         </div>
-        {s.lessons > 0 && <div className="mt-3"><div className="flex justify-between text-[11px] text-muted-foreground mb-1"><span>تقدمك</span><span>{s.done}/{s.lessons}</span></div><div className="h-1.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{width: (Math.round((s.done / s.lessons) * 100)) + "%"}} /></div></div>}
-        <div className="mt-auto pt-4 flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="w-3.5 h-3.5" />≈ {s.hours} ساعة</span>
-          {inPlan ? <span className="inline-flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-4 h-4" />في خطتك</span>
-            : s.maintenance ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-400 px-2.5 py-1"><Wrench className="w-3.5 h-3.5" />تحت الصيانة</span>
-            : s.available ? <span className="inline-flex items-center gap-1 text-primary"><Sparkles className="w-4 h-4" />متاح الآن</span>
-            : <span className="rounded-full bg-secondary px-2.5 py-1">المحتوى قيد التجهيز</span>}
-        </div>
+        <div className={`mt-auto flex items-center gap-1.5 pt-4 text-xs font-semibold ${status.cls}`}>{status.icon}{status.label}</div>
       </Link>
-    </div>
+    </article>
   );
 }
