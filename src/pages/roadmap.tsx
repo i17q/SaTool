@@ -76,8 +76,8 @@ export default function RoadmapPage() {
         <p className="relative z-10 mt-6 flex items-center gap-2 text-xs text-slate-400"><span aria-hidden className={`h-2 w-2 rounded-full ${user ? "bg-emerald-400" : "bg-slate-500"}`} />{user ? "تقدمك محفوظ على حسابك" : "سجّل الدخول لحفظ تقدمك"}</p>
       </header>
 
-      <details className="rounded-2xl border bg-card p-5 group">
-        <summary className="cursor-pointer font-bold list-none flex items-center justify-between">كيف تستخدم خريطة التعلم، وسُلّم المستويات<span className="text-xs text-muted-foreground group-open:hidden">عرض</span><span className="text-xs text-muted-foreground hidden group-open:inline">إخفاء</span></summary>
+      <details className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 group">
+        <summary className="cursor-pointer font-bold list-none flex items-center justify-between text-slate-900">كيف تستخدم خريطة التعلم، وسُلّم المستويات<span className="text-xs text-slate-500 group-open:hidden">عرض</span><span className="text-xs text-slate-500 hidden group-open:inline">إخفاء</span></summary>
         <div className="mt-5 space-y-6">
         <section className="space-y-4">
         <div><h2 className="font-bold text-lg">كيف تستخدم خريطة التعلم؟</h2><p className="text-sm text-muted-foreground mt-1 leading-7">الخريطة ليست قائمة دورات فقط؛ هي خطة متدرجة تربط المعرفة بالتطبيق والقياس. اختر تخصصاً يناسب هدفك، ثم اتبع ترتيب الوحدات حتى لا تبني مهارة متقدمة على أساس غير مكتمل.</p></div>
@@ -109,13 +109,13 @@ export default function RoadmapPage() {
         </div>
       </details>
 
-      {!user && <div className="rounded-2xl border p-6 text-center"><Lock className="w-6 h-6 mx-auto mb-2 text-muted-foreground" /><p className="mb-3">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block px-5 py-2 rounded-lg bg-primary text-primary-foreground">تسجيل الدخول</Link></div>}
+      {!user && <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-slate-900"><Lock className="w-6 h-6 mx-auto mb-2 text-slate-500" aria-hidden /><p className="mb-3 text-slate-800">سجّل الدخول لاستكشاف التخصصات وبناء خطتك.</p><Link href="/login" className="inline-block rounded-lg bg-emerald-400 px-5 py-2 font-bold text-slate-950">تسجيل الدخول</Link></div>}
       {err && <div className="text-sm text-rose-400">{err}</div>}
       {user && !data && !err && <div className="text-center text-muted-foreground py-10">جارٍ التحميل...</div>}
 
       {data && (
         <section className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2 flex flex-col gap-5 rounded-3xl border border-primary/40 bg-card p-5 md:flex-row md:items-center md:p-6">
+          <div className="lg:col-span-2 flex flex-col gap-5 rounded-3xl border border-cyan-300 bg-white p-5 text-slate-900 md:flex-row md:items-center md:p-6">
             {resume && resume.next ? (
               <>
                 <ProgressRing value={resume.lessons ? (resume.done / resume.lessons) * 100 : 0} size={80} stroke={7} label={resume.ar} />
@@ -208,37 +208,37 @@ export default function RoadmapPage() {
 function SpecTile({ s, inPlan, favorite, onToggleFavorite }: { s: SpecCard; inPlan: boolean; favorite: boolean; onToggleFavorite: (id: string) => void }) {
   const pct = s.lessons ? Math.round((s.done / s.lessons) * 100) : 0;
   const status = inPlan
-    ? { label: "في خطتك", cls: "text-emerald-400", icon: <CheckCircle2 className="h-4 w-4" aria-hidden /> }
+    ? { label: "في خطتك", cls: "text-emerald-700", icon: <CheckCircle2 className="h-4 w-4" aria-hidden /> }
     : s.maintenance
-      ? { label: "تحت الصيانة", cls: "text-amber-400", icon: <Wrench className="h-4 w-4" aria-hidden /> }
+      ? { label: "تحت الصيانة", cls: "text-amber-700", icon: <Wrench className="h-4 w-4" aria-hidden /> }
       : s.available
-        ? { label: "متاح الآن", cls: "text-primary", icon: <Sparkles className="h-4 w-4" aria-hidden /> }
-        : { label: "قيد التجهيز", cls: "text-muted-foreground", icon: <Lock className="h-4 w-4" aria-hidden /> };
+        ? { label: "متاح الآن", cls: "text-cyan-700", icon: <Sparkles className="h-4 w-4" aria-hidden /> }
+        : { label: "قيد التجهيز", cls: "text-slate-500", icon: <Lock className="h-4 w-4" aria-hidden /> };
   return (
-    <article className={`group relative flex flex-col rounded-2xl border bg-card p-5 transition hover:border-primary/60 hover:shadow-lg hover:shadow-primary/5 ${s.maintenance ? "opacity-70" : ""}`}>
-      <button type="button" aria-label={favorite ? `إزالة ${s.ar} من المفضلة` : `إضافة ${s.ar} إلى المفضلة`} aria-pressed={favorite} onClick={() => onToggleFavorite(s.id)} className="absolute left-4 top-4 z-10 rounded-full border bg-background/90 p-2 hover:bg-secondary/60">
-        <Star className={`h-4 w-4 ${favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} aria-hidden />
+    <article className={`group relative flex flex-col rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 transition hover:border-cyan-500 hover:shadow-lg hover:shadow-cyan-500/10 ${s.maintenance ? "opacity-70" : ""}`}>
+      <button type="button" aria-label={favorite ? `إزالة ${s.ar} من المفضلة` : `إضافة ${s.ar} إلى المفضلة`} aria-pressed={favorite} onClick={() => onToggleFavorite(s.id)} className="absolute bottom-4 left-4 z-10 rounded-full border border-slate-200 bg-white p-2 hover:bg-slate-100">
+        <Star className={`h-4 w-4 ${favorite ? "fill-amber-400 text-amber-500" : "text-slate-500"}`} aria-hidden />
       </button>
       <Link href={`/specialization/${s.id}`} className="flex h-full flex-col">
         <div className="flex items-start justify-between gap-3">
-          <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary text-2xl">{s.icon}</span>
+          <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-2xl">{s.icon}</span>
           <span className={`rounded-full border px-2.5 py-1 text-xs ${LEVEL_COLOR[s.level]}`}>{LEVEL_NAME[s.level]}</span>
         </div>
-        <h3 className="mt-4 text-base font-bold">{s.ar}</h3>
-        <div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{s.en}</div>
-        <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{s.desc}</p>
+        <h3 className="mt-4 text-base font-bold text-slate-900">{s.ar}</h3>
+        <div className="text-xs text-slate-500" dir="ltr" style={{ textAlign: "right" }}>{s.en}</div>
+        <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{s.desc}</p>
         {s.lessons > 0 && (
           <div className="mt-4">
-            <div className="mb-1 flex justify-between text-xs text-muted-foreground"><span>تقدمك</span><span className="tabular-nums">{s.done} / {s.lessons}</span></div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`تقدم ${s.ar}`}><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
+            <div className="mb-1 flex justify-between text-xs text-slate-600"><span>تقدمك</span><span className="tabular-nums">{s.done} / {s.lessons}</span></div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`تقدم ${s.ar}`}><div className="h-full bg-cyan-600 transition-all" style={{ width: `${pct}%` }} /></div>
           </div>
         )}
-        <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-          <span className="rounded-full bg-secondary px-2.5 py-1">{s.lessons} غرفة</span>
-          <span className="rounded-full bg-secondary px-2.5 py-1">{s.practice?.total || 0} تدريب عملي</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1"><Clock className="h-3 w-3" aria-hidden />≈ {s.hours} ساعة</span>
+        <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-slate-600">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1">{s.lessons} غرفة</span>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1">{s.practice?.total || 0} تدريب عملي</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><Clock className="h-3 w-3" aria-hidden />≈ {s.hours} ساعة</span>
         </div>
-        <div className={`mt-auto flex items-center gap-1.5 pt-4 text-xs font-semibold ${status.cls}`}>{status.icon}{status.label}</div>
+        <div className={`mt-auto flex items-center gap-1.5 pt-4 pl-12 text-xs font-semibold ${status.cls}`}>{status.icon}{status.label}</div>
       </Link>
     </article>
   );
