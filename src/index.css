@@ -935,38 +935,14 @@ html.light .sat-tab.is-active { color:#0f766e; }
   border-color: rgba(56, 214, 208, .48);
   box-shadow: 0 18px 38px rgba(2, 12, 27, .14);
 }
-.satool-bounty-page {
-  background:
-    radial-gradient(ellipse at 12% 0%, rgba(14, 165, 233, .09), transparent 38%),
-    #f4f7fb !important;
-}
-.satool-bounty-page > section:first-child {
-  border-radius: 30px;
-  margin: 20px auto 28px;
-  max-width: 1440px;
-  box-shadow: 0 28px 75px rgba(3, 14, 32, .28);
-}
-.satool-bounty-page > section:not(:first-child) {
-  max-width: 1440px;
-  margin-left: auto;
-  margin-right: auto;
-}
-.satool-bounty-page article, .satool-bounty-page [class*="rounded-2xl"][class*="border"] {
-  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
-}
-.satool-bounty-page article:hover {
-  border-color: rgba(37, 99, 235, .4);
-  box-shadow: 0 16px 36px rgba(15, 23, 42, .1);
-}
 @media (max-width: 768px) {
   .satool-home-page { gap: 2.5rem !important; padding-bottom: 5rem; }
   .satool-home-page > section:first-of-type { border-radius: 0 0 24px 24px; }
   .satool-dashboard-page, .satool-tools-page, .satool-roadmap-page { padding-inline: 12px; }
   .satool-roadmap-page > header { border-radius: 22px; padding: 22px 18px; }
-  .satool-bounty-page > section:first-child { margin: 12px 10px 20px; border-radius: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .satool-home-page *, .satool-dashboard-page *, .satool-tools-page *, .satool-roadmap-page *, .satool-bounty-page * {
+  .satool-home-page *, .satool-dashboard-page *, .satool-tools-page *, .satool-roadmap-page * {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
     animation-duration: .01ms !important;
@@ -1194,8 +1170,7 @@ main a[class*="rounded"]:hover { text-decoration: none; }
 .satool-dashboard-page .grid > a,
 .satool-tools-page .grid > div,
 .satool-tools-page .grid > a,
-.satool-roadmap-page a[class*="rounded-2xl"],
-.satool-bounty-page article {
+.satool-roadmap-page a[class*="rounded-2xl"] {
   border-radius: var(--sat-radius);
   box-shadow: var(--sat-shadow);
   transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
@@ -1204,18 +1179,15 @@ main a[class*="rounded"]:hover { text-decoration: none; }
 .satool-dashboard-page .grid > a:hover,
 .satool-tools-page .grid > div:hover,
 .satool-tools-page .grid > a:hover,
-.satool-roadmap-page a[class*="rounded-2xl"]:hover,
-.satool-bounty-page article:hover {
+.satool-roadmap-page a[class*="rounded-2xl"]:hover {
   transform: translateY(-4px);
   box-shadow: var(--sat-shadow-hover);
   border-color: rgba(20,184,166,.38);
 }
-.satool-bounty-page article { overflow: hidden; }
 .satool-home-page > section:not(:first-of-type),
 .satool-dashboard-page section,
 .satool-tools-page section,
-.satool-roadmap-page section,
-.satool-bounty-page > section { scroll-margin-top: 100px; }
+.satool-roadmap-page section { scroll-margin-top: 100px; }
 .satool-home-page > section:last-of-type .bg-card,
 .satool-home-page > section:last-of-type > div {
   border-radius: 24px;
@@ -1346,49 +1318,13 @@ main a[class*="rounded"]:hover { text-decoration: none; }
   transform: translateY(-2px);
 }
 
-/* Bounty Lab: coherent dark cyber workspace with readable light content panels. */
-.satool-bounty-page {
-  background:
-    radial-gradient(ellipse at 10% 0%, rgba(20,184,166,.08), transparent 30%),
-    #f4f7fb !important;
-}
-.dark .satool-bounty-page {
-  background:
-    radial-gradient(ellipse at 10% 0%, rgba(20,184,166,.10), transparent 30%),
-    #071321 !important;
-  color: #e5edf7 !important;
-}
-.satool-bounty-page > section:first-child {
-  border-radius: 30px;
-  box-shadow: 0 28px 80px rgba(2,12,27,.24);
-}
-.satool-bounty-page > section:not(:first-child) {
-  border-radius: 20px;
-  box-shadow: 0 12px 34px rgba(2,12,27,.055);
-}
-.satool-bounty-page article,
-.satool-bounty-page [class*="rounded-2xl"][class*="border"] {
-  border-radius: 18px;
-}
-.satool-bounty-page input,
-.satool-bounty-page select,
-.satool-bounty-page textarea {
-  min-height: 46px;
-  border-radius: 12px;
-}
-.satool-bounty-page button,
-.satool-bounty-page a {
-  -webkit-tap-highlight-color: transparent;
-}
 @media (max-width: 767px) {
   .satool-dashboard-page > .relative.z-10,
   .satool-tools-page > .relative.z-10 { padding-top: 18px; padding-bottom: 28px; }
   .satool-dashboard-page > .relative.z-10 > section:first-child,
   .satool-tools-page > .relative.z-10 > section:first-child,
-  .satool-roadmap-page > header,
-  .satool-bounty-page > section:first-child { border-radius: 22px; }
+  .satool-roadmap-page > header { border-radius: 22px; }
   .satool-tools-page .grid.grid-cols-1 > .group { min-height: 0; }
-  .satool-bounty-page > section:not(:first-child) { margin-top: 14px; }
 }
 
 
