@@ -24,6 +24,7 @@ import { mountFiles } from './files.js';
 import { mountToolFiles } from './toolfiles.js';
 import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
+import { mountBountyV2 } from './bounty-v2.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -494,6 +495,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
   mountProfile(app, { db, auth, wrap, safeJson, identify });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming, planOf: app.locals.economy.planOf });
+  mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf: app.locals.economy.planOf });
 
 
   // Expand each mission with a consistent learner workflow and report-quality checklist.

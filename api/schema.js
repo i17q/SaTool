@@ -360,6 +360,92 @@ export const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      UNIQUE (message_id, reporter_id)
    )`,
+  // Bounty Lab investigations (v2). Created additively; they match the production tables created on Supabase.
+  `CREATE TABLE IF NOT EXISTS bounty_cases (
+     id TEXT PRIMARY KEY,
+     kind TEXT NOT NULL CHECK (kind IN ('real','story','mixed')),
+     level TEXT NOT NULL CHECK (level IN ('مبتدئ','متوسط','متقدم')),
+     difficulty SMALLINT NOT NULL DEFAULT 1 CHECK (difficulty BETWEEN 1 AND 5),
+     tier TEXT NOT NULL DEFAULT 'paid' CHECK (tier IN ('free','paid')),
+     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
+     title TEXT NOT NULL,
+     summary TEXT NOT NULL DEFAULT '',
+     background TEXT NOT NULL DEFAULT '',
+     goals JSONB NOT NULL DEFAULT '[]',
+     scope JSONB NOT NULL DEFAULT '[]',
+     sort INTEGER NOT NULL DEFAULT 0,
+     points_total INTEGER NOT NULL DEFAULT 0,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     published_at TIMESTAMPTZ
+   )`,
+  `CREATE TABLE IF NOT EXISTS bounty_characters (
+     id TEXT NOT NULL,
+     case_id TEXT NOT NULL REFERENCES bounty_cases(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     role TEXT NOT NULL CHECK (role IN ('witness','suspect','victim','staff','investigator')),
+     bio TEXT NOT NULL DEFAULT '',
+     statement TEXT NOT NULL DEFAULT '',
+     alibi TEXT NOT NULL DEFAULT '',
+     sort INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (case_id, id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS bounty_evidence (
+     id TEXT NOT NULL,
+     case_id TEXT NOT NULL REFERENCES bounty_cases(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL CHECK (kind IN ('log','message','file','record','statement','network','device')),
+     title TEXT NOT NULL,
+     content TEXT NOT NULL DEFAULT '',
+     occurred_at TIMESTAMPTZ,
+     character_id TEXT,
+     requires JSONB NOT NULL DEFAULT '[]',
+     tags JSONB NOT NULL DEFAULT '[]',
+     sort INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (case_id, id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS bounty_tasks (
+     id TEXT NOT NULL,
+     case_id TEXT NOT NULL REFERENCES bounty_cases(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL CHECK (kind IN ('analysis','link','timeline','hypothesis','conclusion')),
+     sort INTEGER NOT NULL DEFAULT 0,
+     title TEXT NOT NULL,
+     brief TEXT NOT NULL DEFAULT '',
+     points INTEGER NOT NULL DEFAULT 10 CHECK (points BETWEEN 0 AND 1000),
+     hints JSONB NOT NULL DEFAULT '[]',
+     answer_key JSONB NOT NULL DEFAULT '{}',
+     explanation TEXT NOT NULL DEFAULT '',
+     PRIMARY KEY (case_id, id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS bounty_progress (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     case_id TEXT NOT NULL REFERENCES bounty_cases(id) ON DELETE CASCADE,
+     status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','completed')),
+     opened_evidence JSONB NOT NULL DEFAULT '[]',
+     notes JSONB NOT NULL DEFAULT '[]',
+     hypotheses JSONB NOT NULL DEFAULT '[]',
+     links JSONB NOT NULL DEFAULT '[]',
+     timeline JSONB NOT NULL DEFAULT '[]',
+     answers JSONB NOT NULL DEFAULT '{}',
+     hints_used JSONB NOT NULL DEFAULT '{}',
+     task_points JSONB NOT NULL DEFAULT '{}',
+     score INTEGER NOT NULL DEFAULT 0,
+     accuracy INTEGER NOT NULL DEFAULT 0,
+     points_awarded INTEGER NOT NULL DEFAULT 0,
+     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     completed_at TIMESTAMPTZ,
+     PRIMARY KEY (user_id, case_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS bounty_certificates (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     case_id TEXT NOT NULL REFERENCES bounty_cases(id) ON DELETE CASCADE,
+     cert_no TEXT NOT NULL UNIQUE,
+     score INTEGER NOT NULL,
+     accuracy INTEGER NOT NULL,
+     issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     UNIQUE (user_id, case_id)
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
