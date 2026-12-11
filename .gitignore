@@ -7,3 +7,6 @@ server/.env
 *.db
 
 dist/
+
+# Bounty Lab paid scenario content: never committed (served only from BOUNTY_SCENARIOS_JSON on Render)
+src/lib/bounty/scenarios/
