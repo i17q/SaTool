@@ -49,7 +49,7 @@ test.after(() => server.close());
 test('public list and detail never contain answers or locked content', async () => {
   const list = await call('GET', `${P}/cases`);
   assert.equal(list.status, 200);
-  assert.equal(list.body.cases.length, 2);
+  assert.equal(list.body.cases.length, CASES_LAB.length);
   assert.equal(list.body.signedIn, false);
   const detail = await call('GET', `${P}/cases/${VENDOR}`);
   assert.equal(detail.status, 200);
@@ -202,4 +202,62 @@ test('pure helpers: session math and point formula', () => {
   assert.equal(L.taskPoints({ points: 15 }, 2, true), 8);
   assert.equal(L.certificateId(1, 'a'), L.certificateId(1, 'a'));
   assert.notEqual(L.certificateId(1, 'a'), L.certificateId(2, 'a'));
+});
+
+// سلامة المحتوى: كل مرجع يشير إلى عنصر موجود، وكل قضية قابلة للحل
+test('content integrity: every reference resolves and every case is solvable', () => {
+  const ids = new Set(CASES_LAB.map((c) => c.id));
+  assert.equal(ids.size, CASES_LAB.length, 'case ids unique');
+  for (const c of CASES_LAB) {
+    assert.ok(c.tasks.length >= 2, `${c.id}: at least 2 tasks`);
+    assert.ok(c.evidence.length >= 2, `${c.id}: at least 2 evidence`);
+    const evIds = new Set(c.evidence.map((e) => e.id));
+    const taskIds = new Set(c.tasks.map((t) => t.id));
+    assert.equal(evIds.size, c.evidence.length, `${c.id}: evidence ids unique`);
+    assert.equal(taskIds.size, c.tasks.length, `${c.id}: task ids unique`);
+    for (const e of c.evidence) {
+      for (const r of e.requires) assert.ok(evIds.has(r), `${c.id}: ${e.id} requires unknown ${r}`);
+      if (e.characterId) assert.ok(c.characters.some((ch) => ch.id === e.characterId), `${c.id}: ${e.id} unknown character`);
+    }
+    for (const t of c.tasks) {
+      for (const r of t.requiresEvidence) assert.ok(evIds.has(r), `${c.id}: ${t.id} requires unknown ${r}`);
+      assert.ok(t.acceptedAnswers.length >= 1, `${c.id}: ${t.id} has answers`);
+      assert.ok(t.points > 0, `${c.id}: ${t.id} points`);
+      // كل إجابة مقبولة يجب أن تُطبَّع إلى نص غير فارغ، وإلا لن تُقبل أبداً
+      for (const a of t.acceptedAnswers) assert.ok(L.normalizeAnswer(a).length > 0, `${c.id}: ${t.id} empty answer "${a}"`);
+    }
+    for (const h of c.hints) assert.ok(taskIds.has(h.taskId), `${c.id}: hint ${h.id} unknown task`);
+    for (const pg of c.site.pages) {
+      for (const r of pg.requiresEvidence || []) assert.ok(evIds.has(r), `${c.id}: page ${pg.path} unknown evidence`);
+    }
+  }
+});
+
+test('every case can be solved end to end with full score and a certificate', () => {
+  for (const c of CASES_LAB) {
+    // افتح كل الأدلة بترتيب الاعتماد، ثم أجب عن كل مهمة بأول إجابة مقبولة
+    let p = { ...L.emptyProgress(), startedAt: 1 };
+    let guard = 0;
+    while (p.openedEvidence.length < c.evidence.length && guard++ < 50) {
+      for (const e of c.evidence) {
+        if (!p.openedEvidence.includes(e.id) && L.isEvidenceAvailable(c, p, e.id)) p = { ...p, openedEvidence: [...p.openedEvidence, e.id] };
+      }
+    }
+    assert.equal(p.openedEvidence.length, c.evidence.length, `${c.id}: every evidence can be unlocked`);
+    for (const t of c.tasks) {
+      assert.ok(L.isTaskVisible(c, p, t), `${c.id}: ${t.id} visible after unlocking`);
+      assert.ok(t.acceptedAnswers.some((a) => L.checkAnswer(t, a)), `${c.id}: ${t.id} accepts its own answer`);
+      p = { ...p, solvedTasks: { ...p.solvedTasks, [t.id]: { attempts: 1, solvedFirstTry: true, earned: L.taskPoints(t, 0, true) } } };
+    }
+    assert.equal(L.isCaseComplete(c, p), true);
+    assert.equal(L.scorePercent(c, p), 100, `${c.id}: full score without hints`);
+  }
+});
+
+test('answers with near misses are rejected in every case', () => {
+  for (const c of CASES_LAB) {
+    for (const t of c.tasks) {
+      assert.equal(L.checkAnswer(t, 'إجابة غير موجودة إطلاقاً'), false, `${c.id}/${t.id} accepted nonsense`);
+    }
+  }
 });
