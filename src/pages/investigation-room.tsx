@@ -9,7 +9,8 @@ import {
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import {
-  completeCase, getCase, getHint, myCertificates, openEvidence, saveProgress, startCase, submitTask,
+  completeCase, getCase, getHint, labStatus, myCertificates, openEvidence, saveProgress, startCase, startLab, stopLab, submitTask,
+  type LabState,
   type CaseDetail, type Character, type EvidenceItem, type HypothesisItem, type LinkItem, type NoteItem,
   type Progress, type TaskItem, type TimelineItem,
 } from "@/lib/investigation";
@@ -215,9 +216,67 @@ function OverviewSection({ detail, solvedCount }: { detail: CaseDetail; solvedCo
         <Stat label="الدقة" value={`${detail.progress?.accuracy ?? 0}%`} />
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} /></div>
+      <LabCard caseId={detail.id} started={!!detail.progress} />
       {detail.background && <Block title="الخلفية">{detail.background}</Block>}
       {!!detail.goals?.length && <Block title="الأهداف"><ul className="list-disc space-y-1 pr-5">{detail.goals.map((g) => <li key={g}>{g}</li>)}</ul></Block>}
       {!!detail.scope?.length && <Block title="النطاق"><ul className="list-disc space-y-1 pr-5">{detail.scope.map((g) => <li key={g}>{g}</li>)}</ul></Block>}
+    </div>
+  );
+}
+
+// Per-case lab link: a simulated target open for two hours after start. Enforced by the API.
+function LabCard({ caseId, started }: { caseId: string; started: boolean }) {
+  const [lab, setLab] = useState<LabState | null>(null);
+  const [remaining, setRemaining] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!started) return;
+    labStatus(caseId).then((s) => { setLab(s); setRemaining(s.remainingSeconds); }).catch(() => setLab(null));
+  }, [caseId, started]);
+  useEffect(() => {
+    if (!lab?.active) return;
+    const t = window.setInterval(() => setRemaining((r) => Math.max(0, r - 1)), 1000);
+    return () => window.clearInterval(t);
+  }, [lab?.active]);
+  useEffect(() => {
+    if (lab?.active && remaining <= 0) setLab((cur) => (cur ? { ...cur, active: false } : cur));
+  }, [remaining, lab?.active]);
+
+  const act = async (fn: () => Promise<LabState>) => {
+    setBusy(true); setErr("");
+    try { const s = await fn(); setLab(s); setRemaining(s.remainingSeconds); }
+    catch (e) { setErr(errorText(e)); }
+    finally { setBusy(false); }
+  };
+  const fmt = (x: number) => [Math.floor(x / 3600), Math.floor((x % 3600) / 60), x % 60].map((n) => String(n).padStart(2, "0")).join(":");
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-black">موقع الهدف التدريبي</h3>
+          <p className="mt-1 text-xs text-slate-500">محاكاة مغلقة تفتح لساعتين. تظهر فيها فقط الأدلة التي فتحتها.</p>
+        </div>
+        <span className={"rounded-md px-2 py-1 text-xs font-bold " + (lab?.active ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600")}>
+          {lab?.active ? "شغال" : "متوقف"}
+        </span>
+      </div>
+      {!started && <p className="mt-3 text-sm text-slate-600">ابدأ القضية أولاً لفتح المختبر.</p>}
+      {started && lab && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {lab.active ? (
+            <>
+              <Link href={`/lab/${caseId}`} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">افتح المختبر</Link>
+              <span className="font-mono text-sm tabular-nums text-slate-700">يطفي بعد {fmt(remaining)}</span>
+              <button disabled={busy} onClick={() => act(() => stopLab(caseId))} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50">أوقف المختبر</button>
+            </>
+          ) : (
+            <button disabled={busy} onClick={() => act(() => startLab(caseId))} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">شغّل الموقع</button>
+          )}
+        </div>
+      )}
+      {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
     </div>
   );
 }

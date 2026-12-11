@@ -446,6 +446,15 @@ export const SCHEMA = [
      issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      UNIQUE (user_id, case_id)
    )`,
+  // Per-case lab sessions: a time-limited simulated target. Additive; no existing table changes.
+  `CREATE TABLE IF NOT EXISTS bounty_lab_sessions (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     case_id TEXT NOT NULL REFERENCES bounty_cases(id) ON DELETE CASCADE,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     expires_at TIMESTAMPTZ NOT NULL,
+     stopped_at TIMESTAMPTZ
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).

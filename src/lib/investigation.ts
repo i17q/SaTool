@@ -71,3 +71,16 @@ export const submitTask = (id: string, tid: string, answer: unknown) =>
   api<SubmitResult>("POST", `${B}/cases/${enc(id)}/tasks/${enc(tid)}/submit`, { answer });
 export const completeCase = (id: string) => api<CompleteResult>("POST", `${B}/cases/${enc(id)}/complete`, {});
 export const myCertificates = () => api<{ certificates: Certificate[] }>("GET", `${B}/certificates`);
+
+// ---------- lab: a simulated target per case, open for a limited time ----------
+export type LabState = { active: boolean; url: string; expiresAt: string | null; remainingSeconds: number };
+export type LabSite = {
+  site: { name: string; summary: string };
+  staff: { id: string; name: string; role: string }[];
+  records: { id: string; title: string; kind: string; content: string; occurredAt: string | null; characterId: string | null }[];
+  session: LabState;
+};
+export const labStatus = (id: string) => api<LabState>("GET", `${B}/cases/${enc(id)}/lab`);
+export const startLab = (id: string) => api<LabState>("POST", `${B}/cases/${enc(id)}/lab/start`, {});
+export const stopLab = (id: string) => api<LabState>("POST", `${B}/cases/${enc(id)}/lab/stop`, {});
+export const labSite = (id: string) => api<LabSite>("GET", `${B}/cases/${enc(id)}/lab/site`);

@@ -365,6 +365,63 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
     });
   }));
 
+  // ---------- lab: a simulated target per case, open for a limited time ----------
+  // The site only shows what the learner has unlocked: staff names/roles and opened evidence.
+  const LAB_MINUTES = 120;
+  const liveSession = async (userId, caseId) => {
+    const r = (await db.query('SELECT * FROM bounty_lab_sessions WHERE user_id = $1 AND case_id = $2 AND stopped_at IS NULL ORDER BY id DESC', [userId, caseId])).rows[0];
+    if (!r) return null;
+    const expires = new Date(r.expires_at).getTime();
+    return expires > Date.now() ? { expiresAt: new Date(expires).toISOString() } : null;
+  };
+  const labState = (caseId, s) => ({
+    active: Boolean(s), url: `/lab/${caseId}`,
+    expiresAt: s ? s.expiresAt : null,
+    remainingSeconds: s ? Math.max(0, Math.floor((new Date(s.expiresAt).getTime() - Date.now()) / 1000)) : 0,
+  });
+
+  app.get(`${P}/cases/:id/lab`, auth, wrap(async (req, res) => {
+    const c = await loadCase(req.params.id);
+    if (!c) return res.status(404).json({ error: 'not_found' });
+    if (!(await enforce(req, res, c))) return;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(labState(c.id, await liveSession(req.user.id, c.id)));
+  }));
+
+  app.post(`${P}/cases/:id/lab/start`, auth, wrap(async (req, res) => {
+    const c = await loadCase(req.params.id);
+    if (!c) return res.status(404).json({ error: 'not_found' });
+    if (!(await enforce(req, res, c))) return;
+    if (!(await readProgress(req.user.id, c.id))) return res.status(409).json({ error: 'not_started' });
+    const expiresAt = new Date(Date.now() + LAB_MINUTES * 60000).toISOString();
+    await db.query('UPDATE bounty_lab_sessions SET stopped_at = $1 WHERE user_id = $2 AND case_id = $3 AND stopped_at IS NULL', [now(), req.user.id, c.id]);
+    await db.query('INSERT INTO bounty_lab_sessions (user_id, case_id, created_at, expires_at) VALUES ($1, $2, $3, $4)', [req.user.id, c.id, now(), expiresAt]);
+    res.json(labState(c.id, { expiresAt }));
+  }));
+
+  app.post(`${P}/cases/:id/lab/stop`, auth, wrap(async (req, res) => {
+    const c = await loadCase(req.params.id);
+    if (!c) return res.status(404).json({ error: 'not_found' });
+    await db.query('UPDATE bounty_lab_sessions SET stopped_at = $1 WHERE user_id = $2 AND case_id = $3 AND stopped_at IS NULL', [now(), req.user.id, c.id]);
+    res.json(labState(c.id, null));
+  }));
+
+  app.get(`${P}/cases/:id/lab/site`, auth, wrap(async (req, res) => {
+    const c = await loadCase(req.params.id);
+    if (!c) return res.status(404).json({ error: 'not_found' });
+    if (!(await enforce(req, res, c))) return;
+    const s = await liveSession(req.user.id, c.id);
+    if (!s) return res.status(410).json({ error: 'lab_inactive' });
+    const p = await readProgress(req.user.id, c.id);
+    if (!p) return res.status(409).json({ error: 'not_started' });
+    const opened = new Set(p.opened);
+    const staff = (await charsOf(c.id)).map((ch) => ({ id: ch.id, name: ch.name, role: ch.role }));
+    const records = (await evidenceOf(c.id)).filter((e) => opened.has(e.id))
+      .map((e) => ({ id: e.id, title: e.title, kind: e.kind, content: e.content, occurredAt: e.occurred_at, characterId: e.character_id }));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ site: { name: c.title, summary: c.summary }, staff, records, session: labState(c.id, s) });
+  }));
+
   app.get(`${P}/certificates`, auth, wrap(async (req, res) => {
     const rows = (await db.query('SELECT cert_no, case_id, score, accuracy, issued_at FROM bounty_certificates WHERE user_id = $1 ORDER BY issued_at DESC', [req.user.id])).rows;
     res.json({ certificates: rows.map((r) => ({ certNo: r.cert_no, caseId: r.case_id, score: r.score, accuracy: r.accuracy, issuedAt: r.issued_at })) });
