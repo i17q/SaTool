@@ -109,9 +109,9 @@ export default function AiBotPage() {
           <div className="relative flex min-w-0 items-center gap-3">
             <button aria-label="المحادثات" onClick={() => setMenu(true)} className="rounded-xl border border-border bg-background/70 p-2 md:hidden"><Menu className="h-5 w-5" /></button>
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="h-6 w-6" /></div>
-            <div className="min-w-0"><h1 className="font-bold leading-tight">المساعد الذكي</h1><p className="mt-0.5 truncate text-xs text-muted-foreground">رفيقك في SaTool والبرمجة والأمن السيبراني</p></div>
+            <div className="min-w-0"><h1 className="text-lg font-bold leading-tight whitespace-nowrap">المساعد الذكي</h1><p className="mt-0.5 truncate text-xs text-muted-foreground">رفيقك في SaTool والبرمجة والأمن السيبراني</p></div>
           </div>
-          {status && <span className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${status.enabled ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500" : "border-amber-500/20 bg-amber-500/10 text-amber-500"}`}><span className={`h-1.5 w-1.5 rounded-full ${status.enabled ? "bg-emerald-500" : "bg-amber-500"}`} />{status.enabled ? "متصل" : "معلومات الموقع"}</span>}
+          {status && <span className={`relative hidden shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 sm:inline-flex text-xs font-medium ${status.enabled ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500" : "border-amber-500/20 bg-amber-500/10 text-amber-500"}`}><span className={`h-1.5 w-1.5 rounded-full ${status.enabled ? "bg-emerald-500" : "bg-amber-500"}`} />{status.enabled ? "متصل" : "معلومات الموقع"}</span>}
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
