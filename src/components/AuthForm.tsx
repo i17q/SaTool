@@ -171,7 +171,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
     <div className="relative min-h-[calc(100dvh-4rem)] grid grid-cols-1 lg:grid-cols-[.9fr_1.1fr] items-center overflow-hidden bg-[#070d19] text-white">
       <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 18% 35%,rgba(14,116,190,.16),transparent 48%),radial-gradient(ellipse at 85% 70%,rgba(30,64,110,.14),transparent 48%)" }} />
       {/* Interactive SaTool lamp */}
-      <aside className="relative z-10 flex flex-col items-center justify-center min-h-[330px] lg:min-h-screen px-5 py-8 lg:py-12 overflow-hidden">
+      <aside className="force-dark relative z-10 flex flex-col items-center justify-center min-h-[330px] lg:min-h-screen px-5 py-8 lg:py-12 overflow-hidden">
         <div className="pointer-events-none absolute inset-0 transition-opacity duration-700" style={{ opacity: isOn ? 1 : 0.08, background: "radial-gradient(circle at 50% 38%, rgba(35,145,255,.22), transparent 62%)" }} />
         <div className="relative flex flex-col items-center">
           <div className="absolute -top-5 h-44 w-64 rounded-full blur-3xl transition-opacity duration-700" style={{ opacity: isOn ? .8 : 0, background: "radial-gradient(circle, rgba(56,189,248,.42), transparent 72%)" }} />

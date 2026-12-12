@@ -366,44 +366,17 @@ export default function Courses() {
   const [searchTerm, setSearchTerm] = useState("");
   const [completedCourses, setCompletedCourses] = useState<number[]>([]);
   const [courseProgress, setCourseProgress] = useState<Record<number, number>>({});
+  // الثيم مملوك من Layout؛ هذه الصفحة تكتب الاختيار عبر الحدث المشترك
   const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
-    return (localStorage.getItem('courses_theme') as "light" | "dark" | "system") || "dark";
+    return (localStorage.getItem('site_theme') as "light" | "dark" | "system") || "dark";
   });
   const [isThemeOpen, setIsThemeOpen] = useState(false);
 
-  // تطبيق الثيم
-  useEffect(() => {
-    const applyTheme = () => {
-      const root = document.documentElement;
-      root.classList.remove('dark', 'light');
-      
-      if (theme === 'system') {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        root.classList.add(prefersDark ? 'dark' : 'light');
-        root.style.colorScheme = prefersDark ? 'dark' : 'light';
-        root.style.backgroundColor = prefersDark ? '#0a0a0a' : '#f5f5f5';
-        root.style.color = prefersDark ? '#ffffff' : '#1a1a1a';
-      } else if (theme === 'dark') {
-        root.classList.add('dark');
-        root.style.colorScheme = 'dark';
-        root.style.backgroundColor = '#0a0a0a';
-        root.style.color = '#ffffff';
-      } else if (theme === 'light') {
-        root.classList.add('light');
-        root.style.colorScheme = 'light';
-        root.style.backgroundColor = '#f5f5f5';
-        root.style.color = '#1a1a1a';
-      }
-      localStorage.setItem('courses_theme', theme);
-    };
-    applyTheme();
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleSystemChange = () => {
-      if (theme === 'system') applyTheme();
-    };
-    mediaQuery.addEventListener('change', handleSystemChange);
-    return () => mediaQuery.removeEventListener('change', handleSystemChange);
-  }, [theme]);
+  // اختيار الثيم يُرسل إلى Layout، وهو المالك الوحيد لكلاس الجذر
+  const chooseTheme = (t: "light" | "dark" | "system") => {
+    setTheme(t);
+    window.dispatchEvent(new CustomEvent('satool-theme', { detail: t }));
+  };
 
   // جلب بيانات التقدم
   useEffect(() => {
@@ -497,19 +470,19 @@ export default function Courses() {
           {isThemeOpen && (
             <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
               <button
-                onClick={() => { setTheme('light'); setIsThemeOpen(false); }}
+                onClick={() => { chooseTheme('light'); setIsThemeOpen(false); }}
                 className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
               >
                 <Sun className="w-4 h-4" /> {tCourses.light}
               </button>
               <button
-                onClick={() => { setTheme('dark'); setIsThemeOpen(false); }}
+                onClick={() => { chooseTheme('dark'); setIsThemeOpen(false); }}
                 className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
               >
                 <Moon className="w-4 h-4" /> {tCourses.dark}
               </button>
               <button
-                onClick={() => { setTheme('system'); setIsThemeOpen(false); }}
+                onClick={() => { chooseTheme('system'); setIsThemeOpen(false); }}
                 className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
               >
                 <Laptop className="w-4 h-4" /> {tCourses.system}

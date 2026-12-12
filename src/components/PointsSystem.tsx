@@ -117,7 +117,7 @@ export default function PointsSystem() {
         <h2 className="text-xl font-bold mb-4">🏅 الإنجازات</h2>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {achievements.map(ach => (
-            <div key={ach.id} className={`text-center p-3 rounded-lg transition-all ${ach.achieved ? "bg-primary/20 border border-primary/50" : "bg-secondary/20 opacity-50"}`}>
+            <div key={ach.id} className={`text-center p-3 rounded-lg transition-all ${ach.achieved ? "bg-primary/20 border border-primary/50" : "bg-secondary/20 sat-locked"}`}>
               <div className="text-3xl mb-1">{ach.icon}</div>
               <p className="text-sm font-medium">{ach.name}</p>
               <p className="text-xs text-muted-foreground mt-1">+{ach.points} نقطة</p>

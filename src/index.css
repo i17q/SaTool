@@ -501,7 +501,8 @@ a.bg-card.rounded-xl:hover, a.bg-card.rounded-2xl:hover { border-color: rgba(96,
 .light :is(.bg-black,.bg-gray-900,.bg-gray-800,.force-dark) .bg-black\/30{background-color:rgba(0,0,0,0.3)}
 .light .bg-gray-900,.light .bg-gray-800{background-color:#111827}
 .light .bg-black{background-color:#000}
-.light .force-dark{--foreground:210 40% 98%;--muted-foreground:215 20% 65%;--card:222 47% 11%;--border:217 33% 20%;color:#f8fafc}
+.light .force-dark{--foreground:210 40% 98%;--muted-foreground:215 20% 65%;--card:222 47% 11%;--background:222 47% 8%;--border:217 33% 20%;color:#f8fafc}
+html.light main .force-dark input:not([type="checkbox"]):not([type="radio"]),html.light main .force-dark textarea,html.light main .force-dark select{background-color:transparent}
 .light :is(.bg-black,.bg-gray-900,.bg-gray-800,.force-dark) input,.light :is(.bg-black,.bg-gray-900,.bg-gray-800,.force-dark) textarea{color:#f8fafc}
 
 
@@ -1773,3 +1774,11 @@ html.dark .placeholder\:text-slate-500::placeholder { color: #94a3b8; }
 
 /* Site name in the header: the page's dark tokens made it near-white on the light header. */
 html.light .sat-brand-name { color: #0f172a; }
+
+/* Gradient page title: bright stops on the dark theme, deeper stops on the light theme. */
+.sat-gradient-title { background-image: linear-gradient(90deg, #60a5fa, #c084fc, #fbbf24); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html.light .sat-gradient-title { background-image: linear-gradient(90deg, #1d4ed8, #7e22ce, #b45309); }
+
+/* Locked achievements: keep the dim look on dark; a little stronger on light so labels stay readable. */
+.sat-locked { opacity: .5; }
+html.light .sat-locked { opacity: .8; }

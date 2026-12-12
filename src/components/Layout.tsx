@@ -230,6 +230,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return () => mediaQuery.removeEventListener('change', handleSystemChange);
   }, [theme]);
 
+  // صفحات أخرى (مثل الخطط) تختار الثيم عبر هذا الحدث
+  useEffect(() => {
+    const onChoose = (e: Event) => {
+      const v = (e as CustomEvent).detail;
+      if (v === 'light' || v === 'dark' || v === 'system') setTheme(v);
+    };
+    window.addEventListener('satool-theme', onChoose);
+    return () => window.removeEventListener('satool-theme', onChoose);
+  }, []);
+
   useEffect(() => {
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = language;
