@@ -327,7 +327,7 @@ export default function Home() {
   return (
     <div className="satool-home-page flex flex-col gap-16 pb-16">
       {/* SaTool visual hero — restore original artwork, keep metrics in the stats strip below */}
-      <section className="sat-hero relative isolate overflow-hidden border-y border-cyan-300/15 bg-[#06101d] text-white">
+      <section className="sat-hero force-dark relative isolate overflow-hidden border-y border-cyan-300/15 bg-[#06101d] text-white">
         <div className="sat-hero-grid absolute inset-0 pointer-events-none" />
         <div className="sat-hero-aurora absolute inset-0 pointer-events-none" />
         <div className="sat-hero-beam absolute inset-y-0 left-0 w-1/2 pointer-events-none" />
