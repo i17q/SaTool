@@ -10,6 +10,8 @@ const toISO = (v) => {
 const MAX_FILE_B64 = 2_000_000; // ~1.5 MB raw
 const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
+import { staffModerate } from './roles.js';
+
 export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, safeJson, fetchImpl = globalThis.fetch, env = process.env }) {
   const loadEvent = async () => {
     const row = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', 'weekly_event'])).rows[0];
@@ -77,7 +79,7 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
   }));
 
   // ---- admin: review entries ----
-  app.get('/api/admin/events/entries', auth, adminOnly, wrap(async (req, res) => {
+  app.get('/api/admin/events/entries', auth, staffModerate, wrap(async (req, res) => {
     const eventId = typeof req.query.eventId === 'string' ? req.query.eventId : (await loadEvent())?.event.id;
     if (!eventId) return res.json({ entries: [] });
     const { rows } = await db.query(
@@ -85,7 +87,7 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     res.json({ entries: rows.map((r) => ({ ...entryOut(r), eventId: r.event_id, userId: r.user_id, username: r.username, displayName: r.display_name || r.username, code: r.code })) });
   }));
 
-  app.get('/api/admin/events/entries/:id/file', auth, adminOnly, wrap(async (req, res) => {
+  app.get('/api/admin/events/entries/:id/file', auth, staffModerate, wrap(async (req, res) => {
     const row = (await db.query('SELECT file_name, file_data FROM event_entries WHERE id = $1', [Number(req.params.id)])).rows[0];
     if (!row || !row.file_data) return res.status(404).json({ error: 'not_found' });
     const safe = (row.file_name || 'file').replace(/[^\w.\-]+/g, '_').slice(0, 100);
@@ -95,9 +97,11 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     res.send(Buffer.from(row.file_data, 'base64'));
   }));
 
-  app.post('/api/admin/events/entries/:id/review', auth, adminOnly, wrap(async (req, res) => {
+  app.post('/api/admin/events/entries/:id/review', auth, staffModerate, wrap(async (req, res) => {
     const id = Number(req.params.id);
     const { status, score, bonus } = req.body || {};
+    // bonus points are an economy decision: moderators can approve or reject, not award points
+    if (bonus !== undefined && bonus !== null && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only_field' });
     if (!Number.isInteger(id) || !['approved', 'rejected', 'pending'].includes(status)) return res.status(400).json({ error: 'invalid_request' });
     const row = (await db.query('SELECT * FROM event_entries WHERE id = $1', [id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });

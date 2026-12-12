@@ -46,7 +46,8 @@ export const SCHEMA = [
      sort INTEGER NOT NULL DEFAULT 0,
      published INTEGER NOT NULL DEFAULT 0,
      data TEXT NOT NULL,
-     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     owner_id INTEGER
    )`,
   `CREATE TABLE IF NOT EXISTS learn_lessons (
      id TEXT PRIMARY KEY,
@@ -470,6 +471,8 @@ export const MIGRATIONS = [
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'text'`,
   `ALTER TABLE event_entries ADD COLUMN IF NOT EXISTS file_data TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0`,
+  // trainer ownership: NULL means no trainer owns the track (only admin manages it)
+  `ALTER TABLE learn_tracks ADD COLUMN IF NOT EXISTS owner_id INTEGER`,
   // the old self-awarded certificates (client-side, no verification) were retired in favour of the verifiable ones
   `DELETE FROM user_kv WHERE key LIKE 'completed_certs_%' OR key LIKE 'cert_dates_%' OR key LIKE 'cert_points_%' OR key LIKE 'user_certificates_%'`,
 ];

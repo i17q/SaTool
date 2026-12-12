@@ -1,4 +1,5 @@
 import express from 'express';
+import { adminOnly, staffModerate } from './roles.js';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -129,7 +130,6 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       return u && payload.pv === pv(u.password_hash) && !u.banned && (await sessionOk(payload)) ? u : null;
     } catch { return null; }
   };
-  const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'forbidden' }));
   mountAudit(app, { db, auth, adminOnly, wrap });
   // registered before every route so that none of them can be reached around it
   const pconfig = makeConfig(db);
@@ -407,9 +407,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // ---- admin ----
-  app.get('/api/admin/users', auth, adminOnly, wrap(async (_req, res) => {
+  app.get('/api/admin/users', auth, staffModerate, wrap(async (req, res) => {
     const { rows } = await db.query('SELECT * FROM users ORDER BY id LIMIT 5000');
-    res.json({ users: rows.map(publicUser) });
+    // moderators see the list without emails or points
+    const moderator = req.user.role !== 'admin';
+    res.json({ users: rows.map((r) => { const u = publicUser(r); return moderator ? { ...u, email: undefined, points: undefined } : u; }) });
   }));
 
   app.patch('/api/admin/users/:id', auth, adminOnly, wrap(async (req, res) => {
@@ -672,9 +674,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // Permanent ticket deletion is reserved for the configured primary administrator.
-  app.delete('/api/admin/tickets/:id', auth, wrap(async (req, res) => {
+  app.delete('/api/admin/tickets/:id', auth, adminOnly, wrap(async (req, res) => {
     const primaryAdmin = String(authEnv.ADMIN_USERNAME || '').trim().toLowerCase();
-    if (!primaryAdmin || req.user.role !== 'admin' || String(req.user.username || '').toLowerCase() !== primaryAdmin) {
+    if (!primaryAdmin || String(req.user.username || '').toLowerCase() !== primaryAdmin) {
       return res.status(403).json({ error: 'primary_admin_only' });
     }
     const ticketId = String(req.params.id || '');

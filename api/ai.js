@@ -3,6 +3,8 @@
 // With no key at all it still answers questions about the site from built-in knowledge.
 import { PLANS, PACKS, AUTHOR_PERCENT, FREE_PUBLISH_DAYS } from './economy.js';
 import { MISSIONS } from './missions.js';
+import { requireRole } from './roles.js';
+const adminGate = requireRole('admin');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
@@ -202,8 +204,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   app.post('/api/support/tickets/:id/assistant', auth, supportAiHandler);
 
   // Admin-only bounded backlog sweep for tickets created before server-side automation.
-  app.post('/api/admin/support/ai-process-pending', auth, wrap(async (req, res) => {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+  app.post('/api/admin/support/ai-process-pending', auth, adminGate, wrap(async (req, res) => {
     const offset = Math.max(0, Math.min(100000, Number.parseInt(req.body?.offset, 10) || 0));
     const { rows } = await db.query(
       "SELECT item_id FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq ASC LIMIT 25 OFFSET $1", [offset]
@@ -317,14 +318,12 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     }
   }
   app.locals.runDailyAdminReport = runDailyAdminReport;
-  app.get('/api/admin/daily-reports', auth, wrap(async (req, res) => {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+  app.get('/api/admin/daily-reports', auth, adminGate, wrap(async (req, res) => {
     const limit = Math.max(1, Math.min(60, Number.parseInt(req.query.limit, 10) || 30));
     const { rows } = await db.query("SELECT data FROM shared_items WHERE key = 'satool_admin_daily_reports' ORDER BY item_id DESC LIMIT $1", [limit]);
     res.json({ reports: rows.map((r) => readJson(r.data)).filter(Boolean) });
   }));
-  app.post('/api/admin/daily-reports/run-now', auth, wrap(async (req, res) => {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+  app.post('/api/admin/daily-reports/run-now', auth, adminGate, wrap(async (req, res) => {
     res.json(await runDailyAdminReport({ force: true }));
   }));
 

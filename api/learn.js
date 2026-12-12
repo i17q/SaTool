@@ -1,6 +1,7 @@
 // Learning map: tracks -> units -> lessons, stored in the database and managed by admins.
 // Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
 import { randomInt, randomBytes } from 'node:crypto';
+import { staffTrain } from './roles.js';
 import { mountSpecs } from './specs.js';
 import { CERT_QUESTION_BANKS } from './certification-exams.js';
 
@@ -518,11 +519,52 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
 
   app.get('/api/learn/progress', auth, wrap(async (req, res) => res.json(await progressOf(req.user.id))));
 
-  // ---- admin content management ----
-  app.get('/api/admin/learn', auth, adminOnly, wrap(async (_req, res) => {
-    const tracks = await loadTracks(true);
-    const lessons = (await db.query('SELECT id, track_id, published FROM learn_lessons ORDER BY id')).rows.map((r) => ({ id: r.id, trackId: r.track_id, published: Boolean(r.published) }));
+  // ---- trainer ownership ----
+  // A trainer may only read or change tracks whose owner_id is their own id. Admin may change anything.
+  const trackOwnerRow = async (id) => (await db.query('SELECT id, owner_id FROM learn_tracks WHERE id = $1', [id])).rows[0] || null;
+  const canEditTrack = (user, row) => user.role === 'admin' || (user.role === 'trainer' && Boolean(row) && row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id));
+  const validOwner = async (v) => {
+    if (v === null) return { ok: true, id: null };
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1) return { ok: false };
+    const u = (await db.query('SELECT id, role FROM users WHERE id = $1', [n])).rows[0];
+    return u && u.role === 'trainer' ? { ok: true, id: n } : { ok: false };
+  };
+
+  // ---- admin content management (admin, or trainer for their own tracks) ----
+  app.get('/api/admin/learn', auth, staffTrain, wrap(async (req, res) => {
+    const isAdmin = req.user.role === 'admin';
+    const owners = new Map((await db.query('SELECT id, owner_id FROM learn_tracks')).rows.map((r) => [r.id, r.owner_id === null || r.owner_id === undefined ? null : Number(r.owner_id)]));
+    const tracks = (await loadTracks(true))
+      .filter((t) => isAdmin || owners.get(t.id) === Number(req.user.id))
+      .map((t) => ({ ...t, ownerId: owners.get(t.id) ?? null }));
+    const ids = new Set(tracks.map((t) => t.id));
+    const lessons = (await db.query('SELECT id, track_id, published FROM learn_lessons ORDER BY id')).rows
+      .filter((r) => isAdmin || ids.has(r.track_id))
+      .map((r) => ({ id: r.id, trackId: r.track_id, published: Boolean(r.published) }));
     res.json({ tracks, lessons });
+  }));
+  // trainer's view of their own tracks: lesson progress counts only, never learner names
+  app.get('/api/admin/learn/my-performance', auth, staffTrain, wrap(async (req, res) => {
+    const own = req.user.role === 'admin'
+      ? (await db.query('SELECT id FROM learn_tracks')).rows
+      : (await db.query('SELECT id FROM learn_tracks WHERE owner_id = $1', [req.user.id])).rows;
+    const trackIds = own.map((r) => r.id);
+    if (!trackIds.length) return res.json({ tracks: [] });
+    const ph = trackIds.map((_, i) => `$${i + 1}`).join(',');
+    const lessons = (await db.query(`SELECT id, track_id, data FROM learn_lessons WHERE track_id IN (${ph}) ORDER BY id`, trackIds)).rows;
+    const progress = new Map();
+    const lessonIds = lessons.map((l) => l.id);
+    if (lessonIds.length) {
+      const ph2 = lessonIds.map((_, i) => `$${i + 1}`).join(',');
+      for (const r of (await db.query(`SELECT lesson_id, COUNT(*) AS started, SUM(passed) AS done FROM learn_progress WHERE lesson_id IN (${ph2}) GROUP BY lesson_id`, lessonIds)).rows) {
+        progress.set(r.lesson_id, { started: Number(r.started) || 0, done: Number(r.done) || 0 });
+      }
+    }
+    res.json({ tracks: trackIds.map((tid) => ({ id: tid, lessons: lessons.filter((l) => l.track_id === tid).map((l) => {
+      const p = progress.get(l.id) || { started: 0, done: 0 };
+      return { id: l.id, title: safeJson(l.data, {}).title || l.id, started: p.started, done: p.done };
+    }) })) });
   }));
   app.get('/api/admin/learn/stats', auth, adminOnly, wrap(async (_req, res) => {
     const n = async (sql) => Number((await db.query(sql)).rows[0].n || 0);
@@ -545,22 +587,32 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     await db.query('UPDATE learn_exams SET cert_no = NULL, cert_data = NULL WHERE cert_no = $1', [req.params.no]);
     res.json({ ok: true });
   }));
-  app.get('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
-    const row = (await db.query('SELECT id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+  app.get('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
+    const row = (await db.query('SELECT id, track_id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
+    if (!canEditTrack(req.user, await trackOwnerRow(row.track_id))) return res.status(403).json({ error: 'not_owner' });
     res.json({ lesson: { ...safeJson(row.data, {}), id: row.id, published: Boolean(row.published) } });
   }));
-  app.put('/api/admin/learn/tracks/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.put('/api/admin/learn/tracks/:id', auth, staffTrain, wrap(async (req, res) => {
     const id = req.params.id;
     if (!ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id' });
+    const cur = await trackOwnerRow(id);
+    if (!canEditTrack(req.user, cur)) return res.status(403).json({ error: 'not_owner' });
     const t = cleanTrack({ ...(req.body?.track || {}), id });
     if (!t.title) return res.status(400).json({ error: 'title_required' });
     const sort = Number.isInteger(req.body?.track?.sort) ? req.body.track.sort : 0;
     const published = req.body?.track?.published ? 1 : 0;
+    // only admin can assign or reassign the owner; a trainer's save keeps the existing owner
+    let owner = cur ? cur.owner_id : null;
+    if (req.user.role === 'admin' && req.body?.track && Object.prototype.hasOwnProperty.call(req.body.track, 'ownerId')) {
+      const v = await validOwner(req.body.track.ownerId);
+      if (!v.ok) return res.status(400).json({ error: 'invalid_owner', message: 'المالك يجب أن يكون مدرباً موجوداً' });
+      owner = v.id;
+    }
     await db.query(
-      `INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`,
-      [id, sort, published, JSON.stringify(t)]);
+      `INSERT INTO learn_tracks (id, sort, published, data, owner_id) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, owner_id = EXCLUDED.owner_id, updated_at = CURRENT_TIMESTAMP`,
+      [id, sort, published, JSON.stringify(t), owner]);
     res.json({ ok: true, warnings: await trackWarnings(id, t.units) });
   }));
   app.delete('/api/admin/learn/tracks/:id', auth, adminOnly, wrap(async (req, res) => {
@@ -568,7 +620,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     await db.query('DELETE FROM learn_tracks WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   }));
-  app.put('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.put('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
     const id = req.params.id;
     const trackId = req.body?.lesson?.trackId;
     if (!ID_RE.test(id) || !ID_RE.test(String(trackId))) return res.status(400).json({ error: 'invalid_id' });
@@ -578,6 +630,12 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (wantPublish && problems.length) return res.status(422).json({ error: 'incomplete_lesson', problems });
     const data = JSON.stringify(l);
     if (data.length > 200_000) return res.status(413).json({ error: 'too_large' });
+    if (req.user.role !== 'admin') {
+      // a trainer may only write lessons into their own tracks, and may only move a lesson out of one they own
+      if (!canEditTrack(req.user, await trackOwnerRow(trackId))) return res.status(403).json({ error: 'not_owner' });
+      const was = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [id])).rows[0];
+      if (was && was.track_id !== trackId && !canEditTrack(req.user, await trackOwnerRow(was.track_id))) return res.status(403).json({ error: 'not_owner' });
+    }
     if (!(await trackRow(trackId))) return res.status(404).json({ error: 'track_not_found', message: 'المسار غير موجود. احفظ المسار أولاً.' });
     const prev = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [id])).rows[0];
     await db.query(
@@ -589,7 +647,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({ ok: true, problems, attachedTo, ...lessonReport(l) });
   }));
   // validate a lesson without saving it: what would be cleaned away, and what blocks publishing
-  app.post('/api/admin/learn/lesson-check', auth, adminOnly, wrap(async (req, res) => {
+  app.post('/api/admin/learn/lesson-check', auth, staffTrain, wrap(async (req, res) => {
     const raw = req.body?.lesson;
     if (!raw || typeof raw !== 'object') return res.status(400).json({ error: 'lesson_required' });
     const l = cleanLesson({ ...raw, id: 'check' }, 'check');
@@ -626,8 +684,9 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     }
     res.json({ ok: true, dryRun: dry, results });
   }));
-  app.get('/api/admin/learn/export/:trackId', auth, adminOnly, wrap(async (req, res) => {
+  app.get('/api/admin/learn/export/:trackId', auth, staffTrain, wrap(async (req, res) => {
     const r = await trackRow(req.params.trackId); if (!r) return res.status(404).json({ error: 'not_found' });
+    if (!canEditTrack(req.user, await trackOwnerRow(r.id))) return res.status(403).json({ error: 'not_owner' });
     const ls = (await db.query('SELECT id, published, data FROM learn_lessons WHERE track_id = $1', [r.id])).rows;
     res.json({ track: { ...r.data, id: r.id, sort: r.sort, published: Boolean(r.published) }, lessons: ls.map((x) => ({ ...safeJson(x.data, {}), id: x.id, published: Boolean(x.published) })) });
   }));
