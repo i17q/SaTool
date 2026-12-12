@@ -37,20 +37,21 @@ export default function AdminPoints() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) {
+    if (!isLoading && (!user || !["admin", "moderator"].includes(user.role))) {
       setLocation("/");
     }
   }, [user, isLoading, setLocation]);
 
   useEffect(() => {
-    if (user?.role === "admin") loadData();
+    if (user) loadData();
   }, [user]);
 
   const loadData = async () => {
     try {
+      const canSeeLedger = user?.role === "admin";
       const [u, ledger] = await Promise.all([
         api<{ users: User[] }>("GET", "/api/admin/users"),
-        api<{ rows: Transaction[] }>("GET", "/api/admin/database/export/points_log"),
+        canSeeLedger ? api<{ rows: Transaction[] }>("GET", "/api/admin/database/export/points_log") : Promise.resolve({ rows: [] as Transaction[] }),
       ]);
       setUsers(u.users || []);
       setTransactions(ledger.rows || []);
@@ -107,7 +108,7 @@ export default function AdminPoints() {
     toast.info("تم تحديث البيانات");
   };
 
-  if (isLoading || !user || user.role !== "admin") return null;
+  if (isLoading || !user || !["admin", "moderator"].includes(user.role)) return null;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -250,7 +251,7 @@ export default function AdminPoints() {
           <h2 className="text-lg font-bold text-white">سجل المعاملات الأخيرة</h2>
         </div>
         <div className="divide-y divide-border max-h-80 overflow-y-auto">
-          {transactions.length === 0 ? (
+          {user.role !== "admin" ? (<div className="p-6 text-center text-sm text-muted-foreground">سجل النقاط متاح للمدير فقط.</div>) : transactions.length === 0 ? (
             <div className="px-6 py-10 text-center text-muted-foreground">لا توجد معاملات بعد</div>
           ) : (
             transactions.slice(0, 50).map(tx => (

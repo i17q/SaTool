@@ -11,6 +11,7 @@ const PAGE = 25;
 
 export default function AdminUsers() {
   const { user: me } = useAuth();
+  const isAdmin = me?.role === "admin";
   const [users, setUsers] = useState<U[] | null>(null);
   const [plans, setPlans] = useState<Record<number, P>>({});
   const [q, setQ] = useState("");
@@ -20,7 +21,7 @@ export default function AdminUsers() {
 
   const load = useCallback(async () => {
     try {
-      const [u, p] = await Promise.all([api<{ users: U[] }>("GET", "/api/admin/users"), api<{ plans: P[] }>("GET", "/api/admin/plans")]);
+      const [u, p] = await Promise.all([api<{ users: U[] }>("GET", "/api/admin/users"), me?.role === "admin" ? api<{ plans: P[] }>("GET", "/api/admin/plans") : Promise.resolve({ plans: [] as P[] })]);
       setUsers(u.users); setPlans(Object.fromEntries(p.plans.map((x) => [x.userId, x])));
     } catch (e) { setMsg(errorMessage(e)); }
   }, []);
@@ -32,7 +33,7 @@ export default function AdminUsers() {
   const shown = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
   const adjust = (u: U) => {
-    const d = Number(prompt(`تعديل نقاط ${u.displayName} (الرصيد ${u.points}). اكتب رقماً موجباً للإضافة أو سالباً للخصم`, "100"));
+    const d = Number(prompt(`تعديل نقاط ${u.displayName} (الرصيد ${u.points ?? "غير متاح"}). اكتب رقماً موجباً للإضافة أو سالباً للخصم`, "100"));
     if (!Number.isInteger(d) || d === 0) return;
     const reason = prompt("السبب (يظهر للمستخدم)", "تعديل من الإدارة") || "تعديل من الإدارة";
     act(() => api("POST", `/api/admin/users/${u.id}/points`, { delta: d, reason }), "تم تعديل الرصيد");
@@ -62,15 +63,15 @@ export default function AdminUsers() {
                 return (
                   <tr key={u.id} className={`border-b border-border last:border-0 ${u.banned ? "opacity-60" : ""}`}>
                     <td className="p-3"><div className="font-medium">{u.displayName}{u.banned && <span className="mr-2 rounded bg-red-500/15 px-2 py-0.5 text-xs text-red-400">محظور</span>}</div><div className="text-xs text-muted-foreground">@{u.username} · #{u.id}{u.email ? ` · ${u.email}` : ""}</div></td>
-                    <td className="p-3"><select value={u.role} disabled={self} onChange={(e) => act(() => api("PATCH", `/api/admin/users/${u.id}`, { role: e.target.value }), "تم تغيير الرتبة")} className="rounded border border-border bg-background px-2 py-1">{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
-                    <td className="p-3">{u.points.toLocaleString("ar")}</td>
+                    <td className="p-3"><select value={u.role} disabled={self || !isAdmin} onChange={(e) => act(() => api("PATCH", `/api/admin/users/${u.id}`, { role: e.target.value }), "تم تغيير الرتبة")} className="rounded border border-border bg-background px-2 py-1">{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+                    <td className="p-3">{isAdmin ? u.points.toLocaleString("ar") : "—"}</td>
                     <td className="p-3">{PLAN[p?.plan ?? "free"]}{p?.expiresAt && <div className="text-xs text-muted-foreground">حتى {new Date(p.expiresAt).toLocaleDateString("ar")}</div>}</td>
                     <td className="p-3 text-xs text-muted-foreground">{u.createdAt ? new Date(u.createdAt).toLocaleDateString("ar") : ""}</td>
                     <td className="p-3"><div className="flex flex-wrap justify-end gap-1.5">
                       <button className={btn2} onClick={() => adjust(u)}>النقاط</button>
-                      <button className={btn2} onClick={() => grant(u)}>الاشتراك</button>
+                      {isAdmin && <button className={btn2} onClick={() => grant(u)}>الاشتراك</button>}
                       {!self && u.role !== "admin" && <button className={btn2} onClick={() => act(() => api("PATCH", `/api/admin/users/${u.id}`, { banned: !u.banned }), u.banned ? "تم رفع الحظر" : "تم الحظر")}>{u.banned ? "رفع الحظر" : "حظر"}</button>}
-                      {!self && <button className={danger} onClick={() => confirm(`حذف ${u.displayName} نهائياً مع كل بياناته؟`) && act(() => api("DELETE", `/api/admin/users/${u.id}`), "تم الحذف")}>حذف</button>}
+                      {!self && (isAdmin || u.role !== "admin") && <button className={danger} onClick={() => confirm(`حذف ${u.displayName} نهائياً مع كل بياناته؟`) && act(() => api("DELETE", `/api/admin/users/${u.id}`), "تم الحذف")}>حذف</button>}
                     </div></td>
                   </tr>
                 );

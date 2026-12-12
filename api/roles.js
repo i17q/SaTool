@@ -13,4 +13,5 @@ export function requireRole(...allowed) {
 
 export const adminOnly = requireRole('admin');
 export const staffModerate = requireRole('admin', 'moderator');
-export const staffTrain = requireRole('admin', 'trainer');
+// learning screens: moderators and admin manage, trainers read their own tracks
+export const staffTrain = requireRole('admin', 'moderator', 'trainer');

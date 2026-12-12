@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { api, errorMessage, API_BASE, getToken } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 interface Step { title: string; description: string; conditions: string }
 interface Form {
@@ -54,6 +55,8 @@ const fromServer = (c: any): Form => ({
 });
 
 export default function AdminWeeklyEvent() {
+  const { user: viewer } = useAuth();
+  const canEditEvent = viewer?.role === "admin";
   const [form, setForm] = useState<Form | null>(null);
   const [exists, setExists] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -159,8 +162,8 @@ export default function AdminWeeklyEvent() {
         </div>
 
         <div className="flex gap-3 flex-wrap">
-          {exists && <button disabled={busy} onClick={() => save(false)} className="px-5 py-2 bg-primary rounded-lg font-bold disabled:opacity-50">حفظ التعديلات</button>}
-          <button disabled={busy} onClick={() => save(true)} className="px-5 py-2 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-lg font-bold disabled:opacity-50">{exists ? "نشر كحدث جديد" : "نشر الحدث"}</button>
+          {exists && <button disabled={busy || !canEditEvent} onClick={() => save(false)} className="px-5 py-2 bg-primary rounded-lg font-bold disabled:opacity-50">حفظ التعديلات</button>}
+          <button disabled={busy || !canEditEvent} onClick={() => save(true)} className="px-5 py-2 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-lg font-bold disabled:opacity-50">{exists ? "نشر كحدث جديد" : "نشر الحدث"}</button>
         </div>
       </section>
 

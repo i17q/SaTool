@@ -13,7 +13,7 @@ function TrainerPerformance() {
   useEffect(() => { api<MyPerf>("GET", "/api/admin/learn/my-performance").then(setD).catch((e) => setMsg(errorMessage(e))); }, []);
   return (
     <AdminShell title="أداء مساراتي" subtitle="عدد المتعلمين الذين بدأوا كل درس وأنهوه في مساراتك. لا تُعرض أسماء." msg={msg}>
-      <div className="flex justify-end"><Link href="/admin/learn" className="rounded-xl border px-4 py-2 text-sm">تحرير مساراتي</Link></div>
+      <div className="flex justify-end"><Link href="/admin/learn" className="rounded-xl border px-4 py-2 text-sm">عرض مساراتي</Link></div>
       {!d ? <div className={box}>جارٍ التحميل...</div> : d.tracks.length === 0 ? <div className={box}><p className="text-sm text-muted-foreground">لا توجد مسارات مسندة إليك بعد. يعيّن المشرف المالك لكل مسار.</p></div> : d.tracks.map((t) => (
         <section key={t.id} className={`${box} p-0 overflow-x-auto`}>
           <h2 className="p-3 font-bold">{t.id}</h2>
@@ -34,7 +34,7 @@ const pct = (v: number | null) => (v === null ? "—" : `${v}%`);
 
 export default function AdminLearning() {
   const { user } = useAuth();
-  if (user && user.role !== "admin") return <TrainerPerformance />;
+  if (user?.role === "trainer") return <TrainerPerformance />;
   return <AdminLearningFull />;
 }
 

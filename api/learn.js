@@ -1,7 +1,7 @@
 // Learning map: tracks -> units -> lessons, stored in the database and managed by admins.
 // Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
 import { randomInt, randomBytes } from 'node:crypto';
-import { staffTrain } from './roles.js';
+import { staffTrain, staffModerate } from './roles.js';
 import { mountSpecs } from './specs.js';
 import { CERT_QUESTION_BANKS } from './certification-exams.js';
 
@@ -522,7 +522,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   // ---- trainer ownership ----
   // A trainer may only read or change tracks whose owner_id is their own id. Admin may change anything.
   const trackOwnerRow = async (id) => (await db.query('SELECT id, owner_id FROM learn_tracks WHERE id = $1', [id])).rows[0] || null;
-  const canEditTrack = (user, row) => user.role === 'admin' || (user.role === 'trainer' && Boolean(row) && row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id));
+  const canEditTrack = (user, row) => user.role === 'admin' || user.role === 'moderator' || (user.role === 'trainer' && Boolean(row) && row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id));
   const validOwner = async (v) => {
     if (v === null) return { ok: true, id: null };
     const n = Number(v);
@@ -533,7 +533,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
 
   // ---- admin content management (admin, or trainer for their own tracks) ----
   app.get('/api/admin/learn', auth, staffTrain, wrap(async (req, res) => {
-    const isAdmin = req.user.role === 'admin';
+    const isAdmin = req.user.role !== 'trainer'; // trainers see their own tracks only
     const owners = new Map((await db.query('SELECT id, owner_id FROM learn_tracks')).rows.map((r) => [r.id, r.owner_id === null || r.owner_id === undefined ? null : Number(r.owner_id)]));
     const tracks = (await loadTracks(true))
       .filter((t) => isAdmin || owners.get(t.id) === Number(req.user.id))
@@ -546,7 +546,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   }));
   // trainer's view of their own tracks: lesson progress counts only, never learner names
   app.get('/api/admin/learn/my-performance', auth, staffTrain, wrap(async (req, res) => {
-    const own = req.user.role === 'admin'
+    const own = req.user.role !== 'trainer'
       ? (await db.query('SELECT id FROM learn_tracks')).rows
       : (await db.query('SELECT id FROM learn_tracks WHERE owner_id = $1', [req.user.id])).rows;
     const trackIds = own.map((r) => r.id);
@@ -566,7 +566,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       return { id: l.id, title: safeJson(l.data, {}).title || l.id, started: p.started, done: p.done };
     }) })) });
   }));
-  app.get('/api/admin/learn/stats', auth, adminOnly, wrap(async (_req, res) => {
+  app.get('/api/admin/learn/stats', auth, staffModerate, wrap(async (_req, res) => {
     const n = async (sql) => Number((await db.query(sql)).rows[0].n || 0);
     const perLesson = (await db.query('SELECT lesson_id, COUNT(*) AS done FROM learn_progress GROUP BY lesson_id ORDER BY done DESC LIMIT 50')).rows.map((r) => ({ lessonId: r.lesson_id, done: Number(r.done) }));
     const attempts = await n('SELECT COUNT(*) AS n FROM learn_attempts');
@@ -578,12 +578,12 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       certificates: await n('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL'), perLesson,
     });
   }));
-  app.get('/api/admin/learn/certificates', auth, adminOnly, wrap(async (_req, res) => {
+  app.get('/api/admin/learn/certificates', auth, staffModerate, wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT e.cert_no, e.cert_data, e.passed_at, u.username, u.display_name FROM learn_exams e JOIN users u ON u.id = e.user_id WHERE e.cert_no IS NOT NULL ORDER BY e.passed_at DESC LIMIT 300');
     res.json({ certificates: rows.map((r) => { const d = safeJson(r.cert_data, {}); return { no: r.cert_no, user: r.display_name || r.username, username: r.username, title: d.title || d.trackTitle || d.track || '', score: d.score ?? null, at: r.passed_at }; }) });
   }));
   // revoking removes the certificate number, so its QR page stops verifying
-  app.delete('/api/admin/learn/certificates/:no', auth, adminOnly, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/certificates/:no', auth, staffModerate, wrap(async (req, res) => {
     await db.query('UPDATE learn_exams SET cert_no = NULL, cert_data = NULL WHERE cert_no = $1', [req.params.no]);
     res.json({ ok: true });
   }));
@@ -593,7 +593,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (!canEditTrack(req.user, await trackOwnerRow(row.track_id))) return res.status(403).json({ error: 'not_owner' });
     res.json({ lesson: { ...safeJson(row.data, {}), id: row.id, published: Boolean(row.published) } });
   }));
-  app.put('/api/admin/learn/tracks/:id', auth, staffTrain, wrap(async (req, res) => {
+  app.put('/api/admin/learn/tracks/:id', auth, staffModerate, wrap(async (req, res) => {
     const id = req.params.id;
     if (!ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id' });
     const cur = await trackOwnerRow(id);
@@ -615,12 +615,12 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       [id, sort, published, JSON.stringify(t), owner]);
     res.json({ ok: true, warnings: await trackWarnings(id, t.units) });
   }));
-  app.delete('/api/admin/learn/tracks/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/tracks/:id', auth, staffModerate, wrap(async (req, res) => {
     await db.query('DELETE FROM learn_lessons WHERE track_id = $1', [req.params.id]);
     await db.query('DELETE FROM learn_tracks WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   }));
-  app.put('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
+  app.put('/api/admin/learn/lessons/:id', auth, staffModerate, wrap(async (req, res) => {
     const id = req.params.id;
     const trackId = req.body?.lesson?.trackId;
     if (!ID_RE.test(id) || !ID_RE.test(String(trackId))) return res.status(400).json({ error: 'invalid_id' });
@@ -630,7 +630,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (wantPublish && problems.length) return res.status(422).json({ error: 'incomplete_lesson', problems });
     const data = JSON.stringify(l);
     if (data.length > 200_000) return res.status(413).json({ error: 'too_large' });
-    if (req.user.role !== 'admin') {
+    if (req.user.role === 'trainer') {
       // a trainer may only write lessons into their own tracks, and may only move a lesson out of one they own
       if (!canEditTrack(req.user, await trackOwnerRow(trackId))) return res.status(403).json({ error: 'not_owner' });
       const was = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [id])).rows[0];
@@ -654,7 +654,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({ ...lessonReport(l), lesson: l });
   }));
   // bulk import: { track?, lessons: [{id, ...}], publish, overwrite, dryRun }
-  app.post('/api/admin/learn/import', auth, adminOnly, wrap(async (req, res) => {
+  app.post('/api/admin/learn/import', auth, staffModerate, wrap(async (req, res) => {
     const b = req.body || {}; const dry = b.dryRun !== false;
     const lessons = Array.isArray(b.lessons) ? b.lessons.slice(0, 60) : [];
     const results = [];
@@ -690,7 +690,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const ls = (await db.query('SELECT id, published, data FROM learn_lessons WHERE track_id = $1', [r.id])).rows;
     res.json({ track: { ...r.data, id: r.id, sort: r.sort, published: Boolean(r.published) }, lessons: ls.map((x) => ({ ...safeJson(x.data, {}), id: x.id, published: Boolean(x.published) })) });
   }));
-  app.delete('/api/admin/learn/lessons/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/lessons/:id', auth, staffModerate, wrap(async (req, res) => {
     const prev = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
     if (prev) await detachLesson(prev.track_id, req.params.id);
     await db.query('DELETE FROM learn_lessons WHERE id = $1', [req.params.id]);

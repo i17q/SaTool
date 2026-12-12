@@ -67,7 +67,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
       </nav>
 
       {msg && <div role="status" className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm">{msg}</div>}
-      <main className="min-w-0 space-y-4">{children}</main>
+      <main className="min-w-0 space-y-4"><fieldset disabled={user.role === "trainer"} className="contents">{children}</fieldset></main>
     </div>
   );
 }

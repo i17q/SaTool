@@ -39,6 +39,7 @@ export default function AdminLearnPage() {
   // trainers manage their own tracks and lessons; these controls are admin-only (the server refuses them too)
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const canEdit = user?.role !== "trainer";
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
   useEffect(() => { load(); if (isAdmin) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, isAdmin]);
@@ -119,7 +120,7 @@ export default function AdminLearnPage() {
           <ul className="space-y-1">{tracks.map((x) => <li key={x.id}><button onClick={() => pick(x)} className={`w-full text-start rounded-lg px-3 py-2 text-sm ${t?.id === x.id ? "bg-primary/15" : "hover:bg-accent"}`}>{x.icon} {x.title}{!x.published && <span className="text-xs text-amber-400"> (مخفي)</span>}</button></li>)}</ul>
         </aside>
         {t && (
-          <div className="space-y-4">
+          <fieldset disabled={!canEdit} className="contents"><div className="space-y-4">
             <section className={`${box} space-y-3`}>
               <h2 className="font-bold">بيانات المسار</h2>
               <div className="grid sm:grid-cols-2 gap-3">
@@ -163,7 +164,7 @@ export default function AdminLearnPage() {
                     {impRes && <ul className="text-xs space-y-1">{impRes.results.map((r: any, i: number) => <li key={i} className="rounded border p-2"><code>{r.id}</code> — {({ create: "سيُنشأ", update: "سيُحدَّث", skip_exists: "موجود، يُتخطى (فعّل overwrite للتحديث)", skip_other_track: `معرّف مستخدم في مسار آخر (${r.track})`, invalid_id: "معرّف غير صالح", too_large: "حجم كبير" } as any)[r.action] || r.action}{r.problems?.length ? ` · ناقص للنشر: ${r.problems.join("، ")}` : r.problems ? " · جاهز للنشر" : ""}</li>)}</ul>}
                   </div></details>
               </section>)}
-          </div>)}
+          </div></fieldset>)}
       </div>
       <section className={`${box} space-y-3`} hidden={!isAdmin}>
         <div className="flex items-center justify-between"><h2 className="font-bold">الشهادات الصادرة</h2><button onClick={loadCerts} className="px-4 py-1.5 rounded-lg border text-sm">{certs ? "تحديث" : "عرض القائمة"}</button></div>

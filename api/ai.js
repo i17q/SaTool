@@ -5,6 +5,7 @@ import { PLANS, PACKS, AUTHOR_PERCENT, FREE_PUBLISH_DAYS } from './economy.js';
 import { MISSIONS } from './missions.js';
 import { requireRole } from './roles.js';
 const adminGate = requireRole('admin');
+const staffGate = requireRole('admin', 'moderator');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
@@ -106,7 +107,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const ticketId = String(req.params.id || '');
     if (!/^\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId])).rows[0];
-    if (!row || (req.user.role !== 'admin' && row.owner_id !== req.user.id)) return res.status(404).json({ error: 'ticket_not_found' });
+    if (!row || (!['admin', 'moderator'].includes(req.user.role) && row.owner_id !== req.user.id)) return res.status(404).json({ error: 'ticket_not_found' });
     const ticket = readJson(row.data);
     if (!ticket || ticket.status === 'closed') return res.status(409).json({ error: 'ticket_closed' });
     if (ticket.aiEscalated) return res.json({ escalated: true, skipped: true });
@@ -204,7 +205,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   app.post('/api/support/tickets/:id/assistant', auth, supportAiHandler);
 
   // Admin-only bounded backlog sweep for tickets created before server-side automation.
-  app.post('/api/admin/support/ai-process-pending', auth, adminGate, wrap(async (req, res) => {
+  app.post('/api/admin/support/ai-process-pending', auth, staffGate, wrap(async (req, res) => {
     const offset = Math.max(0, Math.min(100000, Number.parseInt(req.body?.offset, 10) || 0));
     const { rows } = await db.query(
       "SELECT item_id FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq ASC LIMIT 25 OFFSET $1", [offset]

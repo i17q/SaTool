@@ -1,3 +1,4 @@
+import { staffModerate } from './roles.js';
 // Public site counters: members, visitors (distinct devices ever) and devices active in the last 2 minutes.
 const ONLINE_MS = 120_000;
 const DEVICE_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -52,7 +53,7 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
   }));
 
   // full admin overview, computed from the database (not from this browser)
-  app.get('/api/admin/stats', auth, adminOnly, wrap(async (_req, res) => {
+  app.get('/api/admin/stats', auth, staffModerate, wrap(async (_req, res) => {
     const users = (await db.query('SELECT id, role, points, created_at FROM users LIMIT 20000')).rows;
     const totalPoints = users.reduce((s, u) => s + (u.points || 0), 0);
     const roles = {};

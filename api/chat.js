@@ -88,7 +88,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const warnings = (await db.query('SELECT w.user_id, w.count, u.username, u.display_name FROM chat_warnings w JOIN users u ON u.id = w.user_id WHERE w.count > 0 ORDER BY w.count DESC LIMIT 200')).rows.map((w) => ({ userId: w.user_id, name: w.display_name || w.username, count: w.count }));
     res.json({ filter: await filterCfg(), mutes, warnings });
   }));
-  app.put('/api/admin/chat/filter', auth, adminOnly, wrap(async (req, res) => {
+  app.put('/api/admin/chat/filter', auth, staffModerate, wrap(async (req, res) => {
     const { words, warnLimit, muteMinutes } = req.body || {};
     if (!Array.isArray(words) || words.length > 300 || !words.every((w) => typeof w === 'string' && w.trim() && w.length <= 40)) return res.status(400).json({ error: 'invalid_request' });
     if (!Number.isInteger(warnLimit) || warnLimit < 1 || warnLimit > 20 || !Number.isInteger(muteMinutes) || muteMinutes < 1 || muteMinutes > 10080) return res.status(400).json({ error: 'invalid_request' });
@@ -112,7 +112,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [Number(req.params.userId)]);
     res.json({ ok: true });
   }));
-  app.post('/api/admin/chat/warnings/reset', auth, adminOnly, wrap(async (_req, res) => { await db.query('UPDATE chat_warnings SET count = 0'); res.json({ ok: true }); }));
+  app.post('/api/admin/chat/warnings/reset', auth, staffModerate, wrap(async (_req, res) => { await db.query('UPDATE chat_warnings SET count = 0'); res.json({ ok: true }); }));
   // latest messages across all channels, for review and deletion
   app.get('/api/admin/chat/messages', auth, staffModerate, wrap(async (req, res) => {
     const channel = typeof req.query.channel === 'string' && req.query.channel ? req.query.channel : null;

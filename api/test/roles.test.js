@@ -59,10 +59,12 @@ test('requireRole fails closed and rejects unknown role names at load time', () 
 
 // route -> ranks allowed (anything not listed must get 403)
 const MATRIX = [
+  // member list and points: moderator too (admin accounts are protected in the handler)
   ['GET', '/api/admin/users', ['admin', 'moderator']],
-  ['PATCH', '/api/admin/users/999999', ['admin']],
-  ['POST', '/api/admin/users/999999/points', ['admin']],
-  ['DELETE', '/api/admin/users/999999', ['admin']],
+  ['PATCH', '/api/admin/users/999999', ['admin', 'moderator']],
+  ['POST', '/api/admin/users/999999/points', ['admin', 'moderator']],
+  ['DELETE', '/api/admin/users/999999', ['admin', 'moderator']],
+  // money, codes, system and raw data: admin only
   ['GET', '/api/admin/codes', ['admin']],
   ['GET', '/api/admin/treasury', ['admin']],
   ['GET', '/api/admin/plans', ['admin']],
@@ -71,23 +73,27 @@ const MATRIX = [
   ['GET', '/api/admin/database', ['admin']],
   ['GET', '/api/admin/economy', ['admin']],
   ['GET', '/api/admin/roulette', ['admin']],
-  ['GET', '/api/admin/stats', ['admin']],
+  ['GET', '/api/admin/daily-reports', ['admin']],
+  // operational screens: admin and moderator
+  ['GET', '/api/admin/stats', ['admin', 'moderator']],
   ['GET', '/api/admin/chat/moderation', ['admin', 'moderator']],
   ['GET', '/api/admin/chat/messages', ['admin', 'moderator']],
   ['GET', '/api/admin/chat/reports', ['admin', 'moderator']],
-  ['PUT', '/api/admin/chat/filter', ['admin']],
-  ['POST', '/api/admin/chat/warnings/reset', ['admin']],
+  ['PUT', '/api/admin/chat/filter', ['admin', 'moderator']],
+  ['POST', '/api/admin/chat/warnings/reset', ['admin', 'moderator']],
   ['GET', '/api/admin/events/entries', ['admin', 'moderator']],
-  ['GET', '/api/admin/learn', ['admin', 'trainer']],
-  ['GET', '/api/admin/learn/my-performance', ['admin', 'trainer']],
-  ['POST', '/api/admin/learn/lesson-check', ['admin', 'trainer']],
-  ['GET', '/api/admin/learn/stats', ['admin']],
-  ['GET', '/api/admin/learn/certificates', ['admin']],
-  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin']],
-  ['POST', '/api/admin/learn/import', ['admin']],
-  ['GET', '/api/admin/learn/specs', ['admin']],
-  ['GET', '/api/admin/daily-reports', ['admin']],
-  ['POST', '/api/admin/support/ai-process-pending', ['admin']],
+  ['POST', '/api/admin/support/ai-process-pending', ['admin', 'moderator']],
+  // learning: moderator and admin manage; trainer only reads their own tracks and runs the lesson checker
+  ['GET', '/api/admin/learn', ['admin', 'moderator', 'trainer']],
+  ['GET', '/api/admin/learn/my-performance', ['admin', 'moderator', 'trainer']],
+  ['POST', '/api/admin/learn/lesson-check', ['admin', 'moderator', 'trainer']],
+  ['GET', '/api/admin/learn/performance', ['admin', 'moderator']],
+  ['GET', '/api/admin/learn/stats', ['admin', 'moderator']],
+  ['GET', '/api/admin/learn/certificates', ['admin', 'moderator']],
+  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'moderator']],
+  ['POST', '/api/admin/learn/import', ['admin', 'moderator']],
+  ['GET', '/api/admin/learn/specs', ['admin', 'moderator']],
+  ['PUT', '/api/admin/learn/specs/x-none', ['admin', 'moderator']],
 ];
 
 test('route matrix: each rank reaches only its own routes, everything else is 403', async () => {
@@ -146,34 +152,41 @@ test('chat: members delete only their own messages; moderators delete and edit a
   assert.equal((await call('DELETE', `/api/chat/messages/${msgId}`, undefined, tokens.mod)).status, 200);
 });
 
-test('learn: trainer reaches only tracks they own, and cannot take ownership', async () => {
-  // admin creates two tracks; trainer1 owns "tr-a", admin keeps "tr-b"
-  const mkTrack = (id, ownerId) => call('PUT', `/api/admin/learn/tracks/${id}`, { track: { title: id, sort: 1, published: false, ...(ownerId !== undefined ? { ownerId } : {}) } }, tokens.admin);
-  assert.equal((await mkTrack('tr-a', ids.trainer1)).status, 200);
-  assert.equal((await mkTrack('tr-b', null)).status, 200);
-  assert.equal((await mkTrack('tr-bad', ids.member1)).status, 400); // owner must be a trainer
-  assert.equal((await call('PUT', '/api/admin/learn/tracks/tr-x', { track: { title: 'x', ownerId: ids.trainer1 } }, tokens.trainer)).status, 403); // new tracks are admin-created
-  assert.equal((await call('PUT', '/api/admin/learn/tracks/tr-b', { track: { title: 'stolen' } }, tokens.trainer)).status, 403);
-  assert.equal((await call('PUT', '/api/admin/learn/tracks/tr-a', { track: { title: 'mine', ownerId: null } }, tokens.trainer)).status, 200);
-  const row = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-a'")).rows[0];
-  assert.equal(Number(row.owner_id), ids.trainer1, 'trainer must not clear or change the owner');
+test('learn: trainer reads only own tracks and cannot write; moderator edits any track; only admin assigns owners', async () => {
+  const mkTrack = (id, body, token) => call('PUT', `/api/admin/learn/tracks/${id}`, { track: { title: id, sort: 1, published: false, ...body } }, token);
+  assert.equal((await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin)).status, 200);
+  assert.equal((await mkTrack('tr-b', { ownerId: null }, tokens.admin)).status, 200);
+  assert.equal((await mkTrack('tr-bad', { ownerId: ids.member1 }, tokens.admin)).status, 400); // owner must be a trainer
+  // trainers cannot write anything, even their own track
+  assert.equal((await mkTrack('tr-a', { title: 'mine' }, tokens.trainer)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.trainer)).status, 403);
+  assert.equal((await call('DELETE', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer)).status, 403);
+  assert.equal((await call('DELETE', '/api/admin/learn/tracks/tr-a', undefined, tokens.trainer)).status, 403);
+  // the list and export show only their own track
   const list = (await call('GET', '/api/admin/learn', undefined, tokens.trainer)).body;
   assert.deepEqual(list.tracks.map((t) => t.id), ['tr-a']);
   assert.equal((await call('GET', '/api/admin/learn/export/tr-b', undefined, tokens.trainer)).status, 403);
   assert.equal((await call('GET', '/api/admin/learn/export/tr-a', undefined, tokens.trainer)).status, 200);
-  // lessons: into own track allowed, into another track refused
-  const lesson = (trackId) => ({ lesson: { id: `l-${trackId}`, trackId, title: 'درس', published: false } });
-  assert.notEqual((await call('PUT', '/api/admin/learn/lessons/l-own', lesson('tr-a'), tokens.trainer)).status, 403);
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-other', lesson('tr-b'), tokens.trainer)).status, 403);
-  // a second trainer sees nothing of trainer1's track
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.admin)).status, 200);
   assert.equal((await call('GET', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer2)).status, 403);
   const perf = (await call('GET', '/api/admin/learn/my-performance', undefined, tokens.trainer)).body;
   assert.deepEqual(perf.tracks.map((t) => t.id), ['tr-a']);
   assert.ok(perf.tracks[0].lessons.every((l) => !('name' in l) && !('username' in l)));
+  // moderator edits any track, but cannot take over ownership
+  assert.equal((await mkTrack('tr-b', { title: 'by mod', ownerId: ids.trainer1 }, tokens.mod)).status, 200);
+  const row = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-b'")).rows[0];
+  assert.equal(row.owner_id, null, 'only admin may assign an owner');
+  assert.equal((await mkTrack('tr-a', { title: 'keep', ownerId: null }, tokens.admin)).status, 200);
+  const row2 = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-a'")).rows[0];
+  assert.equal(row2.owner_id, null, 'admin may reassign and clear owners');
+  await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin);
 });
 
-test('admin-only learn actions stay with admin even for a trainer who owns the track', async () => {
-  assert.equal((await call('DELETE', '/api/admin/learn/tracks/tr-a', undefined, tokens.trainer)).status, 403);
-  assert.equal((await call('DELETE', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer)).status, 403);
-  assert.equal((await call('GET', '/api/admin/learn/certificates', undefined, tokens.trainer)).status, 403);
+test('moderator cannot touch admin accounts or roles', async () => {
+  const adminId = (await db.query("SELECT id FROM users WHERE username_lower = 'boss'")).rows[0].id;
+  assert.equal((await call('PATCH', `/api/admin/users/${adminId}`, { displayName: 'x' }, tokens.mod)).status, 403);
+  assert.equal((await call('DELETE', `/api/admin/users/${adminId}`, undefined, tokens.mod)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${adminId}/points`, { delta: 1, reason: 't' }, tokens.mod)).status, 403);
+  assert.equal((await call('PATCH', `/api/admin/users/${ids.member2}`, { role: 'trainer' }, tokens.mod)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/points`, { delta: 1, reason: 'ok' }, tokens.mod)).status, 200);
 });

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import AdminShell, { box } from "@/components/admin/AdminShell";
+import { useAuth } from "@/lib/auth";
 
 interface Ticket {
   id: number;
@@ -17,6 +18,8 @@ interface Ticket {
 }
 
 export default function AdminTickets() {
+  const { user: viewer } = useAuth();
+  const canDeleteTicket = viewer?.role === "admin";
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -90,7 +93,7 @@ export default function AdminTickets() {
               <td className="p-4"><select aria-label={`حالة التذكرة ${ticket.id}`} disabled={savingId === ticket.id} value={ticket.status} onChange={(e) => void updateStatus(ticket, e.target.value as Ticket["status"])} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs">
                 <option value="open">مفتوح</option><option value="in_progress">قيد المعالجة</option><option value="closed">مغلق</option>
               </select>{savingId === ticket.id && <Loader2 className="mr-2 inline h-3 w-3 animate-spin" />}</td>
-              <td className="p-4"><Link aria-label={`فتح التذكرة ${ticket.id}`} href={`/support/${ticket.id}`} className="inline-flex rounded-lg p-2 text-primary hover:bg-primary/10"><ExternalLink className="h-4 w-4" /></Link></td>\n              <td className="p-4"><button type="button" aria-label={`حذف التذكرة ${ticket.id}`} title="حذف التذكرة نهائياً" disabled={deletingId === ticket.id} onClick={() => void deleteTicket(ticket)} className="inline-flex rounded-lg p-2 text-red-400 hover:bg-red-500/10 disabled:opacity-50">{deletingId === ticket.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}</button></td>
+              <td className="p-4"><Link aria-label={`فتح التذكرة ${ticket.id}`} href={`/support/${ticket.id}`} className="inline-flex rounded-lg p-2 text-primary hover:bg-primary/10"><ExternalLink className="h-4 w-4" /></Link></td>\n              <td className="p-4"><button type="button" aria-label={`حذف التذكرة ${ticket.id}`} title="حذف التذكرة نهائياً" disabled={deletingId === ticket.id || !canDeleteTicket} onClick={() => void deleteTicket(ticket)} className="inline-flex rounded-lg p-2 text-red-400 hover:bg-red-500/10 disabled:opacity-50">{deletingId === ticket.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}</button></td>
             </tr>)}
           </tbody>
         </table>

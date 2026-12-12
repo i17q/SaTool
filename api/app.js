@@ -414,12 +414,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ users: rows.map((r) => { const u = publicUser(r); return moderator ? { ...u, email: undefined, points: undefined } : u; }) });
   }));
 
-  app.patch('/api/admin/users/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.patch('/api/admin/users/:id', auth, staffModerate, wrap(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid_id' });
     const target = (await db.query('SELECT * FROM users WHERE id = $1', [id])).rows[0];
     if (!target) return res.status(404).json({ error: 'not_found' });
     const { role, displayName, points, banned } = req.body || {};
+    // moderators manage members; role changes and anything touching an admin account are admin-only
+    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined)) return res.status(403).json({ error: 'admin_only' });
     if (banned !== undefined) {
       if (typeof banned !== 'boolean' || id === req.user.id || target.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
@@ -449,10 +451,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ user: publicUser(out) });
   }));
 
-  app.post('/api/admin/users/:id/points', auth, adminOnly, wrap(async (req, res) => {
+  app.post('/api/admin/users/:id/points', auth, staffModerate, wrap(async (req, res) => {
     const id = Number(req.params.id);
     const { delta, reason } = req.body || {};
     if (!Number.isInteger(id) || !isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_request' });
+    const tgt = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
+    if (tgt && tgt.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
     const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, id]);
     if (!rows[0]) return res.status(400).json({ error: 'invalid_request' });
     await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [id, delta, String(reason || 'admin').slice(0, 120), req.user.id]);
@@ -460,9 +464,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ points: rows[0].points });
   }));
 
-  app.delete('/api/admin/users/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.delete('/api/admin/users/:id', auth, staffModerate, wrap(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id === req.user.id) return res.status(400).json({ error: 'invalid_id' });
+    const victim = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
+    if (victim && victim.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
     await db.query('DELETE FROM users WHERE id = $1', [id]);
     res.json({ ok: true });
   }));
@@ -693,7 +699,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const key = req.params.key;
     const cfg = SHARED[key];
     const me = req.user;
-    const isAdmin = me.role === 'admin';
+    const isAdmin = me.role === 'admin' || me.role === 'moderator'; // staff can act on any ticket and feature tools
     const { add = [], update = [], remove = [] } = req.body || {};
     if (![add, update, remove].every(Array.isArray) || add.length + update.length + remove.length > 200) return res.status(400).json({ error: 'invalid_request' });
     const w = sharedAdds.get(me.id);
