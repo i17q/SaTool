@@ -1790,3 +1790,6 @@ html.light .satool-dashboard { background: radial-gradient(ellipse at 18% 0%, rg
 /* Dashboard stat and panel cards: light surfaces in light mode */
 html.light .satool-dashboard .satool-glass { background: #ffffff !important; border-color: #dbe4ef !important; box-shadow: 0 10px 30px rgba(30,64,100,.08) !important; }
 html.light .satool-dashboard .satool-glass p.text-slate-400, html.light .satool-dashboard .satool-glass p.text-slate-500 { color:#53657c !important; }
+/* Certificate catalog filter chips: readable in light mode */
+html.light .cert-chip { color:#334155; background-color:#ffffff; border:1px solid #cbd5e1; }
+html.light .cert-chip-active { color:#0f766e; background-color:#ccfbf1; border-color:#5eead4; }
