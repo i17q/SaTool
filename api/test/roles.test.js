@@ -67,11 +67,15 @@ const MATRIX = [
   // money, codes, system and raw data: admin only
   ['GET', '/api/admin/codes', ['admin']],
   ['GET', '/api/admin/treasury', ['admin']],
-  ['GET', '/api/admin/plans', ['admin']],
+  ['GET', '/api/admin/plans', ['admin', 'moderator']],
+  ['POST', '/api/admin/users/999999/plan', ['admin', 'moderator']],
+  ['PUT', '/api/admin/config/weekly_event', ['admin', 'moderator']],
   ['GET', '/api/admin/maintenance', ['admin']],
+  ['PUT', '/api/admin/config/maintenance', ['admin']],
   ['GET', '/api/admin/audit', ['admin']],
   ['GET', '/api/admin/database', ['admin']],
-  ['GET', '/api/admin/economy', ['admin']],
+  ['GET', '/api/admin/economy', ['admin', 'moderator']],
+  ['PUT', '/api/admin/economy', ['admin', 'moderator']],
   ['GET', '/api/admin/roulette', ['admin']],
   ['GET', '/api/admin/daily-reports', ['admin']],
   // operational screens: admin and moderator
@@ -180,6 +184,23 @@ test('learn: trainer reads only own tracks and cannot write; moderator edits any
   const row2 = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-a'")).rows[0];
   assert.equal(row2.owner_id, null, 'admin may reassign and clear owners');
   await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin);
+});
+
+test('moderator runs the event, plans and tickets; config keys other than weekly_event stay admin-only', async () => {
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't' } }, tokens.mod)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/config/maintenance', { value: { enabled: false } }, tokens.mod)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't' } }, tokens.trainer)).status, 403);
+  assert.equal((await call('DELETE', '/api/admin/tickets/999999', undefined, tokens.mod)).status, 404);
+  await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['satool_tickets', '4242', ids.member1, JSON.stringify({ id: '4242', subject: 'probe' })]);
+  assert.equal((await call('DELETE', '/api/admin/tickets/4242', undefined, tokens.mod)).status, 200);
+  assert.equal((await call('DELETE', '/api/admin/tickets/x-none', undefined, tokens.trainer)).status, 403);
+});
+
+test('moderator grants plans to members, never to admins', async () => {
+  const adminId = (await db.query("SELECT id FROM users WHERE username_lower = 'boss'")).rows[0].id;
+  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/plan`, { plan: 'basic', days: 1 }, tokens.mod)).status, 200);
+  assert.equal((await call('POST', `/api/admin/users/${adminId}/plan`, { plan: 'basic', days: 1 }, tokens.mod)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/plan`, { plan: 'basic', days: 1 }, tokens.trainer)).status, 403);
 });
 
 test('moderator cannot touch admin accounts or roles', async () => {

@@ -1,3 +1,4 @@
+import { staffModerate } from './roles.js';
 // Plans (time-limited), point packs, community-tool purchases with the 90/5/5 fee split, and the publish limit.
 export const PLANS = {
   free:  { rank: 0, days: 0,  points: 0,     usd: 0 },
@@ -118,17 +119,19 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
     return !last || Date.now() - new Date(last.at).getTime() >= FREE_PUBLISH_DAYS * DAY;
   }
   // admin: who holds which plan, and manual grant/revoke (used for WhatsApp/USD payments)
-  app.get('/api/admin/plans', auth, adminOnly, wrap(async (_req, res) => {
+  app.get('/api/admin/plans', auth, staffModerate, wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT user_id, plan, expires_at FROM user_plans');
     const now = Date.now();
     res.json({ plans: rows.filter((r) => PLANS[r.plan] && r.plan !== 'free' && (!r.expires_at || new Date(r.expires_at).getTime() > now)).map((r) => ({ userId: r.user_id, plan: r.plan, expiresAt: r.expires_at })) });
   }));
-  app.post('/api/admin/users/:id/plan', auth, adminOnly, wrap(async (req, res) => {
+  app.post('/api/admin/users/:id/plan', auth, staffModerate, wrap(async (req, res) => {
     const id = Number(req.params.id); const { plan } = req.body || {};
     if (id === Number(req.user.id)) return res.status(403).json({ error: 'self_grant_forbidden' });
     const days = req.body?.days === undefined ? undefined : Number(req.body.days);
     if (!Number.isInteger(id) || !PLANS[plan] || (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650))) return res.status(400).json({ error: 'invalid_request' });
-    if (!(await db.query('SELECT 1 AS x FROM users WHERE id = $1', [id])).rows[0]) return res.status(404).json({ error: 'not_found' });
+    const target = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
+    if (!target) return res.status(404).json({ error: 'not_found' });
+    if (target.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
     if (plan === 'free') { await db.query('DELETE FROM user_plans WHERE user_id = $1', [id]); return res.json({ plan: 'free', expiresAt: null }); }
     let expiresAt = await grantPlan(id, plan);
     if (days !== undefined) { expiresAt = new Date(Date.now() + days * DAY).toISOString(); await db.query('UPDATE user_plans SET expires_at = $1 WHERE user_id = $2', [expiresAt, id]); }

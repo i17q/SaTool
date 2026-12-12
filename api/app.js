@@ -680,13 +680,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   // Permanent ticket deletion is reserved for the configured primary administrator.
-  app.delete('/api/admin/tickets/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.delete('/api/admin/tickets/:id', auth, staffModerate, wrap(async (req, res) => {
     const primaryAdmin = String(authEnv.ADMIN_USERNAME || '').trim().toLowerCase();
-    if (!primaryAdmin || String(req.user.username || '').toLowerCase() !== primaryAdmin) {
+    // moderators may delete; an admin deletes only from the primary admin account (unchanged)
+    if (req.user.role === 'admin' && (!primaryAdmin || String(req.user.username || '').toLowerCase() !== primaryAdmin)) {
       return res.status(403).json({ error: 'primary_admin_only' });
     }
     const ticketId = String(req.params.id || '');
-    if (!/^\\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
+    if (!/^\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
     const row = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId])).rows[0];
     if (!row) return res.status(404).json({ error: 'ticket_not_found' });
     await db.query('DELETE FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_ticket_replies', ticketId]);
@@ -765,7 +766,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     for (const r of rows) out[r.item_id] = safeJson(r.data, null);
     res.json({ config: out });
   }));
-  app.put('/api/admin/config/:name', auth, adminOnly, wrap(async (req, res) => {
+  // the weekly event is run by staff; every other config key stays admin-only
+  app.put('/api/admin/config/:name', auth, (req, res, next) => (req.params.name === 'weekly_event' ? staffModerate : adminOnly)(req, res, next), wrap(async (req, res) => {
     pconfig.invalidate();
     const name = req.params.name;
     const value = req.body && req.body.value;

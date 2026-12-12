@@ -12,6 +12,7 @@ const PAGE = 25;
 export default function AdminUsers() {
   const { user: me } = useAuth();
   const isAdmin = me?.role === "admin";
+  const isStaff = me?.role === "admin" || me?.role === "moderator";
   const [users, setUsers] = useState<U[] | null>(null);
   const [plans, setPlans] = useState<Record<number, P>>({});
   const [q, setQ] = useState("");
@@ -21,7 +22,7 @@ export default function AdminUsers() {
 
   const load = useCallback(async () => {
     try {
-      const [u, p] = await Promise.all([api<{ users: U[] }>("GET", "/api/admin/users"), me?.role === "admin" ? api<{ plans: P[] }>("GET", "/api/admin/plans") : Promise.resolve({ plans: [] as P[] })]);
+      const [u, p] = await Promise.all([api<{ users: U[] }>("GET", "/api/admin/users"), isStaff ? api<{ plans: P[] }>("GET", "/api/admin/plans") : Promise.resolve({ plans: [] as P[] })]);
       setUsers(u.users); setPlans(Object.fromEntries(p.plans.map((x) => [x.userId, x])));
     } catch (e) { setMsg(errorMessage(e)); }
   }, []);
@@ -69,7 +70,7 @@ export default function AdminUsers() {
                     <td className="p-3 text-xs text-muted-foreground">{u.createdAt ? new Date(u.createdAt).toLocaleDateString("ar") : ""}</td>
                     <td className="p-3"><div className="flex flex-wrap justify-end gap-1.5">
                       <button className={btn2} onClick={() => adjust(u)}>النقاط</button>
-                      {isAdmin && <button className={btn2} onClick={() => grant(u)}>الاشتراك</button>}
+                      {isStaff && u.role !== "admin" && <button className={btn2} onClick={() => grant(u)}>الاشتراك</button>}
                       {!self && u.role !== "admin" && <button className={btn2} onClick={() => act(() => api("PATCH", `/api/admin/users/${u.id}`, { banned: !u.banned }), u.banned ? "تم رفع الحظر" : "تم الحظر")}>{u.banned ? "رفع الحظر" : "حظر"}</button>}
                       {!self && (isAdmin || u.role !== "admin") && <button className={danger} onClick={() => confirm(`حذف ${u.displayName} نهائياً مع كل بياناته؟`) && act(() => api("DELETE", `/api/admin/users/${u.id}`), "تم الحذف")}>حذف</button>}
                     </div></td>

@@ -5,8 +5,8 @@
 // Screens only the admin may open. Moderators get every other admin screen; the server
 // enforces the same split (api/roles.js), so these lists are only what the interface shows.
 const ADMIN_ONLY_PATHS = [
-  "/admin/tools", "/admin/categories", "/admin/plans", "/admin/roulette", "/admin/recharge-codes",
-  "/admin/audit", "/admin/database", "/admin/settings", "/admin/maintenance", "/admin/reports", "/admin/submissions",
+  "/admin/categories", "/admin/roulette", "/admin/recharge-codes", "/admin/audit", "/admin/database",
+  "/admin/settings", "/admin/maintenance", "/admin/reports",
 ];
 const TRAINER_PATHS = ["/admin/learn", "/admin/learning"];
 const STAFF_HOME = new Set(["moderator", "trainer"]);

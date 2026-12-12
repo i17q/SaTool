@@ -19,7 +19,7 @@ interface Ticket {
 
 export default function AdminTickets() {
   const { user: viewer } = useAuth();
-  const canDeleteTicket = viewer?.role === "admin";
+  const canDeleteTicket = viewer?.role === "admin" || viewer?.role === "moderator";
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);

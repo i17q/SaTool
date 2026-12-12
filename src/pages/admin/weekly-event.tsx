@@ -56,7 +56,7 @@ const fromServer = (c: any): Form => ({
 
 export default function AdminWeeklyEvent() {
   const { user: viewer } = useAuth();
-  const canEditEvent = viewer?.role === "admin";
+  const canEditEvent = viewer?.role === "admin" || viewer?.role === "moderator";
   const [form, setForm] = useState<Form | null>(null);
   const [exists, setExists] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
