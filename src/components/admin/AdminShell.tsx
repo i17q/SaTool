@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { canOpenAdminPath } from "@/lib/roles";
 
 export const box = "rounded-2xl border border-border/70 bg-card p-4 shadow-sm";
 export const inp = "w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -26,8 +27,11 @@ const nav = [
 export default function AdminShell({ title, subtitle, msg, actions, children }: { title: string; subtitle?: string; msg?: string; actions?: ReactNode; children: ReactNode }) {
   const { user, isLoading } = useAuth();
   const [location, setLocation] = useLocation();
-  useEffect(() => { if (!isLoading && (!user || user.role !== "admin")) setLocation("/"); }, [user, isLoading, setLocation]);
-  if (isLoading || !user || user.role !== "admin") return null;
+  const allowed = !!user && canOpenAdminPath(user.role, location);
+  useEffect(() => { if (!isLoading && !allowed) setLocation("/"); }, [allowed, isLoading, setLocation]);
+  if (isLoading || !allowed || !user) return null;
+  const visibleNav = nav.filter((item) => canOpenAdminPath(user.role, item.href));
+  const roleLabel = user.role === "admin" ? "ADMIN" : user.role === "moderator" ? "MODERATOR" : "TRAINER";
 
   return (
     <div dir="rtl" className="relative mx-auto max-w-[1480px] space-y-5 px-3 py-5 sm:px-5 lg:px-7">
@@ -37,7 +41,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
           <div className="min-w-0">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1 text-[11px] font-bold tracking-wide text-emerald-200">
               <span className="h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" />
-              SATOOL CONTROL CENTER · ADMIN
+              SATOOL CONTROL CENTER · {roleLabel}
             </div>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{title}</h1>
             {subtitle && <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-300">{subtitle}</p>}
@@ -51,7 +55,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
       </header>
 
       <nav aria-label="التنقل في لوحة الإدارة" className="flex gap-2 overflow-x-auto rounded-2xl border border-border/70 bg-card/80 p-2 shadow-sm">
-        {nav.map((item) => {
+        {visibleNav.map((item) => {
           const active = item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/");
           return (
             <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}

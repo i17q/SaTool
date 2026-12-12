@@ -1,6 +1,7 @@
 import { lazy, Suspense, ReactNode } from "react";
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { canOpenAdminPath } from "@/lib/roles";
 import { Layout } from "@/components/Layout";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/lib/toast";
@@ -91,10 +92,12 @@ const AdminMaintenancePage = lazy(() => import("@/pages/admin/maintenance"));
 const AdminSubmissionsPage = lazy(() => import("@/pages/admin/submissions"));
 const AdminWeeklyEventPage = lazy(() => import("@/pages/admin/weekly-event"));
 
+// admin sees every admin screen; moderators and trainers only the screens for their rank
 function AdminOnly({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
+  const [location] = useLocation();
   if (isLoading) return null;
-  if (!user || user.role !== "admin") return <NotFoundPage />;
+  if (!user || !canOpenAdminPath(user.role, location)) return <NotFoundPage />;
   return <>{children}</>;
 }
 

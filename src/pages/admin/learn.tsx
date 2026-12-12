@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage, ApiError } from "@/lib/api";
 import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
+import { useAuth } from "@/lib/auth";
 
 interface TrackRow { id: string; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
 interface LessonRow { id: string; trackId: string; published: boolean }
@@ -35,9 +36,12 @@ export default function AdminLearnPage() {
   const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [certs, setCerts] = useState<Cert[] | null>(null);
+  // trainers manage their own tracks and lessons; these controls are admin-only (the server refuses them too)
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
-  useEffect(() => { load(); api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load]);
+  useEffect(() => { load(); if (isAdmin) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, isAdmin]);
   const loadCerts = () => api<{ certificates: Cert[] }>("GET", "/api/admin/learn/certificates").then((r) => setCerts(r.certificates)).catch((e) => setMsg(errorMessage(e)));
   const revoke = async (no: string) => { if (!confirm(`إلغاء الشهادة ${no}؟ لن يعمل رمز QR الخاص بها بعدها.`)) return; await api("DELETE", `/api/admin/learn/certificates/${no}`); loadCerts(); };
 
@@ -111,7 +115,7 @@ export default function AdminLearnPage() {
       {msg && <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">{msg}</div>}
       <div className="grid lg:grid-cols-[260px_1fr] gap-4">
         <aside className={box}>
-          <button onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
+          <button hidden={!isAdmin} onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
           <ul className="space-y-1">{tracks.map((x) => <li key={x.id}><button onClick={() => pick(x)} className={`w-full text-start rounded-lg px-3 py-2 text-sm ${t?.id === x.id ? "bg-primary/15" : "hover:bg-accent"}`}>{x.icon} {x.title}{!x.published && <span className="text-xs text-amber-400"> (مخفي)</span>}</button></li>)}</ul>
         </aside>
         {t && (
@@ -133,7 +137,7 @@ export default function AdminLearnPage() {
               <div><div className="text-xs text-muted-foreground mb-1">الوحدات، سطر لكل وحدة بالشكل: معرّف الوحدة | العنوان | معرّفات الدروس مفصولة بفاصلة</div>
                 <textarea className={`${inp} font-mono`} dir="ltr" rows={4} value={unitsText} onChange={(e) => setUnitsText(e.target.value)} /></div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={t.published} onChange={(e) => set("published", e.target.checked)} />منشور للمتعلمين</label>
-              <div className="flex gap-2"><button onClick={saveTrack} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ المسار</button>{tracks.some((x) => x.id === t.id) && <button onClick={delTrack} className="px-5 py-2 rounded-lg border border-rose-500/50 text-rose-400 text-sm">حذف</button>}</div>
+              <div className="flex gap-2"><button onClick={saveTrack} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ المسار</button>{tracks.some((x) => x.id === t.id) && <button hidden={!isAdmin} onClick={delTrack} className="px-5 py-2 rounded-lg border border-rose-500/50 text-rose-400 text-sm">حذف</button>}</div>
             </section>
             {tracks.some((x) => x.id === t.id) && (
               <section className={`${box} space-y-3`}>
@@ -147,21 +151,21 @@ export default function AdminLearnPage() {
                   {mode === "form" && doc ? <LessonForm value={doc} onChange={setDoc} /> : (<>
                     <div className="text-xs text-muted-foreground">محتوى الدرس بصيغة JSON. أنواع الأسئلة: mcq وtf وorder (في order تُكتب الخيارات بالترتيب الصحيح).</div>
                     <textarea className={`${inp} font-mono text-xs`} dir="ltr" rows={22} value={json} onChange={(e) => setJson(e.target.value)} /></>)}
-                  <div className="flex gap-2"><button onClick={saveLesson} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ الدرس</button><button onClick={delLesson} className="px-5 py-2 rounded-lg border border-rose-500/40 text-rose-400 text-sm">حذف الدرس</button></div>
+                  <div className="flex gap-2"><button onClick={saveLesson} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ الدرس</button><button hidden={!isAdmin} onClick={delLesson} className="px-5 py-2 rounded-lg border border-rose-500/40 text-rose-400 text-sm">حذف الدرس</button></div>
                 </>)}
                 <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm font-bold">استيراد دروس من JSON وتصدير المسار</summary>
                   <div className="space-y-2 mt-3">
                     <p className="text-xs text-muted-foreground">الصيغة: {"{ \"lessons\": [ { \"id\": \"my-lesson\", \"title\": \"...\", ... } ], \"publish\": true, \"overwrite\": false }"}. يمكن إضافة \"track\" لإنشاء مسار جديد. اضغط «فحص» أولاً: لا يُحفظ شيء حتى تضغط «استيراد».</p>
-                    <textarea className={`${inp} font-mono text-xs`} dir="ltr" rows={8} value={imp} onChange={(e) => { setImp(e.target.value); setImpRes(null); }} />
-                    <div className="flex gap-2 flex-wrap"><button onClick={() => runImport(true)} className="px-4 py-1.5 rounded-lg border text-sm">فحص</button>
-                      <button onClick={() => runImport(false)} disabled={!impRes?.dryRun} className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-40">استيراد</button>
+                    <textarea hidden={!isAdmin} className={`${inp} font-mono text-xs`} dir="ltr" rows={8} value={imp} onChange={(e) => { setImp(e.target.value); setImpRes(null); }} />
+                    <div className="flex gap-2 flex-wrap"><button hidden={!isAdmin} onClick={() => runImport(true)} className="px-4 py-1.5 rounded-lg border text-sm">فحص</button>
+                      <button hidden={!isAdmin} onClick={() => runImport(false)} disabled={!impRes?.dryRun} className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-40">استيراد</button>
                       <button onClick={exportTrack} className="px-4 py-1.5 rounded-lg border text-sm">تصدير المسار الحالي</button></div>
                     {impRes && <ul className="text-xs space-y-1">{impRes.results.map((r: any, i: number) => <li key={i} className="rounded border p-2"><code>{r.id}</code> — {({ create: "سيُنشأ", update: "سيُحدَّث", skip_exists: "موجود، يُتخطى (فعّل overwrite للتحديث)", skip_other_track: `معرّف مستخدم في مسار آخر (${r.track})`, invalid_id: "معرّف غير صالح", too_large: "حجم كبير" } as any)[r.action] || r.action}{r.problems?.length ? ` · ناقص للنشر: ${r.problems.join("، ")}` : r.problems ? " · جاهز للنشر" : ""}</li>)}</ul>}
                   </div></details>
               </section>)}
           </div>)}
       </div>
-      <section className={`${box} space-y-3`}>
+      <section className={`${box} space-y-3`} hidden={!isAdmin}>
         <div className="flex items-center justify-between"><h2 className="font-bold">الشهادات الصادرة</h2><button onClick={loadCerts} className="px-4 py-1.5 rounded-lg border text-sm">{certs ? "تحديث" : "عرض القائمة"}</button></div>
         {certs && (certs.length === 0 ? <p className="text-sm text-muted-foreground">لم تصدر شهادات بعد.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-start text-muted-foreground"><th className="py-1 text-start">الرقم</th><th className="text-start">المتعلم</th><th className="text-start">المسار</th><th className="text-start">الدرجة</th><th className="text-start">التاريخ</th><th /></tr></thead>
