@@ -54,14 +54,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (savedTheme) setTheme(savedTheme);
     if (savedLanguage) setLanguage(savedLanguage);
     
-    document.documentElement.classList.toggle("dark", theme === "dark");
   }, []);
 
   const toggleTheme = () => {
     const newTheme = theme === "dark" ? "light" : "dark";
     setTheme(newTheme);
     localStorage.setItem("theme", newTheme);
-    document.documentElement.classList.toggle("dark", newTheme === "dark");
   };
 
   const t = (key: string): string => {
