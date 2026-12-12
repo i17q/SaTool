@@ -90,7 +90,6 @@ export default function Home() {
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [allTools, setAllTools] = useState<any[]>([]);
-  const [latestTools, setLatestTools] = useState<any[]>([]);
   const [serverPurchases, setServerPurchases] = useState<Record<string, number>>({});
   const topTools = [...allTools].sort((a, b) => (serverPurchases[String(b.id)] ?? 0) - (serverPurchases[String(a.id)] ?? 0)).slice(0, 5);
   const [stats, setStats] = useState({ totalVisitors: 0, activeUsers: 0, totalMembers: 0, totalTools: 0 });
@@ -103,9 +102,6 @@ export default function Home() {
   const loadTools = () => {
     const tools = getAllTools();
     setAllTools(tools);
-    
-    const sortedByDate = [...tools].sort((a, b) => b.id - a.id);
-    setLatestTools(sortedByDate.slice(0, 5));
     
   };
 
@@ -408,486 +404,177 @@ export default function Home() {
           </div>
         </div>
       </section>
-
       {/* Interactive cybersecurity demo */}
       <CyberCoderAnimation language={language} />
 
-      <section className="container mx-auto px-4 -mt-10 relative z-10">
-        <div className="bg-card/80 border border-border rounded-2xl px-4 py-3 grid grid-cols-2 md:grid-cols-5 gap-3 text-sm text-white">
+      {/* Stats: one band, hairline dividers, no boxed cards */}
+      <section className="container mx-auto px-4 -mt-12 relative z-10">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-4">
           {[
-            { icon: Wrench, text: language === 'ar' ? 'أدوات احترافية' : 'Pro tools', color: 'text-sky-300' },
-            { icon: Target, text: language === 'ar' ? 'مختبرات عملية' : 'Hands-on labs', color: 'text-fuchsia-300' },
-            { icon: Award, text: language === 'ar' ? 'شهادات إتمام قابلة للتحقق' : 'Verifiable completion certificates', color: 'text-amber-300' },
-            { icon: Users, text: language === 'ar' ? 'مجتمع نشط' : 'Active community', color: 'text-sky-300' },
-            { icon: Star, text: language === 'ar' ? 'مسارات تعلم منظمة' : 'Structured paths', color: 'text-violet-300' },
-          ].map((f) => (
-            <div key={f.text} className="flex items-center justify-center gap-2 py-1">
-              <f.icon className={`w-5 h-5 ${f.color}`} />{f.text}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ✅ أرقام حقيقية */}
-      <section className="container mx-auto px-4 -mt-8 relative z-10">
-        <div className="rounded-2xl border border-blue-400/30 bg-card/80 p-5 grid grid-cols-2 md:grid-cols-4 gap-5">
-          {[
-            { icon: Wrench, value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools', color: 'text-sky-300' },
-            { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-sky-300' },
-            { icon: Activity, value: stats.activeUsers, label: language === 'ar' ? 'نشط الآن' : 'Active now', color: 'text-emerald-300' },
-            { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-violet-300' },
+            { value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools' },
+            { value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members' },
+            { value: stats.activeUsers, label: language === 'ar' ? 'نشط الآن' : 'Active now' },
+            { value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors' },
           ].map((x) => (
-            <div key={x.label} className="flex items-center justify-center gap-3">
-              <x.icon className={`w-9 h-9 ${x.color}`} />
-              <div className="text-right">
-                <div className="text-2xl font-black text-white">{x.value.toLocaleString('en-US')}</div>
-                <div className="text-sm text-muted-foreground">{x.label}</div>
-              </div>
+            <div key={x.label} className="bg-card px-6 py-6">
+              <dt className="text-sm text-muted-foreground">{x.label}</dt>
+              <dd className="mt-1 text-3xl font-black tabular-nums text-foreground md:text-4xl">{x.value.toLocaleString('en-US')}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </section>
 
-      {/* ✅ ماذا تريد أن تفعل اليوم */}
+      {/* Search results: only while the visitor is typing in the hero search */}
+      {search.trim() && (
+        <section className="container mx-auto px-4">
+          <div className="mb-4 flex items-baseline justify-between gap-4">
+            <h2 className="text-xl font-black text-foreground">{language === 'ar' ? 'نتائج البحث' : 'Results'}</h2>
+            <span className="text-sm text-muted-foreground">{filteredTools.length} {language === 'ar' ? 'أداة' : 'tools'}</span>
+          </div>
+          {filteredTools.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border p-6 text-center text-muted-foreground">
+              {language === 'ar' ? 'لا توجد أداة بهذا الاسم.' : 'No tool matches this search.'}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+              {filteredTools.slice(0, 8).map((tool) => {
+                const isPurchased = purchasedTools.includes(tool.id);
+                return (
+                  <li key={tool.id} className="flex items-center gap-4 p-4">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">{getIcon(tool.icon)}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-bold text-foreground">{tool.name}</div>
+                      <div className="truncate text-sm text-muted-foreground">{tool.categoryName}</div>
+                    </div>
+                    <button onClick={() => (isPurchased ? setSelectedTool(tool) : purchaseTool(tool))} className="shrink-0 rounded-xl border border-border px-4 py-2 text-sm font-bold text-foreground transition hover:border-primary/50 hover:bg-primary/10">
+                      {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View code') : tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'مجاناً' : 'Free')}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Where to go: one large entry and a stack of smaller ones */}
       <section className="container mx-auto px-4">
-        <h2 className="text-2xl font-bold text-white mb-5 flex items-center gap-2"><Star className="w-6 h-6 text-amber-400" />{language === 'ar' ? 'ماذا تريد أن تفعل اليوم؟' : 'What do you want to do today?'}</h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <h2 className="mb-5 text-2xl font-black text-foreground md:text-3xl">{language === 'ar' ? 'ماذا تريد أن تفعل اليوم؟' : 'What do you want to do today?'}</h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Link href="/courses" className="group flex min-h-[260px] flex-col justify-between rounded-3xl border border-blue-400/25 bg-gradient-to-br from-blue-600/25 via-indigo-700/15 to-transparent p-8 transition hover:border-blue-300/50 md:col-span-2 md:row-span-5">
+            <Star className="h-8 w-8 text-sky-300" />
+            <div>
+              <div className="text-3xl font-black text-foreground md:text-4xl">{language === 'ar' ? 'الأكاديمية' : 'Academy'}</div>
+              <p className="mt-3 max-w-md text-muted-foreground">{language === 'ar' ? 'دورات ودروس عملية مرتبة من الأساسيات إلى التطبيق.' : 'Courses and hands-on lessons, from basics to practice.'}</p>
+            </div>
+            <span className="inline-flex items-center gap-2 text-sm font-bold text-sky-300">{language === 'ar' ? 'ابدأ الآن' : 'Start now'} <ChevronLeft className="h-4 w-4 transition group-hover:-translate-x-1" /></span>
+          </Link>
           {[
-            { href: "/courses", icon: Star, title: language === 'ar' ? 'الأكاديمية' : 'Academy', desc: language === 'ar' ? 'دورات ومحتوى تعليمي' : 'Courses & lessons', tone: "from-blue-600/25 to-blue-900/10 border-blue-400/30 text-blue-300" },
-            { href: "/cert-paths", icon: Trophy, title: language === 'ar' ? 'مسارات الشهادات' : 'Certifications', desc: language === 'ar' ? 'استعد للشهادات العالمية' : 'Prepare for certs', tone: "from-violet-600/25 to-violet-900/10 border-violet-400/30 text-violet-300" },
-            { href: "/tools", icon: Wrench, title: language === 'ar' ? 'الأدوات' : 'Tools', desc: language === 'ar' ? 'أدوات جاهزة للاستخدام' : 'Ready-to-use tools', tone: "from-emerald-600/25 to-emerald-900/10 border-emerald-400/30 text-emerald-300" },
-            { href: "/community-tools", icon: Users, title: language === 'ar' ? 'المجتمع' : 'Community', desc: language === 'ar' ? 'تواصل وشارك المعرفة' : 'Share knowledge', tone: "from-amber-600/25 to-amber-900/10 border-amber-400/30 text-amber-300" },
-            { href: "/challenges", icon: Activity, title: language === 'ar' ? 'التحديات' : 'Challenges', desc: language === 'ar' ? 'اختبر مهاراتك' : 'Test your skills', tone: "from-rose-600/25 to-rose-900/10 border-rose-400/30 text-rose-300" },
-            { href: "/roulette", icon: Zap, title: language === 'ar' ? 'عجلة الحظ' : 'Lucky wheel', desc: language === 'ar' ? 'دورة يومية بنقاط' : 'One spin a day', tone: "from-fuchsia-600/25 to-fuchsia-900/10 border-fuchsia-400/30 text-fuchsia-300" },
+            { href: "/tools", icon: Wrench, title: language === 'ar' ? 'الأدوات' : 'Tools', desc: language === 'ar' ? 'أدوات جاهزة للاستخدام' : 'Ready-to-use tools' },
+            { href: "/cert-paths", icon: Trophy, title: language === 'ar' ? 'مسارات الشهادات' : 'Certifications', desc: language === 'ar' ? 'استعد للشهادات العالمية' : 'Prepare for certifications' },
+            { href: "/challenges", icon: Activity, title: language === 'ar' ? 'التحديات' : 'Challenges', desc: language === 'ar' ? 'اختبر مهاراتك' : 'Test your skills' },
+            { href: "/community-tools", icon: Users, title: language === 'ar' ? 'المجتمع' : 'Community', desc: language === 'ar' ? 'تواصل وشارك المعرفة' : 'Share knowledge' },
+            { href: "/roulette", icon: Zap, title: language === 'ar' ? 'عجلة الحظ' : 'Lucky wheel', desc: language === 'ar' ? 'دورة يومية بنقاط' : 'One spin a day' },
           ].map((c) => (
-            <Link key={c.href} href={c.href} className={`group rounded-2xl border bg-gradient-to-br p-4 flex flex-col gap-3 hover:-translate-y-1 hover:shadow-[0_10px_30px_-12px_rgba(99,102,241,0.6)] transition ${c.tone}`}>
-              <c.icon className="w-7 h-7" />
-              <div>
-                <div className="font-bold text-white">{c.title}</div>
-                <div className="text-xs text-muted-foreground mt-1 leading-5">{c.desc}</div>
+            <Link key={c.href} href={c.href} className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-5 transition hover:border-primary/40">
+              <c.icon className="h-6 w-6 shrink-0 text-muted-foreground transition group-hover:text-primary" />
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-foreground">{c.title}</div>
+                <div className="text-sm text-muted-foreground">{c.desc}</div>
               </div>
-              <ChevronLeft className="w-4 h-4 mt-auto opacity-60 group-hover:opacity-100" />
+              <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:-translate-x-1 group-hover:text-primary" />
             </Link>
           ))}
         </div>
       </section>
 
-      {/* بانر المسارات */}
+      {/* Weekly event (server-driven) */}
       <section className="container mx-auto px-4">
-        <div className="rounded-2xl border border-blue-400/30 bg-gradient-to-l from-blue-600/20 via-indigo-600/10 to-violet-600/20 p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-5">
-          <div className="text-center md:text-right">
-            <h2 className="text-2xl md:text-3xl font-bold text-white">
-              {language === 'ar' ? 'ابدأ مسارك في ' : 'Start your path in '}<span className="text-sky-400">{language === 'ar' ? 'الأمن السيبراني' : 'cybersecurity'}</span>{language === 'ar' ? ' الآن' : ' now'}
-            </h2>
-            <p className="text-muted-foreground mt-2">{language === 'ar' ? 'من الأساسيات حتى الاحتراف مع مسارات ومختبرات منظمة.' : 'From the basics to mastery with structured paths and labs.'}</p>
+        <WeeklyEvent variant="card" />
+      </section>
+
+      {/* Best sellers: ranked rows, sorted by recorded purchases */}
+      <section className="container mx-auto px-4">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-black text-foreground md:text-3xl">{tHome.bestSellers}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{tHome.bestSellersDesc}</p>
           </div>
-          <Link href="/cert-paths" className="sat-cta px-6 py-3 rounded-xl font-bold flex items-center gap-2 whitespace-nowrap">
-            <ChevronLeft className="w-5 h-5" />{language === 'ar' ? 'اكتشف المسارات' : 'Explore paths'}
+          <Link href="/tools" className="inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline">
+            {tHome.viewAll} <ChevronLeft className="h-4 w-4" />
+          </Link>
+        </div>
+        {topTools.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-border p-6 text-center text-muted-foreground">
+            {language === 'ar' ? 'لا توجد مشتريات مسجّلة بعد.' : 'No recorded purchases yet.'}
+          </p>
+        ) : (
+          <ol className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            {topTools.map((tool, index) => {
+              const isPurchased = purchasedTools.includes(tool.id);
+              const purchases = serverPurchases[String(tool.id)] ?? 0;
+              return (
+                <li key={tool.id} className="flex items-center gap-4 p-4 md:p-5">
+                  <span className={`w-9 shrink-0 text-center text-2xl font-black tabular-nums ${index === 0 ? 'text-amber-300' : 'text-muted-foreground'}`}>{index + 1}</span>
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">{getIcon(tool.icon)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-bold text-foreground">{tool.name}</div>
+                    <div className="truncate text-sm text-muted-foreground">
+                      {tool.categoryName} · {purchases} {language === 'ar' ? 'مبيعات' : 'sales'}
+                    </div>
+                  </div>
+                  <span className="hidden shrink-0 text-sm font-bold text-muted-foreground sm:inline">
+                    {tool.pointsCost > 0 ? `${tool.pointsCost} ${language === 'ar' ? 'نقطة' : 'pts'}` : (language === 'ar' ? 'مجاني' : 'Free')}
+                  </span>
+                  <button onClick={() => (isPurchased ? setSelectedTool(tool) : purchaseTool(tool))} className="shrink-0 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:brightness-110">
+                    {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View code') : tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'}` : (language === 'ar' ? 'احصل عليها' : 'Get it')}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      {/* Learning path banner */}
+      <section className="container mx-auto px-4">
+        <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-border bg-card p-6 md:flex-row md:items-center md:p-8">
+          <div>
+            <h2 className="text-2xl font-black text-foreground">{language === 'ar' ? 'ابدأ مسارك في الأمن السيبراني' : 'Start your cybersecurity path'}</h2>
+            <p className="mt-2 max-w-xl text-muted-foreground">{language === 'ar' ? 'من الأساسيات حتى الاحتراف، مع مسارات ومختبرات منظمة.' : 'From basics to advanced, with structured paths and labs.'}</p>
+          </div>
+          <Link href="/cert-paths" className="shrink-0 rounded-xl bg-primary px-6 py-3 font-bold text-primary-foreground transition hover:brightness-110">
+            {language === 'ar' ? 'اكتشف المسارات' : 'Explore paths'}
           </Link>
         </div>
       </section>
 
-      {/* ✅ شريط المنصات */}
+      {/* Community links */}
       <section className="container mx-auto px-4">
-        <div className="bg-card border border-border rounded-2xl p-4">
-          <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
-            {/* واتساب */}
-            <a
-              href={whatsappLink(SUPPORT_WHATSAPP, language === "ar" ? "مرحباً، أريد التواصل مع فريق SaTool." : "Hello, I would like to contact the SaTool team.")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-5 py-2.5 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 hover:border-green-500/40 rounded-full transition-all duration-300"
-            >
-              <img 
-                src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-                alt="WhatsApp"
-                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
-              />
-              <span className="text-base font-medium text-green-400 group-hover:text-green-300">واتساب</span>
-            </a>
-
-            {/* ديسكورد */}
-            <a
-              href="https://discord.gg/bRfjPtp8ST"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-5 py-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/40 rounded-full transition-all duration-300"
-            >
-              <img 
-                src="https://upload.wikimedia.org/wikipedia/fr/4/4f/Discord_Logo_sans_texte.svg"
-                alt="Discord"
-                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
-              />
-              <span className="text-base font-medium text-indigo-400 group-hover:text-indigo-300">ديسكورد</span>
-            </a>
-
-            {/* تيك توك */}
-            <a
-              href="https://www.tiktok.com/@satool.1?_r=1&_t=ZS-988yuimAFVZ"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-5 py-2.5 bg-black/50 hover:bg-black/70 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
-            >
-              <img 
-                src="https://upload.wikimedia.org/wikipedia/commons/a/a9/TikTok_logo.svg"
-                alt="TikTok"
-                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
-              />
-              <span className="text-base font-medium text-white/70 group-hover:text-white">تيك توك</span>
-            </a>
-
-            {/* إكس (تويتر سابقاً) */}
-            <a
-              href="https://twitter.com/satool"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-2 px-5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded-full transition-all duration-300"
-            >
-              <img 
-                src="https://upload.wikimedia.org/wikipedia/commons/5/53/X_logo_2023_original.svg"
-                alt="X"
-                className="w-9 h-9 p-1.5 bg-white rounded-full object-contain"
-              />
-              <span className="text-base font-medium text-white/70 group-hover:text-white">إكس</span>
-            </a>
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-bold text-muted-foreground">
+          <a href={whatsappLink(SUPPORT_WHATSAPP, language === "ar" ? "مرحباً، أريد التواصل مع فريق SaTool." : "Hello, I would like to contact the SaTool team.")} target="_blank" rel="noopener noreferrer" className="transition hover:text-green-400">واتساب</a>
+          <a href="https://discord.gg/bRfjPtp8ST" target="_blank" rel="noopener noreferrer" className="transition hover:text-indigo-400">ديسكورد</a>
+          <a href="https://www.tiktok.com/@satool.1?_r=1&_t=ZS-988yuimAFVZ" target="_blank" rel="noopener noreferrer" className="transition hover:text-foreground">تيك توك</a>
+          <a href="https://twitter.com/satool" target="_blank" rel="noopener noreferrer" className="transition hover:text-foreground">إكس</a>
         </div>
       </section>
 
-      {/* ====== القسم الرئيسي من تحدي الأسبوع إلى نهاية الصفحة ====== */}
-      <div className="relative overflow-hidden">
-        {/* ✅ خلفية متحركة */}
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-pink-900/20 animate-gradient-xy"></div>
-        
-        {/* جسيمات متحركة */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {[...Array(30)].map((_, i) => (
-            <div
-              key={i}
-              className="absolute w-1.5 h-1.5 bg-primary/20 rounded-full animate-float"
-              style={{
-                top: `${Math.random() * 100}%`,
-                left: `${Math.random() * 100}%`,
-                animationDuration: `${3 + Math.random() * 5}s`,
-                animationDelay: `${Math.random() * 5}s`,
-                width: `${2 + Math.random() * 4}px`,
-                height: `${2 + Math.random() * 4}px`,
-              }}
-            />
-          ))}
+      {/* Closing call to action */}
+      <section className="container mx-auto px-4">
+        <div className="rounded-3xl border border-primary/20 bg-card p-8 text-center md:p-12">
+          <h2 className="text-3xl font-black text-foreground">{tHome.startFree}</h2>
+          <p className="mx-auto mt-3 max-w-xl text-muted-foreground">{tHome.startFreeDesc}</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <Link href={user ? "/tasks" : "/register"} className="rounded-xl bg-primary px-6 py-3 font-bold text-primary-foreground transition hover:brightness-110">
+              {user ? tHome.startTasks : tHome.createAccount}
+            </Link>
+            <Link href="/tasks" className="rounded-xl border border-border px-6 py-3 font-bold text-foreground transition hover:bg-secondary">
+              {tHome.browseTasks}
+            </Link>
+          </div>
+          <p className="mt-6 text-xs text-muted-foreground">{tHome.freeToolsNote}</p>
         </div>
-
-        <div className="relative z-10">
-          {/* ====== حدث الأسبوع (من الخادم) ====== */}
-          <section className="container mx-auto px-4">
-            <WeeklyEvent variant="card" />
-          </section>
-
-          {/* أحدث 5 أدوات */}
-          <section className="container mx-auto px-4">
-            <div className="flex justify-between items-end mb-8">
-              <div>
-                <h2 className="text-3xl font-bold text-foreground mb-2 flex items-center gap-3">
-                  <span className="text-4xl">🆕</span> 
-                  <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                    {tHome.latestTools}
-                  </span>
-                </h2>
-                <p className="text-muted-foreground">{tHome.latestToolsDesc}</p>
-              </div>
-              <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium bg-primary/10 px-4 py-2 rounded-full border border-primary/20 hover:bg-primary/20 transition-all">
-                {tHome.viewAll} <ChevronLeft className="w-4 h-4" />
-              </Link>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
-              {latestTools.map((tool, index) => {
-                const isPurchased = purchasedTools.includes(tool.id);
-                const colors = [
-                  'from-blue-500/20 to-blue-600/10 border-blue-500/30 hover:border-blue-400',
-                  'from-purple-500/20 to-purple-600/10 border-purple-500/30 hover:border-purple-400',
-                  'from-pink-500/20 to-pink-600/10 border-pink-500/30 hover:border-pink-400',
-                  'from-green-500/20 to-green-600/10 border-green-500/30 hover:border-green-400',
-                  'from-orange-500/20 to-orange-600/10 border-orange-500/30 hover:border-orange-400',
-                ];
-                const colorIndex = index % colors.length;
-                const colorClass = colors[colorIndex];
-                
-                return (
-                  <div 
-                    key={tool.id} 
-                    className={`group bg-gradient-to-br ${colorClass} rounded-2xl p-5 border transition-all duration-300 hover:shadow-2xl hover:shadow-primary/20 hover:-translate-y-2 backdrop-blur-sm relative overflow-hidden`}
-                  >
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-white/5 to-transparent"></div>
-                    <div className="absolute top-3 right-3 text-2xl font-black text-white/10 group-hover:text-white/20 transition-colors">
-                      #{index + 1}
-                    </div>
-                    
-                    <div className="relative z-10">
-                      <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg shadow-primary/10">
-                        {getIcon(tool.icon)}
-                      </div>
-                      
-                      <h3 className="text-lg font-bold text-foreground mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-                        {tool.name}
-                      </h3>
-                      
-                      <p className="text-muted-foreground text-sm line-clamp-2 mb-3">
-                        {tool.description}
-                      </p>
-                      
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs bg-white/10 backdrop-blur-sm text-foreground/70 px-2.5 py-1 rounded-full border border-white/10">
-                          {tool.categoryName}
-                        </span>
-                        {tool.pointsCost > 0 ? (
-                          <span className="text-xs bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full flex items-center gap-1 border border-amber-500/30 backdrop-blur-sm">
-                            <Lock className="w-3 h-3" /> {tool.pointsCost}
-                          </span>
-                        ) : (
-                          <span className="text-xs bg-green-500/30 text-green-300 px-2.5 py-1 rounded-full border border-green-500/30 backdrop-blur-sm">
-                            {language === 'ar' ? 'مجاني' : 'Free'}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <button 
-                        onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
-                        className="w-full py-2.5 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border border-white/10 hover:border-white/20 group-hover:shadow-lg"
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'احصل مجاناً' : 'Get free'))}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* أفضل 5 أدوات مبيعاً */}
-          <section className="container mx-auto px-4">
-            <div className="flex justify-between items-end mb-8">
-              <div>
-                <h2 className="text-3xl font-bold text-foreground mb-2 flex items-center gap-3">
-                  <span className="text-4xl">🏆</span>
-                  <span className="bg-gradient-to-r from-yellow-400 via-orange-400 to-red-400 bg-clip-text text-transparent">
-                    {tHome.bestSellers}
-                  </span>
-                </h2>
-                <p className="text-muted-foreground">{tHome.bestSellersDesc}</p>
-              </div>
-              <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium bg-primary/10 px-4 py-2 rounded-full border border-primary/20 hover:bg-primary/20 transition-all">
-                {tHome.viewAll} <ChevronLeft className="w-4 h-4" />
-              </Link>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
-              {topTools.map((tool, index) => {
-                const isPurchased = purchasedTools.includes(tool.id);
-                const purchases = (serverPurchases[String(tool.id)] ?? 0);
-                
-                const rankColors = [
-                  'from-yellow-400/30 to-yellow-500/20 border-yellow-400/50 shadow-yellow-500/20',
-                  'from-gray-300/30 to-gray-400/20 border-gray-300/40 shadow-gray-400/20',
-                  'from-amber-600/30 to-amber-700/20 border-amber-600/40 shadow-amber-700/20',
-                  'from-blue-500/20 to-blue-600/10 border-blue-500/30 shadow-blue-500/20',
-                  'from-purple-500/20 to-purple-600/10 border-purple-500/30 shadow-purple-500/20',
-                ];
-                const rankColors2 = [
-                  'from-yellow-500/20 to-yellow-600/10 border-yellow-500/30 hover:border-yellow-400',
-                  'from-gray-400/20 to-gray-500/10 border-gray-400/30 hover:border-gray-300',
-                  'from-amber-700/20 to-amber-800/10 border-amber-700/30 hover:border-amber-600',
-                  'from-blue-600/20 to-blue-700/10 border-blue-600/30 hover:border-blue-500',
-                  'from-purple-600/20 to-purple-700/10 border-purple-600/30 hover:border-purple-500',
-                ];
-                const colorIndex = index % rankColors.length;
-                const rankColor2 = rankColors2[colorIndex];
-                
-                const rankIcons = ['👑', '🥈', '🥉', '4️⃣', '5️⃣'];
-                
-                return (
-                  <div 
-                    key={tool.id} 
-                    className={`group bg-gradient-to-br ${rankColor2} rounded-2xl p-5 border transition-all duration-300 hover:shadow-2xl hover:shadow-primary/20 hover:-translate-y-2 backdrop-blur-sm relative overflow-hidden`}
-                  >
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-white/5 to-transparent"></div>
-                    
-                    <div className={`absolute -top-1 -right-1 w-12 h-12 rounded-full flex items-center justify-center text-2xl font-black shadow-lg ${
-                      index === 0 ? 'bg-gradient-to-br from-yellow-400 to-yellow-600 text-white' :
-                      index === 1 ? 'bg-gradient-to-br from-gray-300 to-gray-500 text-white' :
-                      index === 2 ? 'bg-gradient-to-br from-amber-600 to-amber-800 text-white' :
-                      'bg-white/10 text-white/50 backdrop-blur-sm border border-white/10'
-                    }`}>
-                      {rankIcons[index] || '#' + (index + 1)}
-                    </div>
-                    
-                    <div className="relative z-10">
-                      <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg shadow-primary/10">
-                        {getIcon(tool.icon)}
-                      </div>
-                      
-                      <h3 className="text-lg font-bold text-foreground mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-                        {tool.name}
-                      </h3>
-                      
-                      <p className="text-muted-foreground text-sm line-clamp-2 mb-3">
-                        {tool.description}
-                      </p>
-                      
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs bg-white/10 backdrop-blur-sm text-foreground/70 px-2.5 py-1 rounded-full border border-white/10">
-                          {tool.categoryName}
-                        </span>
-                        {tool.pointsCost > 0 ? (
-                          <span className="text-xs bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full flex items-center gap-1 border border-amber-500/30 backdrop-blur-sm">
-                            <Lock className="w-3 h-3" /> {tool.pointsCost}
-                          </span>
-                        ) : (
-                          <span className="text-xs bg-green-500/30 text-green-300 px-2.5 py-1 rounded-full border border-green-500/30 backdrop-blur-sm">
-                            {language === 'ar' ? 'مجاني' : 'Free'}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center justify-center gap-1 mb-3 text-xs text-muted-foreground bg-white/5 rounded-full py-1 px-3 border border-white/5">
-                        <ShoppingCart className="w-3 h-3" />
-                        <span>{purchases} {language === 'ar' ? 'مبيعات' : 'sales'}</span>
-                        {purchases > 10 && (
-                          <span className="text-yellow-400">🔥</span>
-                        )}
-                      </div>
-                      
-                      <button 
-                        onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
-                        className={`w-full py-2.5 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border group-hover:shadow-lg ${
-                          index === 0 
-                            ? 'bg-gradient-to-r from-yellow-500/30 to-yellow-600/30 hover:from-yellow-500/50 hover:to-yellow-600/50 border-yellow-500/40 hover:border-yellow-400/60' 
-                            : 'bg-white/10 hover:bg-white/20 border-white/10 hover:border-white/20'
-                        }`}
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'احصل مجاناً' : 'Get free'))}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* أفضل 5 أدوات للمستخدمين */}
-          <section className="container mx-auto px-4">
-            <div className="flex justify-between items-end mb-8">
-              <div>
-                <h2 className="text-3xl font-bold text-foreground mb-2 flex items-center gap-3">
-                  <span className="text-4xl animate-pulse">⭐</span>
-                  <span className="bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent">
-                    {tHome.userFavorites}
-                  </span>
-                </h2>
-                <p className="text-muted-foreground">{tHome.userFavoritesDesc}</p>
-              </div>
-              <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium bg-primary/10 px-4 py-2 rounded-full border border-primary/20 hover:bg-primary/20 transition-all">
-                {tHome.viewAll} <ChevronLeft className="w-4 h-4" />
-              </Link>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
-              {topTools.slice(0, 5).map((tool, index) => {
-                const isPurchased = purchasedTools.includes(tool.id);
-                const purchases = (serverPurchases[String(tool.id)] ?? 0);
-                
-                const colors = [
-                  'from-pink-500/30 to-rose-600/20 border-pink-500/40 shadow-pink-500/20',
-                  'from-purple-500/30 to-violet-600/20 border-purple-500/40 shadow-purple-500/20',
-                  'from-blue-500/30 to-cyan-600/20 border-blue-500/40 shadow-blue-500/20',
-                  'from-emerald-500/30 to-teal-600/20 border-emerald-500/40 shadow-emerald-500/20',
-                  'from-orange-500/30 to-amber-600/20 border-orange-500/40 shadow-orange-500/20',
-                ];
-                const colorIndex = index % colors.length;
-                const colorClass = colors[colorIndex];
-                
-                const icons = ['👑', '🌟', '💎', '🔥', '✨'];
-                
-                return (
-                  <div 
-                    key={tool.id} 
-                    className={`group bg-gradient-to-br ${colorClass} rounded-2xl p-5 border transition-all duration-500 hover:shadow-2xl hover:shadow-primary/30 hover:-translate-y-2 backdrop-blur-sm relative overflow-hidden`}
-                  >
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-white/10 to-transparent"></div>
-                    
-                    <div className="absolute -top-1 -right-1 text-3xl animate-bounce">
-                      {icons[index]}
-                    </div>
-                    
-                    <div className="relative z-10">
-                      <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg shadow-primary/10">
-                        {getIcon(tool.icon)}
-                      </div>
-                      
-                      <h3 className="text-lg font-bold text-foreground mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-                        {tool.name}
-                      </h3>
-                      
-                      <p className="text-muted-foreground text-sm line-clamp-2 mb-3">
-                        {tool.description}
-                      </p>
-                      
-                      <div className="mb-3 text-xs text-muted-foreground">{purchases} {language === 'ar' ? 'عملية شراء' : 'purchases'}</div><div className="flex items-center justify-between mb-3">
-                        <span className="text-xs bg-white/10 backdrop-blur-sm text-foreground/70 px-2.5 py-1 rounded-full border border-white/10">
-                          {tool.categoryName}
-                        </span>
-                        {tool.pointsCost > 0 ? (
-                          <span className="text-xs bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full flex items-center gap-1 border border-amber-500/30 backdrop-blur-sm">
-                            <Lock className="w-3 h-3" /> {tool.pointsCost}
-                          </span>
-                        ) : (
-                          <span className="text-xs bg-green-500/30 text-green-300 px-2.5 py-1 rounded-full border border-green-500/30 backdrop-blur-sm">
-                            {language === 'ar' ? 'مجاني' : 'Free'}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <button 
-                        onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
-                        disabled={purchasing}
-                        className="w-full py-2.5 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border border-white/10 hover:border-white/20 group-hover:shadow-lg"
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'احصل مجاناً' : 'Get free'))}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* CTA Section */}
-          <section className="container mx-auto px-4">
-            <div className="bg-card/80 backdrop-blur-sm border border-primary/20 rounded-2xl p-10 text-center">
-              <h2 className="text-3xl font-black text-white mb-3">{tHome.startFree}</h2>
-              <p className="text-muted-foreground mb-6">{tHome.startFreeDesc}</p>
-              <div className="flex gap-4 justify-center flex-wrap">
-                <Link href={user ? "/tasks" : "/register"} className="px-6 py-3 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition">
-                  {user ? tHome.startTasks : tHome.createAccount}
-                </Link>
-                <Link href="/tasks" className="px-6 py-3 bg-secondary text-white rounded-xl font-bold border border-border hover:bg-secondary/80 transition">
-                  {tHome.browseTasks}
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          <section className="container mx-auto px-4">
-            <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4 flex items-center gap-3 backdrop-blur-sm">
-              <Coins className="w-5 h-5 text-amber-400 shrink-0" />
-              <p className="text-sm text-amber-300">{tHome.freeToolsNote}</p>
-            </div>
-          </section>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
