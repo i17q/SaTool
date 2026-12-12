@@ -622,8 +622,10 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   }));
   app.put('/api/admin/learn/lessons/:id', auth, staffModerate, wrap(async (req, res) => {
     const id = req.params.id;
-    const trackId = req.body?.lesson?.trackId;
-    if (!ID_RE.test(id) || !ID_RE.test(String(trackId))) return res.status(400).json({ error: 'invalid_id' });
+    const body = req.body;
+    if (!body || typeof body !== 'object' || !body.lesson || typeof body.lesson !== 'object' || Array.isArray(body.lesson)) return res.status(400).json({ error: 'invalid_request' });
+    const trackId = body.lesson.trackId;
+    if (!ID_RE.test(id) || typeof trackId !== 'string' || !ID_RE.test(trackId)) return res.status(400).json({ error: 'invalid_id' });
     const l = cleanLesson({ ...req.body.lesson, id }, trackId);
     const wantPublish = Boolean(req.body.lesson.published);
     const problems = lessonProblems(l);

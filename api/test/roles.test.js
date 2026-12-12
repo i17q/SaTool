@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createApp, ensureAdmin } from '../app.js';
 import { SCHEMA } from '../schema.js';
 import { requireRole, hasRole, ROLES } from '../roles.js';
+import { weeklyEventProblems } from '../weekly-config.js';
 
 function sqliteDb() {
   const s = new DatabaseSync(':memory:');
@@ -187,9 +188,9 @@ test('learn: trainer reads only own tracks and cannot write; moderator edits any
 });
 
 test('moderator runs the event, plans and tickets; config keys other than weekly_event stay admin-only', async () => {
-  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't' } }, tokens.mod)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-08T00:00:00.000Z', published: true, steps: [] } }, tokens.mod)).status, 200);
   assert.equal((await call('PUT', '/api/admin/config/maintenance', { value: { enabled: false } }, tokens.mod)).status, 403);
-  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't' } }, tokens.trainer)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-08T00:00:00.000Z', published: true, steps: [] } }, tokens.trainer)).status, 403);
   assert.equal((await call('DELETE', '/api/admin/tickets/999999', undefined, tokens.mod)).status, 404);
   await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['satool_tickets', '4242', ids.member1, JSON.stringify({ id: '4242', subject: 'probe' })]);
   assert.equal((await call('DELETE', '/api/admin/tickets/4242', undefined, tokens.mod)).status, 200);
@@ -210,4 +211,28 @@ test('moderator cannot touch admin accounts or roles', async () => {
   assert.equal((await call('POST', `/api/admin/users/${adminId}/points`, { delta: 1, reason: 't' }, tokens.mod)).status, 403);
   assert.equal((await call('PATCH', `/api/admin/users/${ids.member2}`, { role: 'trainer' }, tokens.mod)).status, 403);
   assert.equal((await call('POST', `/api/admin/users/${ids.member2}/points`, { delta: 1, reason: 'ok' }, tokens.mod)).status, 200);
+});
+
+test('weekly event config must have a valid shape; empty or wrong data is rejected with 422', async () => {
+  const good = { id: 'week-1', title: 'حدث', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-08T00:00:00.000Z', rewardPoints: 500, participationPoints: 150, submissionPoints: 50, badge: 'b', published: true, steps: [{ title: 's', description: 'd', conditions: ['c'] }] };
+  assert.deepEqual(weeklyEventProblems(good), []);
+  assert.ok(weeklyEventProblems({}).includes('id'));
+  assert.ok(weeklyEventProblems({ ...good, endsAt: good.startsAt }).includes('endsAt must be after startsAt'));
+  assert.ok(weeklyEventProblems({ ...good, rewardPoints: -1 }).includes('rewardPoints'));
+  assert.ok(weeklyEventProblems({ ...good, rewardPoints: '500' }).includes('rewardPoints'));
+  assert.ok(weeklyEventProblems({ ...good, steps: 'x' }).includes('steps'));
+  assert.ok(weeklyEventProblems({ ...good, published: 'yes' }).includes('published'));
+  assert.ok(weeklyEventProblems({ ...good, id: 'bad id!' }).includes('id'));
+  assert.ok(weeklyEventProblems(['x']).length > 0);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: {} }, tokens.mod)).status, 422);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { ...good, title: '' } }, tokens.admin)).status, 422);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: good }, tokens.admin)).status, 200);
+});
+
+test('lesson save rejects malformed bodies with 400, never 500', async () => {
+  for (const body of [undefined, {}, { lesson: null }, { lesson: 'x' }, { lesson: {} }, { lesson: { trackId: 5 } }]) {
+    const r = await call('PUT', '/api/admin/learn/lessons/l-shape', body, tokens.admin);
+    assert.equal(r.status, 400, JSON.stringify(body) + ' -> ' + r.status);
+  }
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer)).status, 403);
 });

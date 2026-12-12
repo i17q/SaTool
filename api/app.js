@@ -1,5 +1,6 @@
 import express from 'express';
 import { adminOnly, staffModerate } from './roles.js';
+import { weeklyEventProblems } from './weekly-config.js';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -773,6 +774,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const value = req.body && req.body.value;
     if (!CONFIG_KEYS.includes(name)) return res.status(404).json({ error: 'unknown_key' });
     if (!value || typeof value !== 'object') return res.status(400).json({ error: 'invalid_request' });
+    if (name === 'weekly_event') { const problems = weeklyEventProblems(value); if (problems.length) return res.status(422).json({ error: 'invalid_event', problems }); }
     const data = JSON.stringify(value);
     if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
     const ex = (await db.query('SELECT seq, data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0];
