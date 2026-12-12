@@ -196,7 +196,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
           <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[.28em] text-sky-200/90"><ShieldCheck className="h-4 w-4" /> SaTool Security</div>
           <h1 className="mt-4 text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">تعلّم. طبّق. احمِ.</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-slate-300">مساحتك العملية لتعلّم الأمن السيبراني وبناء مهاراتك خطوة بخطوة.</p>
-          <button type="button" onClick={toggleLamp} className="mt-4 rounded-full border border-sky-300/20 bg-sky-300/5 px-4 py-2 text-[11px] font-semibold tracking-wider text-sky-200 transition hover:bg-sky-300/10">
+          <button type="button" onClick={toggleLamp} className="mt-4 rounded-full border border-sky-300/40 bg-sky-300/10 px-4 py-2 text-[11px] font-semibold tracking-wider text-sky-100 transition hover:bg-sky-300/20">
             {isOn ? "اضغط لإطفاء الإضاءة" : "اضغط لإضاءة المكان"}
           </button>
         </div>

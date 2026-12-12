@@ -1770,3 +1770,6 @@ html.dark .placeholder\:text-slate-500::placeholder { color: #94a3b8; }
   .satool-home-page .sat-hero-secondary { flex: 1 1 100%; }
   .satool-home-page section:not(.sat-hero) h2 { font-size: 1.35rem; }
 }
+
+/* Site name in the header: the page's dark tokens made it near-white on the light header. */
+html.light .sat-brand-name { color: #0f172a; }

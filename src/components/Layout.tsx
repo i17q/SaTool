@@ -387,7 +387,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="sat-logo" aria-hidden="true">S</span>
                 <span className="leading-tight">
                   <span className="flex items-center gap-2">
-                    <span className="font-extrabold text-xl tracking-wide text-foreground">{t.siteName}</span>
+                    <span className="sat-brand-name font-extrabold text-xl tracking-wide text-foreground">{t.siteName}</span>
                     <span className="sat-badge hidden sm:inline-block">TOOL</span>
                   </span>
                   <span className="hidden sm:block text-[11px] text-muted-foreground">{language === 'ar' ? 'منصة الأدوات والتعلم التقني' : 'Tools & tech learning platform'}</span>
