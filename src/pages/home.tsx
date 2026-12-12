@@ -339,6 +339,17 @@ export default function Home() {
             <div className="sat-hero-art relative overflow-hidden rounded-[1.8rem] border border-cyan-200/25 bg-[#0b1b2b] shadow-2xl shadow-cyan-950/50">
               <img src="/hero.jpg" alt={language === "ar" ? "مشهد بصري لمنصة SaTool للأمن السيبراني" : "SaTool cybersecurity learning environment"} className="sat-hero-image block aspect-[5/4] w-full object-cover object-center md:aspect-[4/3]" />
               <div className="sat-hero-scan absolute inset-0 pointer-events-none" />
+              <svg aria-hidden="true" viewBox="0 0 400 300" className="sat-net absolute inset-0 h-full w-full pointer-events-none" preserveAspectRatio="xMidYMid slice">
+                <g className="sat-net-lines" stroke="#67e8f9" strokeWidth="1.2" fill="none">
+                  <line x1="60" y1="70" x2="170" y2="130" /><line x1="170" y1="130" x2="300" y2="70" />
+                  <line x1="170" y1="130" x2="120" y2="230" /><line x1="300" y1="70" x2="340" y2="200" />
+                  <line x1="120" y1="230" x2="250" y2="250" /><line x1="250" y1="250" x2="340" y2="200" />
+                </g>
+                <g className="sat-net-nodes">
+                  <circle cx="60" cy="70" r="4" /><circle cx="170" cy="130" r="5" /><circle cx="300" cy="70" r="4" />
+                  <circle cx="120" cy="230" r="4" /><circle cx="340" cy="200" r="4" /><circle cx="250" cy="250" r="4" />
+                </g>
+              </svg>
               <div className="absolute inset-0 bg-gradient-to-t from-[#06111f]/90 via-transparent to-[#06111f]/10" />
               <div className="sat-hero-corner absolute left-4 top-4 rounded-lg border border-cyan-200/25 bg-[#06111f]/70 px-3 py-2 text-[11px] font-mono tracking-[.18em] text-cyan-100 backdrop-blur-md">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 mr-2 animate-pulse" />SYSTEM ONLINE

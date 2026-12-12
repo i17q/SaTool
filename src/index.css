@@ -1793,3 +1793,16 @@ html.light .satool-dashboard .satool-glass p.text-slate-400, html.light .satool-
 /* Certificate catalog filter chips: readable in light mode */
 html.light .cert-chip { color:#334155; background-color:#ffffff; border:1px solid #cbd5e1; }
 html.light .cert-chip-active { color:#0f766e; background-color:#ccfbf1; border-color:#5eead4; }
+
+/* Home hero: animated network overlay (CSS only; disabled for reduced motion) */
+.sat-net { opacity: .55; }
+.sat-net-lines line { stroke-dasharray: 4 9; animation: sat-net-flow 3.2s linear infinite; }
+.sat-net-lines line:nth-child(2n) { animation-duration: 4.4s; animation-direction: reverse; }
+.sat-net-nodes circle { fill: #67e8f9; filter: drop-shadow(0 0 6px rgba(103,232,249,.8)); animation: sat-net-pulse 2.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.sat-net-nodes circle:nth-child(3n) { animation-delay: -1.1s; }
+@keyframes sat-net-flow { to { stroke-dashoffset: -52; } }
+@keyframes sat-net-pulse { 0%,100% { opacity: .45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) {
+  .sat-net-lines line, .sat-net-nodes circle { animation: none; }
+}
+html.light .sat-net { opacity: .35; }
