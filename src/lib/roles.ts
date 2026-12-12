@@ -3,7 +3,7 @@
 // Admin sees everything. Moderator: chat moderation. Trainer: their learning tracks.
 const STAFF_PATHS: Record<string, string[]> = {
   moderator: ["/admin/chat"],
-  trainer: ["/admin/learn"],
+  trainer: ["/admin/learn", "/admin/learning"],
 };
 
 export function canOpenAdminPath(role: string | undefined, path: string): boolean {

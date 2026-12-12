@@ -40,6 +40,7 @@ import { Grid2x2, X as CloseIcon } from "lucide-react";
 
 // ✅ نظام الصيانة
 import { useMaintenance, affectsRoute } from '@/lib/maintenance';
+import { canOpenAdminPath, isStaffRole } from '@/lib/roles';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 
 // ✅ إنشاء Context للغة
@@ -544,12 +545,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   ))}
                 </section>
               ))}
-              {user.role === 'admin' && (
+              {isStaffRole(user.role) && (
                 <section className="sat-rail-group sat-admin-group">
                   <button type="button" className="sat-admin-toggle" aria-expanded={adminMenuOpen} onClick={() => setAdminMenuOpen(v => !v)}>
                     <Shield/><span>{language === 'ar' ? 'الإدارة' : 'Administration'}</span><ChevronDown className={adminMenuOpen ? 'is-open' : ''}/>
                   </button>
-                  {adminMenuOpen && adminLinks.map(([href, label]) => (
+                  {adminMenuOpen && adminLinks.filter(([href]) => canOpenAdminPath(user.role, href)).map(([href, label]) => (
                     <Link key={href} href={href} className={`sat-rail-link sat-admin-link ${location === href ? 'active' : ''}`}>
                       <Shield/><span>{label}</span>
                     </Link>
@@ -617,12 +618,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     </div>
                   </section>
                 ))}
-                {user?.role === "admin" && (
+                {isStaffRole(user?.role) && (
                   <section className="rounded-xl border border-amber-400/25 overflow-hidden">
                     <button type="button" onClick={() => setAdminMenuOpen(v => !v)} aria-expanded={adminMenuOpen} className="flex w-full items-center gap-3 p-3 text-amber-700 dark:text-amber-200 font-bold">
                       <Shield className="w-5 h-5"/><span className="flex-1 text-start">{t.admin}</span><ChevronDown className={`w-4 h-4 transition-transform ${adminMenuOpen ? 'rotate-180' : ''}`}/>
                     </button>
-                    {adminMenuOpen && <div className="grid grid-cols-2 gap-2 p-2 pt-0">{adminLinks.map(([href,label]) => <Link key={href} href={href} onClick={() => setSheetOpen(false)} className="rounded-lg border border-amber-400/15 px-3 py-2 text-sm text-foreground">{label}</Link>)}</div>}
+                    {adminMenuOpen && <div className="grid grid-cols-2 gap-2 p-2 pt-0">{adminLinks.filter(([href]) => canOpenAdminPath(user?.role, href)).map(([href,label]) => <Link key={href} href={href} onClick={() => setSheetOpen(false)} className="rounded-lg border border-amber-400/15 px-3 py-2 text-sm text-foreground">{label}</Link>)}</div>}
                   </section>
                 )}
               </div>

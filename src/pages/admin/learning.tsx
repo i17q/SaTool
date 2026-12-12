@@ -1,6 +1,30 @@
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import AdminShell, { box } from "@/components/admin/AdminShell";
+
+// trainers see learner progress for their own tracks only: lesson counts, never names
+interface MyPerf { tracks: { id: string; lessons: { id: string; title: string; started: number; done: number }[] }[] }
+
+function TrainerPerformance() {
+  const [d, setD] = useState<MyPerf | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { api<MyPerf>("GET", "/api/admin/learn/my-performance").then(setD).catch((e) => setMsg(errorMessage(e))); }, []);
+  return (
+    <AdminShell title="أداء مساراتي" subtitle="عدد المتعلمين الذين بدأوا كل درس وأنهوه في مساراتك. لا تُعرض أسماء." msg={msg}>
+      <div className="flex justify-end"><Link href="/admin/learn" className="rounded-xl border px-4 py-2 text-sm">تحرير مساراتي</Link></div>
+      {!d ? <div className={box}>جارٍ التحميل...</div> : d.tracks.length === 0 ? <div className={box}><p className="text-sm text-muted-foreground">لا توجد مسارات مسندة إليك بعد. يعيّن المشرف المالك لكل مسار.</p></div> : d.tracks.map((t) => (
+        <section key={t.id} className={`${box} p-0 overflow-x-auto`}>
+          <h2 className="p-3 font-bold">{t.id}</h2>
+          <table className="w-full text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-3 text-start">الدرس</th><th className="p-3 text-start">بدأه</th><th className="p-3 text-start">أنهاه</th></tr></thead>
+            <tbody>{t.lessons.map((l) => <tr key={l.id} className="border-b border-border last:border-0"><td className="p-3">{l.title}</td><td className="p-3">{l.started}</td><td className="p-3">{l.done}</td></tr>)}</tbody></table>
+        </section>
+      ))}
+    </AdminShell>
+  );
+}
+
 
 interface Spec { id: string; ar: string; icon: string; lessons: number; enrolled: number; started: number; finished: number; completionRate: number; lessonsCompleted: number; examAttempts: number; examPassRate: number | null; avgExamScore: number | null }
 interface Hard { id: string; spec: string; title: string; attempts: number; failRate: number; avgScore: number | null; avgMinutes: number | null; done: number; started: number }
@@ -9,6 +33,12 @@ interface Res { specs: Spec[]; hardest: Hard[]; activities: { name: string; coun
 const pct = (v: number | null) => (v === null ? "—" : `${v}%`);
 
 export default function AdminLearning() {
+  const { user } = useAuth();
+  if (user && user.role !== "admin") return <TrainerPerformance />;
+  return <AdminLearningFull />;
+}
+
+function AdminLearningFull() {
   const [d, setD] = useState<Res | null>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { api<Res>("GET", "/api/admin/learn/performance").then(setD).catch((e) => setMsg(errorMessage(e))); }, []);

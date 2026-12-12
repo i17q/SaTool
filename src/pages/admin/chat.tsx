@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import AdminShell, { box, inp, btn2, danger } from "@/components/admin/AdminShell";
 
 interface Msg { id: number; channelId: string; userId: number; userName: string; userRole: string; content: string; timestamp: string }
@@ -39,6 +40,9 @@ function Reports({ onMsg }: { onMsg: (m: string) => void }) {
 }
 
 export default function AdminChatPage() {
+  const { user } = useAuth();
+  // moderators cannot mute other staff; the server refuses it too
+  const canMute = (role: string) => role !== "admin" && (user?.role === "admin" || (role !== "moderator"));
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
   const [channels, setChannels] = useState<string[]>([]);
   const [channel, setChannel] = useState("");
@@ -73,7 +77,7 @@ export default function AdminChatPage() {
               <p className="mt-1 whitespace-pre-wrap break-words text-sm">{m.content}</p>
             </div>
             <div className="flex shrink-0 gap-2">
-              {m.userRole !== "admin" && <button onClick={() => mute(m)} className={btn2}>كتم</button>}
+              {canMute(m.userRole) && <button onClick={() => mute(m)} className={btn2}>كتم</button>}
               <button onClick={() => del(m)} className={danger}>حذف</button>
             </div>
           </div>
