@@ -186,7 +186,7 @@ export default function Dashboard() {
           </header>
 
           <nav className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
-            {nav.map(item => { const Icon = item.icon; return <Link key={item.href} href={item.href} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs ${item.active ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-white/[.03] text-slate-400"}`}><Icon size={14}/>{item.label}</Link>; })}
+            {nav.map(item => { const Icon = item.icon; return <Link key={item.href} href={item.href} className={`sat-dash-chip flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs ${item.active ? "sat-dash-active border-cyan-300/30 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-white/[.03] text-slate-400"}`}><Icon size={14}/>{item.label}</Link>; })}
           </nav>
 
           <section className="relative overflow-hidden rounded-[30px] border border-cyan-300/20 bg-gradient-to-br from-[#0d2639] via-[#0a192b] to-[#11132c] p-5 shadow-2xl shadow-cyan-950/20 sm:p-7 lg:p-8">

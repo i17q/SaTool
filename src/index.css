@@ -1782,3 +1782,11 @@ html.light .sat-gradient-title { background-image: linear-gradient(90deg, #1d4ed
 /* Locked achievements: keep the dim look on dark; a little stronger on light so labels stay readable. */
 .sat-locked { opacity: .5; }
 html.light .sat-locked { opacity: .8; }
+
+/* Dashboard mobile chips: active chip readable on light */
+html.light .sat-dash-active { color:#075985; background-color:rgba(14,116,144,.12); border-color:rgba(14,116,144,.35); }
+/* Dashboard page background in light mode (inline dark gradient in dashboard.tsx is dark-only) */
+html.light .satool-dashboard { background: radial-gradient(ellipse at 18% 0%, rgba(14,116,144,.08), transparent 34%), #f4f8fb; }
+/* Dashboard stat and panel cards: light surfaces in light mode */
+html.light .satool-dashboard .satool-glass { background: #ffffff !important; border-color: #dbe4ef !important; box-shadow: 0 10px 30px rgba(30,64,100,.08) !important; }
+html.light .satool-dashboard .satool-glass p.text-slate-400, html.light .satool-dashboard .satool-glass p.text-slate-500 { color:#53657c !important; }
