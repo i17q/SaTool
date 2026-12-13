@@ -232,8 +232,8 @@ export default function Home() {
     latestTools: language === 'ar' ? '🆕 أحدث الأدوات' : '🆕 Latest Tools',
     latestToolsDesc: language === 'ar' ? 'آخر 5 أدوات تمت إضافتها' : 'Last 5 tools added',
     viewAll: language === 'ar' ? 'عرض الكل' : 'View All',
-    bestSellers: language === 'ar' ? '🏆 أفضل المنتجات' : '🏆 Best Sellers',
-    bestSellersDesc: language === 'ar' ? 'أكثر 5 أدوات مبيعاً (حسب عدد المشتريات الحقيقية) - يتم التحديث فوراً عند الشراء' : 'Top 5 best-selling tools (based on actual purchases) - updates instantly',
+    bestSellers: language === 'ar' ? '🏆 الأدوات الأكثر استخداماً' : '🏆 Most Used Tools',
+    bestSellersDesc: language === 'ar' ? 'مرتبة حسب عدد مرات الشراء الفعلية' : 'Ranked by actual purchase count',
     userFavorites: language === 'ar' ? '🔥 الأدوات الأكثر شراءً' : '🔥 Most Purchased Tools',
     userFavoritesDesc: language === 'ar' ? 'حسب عمليات الشراء المسجّلة فعليًا' : 'Ranked by recorded purchases',
     startFree: language === 'ar' ? 'ابدأ مجاناً اليوم' : 'Start Free Today',
@@ -352,16 +352,16 @@ export default function Home() {
               </svg>
               <div className="absolute inset-0 bg-gradient-to-t from-[#06111f]/90 via-transparent to-[#06111f]/10" />
               <div className="sat-hero-corner absolute left-4 top-4 rounded-lg border border-cyan-200/25 bg-[#06111f]/70 px-3 py-2 text-[11px] font-mono tracking-[.18em] text-cyan-100 backdrop-blur-md">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 mr-2 animate-pulse" />SYSTEM ONLINE
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 mr-2 animate-pulse" />{language === "ar" ? "المنصة تعمل" : "SYSTEM ONLINE"}
               </div>
               <div className="sat-hero-float absolute right-4 top-1/3 hidden rounded-xl border border-cyan-200/25 bg-[#071827]/75 p-3 text-xs text-cyan-100 shadow-xl backdrop-blur-md sm:block">
-                <div className="flex items-center gap-2"><Shield className="h-4 w-4 text-cyan-300" /><span className="font-bold">DEFENSE LAYER</span></div>
+                <div className="flex items-center gap-2"><Shield className="h-4 w-4 text-cyan-300" /><span className="font-bold">{language === "ar" ? "طبقة الحماية" : "DEFENSE LAYER"}</span></div>
                 <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-4/5 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300" /></div>
-                <div className="mt-1 text-[11px] text-slate-400">Learning environment</div>
+                <div className="mt-1 text-[11px] text-slate-400">{language === "ar" ? "بيئة تعلم" : "Learning environment"}</div>
               </div>
               <div className="absolute bottom-0 left-0 right-0 flex flex-wrap items-end justify-between gap-3 p-4 md:p-6">
                 <div>
-                  <div className="text-[11px] font-bold tracking-[.28em] text-cyan-200">SATool / CYBER ACADEMY</div>
+                  <div className="text-[11px] font-bold tracking-[.28em] text-cyan-200">{language === "ar" ? "أكاديمية SaTool" : "SATool / CYBER ACADEMY"}</div>
                   <div className="mt-1 text-lg font-black md:text-2xl">{language === "ar" ? "تعلّم. طبّق. تطوّر." : "Learn. Practice. Evolve."}</div>
                 </div>
                 <div className="rounded-xl border border-emerald-300/25 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-200 backdrop-blur">
@@ -371,13 +371,13 @@ export default function Home() {
               </div>
             </div>
             <div className="absolute -right-3 -top-3 hidden rounded-xl border border-cyan-300/20 bg-[#0b1b2b]/95 px-4 py-3 text-xs text-cyan-100 shadow-xl sm:block">
-              <div className="font-bold tracking-widest text-cyan-300">MISSION / 001</div>
+              <div className="font-bold tracking-widest text-cyan-300">{language === "ar" ? "المهمة ٠٠١" : "MISSION / 001"}</div>
               <div className="mt-1">{language === "ar" ? "ابدأ من الأساسيات" : "Start with the fundamentals"}</div>
             </div>
           </div>
           <div className="sat-hero-copy relative order-1 text-center md:order-2 md:text-right">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-[11px] font-bold tracking-[.16em] text-cyan-200">
-              <Shield className="h-4 w-4" /> CYBERSECURITY LEARNING PLATFORM
+              <Shield className="h-4 w-4" />{language === "ar" ? "منصة تعلّم الأمن السيبراني" : "CYBERSECURITY LEARNING PLATFORM"}
             </div>
             <h1 className="sat-hero-title text-4xl font-black leading-[1.15] tracking-tight md:text-6xl">
               Sa<span className="text-cyan-300">Tool</span>
@@ -395,10 +395,6 @@ export default function Home() {
               <Link href="/bounty-lab" className="sat-hero-secondary inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[.06] px-6 py-3.5 font-bold text-white transition hover:bg-white/10">
                 <Terminal className="h-5 w-5" /> Bounty Lab
               </Link>
-            </div>
-            <div className="relative mx-auto mt-7 max-w-xl md:mx-0">
-              <Search className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-cyan-300" />
-              <input type="text" className="w-full rounded-xl border border-cyan-300/20 bg-[#0d1b2b] py-4 pl-4 pr-12 text-white outline-none placeholder:text-slate-400 focus:border-cyan-300" placeholder={tHome.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} />
             </div>
             <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400 md:justify-start">
               <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />{language === "ar" ? "مسارات منظّمة" : "Structured paths"}</span>
@@ -429,6 +425,12 @@ export default function Home() {
       </section>
 
       {/* ✅ أرقام حقيقية */}
+      {[
+        { icon: Wrench, value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools', color: 'text-sky-300' },
+        { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-sky-300' },
+        { icon: Activity, value: stats.activeUsers, label: language === 'ar' ? 'نشط الآن' : 'Active now', color: 'text-emerald-300' },
+        { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-violet-300' },
+      ].some(x => x.value > 0) && (
       <section className="container mx-auto px-4 -mt-8 relative z-10">
         <div className="rounded-2xl border border-blue-400/30 bg-card/80 p-5 grid grid-cols-2 md:grid-cols-4 gap-5">
           {[
@@ -436,7 +438,7 @@ export default function Home() {
             { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-sky-300' },
             { icon: Activity, value: stats.activeUsers, label: language === 'ar' ? 'نشط الآن' : 'Active now', color: 'text-emerald-300' },
             { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-violet-300' },
-          ].map((x) => (
+          ].filter(x => x.value > 0).map((x) => (
             <div key={x.label} className="flex items-center justify-center gap-3">
               <x.icon className={`w-9 h-9 ${x.color}`} />
               <div className="text-right">
@@ -447,6 +449,7 @@ export default function Home() {
           ))}
         </div>
       </section>
+      )}
 
       {/* ✅ ماذا تريد أن تفعل اليوم */}
       <section className="container mx-auto px-4">
@@ -460,7 +463,7 @@ export default function Home() {
             { href: "/challenges", icon: Activity, title: language === 'ar' ? 'التحديات' : 'Challenges', desc: language === 'ar' ? 'اختبر مهاراتك' : 'Test your skills', tone: "from-rose-600/25 to-rose-900/10 border-rose-400/30 text-rose-300" },
             { href: "/roulette", icon: Zap, title: language === 'ar' ? 'عجلة الحظ' : 'Lucky wheel', desc: language === 'ar' ? 'دورة يومية بنقاط' : 'One spin a day', tone: "from-fuchsia-600/25 to-fuchsia-900/10 border-fuchsia-400/30 text-fuchsia-300" },
           ].map((c) => (
-            <Link key={c.href} href={c.href} className={`group rounded-2xl border bg-gradient-to-br p-4 flex flex-col gap-3 hover:-translate-y-1 hover:shadow-[0_10px_30px_-12px_rgba(99,102,241,0.6)] transition ${c.tone}`}>
+            <Link key={c.href} href={c.href} className={`group rounded-2xl border bg-gradient-to-br p-4 flex flex-col gap-3 hover:-translate-y-1 hover:shadow-[0_10px_30px_-12px_rgba(99,102,241,0.6)] transition ${c.tone} ${c.href === "/courses" ? "col-span-2 lg:col-span-2" : ""}`}>
               <c.icon className="w-7 h-7" />
               <div>
                 <div className="font-bold text-white">{c.title}</div>
@@ -583,88 +586,6 @@ export default function Home() {
             <WeeklyEvent variant="card" />
           </section>
 
-          {/* أحدث 5 أدوات */}
-          <section className="container mx-auto px-4">
-            <div className="flex justify-between items-end mb-8">
-              <div>
-                <h2 className="text-3xl font-bold text-foreground mb-2 flex items-center gap-3">
-                  <span className="text-4xl">🆕</span> 
-                  <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                    {tHome.latestTools}
-                  </span>
-                </h2>
-                <p className="text-muted-foreground">{tHome.latestToolsDesc}</p>
-              </div>
-              <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium bg-primary/10 px-4 py-2 rounded-full border border-primary/20 hover:bg-primary/20 transition-all">
-                {tHome.viewAll} <ChevronLeft className="w-4 h-4" />
-              </Link>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
-              {latestTools.map((tool, index) => {
-                const isPurchased = purchasedTools.includes(tool.id);
-                const colors = [
-                  'from-blue-500/20 to-blue-600/10 border-blue-500/30 hover:border-blue-400',
-                  'from-purple-500/20 to-purple-600/10 border-purple-500/30 hover:border-purple-400',
-                  'from-pink-500/20 to-pink-600/10 border-pink-500/30 hover:border-pink-400',
-                  'from-green-500/20 to-green-600/10 border-green-500/30 hover:border-green-400',
-                  'from-orange-500/20 to-orange-600/10 border-orange-500/30 hover:border-orange-400',
-                ];
-                const colorIndex = index % colors.length;
-                const colorClass = colors[colorIndex];
-                
-                return (
-                  <div 
-                    key={tool.id} 
-                    className={`group bg-gradient-to-br ${colorClass} rounded-2xl p-5 border transition-all duration-300 hover:shadow-2xl hover:shadow-primary/20 hover:-translate-y-2 backdrop-blur-sm relative overflow-hidden`}
-                  >
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-white/5 to-transparent"></div>
-                    <div className="absolute top-3 right-3 text-2xl font-black text-white/10 group-hover:text-white/20 transition-colors">
-                      #{index + 1}
-                    </div>
-                    
-                    <div className="relative z-10">
-                      <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg shadow-primary/10">
-                        {getIcon(tool.icon)}
-                      </div>
-                      
-                      <h3 className="text-lg font-bold text-foreground mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-                        {tool.name}
-                      </h3>
-                      
-                      <p className="text-muted-foreground text-sm line-clamp-2 mb-3">
-                        {tool.description}
-                      </p>
-                      
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs bg-white/10 backdrop-blur-sm text-foreground/70 px-2.5 py-1 rounded-full border border-white/10">
-                          {tool.categoryName}
-                        </span>
-                        {tool.pointsCost > 0 ? (
-                          <span className="text-xs bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full flex items-center gap-1 border border-amber-500/30 backdrop-blur-sm">
-                            <Lock className="w-3 h-3" /> {tool.pointsCost}
-                          </span>
-                        ) : (
-                          <span className="text-xs bg-green-500/30 text-green-300 px-2.5 py-1 rounded-full border border-green-500/30 backdrop-blur-sm">
-                            {language === 'ar' ? 'مجاني' : 'Free'}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <button 
-                        onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
-                        className="w-full py-2.5 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border border-white/10 hover:border-white/20 group-hover:shadow-lg"
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'احصل مجاناً' : 'Get free'))}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
           {/* أفضل 5 أدوات مبيعاً */}
           <section className="container mx-auto px-4">
             <div className="flex justify-between items-end mb-8">
@@ -765,94 +686,6 @@ export default function Home() {
                             ? 'bg-gradient-to-r from-yellow-500/30 to-yellow-600/30 hover:from-yellow-500/50 hover:to-yellow-600/50 border-yellow-500/40 hover:border-yellow-400/60' 
                             : 'bg-white/10 hover:bg-white/20 border-white/10 hover:border-white/20'
                         }`}
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'احصل مجاناً' : 'Get free'))}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* أفضل 5 أدوات للمستخدمين */}
-          <section className="container mx-auto px-4">
-            <div className="flex justify-between items-end mb-8">
-              <div>
-                <h2 className="text-3xl font-bold text-foreground mb-2 flex items-center gap-3">
-                  <span className="text-4xl animate-pulse">⭐</span>
-                  <span className="bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent">
-                    {tHome.userFavorites}
-                  </span>
-                </h2>
-                <p className="text-muted-foreground">{tHome.userFavoritesDesc}</p>
-              </div>
-              <Link href="/tools" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium bg-primary/10 px-4 py-2 rounded-full border border-primary/20 hover:bg-primary/20 transition-all">
-                {tHome.viewAll} <ChevronLeft className="w-4 h-4" />
-              </Link>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
-              {topTools.slice(0, 5).map((tool, index) => {
-                const isPurchased = purchasedTools.includes(tool.id);
-                const purchases = (serverPurchases[String(tool.id)] ?? 0);
-                
-                const colors = [
-                  'from-pink-500/30 to-rose-600/20 border-pink-500/40 shadow-pink-500/20',
-                  'from-purple-500/30 to-violet-600/20 border-purple-500/40 shadow-purple-500/20',
-                  'from-blue-500/30 to-cyan-600/20 border-blue-500/40 shadow-blue-500/20',
-                  'from-emerald-500/30 to-teal-600/20 border-emerald-500/40 shadow-emerald-500/20',
-                  'from-orange-500/30 to-amber-600/20 border-orange-500/40 shadow-orange-500/20',
-                ];
-                const colorIndex = index % colors.length;
-                const colorClass = colors[colorIndex];
-                
-                const icons = ['👑', '🌟', '💎', '🔥', '✨'];
-                
-                return (
-                  <div 
-                    key={tool.id} 
-                    className={`group bg-gradient-to-br ${colorClass} rounded-2xl p-5 border transition-all duration-500 hover:shadow-2xl hover:shadow-primary/30 hover:-translate-y-2 backdrop-blur-sm relative overflow-hidden`}
-                  >
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-white/10 to-transparent"></div>
-                    
-                    <div className="absolute -top-1 -right-1 text-3xl animate-bounce">
-                      {icons[index]}
-                    </div>
-                    
-                    <div className="relative z-10">
-                      <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg shadow-primary/10">
-                        {getIcon(tool.icon)}
-                      </div>
-                      
-                      <h3 className="text-lg font-bold text-foreground mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-                        {tool.name}
-                      </h3>
-                      
-                      <p className="text-muted-foreground text-sm line-clamp-2 mb-3">
-                        {tool.description}
-                      </p>
-                      
-                      <div className="mb-3 text-xs text-muted-foreground">{purchases} {language === 'ar' ? 'عملية شراء' : 'purchases'}</div><div className="flex items-center justify-between mb-3">
-                        <span className="text-xs bg-white/10 backdrop-blur-sm text-foreground/70 px-2.5 py-1 rounded-full border border-white/10">
-                          {tool.categoryName}
-                        </span>
-                        {tool.pointsCost > 0 ? (
-                          <span className="text-xs bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full flex items-center gap-1 border border-amber-500/30 backdrop-blur-sm">
-                            <Lock className="w-3 h-3" /> {tool.pointsCost}
-                          </span>
-                        ) : (
-                          <span className="text-xs bg-green-500/30 text-green-300 px-2.5 py-1 rounded-full border border-green-500/30 backdrop-blur-sm">
-                            {language === 'ar' ? 'مجاني' : 'Free'}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <button 
-                        onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
-                        disabled={purchasing}
-                        className="w-full py-2.5 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border border-white/10 hover:border-white/20 group-hover:shadow-lg"
                       >
                         <ShoppingCart className="w-4 h-4" />
                         {isPurchased ? (language === 'ar' ? 'عرض الكود' : 'View Code') : (tool.pointsCost > 0 ? `${language === 'ar' ? 'شراء' : 'Buy'} (${tool.pointsCost})` : (language === 'ar' ? 'احصل مجاناً' : 'Get free'))}
