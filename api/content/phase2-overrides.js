@@ -1,3 +1,6 @@
+import { PHASE2_APPS } from './phase2-apps.js';
+import { PHASE2_MOBILE_GAME } from './phase2-mobile-game.js';
+import { PHASE2_GAME } from './phase2-game.js';
 // Phase 2 lesson content (software development, JavaScript, mobile and game development).
 // These replace the generic template lessons with specific teaching material. Lesson ids and titles are unchanged.
 // Each code sample was executed with Node before being written here.
@@ -261,4 +264,5 @@ console.log(new Notifier(fake).notify("مرحبا"));`, example: 'في الاخ�
   }
 };
 
-export const PHASE2_OVERRIDES = { ...SOFTWARE };
+
+export const PHASE2_OVERRIDES = { ...SOFTWARE, ...PHASE2_APPS, ...PHASE2_MOBILE_GAME, ...PHASE2_GAME };
