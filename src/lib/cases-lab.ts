@@ -12,6 +12,7 @@ export interface CaseSummary {
   tasksTotal: number;
   tasksSolved: number;
   sessionState: SessionState;
+  track: "open" | "investigation" | "regular";
 }
 
 export interface EvidenceView {

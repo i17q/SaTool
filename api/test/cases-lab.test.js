@@ -261,3 +261,11 @@ test('answers with near misses are rejected in every case', () => {
     }
   }
 });
+
+test('case track: explicit track wins, beginner cases are regular, the rest are investigations', () => {
+  assert.equal(L.caseTrack({ level: 'متقدم', track: 'open' }), 'open');
+  assert.equal(L.caseTrack({ level: 'مبتدئ' }), 'regular');
+  assert.equal(L.caseTrack({ level: 'متوسط' }), 'investigation');
+  assert.equal(L.caseTrack({ level: 'متقدم', track: 'unknown' }), 'investigation');
+  for (const c of CASES_LAB) assert.ok(L.CASE_TRACKS.includes(L.caseTrack(c)), c.id);
+});

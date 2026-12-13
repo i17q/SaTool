@@ -11,6 +11,12 @@ const STATE_TAG: Record<string, [string, string]> = {
   finished: ["", "منتهية"],
 };
 
+const TRACKS: { key: CaseSummary["track"]; title: string; hint: string }[] = [
+  { key: "open", title: "قضايا مفتوحة", hint: "قضايا يكون فيها الحل واضحاً عند جمع الأدلة الصحيحة." },
+  { key: "investigation", title: "تحقيقات", hint: "قضايا متعددة الخيوط تتطلب ربط الأدلة من أكثر من مصدر." },
+  { key: "regular", title: "قضايا عادية", hint: "قضايا تدريبية للتعرف على الخطوات الأساسية للتحقيق." },
+];
+
 export default function CasesLabList() {
   const [data, setData] = useState<{ cases: CaseSummary[]; signedIn: boolean } | null>(null);
   const [error, setError] = useState("");
@@ -24,9 +30,15 @@ export default function CasesLabList() {
       <p className="muted">قضايا تعليمية خيالية بالكامل. كل قضية لها جلسة مدتها ساعتان بعد البدء.</p>
       {data && !data.signedIn && <div className="banner" role="note">سجّل الدخول لبدء القضايا وحفظ التقدم.</div>}
       {error && <div className="banner bad" role="alert">{error}</div>}
-      {data && (
-        <section className="grid two" style={{ marginTop: 14 }}>
-          {data.cases.map((c) => {
+      {data && TRACKS.map((t) => {
+        const items = data.cases.filter((c) => c.track === t.key);
+        if (!items.length) return null;
+        return (
+        <section key={t.key} style={{ marginTop: 22 }}>
+          <h2>{t.title}</h2>
+          <p className="muted">{t.hint}</p>
+          <div className="grid two" style={{ marginTop: 10 }}>
+          {items.map((c) => {
             const pct = c.tasksTotal ? Math.round((c.tasksSolved / c.tasksTotal) * 100) : 0;
             const [tone, label] = STATE_TAG[c.sessionState] || ["", ""];
             return (
@@ -58,8 +70,10 @@ export default function CasesLabList() {
               </article>
             );
           })}
+          </div>
         </section>
-      )}
+        );
+      })}
       <div className="row" style={{ marginTop: 20 }}>
         <Link href="/cases-lab/results" className="btn small">النتائج والشهادات</Link>
       </div>

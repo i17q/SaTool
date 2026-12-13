@@ -32,6 +32,15 @@ export function checkAnswer(task, answer) {
   return task.acceptedAnswers.some((a) => normalizeAnswer(a) === norm);
 }
 
+// Track decides which section of the cases page a case appears in.
+// A case may set `track` explicitly ('open' | 'investigation' | 'regular'); otherwise beginner cases are regular
+// and the rest are investigations.
+export const CASE_TRACKS = ['open', 'investigation', 'regular'];
+export function caseTrack(c) {
+  if (CASE_TRACKS.includes(c.track)) return c.track;
+  return c.level === 'مبتدئ' ? 'regular' : 'investigation';
+}
+
 export function emptyProgress() {
   return { openedEvidence: [], solvedTasks: {}, hintsUsed: {}, wrongAttempts: {}, startedAt: undefined, finishedAt: undefined };
 }
@@ -188,6 +197,7 @@ export function mountCasesLab(app, { db, auth, wrap, identify }) {
         tasksTotal: c.tasks.length,
         tasksSolved: Object.keys(p.solvedTasks).length,
         sessionState: s.state,
+        track: caseTrack(c),
       });
     }
     res.json({ cases: list, signedIn: !!viewer });
