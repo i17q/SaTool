@@ -1,3 +1,4 @@
+import { PHASE2_OVERRIDES } from './phase2-overrides.js';
 // SaTool second-wave curriculum deepening: two additional specialist lessons for every catalog path.
 // Content is original Arabic, server-seeded additively, and uses controlled simulations only.
 import { SPECS } from './specializations.js';
@@ -182,7 +183,7 @@ export const DEEPENED_CURRICULA = definitions.map((entry) => {
       requirements:'إكمال المسار الأساسي للتخصص. الأنشطة تعليمية ومحاكاة ببيانات اصطناعية فقط.',
       units:[{id:entry.specId+'-deepening-unit-2026',title:'وحدة التعمق: التطبيق والجودة المهنية',lessons:lessonIds}]
     },
-    lessons: entry.topics.map((topic,index)=>makeLesson(spec,topic,index))
+    lessons: entry.topics.map((topic,index)=>{const g=makeLesson(spec,topic,index);const o=PHASE2_OVERRIDES[g.id];if(!o)return g;const {title,...rest}=o;return {...g,...rest,id:g.id,title:g.title};})
   };
 });
 

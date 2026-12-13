@@ -1,3 +1,4 @@
+import { PHASE2_OVERRIDES } from './phase2-overrides.js';
 // Remaining catalog curricula: structured, original Arabic lessons with safe simulated practice.
 const mcq=(q,options,answer,why)=>({type:'mcq',q,options,answer,why});
 const specs=[
@@ -45,7 +46,7 @@ function lesson(s,i){
  quiz:makeQuestions(s[1])};
 }
 export const REMAINING_CURRICULA=specs.map(s=>{
- const lessons=s[4].map((_,i)=>lesson(s,i)), trackId=s[0]+'-track';
+ const lessons=s[4].map((_,i)=>{const g=lesson(s,i);const o=PHASE2_OVERRIDES[g.id];if(!o)return g;const {title,...rest}=o;return {...g,...rest,id:g.id,title:g.title};}), trackId=s[0]+'-track';
  const cat=['software-dev','javascript','mobile-dev','game-dev'].includes(s[0])?'dev':['ml','data-analysis','data-science','deep-learning','python-automation'].includes(s[0])?'data':s[0]==='red-team'||s[0]==='malware-analysis'||s[0]==='cloud-security'||s[0]==='linux-admin'?'security':'infra';
  return {specId:s[0],track:{id:trackId,sort:100,icon:s[2],level:'intermediate',category:cat,points:360,title:s[1],description:s[3],goals:['فهم المبادئ المهنية للتخصص','تصميم حل منظم قابل للاختبار','تشغيل الحل ومراجعته وتحسينه'],skills:['التحليل','التوثيق','التحقق'],requirements:'إكمال الأساسيات ذات الصلة. جميع الأنشطة محاكاة تعليمية ببيانات اصطناعية وضمن بيئة آمنة.',units:[{id:s[0]+'-unit-1',title:'الوحدة الأولى: الفهم والتصميم',lessons:[lessons[0].id,lessons[1].id]},{id:s[0]+'-unit-2',title:'الوحدة الثانية: التشغيل والتحسين',lessons:[lessons[2].id]}]},lessons};
 });
