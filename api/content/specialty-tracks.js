@@ -1,3 +1,4 @@
+import { PRACTICE_BY_LESSON } from './phase3-practice.js';
 // SaTool specialty expansion: deep, original Arabic curricula with safe, simulated practice.
 // Labs are decision-based simulations; offensive topics are limited to authorized scope and remediation.
 const mcq = (q, options, answer, why) => ({ type: 'mcq', q, options, answer, why });
@@ -325,6 +326,8 @@ export function appliedWorkshop(course) {
 
 export const SPECIALTY_TRACKS = courses.map((c) => {
   const expanded = appliedWorkshop(c);
-  return { track: expanded.track, lessons: expanded.lessons };
+  const lessons = expanded.lessons.map((l) => (PRACTICE_BY_LESSON[l.id]
+    ? { ...l, sections: [...(l.sections || []), PRACTICE_BY_LESSON[l.id]] } : l));
+  return { track: expanded.track, lessons };
 });
 export const SPECIALTY_TRACK_BY_SPEC = Object.fromEntries(courses.map((c) => [c.specId, c.track.id]));
