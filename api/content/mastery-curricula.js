@@ -3,6 +3,7 @@
 import { SPECS } from './specializations.js';
 import { DEEPENED_CURRICULA } from './deepened-curricula.js';
 
+import { BESPOKE_CAPSTONES } from './capstone-bespoke.js';
 const q = (text, options, answer, why) => ({ type: 'mcq', q: text, options, answer, why });
 const trackBySpec = new Map(DEEPENED_CURRICULA.map((pack) => [pack.specId, pack.track.id]));
 
@@ -152,6 +153,11 @@ const build = (spec) => {
       q('ما الذي يثبت جودة التسليم؟', ['عنوان جذاب فقط', 'أدلة ونتائج وتوصية قابلة لإعادة التحقق', 'قائمة أدوات', 'درجة دون شرح'], 1, 'النتيجة المهنية يجب أن تكون قابلة للمراجعة والتكرار.')
     ]
   };
+  const bespoke = BESPOKE_CAPSTONES[spec.id];
+  if (bespoke) {
+    Object.assign(specialistLesson, { sections: bespoke.specialist.sections, quiz: bespoke.specialist.quiz, lab: bespoke.specialist.lab });
+    Object.assign(lesson, { sections: bespoke.master.sections, quiz: bespoke.master.quiz, lab: bespoke.master.lab });
+  }
   return {
     specId: spec.id,
     track: {
