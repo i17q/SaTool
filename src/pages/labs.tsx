@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { ArrowRight, BookOpen, CheckCircle2, FlaskConical, Play, RotateCcw, ShieldCheck, Terminal, Wifi } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, FlaskConical, Lightbulb, RotateCcw, ShieldCheck, Terminal, Wifi } from "lucide-react";
 import PythonRunner from "@/components/PythonRunner";
 
 type LabTask = { id: string; title: string; brief: string; concept: string; starter: string; expected: string; hint: string };
@@ -66,59 +66,86 @@ export default function LabsPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-7rem)] bg-background px-4 py-7" dir="rtl">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <header className="relative overflow-hidden rounded-3xl border bg-card p-6 md:p-8">
-          <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
-          <div className="relative flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <Link href="/roadmap" className="mb-3 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4"/>العودة إلى الرود ماب</Link>
-              <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-2xl"><FlaskConical className="h-6 w-6 text-primary"/></span><div><p className="text-xs font-bold text-primary">SATOOL LEARNING ENVIRONMENT</p><h1 className="text-2xl font-black md:text-3xl">المختبرات التعليمية</h1></div></div>
-              <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">مختبرات تعمل فعلياً: اكتب كود Python وشغّله داخل متصفحك، ثم تحقق من النتيجة وتعلّم من الخطأ.</p>
-            </div>
-            <div className="min-w-36 rounded-2xl border bg-background/80 p-4"><div className="text-xs text-muted-foreground">إنجاز المختبرات</div><div className="mt-1 text-3xl font-black" dir="ltr">{doneCount}<span className="text-base text-muted-foreground"> / {total}</span></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{width: (doneCount / total * 100) + "%"}}/></div></div>
+    <div className="min-h-[calc(100vh-7rem)] bg-background px-4 py-6 md:py-8" dir="rtl">
+      <div className="mx-auto max-w-7xl space-y-5">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <Link href="/roadmap" className="mb-3 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4"/>العودة إلى خريطة التعلم</Link>
+            <h1 className="flex items-center gap-3 text-2xl font-black md:text-3xl"><FlaskConical className="h-7 w-7 text-primary"/>المختبرات التعليمية</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">اكتب كود بايثون وشغّله في متصفحك، ثم قارن ناتجك بالناتج المطلوب. التمارين لا تتصل بأي شبكة حقيقية.</p>
+          </div>
+          <div className="min-w-44 rounded-2xl border bg-card p-4">
+            <div className="text-xs text-muted-foreground">تمارين مكتملة</div>
+            <div className="mt-1 text-3xl font-black" dir="ltr">{doneCount}<span className="text-base font-semibold text-muted-foreground"> / {total}</span></div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{width: (doneCount / total * 100) + "%"}}/></div>
           </div>
         </header>
 
-        <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-          <aside className="space-y-3">
-            <div className="flex items-center gap-2 px-1 text-sm font-bold"><BookOpen className="h-4 w-4 text-primary"/>اختر المختبر</div>
-            {LABS.map((item) => {
-              const active = item.id === lab.id;
-              const complete = item.tasks.every((t) => completed[item.id + ":" + t.id]);
-              return <button key={item.id} type="button" onClick={() => selectLab(item.id)} className={`w-full rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md ${active ? "border-primary/50 bg-primary/5 ring-1 ring-primary/15" : "bg-card hover:border-primary/30"}`}>
-                <div className="flex items-center gap-3"><span className="text-2xl">{item.icon}</span><span className="min-w-0 flex-1"><span className="block font-bold">{item.title}</span><span className="mt-1 block text-xs text-muted-foreground">{item.level} · {item.duration}</span></span>{complete && <CheckCircle2 className="h-5 w-5 text-emerald-500"/>}</div>
-                <p className="mt-3 text-xs leading-6 text-muted-foreground">{item.description}</p>
-                <div className="mt-3 flex gap-1">{item.tasks.map((t) => <span key={t.id} className={`h-1.5 flex-1 rounded-full ${completed[item.id + ":" + t.id] ? "bg-emerald-500" : "bg-secondary"}`}/>)}</div>
-              </button>;
-            })}
-            <div className="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 text-xs leading-6 text-muted-foreground"><div className="mb-1 flex items-center gap-2 font-bold text-sky-400"><ShieldCheck className="h-4 w-4"/>بيئة تدريب آمنة</div>تشغيل الكود يتم في عامل منفصل داخل المتصفح. تمارين الشبكات هنا تعالج بيانات محلية فقط ولا تفحص أنظمة حقيقية.</div>
-          </aside>
+        <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="اختيار المختبر">
+          {LABS.map((item) => {
+            const active = item.id === lab.id;
+            const complete = item.tasks.every((t) => completed[item.id + ":" + t.id]);
+            return (
+              <button key={item.id} type="button" onClick={() => selectLab(item.id)} aria-pressed={active}
+                className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm transition ${active ? "border-primary bg-primary/10 font-bold text-primary" : "bg-card hover:border-primary/40"}`}>
+                <span>{item.icon}</span><span>{item.title}</span>{complete && <CheckCircle2 className="h-4 w-4 text-emerald-500"/>}
+              </button>);
+          })}
+        </nav>
 
-          <main className="min-w-0 space-y-4">
-            <section className="rounded-2xl border bg-card p-5 md:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold text-primary">المختبر الحالي</div><h2 className="mt-1 text-xl font-extrabold">{lab.title}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{lab.description}</p></div><div className="rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">{lab.duration} · {lab.level}</div></div>
-              <div className="mt-5 flex flex-wrap gap-2">{lab.tasks.map((item, i) => <button key={item.id} type="button" onClick={() => setTaskIndex(i)} className={`rounded-xl border px-3 py-2 text-sm transition ${taskIndex === i ? "border-primary bg-primary/10 text-primary" : "bg-background hover:border-primary/40"}`}>{i + 1}. {item.title}{completed[lab.id + ":" + item.id] ? " ✓" : ""}</button>)}</div>
-            </section>
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <section className="space-y-4 rounded-2xl border bg-card p-5 md:p-6">
+            <div>
+              <div className="text-xs text-muted-foreground">{lab.level} · {lab.duration}</div>
+              <h2 className="mt-1 text-xl font-extrabold">{lab.title}</h2>
+              <p className="mt-2 text-sm leading-7 text-muted-foreground">{lab.description}</p>
+            </div>
 
-            <section className="grid gap-4 xl:grid-cols-2 items-start">
-              <div className="rounded-2xl border bg-card p-5 space-y-4">
-                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><Terminal className="h-5 w-5"/></span><div><div className="text-xs text-muted-foreground">التحدي العملي</div><h3 className="font-extrabold">{task.title}</h3></div></div>
-                <p className="text-sm leading-7">{task.brief}</p>
-                <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-sm leading-7"><div className="mb-1 flex items-center gap-2 font-bold text-sky-400"><Wifi className="h-4 w-4"/>المفهوم</div>{task.concept}</div>
-                <button type="button" onClick={() => setHintOpen((v) => !v)} className="text-sm font-semibold text-amber-400">{hintOpen ? "إخفاء التلميح" : "إظهار تلميح"}</button>
-                {hintOpen && <p className="rounded-xl bg-amber-500/10 p-3 text-sm leading-7">{task.hint}</p>}
-                {verdict === "pass" && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">إجابة صحيحة! تم تسجيل إكمال هذا التمرين في هذه الجلسة.</div>}
-                {verdict === "retry" && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-300">الكود اشتغل، لكن الناتج مختلف عن المطلوب. راجع النتيجة وحاول مرة أخرى.</div>}
-                {verdict === "error" && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">حدث خطأ أثناء تشغيل الكود. اقرأ رسالة الخطأ في نافذة المخرجات ثم صحح السبب.</div>}
-                <div className="rounded-xl bg-secondary/40 p-3"><div className="text-xs text-muted-foreground">الناتج المتوقع</div><pre dir="ltr" className="mt-2 overflow-x-auto whitespace-pre-wrap text-left font-mono text-xs">{task.expected}</pre></div>
+            <ol className="space-y-2" aria-label="تمارين المختبر">
+              {lab.tasks.map((item, i) => {
+                const done = Boolean(completed[lab.id + ":" + item.id]);
+                const current = taskIndex === i;
+                return (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => setTaskIndex(i)} aria-current={current ? "step" : undefined}
+                      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-right transition ${current ? "border-primary/50 bg-primary/5" : "hover:border-primary/30"}`}>
+                      {done ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500"/> : <Circle className="h-5 w-5 shrink-0 text-muted-foreground"/>}
+                      <span className="min-w-0 flex-1 text-sm font-semibold">{i + 1}. {item.title}</span>
+                    </button>
+                  </li>);
+              })}
+            </ol>
+
+            <div className="space-y-3 border-t pt-4">
+              <div>
+                <div className="text-xs font-bold text-primary">التمرين الحالي</div>
+                <h3 className="mt-1 font-extrabold">{task.title}</h3>
+                <p className="mt-2 text-sm leading-7">{task.brief}</p>
               </div>
-              <div className="min-w-0 space-y-2">
-                <PythonRunner key={taskKey} code={code} onChange={setCode} onResult={onResult} resetTo={task.starter}/>
-                <div className="flex items-center justify-between gap-2 rounded-xl border bg-card p-3 text-xs text-muted-foreground"><span>تشغيل حقيقي داخل المتصفح · لا يحتاج حساباً</span><button type="button" onClick={() => {setCode(task.starter);setVerdict(null);}} className="inline-flex items-center gap-1 text-foreground"><RotateCcw className="h-3.5 w-3.5"/>إعادة الكود</button></div>
+              <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-sm leading-7">
+                <div className="mb-1 flex items-center gap-2 font-bold text-sky-400"><Wifi className="h-4 w-4"/>المفهوم</div>{task.concept}
               </div>
-            </section>
-          </main>
+              <button type="button" onClick={() => setHintOpen((v) => !v)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-400"><Lightbulb className="h-4 w-4"/>{hintOpen ? "إخفاء التلميح" : "إظهار تلميح"}</button>
+              {hintOpen && <p className="rounded-xl bg-amber-500/10 p-3 text-sm leading-7">{task.hint}</p>}
+            </div>
+          </section>
+
+          <section className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold"><Terminal className="h-4 w-4 text-primary"/>محرر الكود</div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg bg-secondary/60 px-2.5 py-1 text-xs text-muted-foreground" dir="ltr">Expected: {task.expected}</span>
+                <button type="button" onClick={() => {setCode(task.starter);setVerdict(null);}} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs text-foreground hover:bg-secondary/50"><RotateCcw className="h-3.5 w-3.5"/>إعادة الكود</button>
+              </div>
+            </div>
+
+            <PythonRunner key={taskKey} code={code} onChange={setCode} onResult={onResult} resetTo={task.starter}/>
+
+            {verdict === "pass" && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">إجابة صحيحة. تم تسجيل إكمال هذا التمرين في هذه الجلسة.</div>}
+            {verdict === "retry" && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-300">الكود اشتغل، لكن الناتج مختلف عن المطلوب. قارن الناتج بالمتوقع وحاول مرة أخرى.</div>}
+            {verdict === "error" && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">حدث خطأ أثناء تشغيل الكود. اقرأ رسالة الخطأ في نافذة المخرجات ثم صحح السبب.</div>}
+            <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-xs leading-6 text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-400"/>تشغيل الكود يتم في عامل منفصل داخل متصفحك، ولا يصل إلى حسابك أو إلى الخادم.</div>
+          </section>
         </div>
       </div>
     </div>

@@ -33,8 +33,16 @@ export default function RoadmapExamPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 space-y-5" dir="rtl">
       <Link href={`/roadmap/${p?.trackId}`} className="text-sm text-muted-foreground inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4 rotate-180" />العودة للمسار</Link>
-      <h1 className="text-2xl font-bold">{isFinal ? "الاختبار النهائي" : "اختبار الوحدة"}</h1>
-      <p className="text-sm text-muted-foreground">{qs.length} سؤالاً مختارة عشوائياً. بعد التسليم ترى سبب كل إجابة، وتظهر الإجابات الصحيحة عند النجاح. لكل اختبار حد أقصى من المحاولات يومياً، وبين المحاولات فترة انتظار.</p>
+      <header className="rounded-2xl border border-primary/25 bg-gradient-to-l from-primary/10 via-card to-card p-5 md:p-6 space-y-4">
+        <div className="text-xs font-bold text-primary">{isFinal ? "اختبار المسار" : "اختبار الوحدة"}</div>
+        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">{isFinal ? "الاختبار النهائي" : "اختبار الوحدة"}</h1>
+        <div className="inline-grid min-w-32 text-center rounded-xl border bg-background/70 p-3"><div className="text-2xl font-black">{qs.length}</div><div className="text-xs text-muted-foreground mt-1">سؤالاً</div></div>
+        <ul className="text-sm text-muted-foreground leading-7 list-disc pr-5 space-y-0.5">
+          <li>الأسئلة مختارة عشوائياً من بنك الأسئلة.</li>
+          <li>بعد التسليم ترى سبب كل إجابة، وتظهر الإجابات الصحيحة عند النجاح.</li>
+          <li>لكل اختبار حد يومي للمحاولات، وبين المحاولات فترة انتظار.</li>
+        </ul>
+      </header>
       <Quiz key={qs.map((q) => q.id).join()} questions={qs} onSubmit={submit} onRetry={load} />
       {cert && <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-center"><p className="font-bold mb-3">مبروك، حصلت على شهادة المسار</p><button onClick={() => setShow(true)} className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold">عرض الشهادة</button></div>}
       {show && cert && <LearnCertificate info={cert} onClose={() => setShow(false)} />}

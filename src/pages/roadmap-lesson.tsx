@@ -101,7 +101,6 @@ export default function RoadmapLessonPage() {
       <div className="w-full max-w-none grid lg:grid-cols-[250px_minmax(0,1fr)] gap-0">
         <aside className="lg:sticky lg:top-4 lg:h-[calc(100vh-9rem)] border-b lg:border-b-0 lg:border-l border-border bg-card/40 p-4 md:p-5 overflow-y-auto">
           <div className="flex items-center justify-between mb-4"><h2 className="font-bold">محتوى الدرس</h2><span className="text-xs text-muted-foreground">{stage} من {stages.length}</span></div>
-          <div className="h-1.5 rounded-full bg-secondary overflow-hidden mb-5"><div className="h-full bg-primary transition-all" style={{width:`${((stage+1)/stages.length)*100}%`}}/></div>
           <nav className="flex lg:flex-col gap-2 overflow-x-auto" aria-label="مراحل الدرس">
             {stages.map((s, i) => (
               <button key={s} onClick={() => go(i)} className={`min-w-[150px] lg:min-w-0 w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-right border transition ${i===stage?"border-primary/50 bg-primary/10 text-primary":i<stage?"border-emerald-500/20 text-emerald-400 hover:bg-secondary/50":"border-transparent hover:border-border hover:bg-secondary/40 text-muted-foreground"}`}>
@@ -111,7 +110,17 @@ export default function RoadmapLessonPage() {
         </aside>
         <main className="min-w-0 px-3 md:px-5 xl:px-7 py-5 md:py-7">
           <div className="w-full max-w-none mx-auto">
-            <div className="mb-7 rounded-2xl border border-primary/20 bg-gradient-to-l from-primary/10 via-card to-card p-5 md:p-6"><div className="text-xs font-bold text-primary mb-2">مسار التعلم · {d.trackTitle}</div><div className="flex flex-wrap items-end justify-between gap-4"><div><div className="text-xs text-muted-foreground mb-2">الدرس {stage+1} من {stages.length}</div><h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{l.title}</h1><p className="text-sm text-muted-foreground mt-3">{name} <span className="mx-2">•</span> {l.minutes} دقيقة تقريباً</p></div><div className="min-w-36 rounded-xl border bg-background/70 p-3"><div className="text-xs text-muted-foreground">تقدم الدرس</div><div className="mt-1 text-2xl font-black text-primary" dir="ltr">{Math.round(((stage+1)/stages.length)*100)}%</div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${((stage+1)/stages.length)*100}%`}}/></div></div></div></div>
+            <header className="mb-7 space-y-5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-bold text-primary">{d.trackTitle}</span>
+                <span className="rounded-full border px-2.5 py-1">{l.minutes} دقيقة</span>
+                <span className="rounded-full border px-2.5 py-1">المرحلة {stage + 1} من {stages.length}: {name}</span>
+              </div>
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">{l.title}</h1>
+              <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }} role="progressbar" aria-valuemin={1} aria-valuemax={stages.length} aria-valuenow={stage + 1} aria-label="تقدم الدرس">
+                {stages.map((s, i) => <span key={s} className={`h-1.5 rounded-full transition-colors ${i <= stage ? "bg-primary" : "bg-secondary"}`} />)}
+              </div>
+            </header>
 
 
 

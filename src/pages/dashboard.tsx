@@ -123,7 +123,6 @@ export default function Dashboard() {
   const nav = [
     { href: "/dashboard", label: copy.overview, icon: LayoutDashboard, active: true },
     { href: "/courses", label: copy.courses, icon: GraduationCap },
-    { href: "/roadmap", label: copy.roadmap, icon: Compass },
     { href: "/tools", label: copy.tools, icon: Wrench },
     { href: "/challenges", label: copy.challenges, icon: Target },
     { href: "/chat", label: copy.chat, icon: MessageCircle },
@@ -240,7 +239,6 @@ export default function Dashboard() {
                   { href: "/courses", label: copy.courses, desc: isAr ? "تعلم خطوة بخطوة" : "Learn step by step", icon: BookOpen, color: "cyan" },
                   { href: "/tools", label: copy.tools, desc: isAr ? "مختبر الأدوات" : "Explore the toolkit", icon: Code2, color: "violet" },
                   { href: "/challenges", label: copy.challenges, desc: isAr ? "اختبر مهاراتك" : "Test your skills", icon: Target, color: "amber" },
-                  { href: "/roadmap", label: copy.roadmap, desc: isAr ? "خطتك القادمة" : "Plan your next step", icon: Compass, color: "blue" },
                   { href: "/chat", label: copy.community, desc: isAr ? "تواصل مع المجتمع" : "Connect with learners", icon: Users, color: "green" },
                   { href: "/profile", label: copy.profile, desc: isAr ? "إنجازاتك وشهاداتك" : "Your profile & awards", icon: Trophy, color: "rose" }
                 ].map(item => { const Icon = item.icon; return <Link key={item.href} href={item.href} className="group rounded-2xl border border-white/[.07] bg-white/[.025] p-3 transition hover:-translate-y-0.5 hover:border-cyan-300/20 hover:bg-white/[.05] sm:p-4"><div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-300/15 bg-cyan-300/[.07] text-cyan-200"><Icon size={17}/></div><div className="text-sm font-bold">{item.label}</div><div className="mt-1 text-[10px] text-slate-500">{item.desc}</div></Link>; })}

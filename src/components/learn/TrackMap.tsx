@@ -1,33 +1,42 @@
-import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { Award, CheckCircle2, Crown, FlaskConical, Flag, Lock, PlayCircle, Trophy } from "lucide-react";
 import type { TrackDetail } from "@/lib/learn";
 
 type Unit = TrackDetail["units"][number];
 type Lesson = Unit["lessons"][number];
+type LessonState = "done" | "current" | "open" | "locked";
 
 // Lesson states drive the node look: done, the next open lesson (current), open, or locked.
-function lessonState(l: Lesson, current: string | undefined): "done" | "current" | "open" | "locked" {
+function lessonState(l: Lesson, current: string | undefined): LessonState {
   if (l.progress?.done) return "done";
   if (!l.unlocked) return "locked";
   return l.id === current ? "current" : "open";
 }
 
-const NODE: Record<ReturnType<typeof lessonState>, string> = {
+const NODE: Record<LessonState, string> = {
   done: "bg-emerald-500/20 border-emerald-400 text-emerald-300",
-  current: "bg-primary text-primary-foreground border-primary ring-4 ring-primary/25",
+  current: "bg-primary text-primary-foreground border-primary ring-[6px] ring-primary/20 shadow-[0_0_28px_-4px] shadow-primary/60",
   open: "bg-card border-primary/70 text-primary",
   locked: "bg-card border-border text-muted-foreground",
 };
 
+// Map geometry. Every step sits on a zigzag route; a unit banner spans the full width between steps.
+const STEP_H = 132; // one lesson, lab, challenge or the final node
+const BANNER_H = 84; // a unit banner row
+const TOP_PAD = 16;
+const X_LEFT = 24; // % from the left edge
+const X_RIGHT = 76;
+
+type Item =
+  | { kind: "unit"; unit: Unit; index: number }
+  | { kind: "lesson"; lesson: Lesson; unit: Unit; state: LessonState }
+  | { kind: "lab"; lesson: Lesson; state: LessonState }
+  | { kind: "exam"; unit: Unit }
+  | { kind: "final" };
+
 export default function TrackMap({ d, onCertificate }: { d: TrackDetail; onCertificate: () => void }) {
   const t = d.track;
-  const scrollRef = useRef<HTMLDivElement>(null);
-  // Start at the path origin (unit 1, on the right) on desktop.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el && window.matchMedia("(min-width: 768px)").matches) el.scrollLeft = el.scrollWidth;
-  }, [d]);
   const all = d.units.flatMap((u) => u.lessons);
   const current = all.find((l) => l.unlocked && !l.progress?.done)?.id;
   const done = all.filter((l) => l.progress?.done).length;
@@ -38,6 +47,45 @@ export default function TrackMap({ d, onCertificate }: { d: TrackDetail; onCerti
   const currentLesson = all.find((l) => l.id === current);
   // When every open lesson is finished, the next step is an unlocked unit challenge (or the final exam).
   const pendingChallenge = !current ? d.units.find((u) => u.state.examOpen && !u.exam?.passed) : undefined;
+
+  // Build the route: unit banner, then each lesson with its lab, then the unit challenge.
+  const items: Item[] = [];
+  d.units.forEach((u, ui) => {
+    items.push({ kind: "unit", unit: u, index: ui });
+    u.lessons.forEach((l) => {
+      const state = lessonState(l, current);
+      items.push({ kind: "lesson", lesson: l, unit: u, state });
+      if (l.hasLab) items.push({ kind: "lab", lesson: l, state });
+    });
+    if (u.lessons.length >= 2) items.push({ kind: "exam", unit: u });
+  });
+  items.push({ kind: "final" });
+
+  // Vertical positions (px) for each item, and the zigzag x position (%) for each step.
+  let y = TOP_PAD;
+  const layout = items.map((it, i) => {
+    const h = it.kind === "unit" ? BANNER_H : STEP_H;
+    const top = y;
+    y += h + (it.kind === "unit" ? 22 : 0); // room for the "أنت هنا" pill above the next node
+    const stepIndex = items.slice(0, i).filter((x) => x.kind !== "unit").length;
+    const x = it.kind === "unit" ? 50 : stepIndex % 2 === 0 ? X_LEFT : X_RIGHT;
+    return { it, top, x, center: top + (it.kind === "unit" ? BANNER_H / 2 : 28) };
+  });
+  const height = y + 24;
+
+  // Path segments: done stretch is solid, the rest is dashed.
+  const stepPoints = layout.filter((p) => p.it.kind !== "unit");
+  const lastDone = stepPoints.reduce((acc, p, idx) => (isDone(p.it) ? idx : acc), -1);
+  const seg = (a: { x: number; center: number }, b: { x: number; center: number }) => {
+    const m = (a.center + b.center) / 2;
+    return `C ${a.x} ${m}, ${b.x} ${m}, ${b.x} ${b.center}`;
+  };
+  const fullPath = stepPoints.length
+    ? `M ${stepPoints[0].x} ${stepPoints[0].center} ` + stepPoints.slice(1).map((p, i) => seg(stepPoints[i], p)).join(" ")
+    : "";
+  const donePath = lastDone > 0
+    ? `M ${stepPoints[0].x} ${stepPoints[0].center} ` + stepPoints.slice(1, lastDone + 1).map((p, i) => seg(stepPoints[i], p)).join(" ")
+    : "";
 
   return (
     <div className="space-y-5">
@@ -69,23 +117,21 @@ export default function TrackMap({ d, onCertificate }: { d: TrackDetail; onCerti
         </Link>
       )}
 
-      {/* The path: units are stations joined by a rail. Horizontal on desktop, vertical on phones.
-          Desktop lays the row out left-to-right (LTR) so horizontal scrolling reaches every station;
-          the visual order is set with CSS `order`, so unit 1 sits on the right (path start) and the final
-          station at the left end. The reading direction inside each station stays RTL. */}
-      <div ref={scrollRef} className="relative md:overflow-x-auto md:pb-3" dir="ltr">
-        <div className="relative flex flex-col gap-6 md:flex-row md:gap-4 md:w-max md:min-w-full">
-          <span aria-hidden className="hidden md:block absolute top-[22px] left-10 right-10 h-0.5 bg-border" />
-          <span aria-hidden className="md:hidden absolute top-6 bottom-6 right-[23px] w-0.5 bg-border" />
-          {d.units.map((u, ui) => (
-            <div key={u.id} className="md:[order:var(--o)]" style={{ ["--o" as string]: d.units.length - ui } as React.CSSProperties}>
-              <UnitStation u={u} index={ui} trackId={t.id} current={current} />
+      <div className="trk-map relative mx-auto w-full max-w-2xl" style={{ height }} dir="rtl">
+        <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden>
+          <path d={fullPath} fill="none" className="stroke-border" strokeWidth={3} strokeDasharray="6 10" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {donePath && <path d={donePath} fill="none" className="stroke-emerald-400" strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+        </svg>
+
+        {layout.map((p, i) =>
+          p.it.kind === "unit" ? (
+            <UnitBanner key={`u-${p.it.unit.id}`} u={p.it.unit} index={p.it.index} top={p.top} />
+          ) : (
+            <div key={`${p.it.kind}-${i}`} className="absolute w-44 -translate-x-1/2 text-center" style={{ left: `${p.x}%`, top: p.top }}>
+              <StepNode item={p.it} trackId={t.id} onCertificate={onCertificate} d={d} />
             </div>
-          ))}
-          <div className="md:[order:var(--o)]" style={{ ["--o" as string]: 0 } as React.CSSProperties}>
-            <FinalStation d={d} trackId={t.id} onCertificate={onCertificate} />
-          </div>
-        </div>
+          ),
+        )}
       </div>
 
       <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
@@ -93,9 +139,18 @@ export default function TrackMap({ d, onCertificate }: { d: TrackDetail; onCerti
         <Legend cls={NODE.current} label="الحالية" />
         <Legend cls={NODE.open} label="متاحة" />
         <Legend cls={NODE.locked} label="مقفلة" />
+        <Legend cls="bg-card border-amber-400 rounded-md" label="تحدي الوحدة" />
+        <Legend cls="bg-card border-primary rotate-45 rounded-[3px]" label="مختبر" />
       </div>
     </div>
   );
+}
+
+function isDone(it: Item): boolean {
+  if (it.kind === "lesson") return Boolean(it.lesson.progress?.done);
+  if (it.kind === "lab") return Boolean(it.lesson.progress?.lab);
+  if (it.kind === "exam") return Boolean(it.unit.exam?.passed);
+  return false;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -111,110 +166,103 @@ function Legend({ cls, label }: { cls: string; label: string }) {
   return <span className="inline-flex items-center gap-1.5"><span className={`w-3 h-3 rounded-full border-2 ${cls}`} />{label}</span>;
 }
 
-function UnitStation({ u, index, trackId, current }: { u: Unit; index: number; trackId: string; current?: string }) {
+function UnitBanner({ u, index, top }: { u: Unit; index: number; top: number }) {
   const doneN = u.lessons.filter((l) => l.progress?.done).length;
   const pct = u.lessons.length ? Math.round((doneN / u.lessons.length) * 100) : 0;
   const complete = doneN === u.lessons.length && u.lessons.length > 0;
-  const started = doneN > 0;
-  const stationNode = complete
-    ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
-    : started ? "bg-primary/20 border-primary text-primary" : "bg-card border-border text-muted-foreground";
-
   return (
-    <section dir="rtl" className="relative pr-10 md:pr-0 md:w-[270px] md:shrink-0 md:pt-14">
-      {/* station node sits on the rail */}
-      <span className={`absolute right-0 top-0 md:right-1/2 md:translate-x-1/2 z-10 w-11 h-11 rounded-full grid place-items-center border-2 font-bold text-sm bg-background ${stationNode}`}>
-        {complete ? <CheckCircle2 className="w-5 h-5" /> : index + 1}
-      </span>
-      <div className="rounded-2xl border bg-card p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-bold leading-6">{u.title}</h3>
-          <span className="text-xs text-muted-foreground shrink-0">{pct}%</span>
-        </div>
-        <div className="mt-2 h-1.5 rounded-full bg-secondary overflow-hidden">
-          <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
-        </div>
-        <div className="mt-1 text-[11px] text-muted-foreground">{doneN}/{u.lessons.length} دروس</div>
-
-        <ol className="mt-4 space-y-1">
-          {u.lessons.map((l, li) => (
-            <LessonRow key={l.id} l={l} trackId={trackId} state={lessonState(l, current)} last={li === u.lessons.length - 1 && !(u.lessons.length >= 2)} />
-          ))}
-        </ol>
-
-        {u.lessons.length >= 2 && <ChallengeRow u={u} trackId={trackId} />}
-      </div>
-    </section>
-  );
-}
-
-function LessonRow({ l, trackId, state, last }: { l: Lesson; trackId: string; state: ReturnType<typeof lessonState>; last: boolean }) {
-  const inner = (
-    <div className="flex items-center gap-3 min-w-0">
-      <span className={`w-6 h-6 rounded-full border-2 grid place-items-center shrink-0 ${NODE[state]}`}>
-        {state === "done" ? <CheckCircle2 className="w-3.5 h-3.5" /> : state === "locked" ? <Lock className="w-3 h-3" /> : <PlayCircle className="w-3.5 h-3.5" />}
-      </span>
-      <span className={`text-sm truncate flex-1 ${state === "locked" ? "text-muted-foreground" : ""}`}>{l.title}</span>
-      <span className="text-[10px] text-muted-foreground shrink-0">{l.minutes}د</span>
-    </div>
-  );
-  return (
-    <li className="relative pr-0">
-      {!last && <span aria-hidden className="absolute right-[11px] top-6 h-[calc(100%-4px)] w-0.5 bg-border" />}
-      <div className={`rounded-xl px-2 py-2 ${state === "current" ? "bg-primary/10" : ""}`}>
-        {l.unlocked
-          ? <Link href={`/roadmap/${trackId}/${l.id}`} className="block hover:text-primary">{inner}</Link>
-          : <div className="opacity-70">{inner}</div>}
-        {l.hasLab && (
-          <div className="mt-1.5 pr-9 flex flex-wrap gap-1.5 text-[11px]">
-            {l.labLocked
-              ? <Link href="/plans" className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 inline-flex items-center gap-1"><Crown className="w-3 h-3" />مختبر اشتراك</Link>
-              : l.unlocked
-                ? <Link href={`/roadmap/${trackId}/${l.id}?stage=lab`} className={`rounded-full px-2 py-0.5 inline-flex items-center gap-1 ${l.progress?.lab ? "bg-emerald-500/15 text-emerald-300" : "bg-violet-500/15 text-violet-300"}`}><FlaskConical className="w-3 h-3" />{l.progress?.lab ? "المختبر مكتمل" : "المختبر"}</Link>
-                : <span className="rounded-full bg-secondary px-2 py-0.5 inline-flex items-center gap-1 text-muted-foreground"><FlaskConical className="w-3 h-3" />المختبر</span>}
+    <div className="absolute inset-x-0 flex justify-center" style={{ top, height: BANNER_H }}>
+      <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border bg-card/90 px-4 py-2.5 backdrop-blur">
+        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-sm font-bold ${complete ? "border-emerald-400 bg-emerald-500/20 text-emerald-300" : "border-primary/60 text-primary"}`}>
+          {complete ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-bold">{u.title}</div>
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-secondary">
+            <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
           </div>
-        )}
+        </div>
+        <span className="shrink-0 text-xs text-muted-foreground">{doneN}/{u.lessons.length}</span>
       </div>
-    </li>
-  );
-}
-
-function ChallengeRow({ u, trackId }: { u: Unit; trackId: string }) {
-  const passed = Boolean(u.exam?.passed);
-  const body = (
-    <div className="flex items-center gap-2 text-sm">
-      {passed ? <Trophy className="w-4 h-4 text-emerald-400" /> : u.state.examOpen ? <Trophy className="w-4 h-4 text-amber-300" /> : <Lock className="w-4 h-4 text-muted-foreground" />}
-      <span className="flex-1">تحدي الوحدة</span>
-      <span className="text-[11px]">{passed ? "اجتزته" : u.state.examOpen ? (u.exam ? `${u.exam.best}%` : "ابدأ") : "مقفل"}</span>
-    </div>
-  );
-  return (
-    <div className="mt-3 border-t pt-3">
-      {u.state.examOpen
-        ? <Link href={`/roadmap/${trackId}/exam/unit:${trackId}:${u.id}`} className={`block rounded-xl px-2 py-2 hover:bg-amber-500/5 ${passed ? "text-emerald-300" : "text-amber-200"}`}>{body}</Link>
-        : <div className="rounded-xl px-2 py-2 text-muted-foreground opacity-70">{body}</div>}
     </div>
   );
 }
 
-function FinalStation({ d, trackId, onCertificate }: { d: TrackDetail; trackId: string; onCertificate: () => void }) {
-  const passed = d.final.passed;
-  return (
-    <section dir="rtl" className="relative pr-10 md:pr-0 md:w-[270px] md:shrink-0 md:pt-14">
-      <span className={`absolute right-0 top-0 md:right-1/2 md:translate-x-1/2 z-10 w-11 h-11 rounded-full grid place-items-center border-2 bg-background ${passed ? "border-amber-400 text-amber-300" : d.final.open ? "border-amber-400/70 text-amber-300" : "border-border text-muted-foreground"}`}>
-        {passed ? <Award className="w-5 h-5" /> : d.final.open ? <Flag className="w-5 h-5" /> : <Lock className="w-4 h-4" />}
+function StepNode({ item, trackId, onCertificate, d }: { item: Item; trackId: string; onCertificate: () => void; d: TrackDetail }) {
+  if (item.kind === "lesson") {
+    const { lesson: l, state } = item;
+    const body = (
+      <span className={`relative mx-auto grid h-12 w-12 place-items-center rounded-full border-2 transition ${NODE[state]}`}>
+        {state === "done" ? <CheckCircle2 className="h-5 w-5" /> : state === "locked" ? <Lock className="h-4 w-4" /> : <PlayCircle className="h-5 w-5" />}
+        {state === "current" && <span className="absolute -top-7 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">أنت هنا</span>}
       </span>
-      <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-500/10 to-card p-4 space-y-3">
-        <h3 className="font-bold">الاختبار النهائي والشهادة</h3>
-        <p className="text-xs text-muted-foreground leading-6">
-          {passed ? `اجتزت الاختبار النهائي بنسبة ${d.final.best}%.` : d.final.open ? "20 سؤالاً من كل المسار. نجاحه يمنح الشهادة." : "يفتح بعد إكمال كل الدروس وتحديات الوحدات."}
-        </p>
-        {passed
-          ? <button type="button" onClick={onCertificate} className="w-full rounded-xl border border-amber-500/50 text-amber-300 py-2 text-sm font-bold">عرض الشهادة</button>
-          : d.final.open
-            ? <Link href={`/roadmap/${trackId}/exam/final:${trackId}`} className="block w-full text-center rounded-xl bg-primary text-primary-foreground py-2 text-sm font-bold">ابدأ الاختبار</Link>
-            : <div className="w-full text-center rounded-xl border border-dashed py-2 text-sm text-muted-foreground">مقفل</div>}
-      </div>
-    </section>
+    );
+    return (
+      <NodeFrame label={l.title} meta={`درس · ${l.minutes} د`} muted={state === "locked"} href={l.unlocked ? `/roadmap/${trackId}/${l.id}` : undefined}>
+        {body}
+      </NodeFrame>
+    );
+  }
+
+  if (item.kind === "lab") {
+    const { lesson: l, state } = item;
+    const passed = Boolean(l.progress?.lab);
+    const href = l.labLocked ? "/plans" : l.unlocked ? `/roadmap/${trackId}/${l.id}?stage=lab` : undefined;
+    const cls = passed ? "border-emerald-400 bg-emerald-500/20 text-emerald-300" : l.labLocked ? "border-amber-400/60 bg-card text-amber-300" : state === "locked" ? "border-border bg-card text-muted-foreground" : "border-primary bg-card text-primary";
+    return (
+      <NodeFrame label={`مختبر: ${l.title}`} meta={l.labLocked ? "مختبر اشتراك" : `مختبر · ${passed ? "مكتمل" : "متاح"}`} muted={!href} href={href}>
+        <span className={`mx-auto grid h-10 w-10 rotate-45 place-items-center rounded-[10px] border-2 ${cls}`}>
+          <span className="-rotate-45">{l.labLocked ? <Crown className="h-4 w-4" /> : passed ? <CheckCircle2 className="h-4 w-4" /> : state === "locked" ? <Lock className="h-3.5 w-3.5" /> : <FlaskConical className="h-4 w-4" />}</span>
+        </span>
+      </NodeFrame>
+    );
+  }
+
+  if (item.kind === "exam") {
+    const { unit: u } = item;
+    const passed = Boolean(u.exam?.passed);
+    const href = u.state.examOpen ? `/roadmap/${trackId}/exam/unit:${trackId}:${u.id}` : undefined;
+    const cls = passed ? "border-emerald-400 bg-emerald-500/20 text-emerald-300" : u.state.examOpen ? "border-amber-400 bg-amber-500/10 text-amber-300" : "border-border bg-card text-muted-foreground";
+    return (
+      <NodeFrame label={`تحدي ${u.title}`} meta={passed ? "اجتزته" : u.state.examOpen ? (u.exam ? `أفضل نتيجة ${u.exam.best}%` : "متاح الآن") : "مقفل"} muted={!href} href={href}>
+        <span className={`mx-auto grid h-12 w-12 place-items-center rounded-xl border-2 ${cls}`}>
+          {passed ? <CheckCircle2 className="h-5 w-5" /> : u.state.examOpen ? <Trophy className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
+        </span>
+      </NodeFrame>
+    );
+  }
+
+  // final node
+  const passed = d.final.passed;
+  const body = (
+    <span className={`mx-auto grid h-14 w-14 place-items-center rounded-2xl border-2 bg-background ${passed ? "border-amber-400 text-amber-300" : d.final.open ? "border-amber-400/70 text-amber-300" : "border-border text-muted-foreground"}`}>
+      {passed ? <Award className="h-5 w-5" /> : d.final.open ? <Flag className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
+    </span>
   );
+  const label = "الاختبار النهائي والشهادة";
+  const meta = passed ? `اجتزته بنسبة ${d.final.best}%` : d.final.open ? "20 سؤالاً من كل المسار" : "يفتح بعد اجتياز كل التحديات";
+  if (passed) {
+    return (
+      <NodeFrame label={label} meta={meta}>
+        <button type="button" onClick={onCertificate} className="block w-full">{body}</button>
+      </NodeFrame>
+    );
+  }
+  return (
+    <NodeFrame label={label} meta={meta} muted={!d.final.open} href={d.final.open ? `/roadmap/${trackId}/exam/final:${trackId}` : undefined}>
+      {body}
+    </NodeFrame>
+  );
+}
+
+function NodeFrame({ label, meta, muted, href, children }: { label: string; meta: string; muted?: boolean; href?: string; children: ReactNode }) {
+  const inner = (
+    <>
+      {children}
+      <div className={`mt-2 text-sm font-semibold leading-5 ${muted ? "text-muted-foreground" : ""}`}>{label}</div>
+      <div className="text-[11px] text-muted-foreground">{meta}</div>
+    </>
+  );
+  if (href) return <Link href={href} className="block rounded-xl p-1 transition hover:bg-primary/5 hover:text-primary">{inner}</Link>;
+  return <div className={`p-1 ${muted ? "opacity-70" : ""}`}>{inner}</div>;
 }

@@ -292,7 +292,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/dashboard", icon: LayoutDashboard, label: t.dashboard, isPrimary: true },
     { href: "/tools", icon: Wrench, label: t.tools },
     { href: "/chat", icon: MessageSquare, label: t.chat, isChat: true },
-    { href: "/roadmap", icon: Rocket, label: t.roadmap, isSpecial: true },
     { href: "/bounty-lab", icon: Bug, label: language === "ar" ? "باونتي لاب" : "Bounty Lab" },
     { href: "/courses", icon: BookOpen, label: t.courses },
     { href: "/cert-paths", icon: Award, label: t.certifications },
