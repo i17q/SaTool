@@ -9,6 +9,7 @@ import cloudBasics from './content/cloud-basics.js';
 import { SPECIALTY_TRACKS, appliedWorkshop } from './content/specialty-tracks.js';
 import { ADVANCED_CURRICULUM } from './content/advanced-curriculum.js';
 import { REMAINING_CURRICULA } from './content/remaining-curricula.js';
+import { applyPractice } from './content/phase3-practice-2.js';
 import { DEEPENED_CURRICULA } from './content/deepened-curricula.js';
 import { PROFESSIONAL_CURRICULA } from './content/professional-curricula.js';
 import { MASTERY_CURRICULA } from './content/mastery-curricula.js';
@@ -58,13 +59,13 @@ console.log('admin bootstrap:', await ensureAdmin(db, { username: ADMIN_USERNAME
 
 const app = createApp({ db, jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) });
 const bundledCurricula = [cyberBasics, pythonCore, webDev, aiBasics, cloudBasics, ...SPECIALTY_TRACKS, ...ADVANCED_CURRICULUM, ...REMAINING_CURRICULA, ...DEEPENED_CURRICULA, ...PROFESSIONAL_CURRICULA];
-const expandedCurricula = [
+const expandedCurricula = applyPractice([
   ...bundledCurricula.map((pack) => {
     if (pack.lessons.some((lesson) => lesson.id.endsWith('-applied-workshop'))) return pack;
     return appliedWorkshop({ ...pack, specId: pack.specId || pack.track.id });
   }),
   ...MASTERY_CURRICULA,
-];
+]);
 // Open the API as soon as the schema is ready. Importing the bundled learning
 // curriculum can take time on the free database tier, so it must not block the port.
 app.listen(Number(PORT), () => console.log(`API listening on ${PORT}`));
