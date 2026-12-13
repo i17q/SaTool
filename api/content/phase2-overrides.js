@@ -1,4 +1,5 @@
 import { PHASE3_CYBER } from './phase3-cyber.js';
+import { PHASE4_AI } from './phase4-ai.js';
 import { PHASE2_APPS } from './phase2-apps.js';
 import { PHASE2_MOBILE_GAME } from './phase2-mobile-game.js';
 import { PHASE2_GAME } from './phase2-game.js';
@@ -266,4 +267,4 @@ console.log(new Notifier(fake).notify("مرحبا"));`, example: 'في الاخ�
 };
 
 
-export const PHASE2_OVERRIDES = { ...SOFTWARE, ...PHASE2_APPS, ...PHASE2_MOBILE_GAME, ...PHASE2_GAME, ...PHASE3_CYBER };
+export const PHASE2_OVERRIDES = { ...SOFTWARE, ...PHASE2_APPS, ...PHASE2_MOBILE_GAME, ...PHASE2_GAME, ...PHASE3_CYBER, ...PHASE4_AI };

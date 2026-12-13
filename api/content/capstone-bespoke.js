@@ -1,4 +1,5 @@
 import { CYBER_CAPSTONES } from './capstone-cyber.js';
+import { AI_CAPSTONES } from './capstone-ai.js';
 // Bespoke capstone projects for Phase 1 (Python and Web Development).
 // Used by mastery-curricula.js instead of the generic template for these two specializations only.
 // Every code sample here was executed against a real Python / Node interpreter before it was written.
@@ -214,6 +215,7 @@ WEB_MASTER.sections.push({ title: 'معايير القبول', body: [
 
 export const BESPOKE_CAPSTONES = {
   ...CYBER_CAPSTONES,
+  ...AI_CAPSTONES,
   python: { specialist: PY_SPECIALIST, master: PY_MASTER },
   'web-dev': { specialist: WEB_SPECIALIST, master: WEB_MASTER },
 };
