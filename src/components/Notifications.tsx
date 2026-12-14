@@ -78,7 +78,7 @@ export default function Notifications() {
     <div className="relative" ref={box}>
       <button
         onClick={() => { setOpen(!open); if (!open) load(); }}
-        className="relative p-2 hover:bg-white/5 rounded-lg transition"
+        className="relative grid min-h-[44px] min-w-[44px] place-items-center rounded-lg transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="الإشعارات"
       >
         <Bell className="w-5 h-5" />

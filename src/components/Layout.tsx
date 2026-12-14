@@ -393,7 +393,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="sat-header sticky top-0 z-50">
           <div className="container mx-auto px-3 md:px-4 py-3">
             <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center gap-2 md:gap-3">
-              <Link href="/" className="flex min-w-0 items-center gap-3 hover:opacity-90 transition-opacity">
+              <Link href="/" className="flex min-h-[44px] min-w-0 items-center gap-3 rounded-lg hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="sat-logo" aria-hidden="true">S</span>
                 <span className="leading-tight">
                   <span className="flex items-center gap-2">
@@ -423,29 +423,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => changeLanguage("ar")}
                     aria-pressed={language === "ar"}
-                    className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "ar" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === "ar" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
                   ><span className="sm:hidden">ع</span><span className="hidden sm:inline">عربي</span></button>
                   <button
                     type="button"
                     onClick={() => changeLanguage("en")}
                     aria-pressed={language === "en"}
-                    className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "en" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === "en" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
                   ><span className="sm:hidden">EN</span><span className="hidden sm:inline">English</span></button>
                 </div>
-                <button type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => searchRef.current?.focus(), 50); }} className="md:hidden sat-chip w-10 h-10 rounded-full flex items-center justify-center" aria-label={t.search}>
+                <button type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => searchRef.current?.focus(), 50); }} className="md:hidden sat-chip min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t.search}>
                   <Search className="w-4 h-4" />
                 </button>
                 {user ? (
                   <>
                     <Notifications />
-                    <Link href="/points" className="sat-points flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm hover:brightness-110 transition">
+                    <Link href="/points" className="sat-points flex min-h-[44px] items-center gap-1.5 px-3 rounded-full text-sm hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <Trophy className="w-4 h-4" />
                       <span className="font-bold">{user.points.toLocaleString()}</span>
                     </Link>
                     <div className="relative">
                       <button
                         onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                        className="sat-chip flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full text-sm"
+                        className="sat-chip flex min-h-[44px] items-center gap-2 pl-2 pr-1.5 rounded-full text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-expanded={isUserMenuOpen}
                         aria-haspopup="menu"
                         aria-label={language === 'ar' ? 'قائمة الحساب' : 'Account menu'}
