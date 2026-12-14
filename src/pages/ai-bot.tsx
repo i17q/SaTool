@@ -98,7 +98,7 @@ export default function AiBotPage() {
             <div key={c.id} className={`group flex items-center gap-1 rounded-lg px-2 py-2 text-sm ${c.id === chat.id ? "bg-primary/15" : "hover:bg-muted"}`}>
               {editing === c.id
                 ? <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => { patch(c.id, (x) => ({ ...x, name: name.trim() || x.name })); setEditing(null); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} className="min-w-0 flex-1 rounded border border-border bg-background px-1" />
-                : <button onClick={() => { setCur(c.id); setMenu(false); }} className="min-w-0 flex-1 truncate text-right">{c.name}</button>}
+                : <button onClick={() => { setCur(c.id); setMenu(false); }} aria-current={c.id === chat.id ? "true" : undefined} className="min-w-0 flex-1 truncate rounded-md py-1 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{c.name}</button>}
               <button aria-label="إعادة تسمية" onClick={() => { setEditing(c.id); setName(c.name); }} className="p-1 text-muted-foreground hover:text-foreground"><Pencil className="h-3 w-3" /></button>
               <button aria-label="حذف" onClick={() => remove(c.id)} className="p-1 text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
             </div>
@@ -108,17 +108,16 @@ export default function AiBotPage() {
       </aside>
 
       <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card">
-        <header className="relative flex items-center justify-between gap-3 overflow-hidden border-b border-border bg-gradient-to-l from-primary/10 via-card to-card px-4 py-4 md:px-6">
-          <div className="pointer-events-none absolute -left-10 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-          <div className="relative flex min-w-0 items-center gap-3">
+        <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-4 md:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button aria-label="المحادثات" onClick={() => setMenu(true)} className="rounded-xl border border-border bg-background/70 p-2 md:hidden"><Menu className="h-5 w-5" /></button>
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="h-6 w-6" /></div>
-            <div className="min-w-0"><h1 className="text-lg font-bold leading-tight whitespace-nowrap">المساعد الذكي</h1><p className="mt-0.5 truncate text-xs text-muted-foreground">رفيقك في SaTool والبرمجة والأمن السيبراني</p></div>
+            <div className="min-w-0"><h1 className="text-lg font-bold leading-tight whitespace-nowrap">ذكاء اصطناعي</h1><p className="mt-0.5 truncate text-xs text-muted-foreground">رفيقك في SaTool والبرمجة والأمن السيبراني</p></div>
           </div>
           {status && <span className={`relative hidden shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 sm:inline-flex text-xs font-medium ${status.enabled ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500" : "border-amber-500/20 bg-amber-500/10 text-amber-500"}`}><span className={`h-1.5 w-1.5 rounded-full ${status.enabled ? "bg-emerald-500" : "bg-amber-500"}`} />{status.enabled ? "متصل" : "معلومات الموقع"}</span>}
         </header>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4" role="log" aria-live="polite" aria-relevant="additions">
           {chat.messages.length === 0 && (
             <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center py-8 text-center">
               <div className="mb-4 grid h-16 w-16 place-items-center rounded-3xl border border-primary/20 bg-primary/10 text-primary shadow-inner"><WandSparkles className="h-8 w-8" /></div>

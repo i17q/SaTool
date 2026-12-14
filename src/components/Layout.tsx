@@ -298,7 +298,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/challenges", icon: Target, label: t.challenges },
     { href: "/roulette", icon: Dices, label: language === "ar" ? "الروليت" : "Roulette" },
     { href: "/contests", icon: Trophy, label: language === "ar" ? "المسابقات" : "Contests" },
-    { href: "/ai-bot", icon: Bot, label: language === "ar" ? "المساعد الذكي" : "AI Assistant" },
+    { href: "/ai-bot", icon: Bot, label: language === "ar" ? "ذكاء اصطناعي" : "AI Assistant" },
     { href: "/file-creator", icon: FileText, label: t.fileCreator },
     { href: "/plans", icon: ClipboardList, label: t.plans },
     { href: "/recharge", icon: Coins, label: t.recharge },
