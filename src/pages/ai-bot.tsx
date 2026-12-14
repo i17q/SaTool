@@ -41,7 +41,11 @@ function Body({ text }: { text: string }) {
         if (s.startsWith("# ")) return <h2 key={j} className="pt-2 text-lg font-bold text-foreground"><InlineText value={s.slice(2)} /></h2>;
         if (/^[-*] /.test(s)) return <div key={j} className="flex gap-2"><span className="text-primary">•</span><span><InlineText value={s.slice(2)} /></span></div>;
         if (/^\d+\. /.test(s)) return <div key={j}><InlineText value={s} /></div>;
-        if (/^\\|/.test(s)) return null;
+        if (/^\|?\s*:?-{3,}/.test(s) && s.includes("|")) return null;
+        if (s.startsWith("|") && s.endsWith("|")) {
+          const cells = s.slice(1, -1).split("|").map((c) => c.trim());
+          return <div key={j} className="overflow-x-auto rounded-md border border-border"><div className="flex min-w-max divide-x divide-border text-xs">{cells.map((c, k) => <span key={k} className="px-2 py-1 text-right"><InlineText value={c} /></span>)}</div></div>;
+        }
         return <p key={j} className="whitespace-pre-wrap break-words"><InlineText value={s} /></p>;
       })}</div>;
     })}
@@ -126,9 +130,9 @@ export default function AiBotPage() {
           )}
           {chat.messages.map((m) => (
             <div key={m.id} className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}>
-              <div className={`flex max-w-[92%] items-end gap-2 md:max-w-[82%] ${m.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
-                <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${m.role === "user" ? "bg-primary text-primary-foreground" : "border border-primary/20 bg-primary/10 text-primary"}`}>{m.role === "user" ? <UserRound className="h-4 w-4" /> : <Bot className="h-4 w-4" />}</div>
-                <div className={`min-w-0 rounded-2xl px-4 py-3 shadow-sm ${m.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : m.error ? "rounded-bl-md bg-destructive/10 text-destructive" : "rounded-bl-md border border-border bg-background"}`}><Body text={m.content} /></div>
+              <div className={`flex min-w-0 max-w-[94%] items-end gap-2 sm:max-w-[84%] md:max-w-[78%] ${m.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
+                <div aria-hidden="true" className={`hidden h-8 w-8 shrink-0 place-items-center rounded-xl sm:grid ${m.role === "user" ? "bg-primary text-primary-foreground" : "border border-primary/20 bg-primary/10 text-primary"}`}>{m.role === "user" ? <UserRound className="h-4 w-4" /> : <Bot className="h-4 w-4" />}</div>
+                <div className={`min-w-0 max-w-full break-words rounded-2xl px-4 py-3 text-[15px] shadow-sm [overflow-wrap:anywhere] ${m.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : m.error ? "rounded-bl-md bg-destructive/10 text-destructive" : "rounded-bl-md border border-border bg-background"}`}><Body text={m.content} /></div>
               </div>
             </div>
           ))}
