@@ -1,11 +1,11 @@
 // Paid scenario content is kept out of public source control. It can come from two private places:
 // - BOUNTY_SCENARIOS_JSON (environment variable), and
-// - a Render Secret File (default /etc/secrets/bounty-extra.json, override with BOUNTY_EXTRA_SCENARIOS_FILE).
+// - a Render Secret File (default /etc/secrets/BOUNTY_SCENARIOS_JSON, override with BOUNTY_EXTRA_SCENARIOS_FILE).
 // Environment entries win when the same id appears in both.
 import fs from 'node:fs';
 import { parseScenarioList } from './bounty-scenario-check.js';
 
-const EXTRA_FILE = process.env.BOUNTY_EXTRA_SCENARIOS_FILE || '/etc/secrets/bounty-extra.json';
+const EXTRA_FILE = process.env.BOUNTY_EXTRA_SCENARIOS_FILE || '/etc/secrets/BOUNTY_SCENARIOS_JSON';
 
 function readExtra() {
   try {
