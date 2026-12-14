@@ -82,7 +82,7 @@ export default function CasesLabList() {
         );
       })}
       <div className="row" style={{ marginTop: 20 }}>
-        <Link href="/cases-lab/results" className="btn small">النتائج والشهادات</Link>
+        <Link href="/cases-lab/results" className="btn small min-h-[44px]">النتائج والشهادات</Link>
       </div>
     </div>
   );

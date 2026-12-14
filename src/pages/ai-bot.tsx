@@ -111,7 +111,7 @@ export default function AiBotPage() {
         <header className="relative flex items-center justify-between gap-3 overflow-hidden border-b border-border bg-gradient-to-l from-primary/10 via-card to-card px-4 py-4 md:px-6">
           <div className="pointer-events-none absolute -left-10 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
           <div className="relative flex min-w-0 items-center gap-3">
-            <button aria-label="المحادثات" onClick={() => setMenu(true)} className="rounded-xl border border-border bg-background/70 p-2 md:hidden"><Menu className="h-5 w-5" /></button>
+            <button aria-label="المحادثات" onClick={() => setMenu(true)} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-xl border border-border bg-background/70 p-2 md:hidden"><Menu className="h-5 w-5" /></button>
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Bot className="h-6 w-6" /></div>
             <div className="min-w-0"><h1 className="text-lg font-bold leading-tight whitespace-nowrap">المساعد الذكي</h1><p className="mt-0.5 truncate text-xs text-muted-foreground">رفيقك في SaTool والبرمجة والأمن السيبراني</p></div>
           </div>

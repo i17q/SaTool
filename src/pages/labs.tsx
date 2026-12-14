@@ -70,7 +70,7 @@ export default function LabsPage() {
       <div className="mx-auto max-w-7xl space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Link href="/roadmap" className="mb-3 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4"/>العودة إلى خريطة التعلم</Link>
+            <Link href="/roadmap" className="mb-3 inline-flex min-h-[44px] items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4"/>العودة إلى خريطة التعلم</Link>
             <h1 className="flex items-center gap-3 text-2xl font-black md:text-3xl"><FlaskConical className="h-7 w-7 text-primary"/>المختبرات التعليمية</h1>
             <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">اكتب كود بايثون وشغّله في متصفحك، ثم قارن ناتجك بالناتج المطلوب. التمارين لا تتصل بأي شبكة حقيقية.</p>
           </div>

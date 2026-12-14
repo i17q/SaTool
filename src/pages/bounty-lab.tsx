@@ -200,7 +200,7 @@ export default function BountyLabPage() {
         </div>
         {!hasPremium && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ffc93c]/25 bg-[#ffc93c]/5 px-4 py-3 text-sm text-[#f3dc9a]">
           <span>{planLoading ? "جارٍ التحقق من اشتراكك…" : "ثلاثة سيناريوهات مجانية. افتح بقيتها باشتراك فعّال."}</span>
-          <Link href={user ? "/plans" : "/login"} className="rounded-lg bg-[#ffc93c] px-4 py-2 font-black text-[#07090c]">{user ? "عرض الاشتراكات" : "تسجيل الدخول"}</Link>
+          <Link href={user ? "/plans" : "/login"} className="inline-flex min-h-[44px] items-center rounded-lg bg-[#ffc93c] px-4 font-black text-[#07090c]">{user ? "عرض الاشتراكات" : "تسجيل الدخول"}</Link>
         </div>}
         <div className="mt-4 flex items-center justify-between text-xs text-[#7d8896]"><span>{filtered.length} من {targets.length} هدفاً</span><button type="button" onClick={exportProgress} className="underline-offset-4 hover:text-[#e8edf3] hover:underline">تصدير تقدمي (JSON)</button></div>
       </div>

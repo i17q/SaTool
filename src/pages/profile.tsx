@@ -239,7 +239,7 @@ export default function ProfilePage() {
             <p className="text-sm text-muted-foreground mt-1"><bdi>@{user.username}</bdi></p>
             {user.bio && <p className="text-sm mt-2 max-w-xl">{user.bio}</p>}
             {sum && <div className="mt-3 flex justify-center sm:justify-start"><LevelBar p={sum} /></div>}
-            <Link href={`/u/${user.username}`} className="inline-block mt-2 text-xs text-primary">عرض ملفي العام</Link>
+            <Link href={`/u/${user.username}`} className="inline-flex min-h-[44px] items-center mt-2 text-xs text-primary">عرض ملفي العام</Link>
             <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-muted-foreground justify-center sm:justify-start">
               <span className="flex items-center gap-1.5"><Coins className="w-4 h-4 text-amber-400" />{user.points || 0} نقطة</span>
               {since && <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" />عضو منذ {since}</span>}
@@ -273,13 +273,13 @@ export default function ProfilePage() {
               <h2 className="font-bold mb-3">تقدمك في خريطة التعلم</h2>
               <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${(d.lessons / totalLessons) * 100}%` }} /></div>
               <p className="text-xs text-muted-foreground mt-2">{d.lessons} من {learnDone.total} درساً مكتملاً في خريطة التعلم</p>
-              <Link href="/roadmap" className="inline-flex items-center gap-1.5 mt-3 text-sm text-primary"><Rocket className="w-4 h-4" />تابع التعلم</Link>
+              <Link href="/roadmap" className="inline-flex min-h-[44px] items-center gap-1.5 mt-3 text-sm text-primary"><Rocket className="w-4 h-4" />تابع التعلم</Link>
             </div>
             <div className={`${card} p-5`}>
               <h2 className="font-bold mb-2">حدث الأسبوع</h2>
               {entry ? <p className="text-sm">مشاركتك: <b>{entry.status === "approved" ? "مقبولة" : entry.status === "rejected" ? "غير مقبولة" : "قيد المراجعة"}</b>{entry.score != null && <> — التقييم {entry.score}/100</>}</p>
                 : <p className="text-sm text-muted-foreground">لم تشارك بعد.</p>}
-              <Link href="/contests" className="inline-block mt-2 text-sm text-primary">افتح المسابقة</Link>
+              <Link href="/contests" className="inline-flex min-h-[44px] items-center mt-2 text-sm text-primary">افتح المسابقة</Link>
             </div>
           </div>
         </div>

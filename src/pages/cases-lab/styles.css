@@ -71,7 +71,7 @@
 .cl-root .btn.primary { background: var(--ok); color: var(--on-ok); border-color: transparent; font-weight: 700; }
 .cl-root .btn.danger { color: var(--bad); }
 .cl-root .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.cl-root .btn.small { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+.cl-root .btn.small { min-height: 44px; padding: 4px 12px; font-size: 14px; }
 .cl-root input.text, .cl-root textarea.text {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--field-2); color: var(--text);

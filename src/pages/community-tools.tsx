@@ -50,7 +50,7 @@ export default function CommunityToolsPage() {
           <h1 className="text-2xl font-bold">أدوات المجتمع</h1>
           <p className="text-sm text-muted-foreground">أدوات نشرها أعضاء المنصة. المجانية تفتحها مباشرة، والمدفوعة تشتريها بالنقاط.</p>
         </div>
-        <Link href="/publish" className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />انشر أداتك</Link>
+        <Link href="/publish" className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-primary px-4 text-sm text-primary-foreground"><Plus className="h-4 w-4" />انشر أداتك</Link>
       </header>
 
       <div className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">

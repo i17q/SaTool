@@ -64,7 +64,7 @@ export default function PythonLabPage() {
                   {verdict?.id === t.id && (verdict.ok
                     ? <div className="rounded-lg bg-lime-500/10 border border-lime-500/30 text-lime-300 px-3 py-2">صحيح، أكملت المهمة.</div>
                     : <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 px-3 py-2">الناتج لا يطابق المطلوب بعد. راجع الكود وشغّله مرة أخرى.</div>)}
-                  <button onClick={() => setHint(hint === t.id ? null : t.id)} className="inline-flex items-center gap-1 text-xs text-amber-400"><Lightbulb className="w-3.5 h-3.5" />تلميح</button>
+                  <button onClick={() => setHint(hint === t.id ? null : t.id)} className="inline-flex min-h-[44px] items-center gap-1 text-xs text-amber-400"><Lightbulb className="w-3.5 h-3.5" />تلميح</button>
                   {hint === t.id && <pre dir="ltr" className="rounded-lg bg-amber-500/10 p-2 text-xs text-left whitespace-pre-wrap">{t.hint}</pre>}
                 </div>
               )}

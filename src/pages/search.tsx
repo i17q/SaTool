@@ -118,7 +118,7 @@ export default function SearchPage() {
     <div className="container mx-auto px-4 py-8 max-w-5xl">
       {/* رأس الصفحة */}
       <div className="flex items-center gap-4 mb-8">
-        <Link href="/" className="text-muted-foreground hover:text-white transition">
+        <Link href="/" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-white transition">
           <ArrowLeft className="w-6 h-6" />
         </Link>
         <div className="flex-1">

@@ -38,7 +38,7 @@ export default function LegalPage({ kind }: { kind: "about" | "privacy" | "terms
       <div className="space-y-4 leading-8 text-muted-foreground">
         {p.body.map((t, i) => <p key={i}>{t}</p>)}
       </div>
-      <Link href="/" className="inline-block mt-8 text-primary">العودة للرئيسية</Link>
+      <Link href="/" className="inline-flex min-h-[44px] items-center mt-8 text-primary">العودة للرئيسية</Link>
     </div>
   );
 }
