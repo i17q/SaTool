@@ -116,6 +116,13 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
   assert.equal(mine.length, 1); assert.equal(mine[0].no, fr.certNo); assert.equal(mine[0].lessons, 6);
   const pub = await call('GET', `/api/certificates/${fr.certNo}`);
   assert.equal(pub.status, 200); assert.equal(pub.body.certificate.name, 'learner'); assert.equal(pub.body.certificate.title, 'أساسيات الأمن السيبراني');
+  // the name follows the holder's current account name; the stored record is not rewritten
+  const originalName = (await db.query("SELECT display_name FROM users WHERE username = 'learner'")).rows[0].display_name;
+  await db.query("UPDATE users SET display_name = 'Learner Current' WHERE username = 'learner'");
+  assert.equal((await call('GET', `/api/certificates/${fr.certNo}`)).body.certificate.name, 'Learner Current');
+  assert.equal((await call('GET', '/api/learn/certificates', undefined, t)).body.certificates[0].name, 'Learner Current');
+  await db.query('UPDATE users SET display_name = $1 WHERE username = $2', [originalName, 'learner']);
+  assert.equal((await call('GET', `/api/certificates/${fr.certNo}`)).body.certificate.name, originalName || 'learner');
   assert.equal((await call('GET', '/api/certificates/SAT-2026-00000000')).status, 404);
   assert.equal((await call('GET', '/api/learn/certificates')).status, 401);
   const prog = (await call('GET', '/api/learn/progress', undefined, t)).body;

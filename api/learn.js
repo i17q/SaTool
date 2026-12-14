@@ -499,10 +499,17 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({ score, passed, correct, total: served.length, detail, certificate });
   }));
 
+  // The name shown on a certificate is the holder's current account name (display name, then username).
+  // The stored name is only a fallback, and the stored record itself is never rewritten.
+  const certificateView = (no, cellData, account) => {
+    const d = safeJson(cellData, {});
+    const current = String(account?.display_name || account?.username || '').trim();
+    return { no, ...d, name: current || d.name || '' };
+  };
   // ---- certificates: the owner lists their own; anyone holding the QR link can verify one by its number ----
   app.get('/api/learn/certificates', auth, wrap(async (req, res) => {
-    const { rows } = await db.query('SELECT cert_no, cert_data FROM learn_exams WHERE user_id = $1 AND cert_no IS NOT NULL ORDER BY passed_at DESC', [req.user.id]);
-    res.json({ certificates: rows.map((r) => ({ no: r.cert_no, ...safeJson(r.cert_data, {}) })) });
+    const { rows } = await db.query('SELECT e.cert_no, e.cert_data, u.username, u.display_name FROM learn_exams e JOIN users u ON u.id = e.user_id WHERE e.user_id = $1 AND e.cert_no IS NOT NULL ORDER BY e.passed_at DESC', [req.user.id]);
+    res.json({ certificates: rows.map((r) => certificateView(r.cert_no, r.cert_data, r)) });
   }));
   const verifyHits = new Map();
   app.get('/api/certificates/:no', wrap(async (req, res) => {
@@ -512,9 +519,9 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     h.push(now); verifyHits.set(req.ip, h);
     const no = String(req.params.no).toUpperCase();
     if (!/^SAT-\d{4}-[0-9A-F]{8}$/.test(no)) return res.status(404).json({ valid: false });
-    const row = (await db.query('SELECT cert_data FROM learn_exams WHERE cert_no = $1', [no])).rows[0];
+    const row = (await db.query('SELECT e.cert_data, u.username, u.display_name FROM learn_exams e JOIN users u ON u.id = e.user_id WHERE e.cert_no = $1', [no])).rows[0];
     if (!row) return res.status(404).json({ valid: false });
-    res.json({ valid: true, certificate: { no, ...safeJson(row.cert_data, {}) } });
+    res.json({ valid: true, certificate: certificateView(no, row.cert_data, row) });
   }));
 
   app.get('/api/learn/progress', auth, wrap(async (req, res) => res.json(await progressOf(req.user.id))));
