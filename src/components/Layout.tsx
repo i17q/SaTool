@@ -424,13 +424,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     onClick={() => changeLanguage("ar")}
                     aria-pressed={language === "ar"}
                     className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "ar" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
-                  >عربي</button>
+                  ><span className="sm:hidden">ع</span><span className="hidden sm:inline">عربي</span></button>
                   <button
                     type="button"
                     onClick={() => changeLanguage("en")}
                     aria-pressed={language === "en"}
                     className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "en" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
-                  >English</button>
+                  ><span className="sm:hidden">EN</span><span className="hidden sm:inline">English</span></button>
                 </div>
                 <button type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => searchRef.current?.focus(), 50); }} className="md:hidden sat-chip w-10 h-10 rounded-full flex items-center justify-center" aria-label={t.search}>
                   <Search className="w-4 h-4" />
