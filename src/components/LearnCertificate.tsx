@@ -59,14 +59,14 @@ export function drawLearnCertificate(c: HTMLCanvasElement, i: CertInfo) {
   stats.forEach(([ar, v, en], n) => {
     const x = 330 + sx * n + sx / 2 + 60;
     if (n > 0) { g.fillStyle = "rgba(120,140,255,.25)"; g.fillRect(330 + sx * n + 60, 852, 2, 140); }
-    txt(ar, x, 884, 28, "#d7ddf5"); txt(v, x, 940, 46, "#fff", "bold"); txt(en, x, 978, 22, "#9fb0e0");
+    txt(ar, x, 884, 30, "#d7ddf5"); txt(v, x, 940, 48, "#fff", "bold"); txt(en, x, 980, 26, "#9fb0e0");
   });
   // QR
   const qx = 90, qy = 1030, qs = 120;
   g.fillStyle = "#fff"; rr(qx - 10, qy - 10, qs + 20, qs + 20, 14); g.fill();
   const m = qrMatrix(verifyUrl(i.no)); const cell = qs / (m.length + 2);
   g.fillStyle = "#050b1f"; m.forEach((row, y) => row.forEach((on, x) => { if (on) g.fillRect(qx + (x + 1) * cell, qy + (y + 1) * cell, Math.ceil(cell), Math.ceil(cell)); }));
-  txt("تحقق من الشهادة", qx + qs + 34, 1062, 28, "#fff", "bold", "left"); txt("Verify Certificate", qx + qs + 34, 1092, 22, "#9fb0e0", "normal", "left");
+  txt("تحقق من الشهادة", qx + qs + 34, 1062, 30, "#fff", "bold", "left"); txt("Verify Certificate", qx + qs + 34, 1094, 26, "#9fb0e0", "normal", "left");
   pill(qx + qs + 28, 1108, 290, 40, "rgba(120,140,255,.4)", "rgba(20,30,80,.7)"); txt(i.no, qx + qs + 173, 1137, 26, "#e8ecff", "normal");
   // medal (right)
   const mg = g.createRadialGradient(W - 230, 330, 20, W - 230, 330, 120); mg.addColorStop(0, "#ffe27a"); mg.addColorStop(1, "#b9831b");
@@ -77,12 +77,12 @@ export function drawLearnCertificate(c: HTMLCanvasElement, i: CertInfo) {
   g.fillStyle = "#14122a"; g.beginPath(); g.arc(W - 230, 330, 82, 0, Math.PI * 2); g.fill();
   txt("S", W - 230, 365, 110, "#f2c44a", "bold");
   // footer
-  txt("SaTool", W / 2, 1075, 72, "#6fa8ff", "bold"); txt("Learning Platform", W / 2, 1108, 24, "#9fb0e0");
+  txt("SaTool", W / 2, 1075, 72, "#6fa8ff", "bold"); txt("Learning Platform", W / 2, 1106, 28, "#9fb0e0");
   const when = new Date(i.issuedAt);
   g.strokeStyle = "rgba(160,170,230,.5)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(W - 700, 1074); g.lineTo(W - 460, 1074); g.stroke();
-  txt("فريق SaTool", W - 580, 1104, 26, "#fff", "bold"); txt("SaTool Team", W - 580, 1130, 22, "#9fb0e0");
-  txt("تاريخ الإصدار", W - 220, 1062, 26, "#d7ddf5"); txt(when.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), W - 220, 1106, 32, "#fff", "bold");
-  pill(W / 2 - 300, 1130, 600, 36, "rgba(80,170,255,.7)"); txt(window.location.origin.replace(/^https?:\/\//, ""), W / 2, 1156, 22, "#fff");
+  txt("فريق SaTool", W - 580, 1104, 30, "#fff", "bold"); txt("SaTool Team", W - 580, 1134, 26, "#9fb0e0");
+  txt("تاريخ الإصدار", W - 220, 1062, 30, "#d7ddf5"); txt(when.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), W - 220, 1106, 32, "#fff", "bold");
+  pill(W / 2 - 250, 1124, 460, 32, "rgba(80,170,255,.7)"); txt(window.location.origin.replace(/^https?:\/\//, ""), W / 2, 1148, 22, "#fff");
 }
 
 export default function LearnCertificate({ info, onClose }: { info: CertInfo; onClose: () => void }) {
