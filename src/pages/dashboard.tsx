@@ -193,7 +193,7 @@ export default function Dashboard() {
                     <div className="flex h-full w-full items-end">
                       <div className={`w-full rounded-t-lg ${day.count ? "bg-primary" : "bg-muted"}`} style={{ height: `${day.height}%` }} />
                     </div>
-                    <span className="text-[11px] text-muted-foreground">{day.label}</span>
+                    <span className="text-xs text-muted-foreground">{day.label}</span>
                   </div>
                 ))}
               </div>

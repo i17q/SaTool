@@ -301,7 +301,7 @@ export default function ProfilePage() {
               {sessions && sessions.length > 1 && <button onClick={endOthers} className="rounded-lg border px-3 py-1.5 text-xs hover:bg-secondary/40">تسجيل الخروج من كل الأجهزة الأخرى</button>}</div>
             {sessions === null ? <p className="text-sm text-muted-foreground">جارٍ التحميل...</p> : sessions.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد جلسات مسجلة. الجلسات التي بدأت قبل هذا التحديث لا تظهر هنا، وتنتهي تلقائياً، وتسجيل دخول جديد يضيف الجهاز للقائمة.</p> : (
               <ul className="space-y-2">{sessions.map((x) => (
-                <li key={x.id} className="flex items-center gap-3 rounded-xl border p-3"><div className="flex-1 min-w-0"><div className="text-sm font-medium">{x.device || "جهاز"}{x.current && <span className="ms-2 rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] text-green-400">هذا الجهاز</span>}</div><div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{x.ip} · {new Date(x.lastSeen).toLocaleString("ar-AE")}</div></div>
+                <li key={x.id} className="flex items-center gap-3 rounded-xl border p-3"><div className="flex-1 min-w-0"><div className="text-sm font-medium">{x.device || "جهاز"}{x.current && <span className="ms-2 rounded-full bg-green-500/15 px-2 py-0.5 text-xs text-green-400">هذا الجهاز</span>}</div><div className="text-xs text-muted-foreground" dir="ltr" style={{ textAlign: "right" }}>{x.ip} · {new Date(x.lastSeen).toLocaleString("ar-AE")}</div></div>
                   {!x.current && <button onClick={() => endSession(x.id)} className="rounded-lg border px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10">إنهاء</button>}</li>
               ))}</ul>
             )}
