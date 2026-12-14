@@ -97,7 +97,7 @@ export default function LearnCertificate({ info, onClose }: { info: CertInfo; on
   return (
     <div className="fixed inset-0 z-[200] bg-black/85 flex items-center justify-center p-4 overflow-auto force-dark" onClick={onClose}>
       <div className="w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
-        <canvas ref={setRef} className="w-full rounded-xl shadow-2xl" />
+        <div dir="ltr" className="w-full overflow-x-auto rounded-xl"><canvas ref={setRef} className="block w-full min-w-[760px] rounded-xl shadow-2xl sm:min-w-0" /></div>
         <div className="flex flex-wrap gap-2 justify-center mt-4">
           <button onClick={download} className="px-5 py-2 bg-primary text-primary-foreground rounded-lg font-bold">تحميل PNG</button>
           <button onClick={print} className="px-5 py-2 bg-secondary rounded-lg">طباعة / PDF</button>
