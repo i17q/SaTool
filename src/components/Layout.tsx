@@ -393,7 +393,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="sat-header sticky top-0 z-50">
           <div className="container mx-auto px-3 md:px-4 py-3">
             <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center gap-2 md:gap-3">
-              <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity flex-shrink-0">
+              <Link href="/" className="flex min-w-0 items-center gap-3 hover:opacity-90 transition-opacity">
                 <span className="sat-logo" aria-hidden="true">S</span>
                 <span className="leading-tight">
                   <span className="flex items-center gap-2">
@@ -417,20 +417,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <kbd className="hidden lg:block absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground border border-white/10 rounded-md px-1.5 py-0.5 bg-white/5">Ctrl K</kbd>
               </form>
 
-              <div className="flex gap-1.5 sm:gap-2 items-center flex-shrink-0">
+              <div className="flex min-w-0 max-w-full flex-wrap justify-end gap-1.5 sm:gap-2 items-center">
                 <div className="inline-flex items-center rounded-full border border-white/15 bg-white/5 p-1 gap-1" role="group" aria-label="Language / اللغة">
                   <button
                     type="button"
                     onClick={() => changeLanguage("ar")}
                     aria-pressed={language === "ar"}
                     className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "ar" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
-                  >عربي</button>
+                  ><span className="sm:hidden">ع</span><span className="hidden sm:inline">عربي</span></button>
                   <button
                     type="button"
                     onClick={() => changeLanguage("en")}
                     aria-pressed={language === "en"}
                     className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${language === "en" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
-                  >English</button>
+                  ><span className="sm:hidden">EN</span><span className="hidden sm:inline">English</span></button>
                 </div>
                 <button type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => searchRef.current?.focus(), 50); }} className="md:hidden sat-chip w-10 h-10 rounded-full flex items-center justify-center" aria-label={t.search}>
                   <Search className="w-4 h-4" />
