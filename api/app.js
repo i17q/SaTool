@@ -506,7 +506,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountProfile(app, { db, auth, wrap, safeJson, identify });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming, planOf: app.locals.economy.planOf });
   mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf: app.locals.economy.planOf });
-  mountCasesLab(app, { db, auth, wrap, identify });
+  mountCasesLab(app, { db, auth, wrap, identify, planOf: app.locals.economy.planOf });
 
 
   // Expand each mission with a consistent learner workflow and report-quality checklist.

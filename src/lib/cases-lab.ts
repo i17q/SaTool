@@ -13,6 +13,8 @@ export interface CaseSummary {
   tasksSolved: number;
   sessionState: SessionState;
   track: "open" | "investigation" | "regular";
+  tier: "free" | "paid";
+  locked: boolean;
 }
 
 export interface EvidenceView {
@@ -48,7 +50,9 @@ export interface CaseView {
   title: string;
   level: string;
   summary: string;
-  briefing: string;
+  briefing: string | null;
+  tier: "free" | "paid";
+  locked: boolean;
   estimatedMinutes: number;
   characters: { id: string; name: string; role: string }[];
   session: { state: SessionState; remainingSeconds: number; durationMinutes: number };
@@ -88,6 +92,7 @@ export function errorText(e: unknown): string {
     case "empty_answer": return "اكتب إجابة أولاً.";
     case "bad_request": return "الإجابة طويلة جداً.";
     case "not_found": return "العنصر غير موجود.";
+    case "subscription_required": return "هذه القضية ضمن الاشتراك المدفوع.";
     default: return "حدث خطأ غير متوقع.";
   }
 }

@@ -262,10 +262,66 @@ test('answers with near misses are rejected in every case', () => {
   }
 });
 
-test('case track: explicit track wins, beginner cases are regular, the rest are investigations', () => {
+test('case track: explicit track wins, easy cases are regular, the rest are investigations', () => {
   assert.equal(L.caseTrack({ level: 'متقدم', track: 'open' }), 'open');
+  assert.equal(L.caseTrack({ level: 'سهل' }), 'regular');
   assert.equal(L.caseTrack({ level: 'مبتدئ' }), 'regular');
   assert.equal(L.caseTrack({ level: 'متوسط' }), 'investigation');
   assert.equal(L.caseTrack({ level: 'متقدم', track: 'unknown' }), 'investigation');
   for (const c of CASES_LAB) assert.ok(L.CASE_TRACKS.includes(L.caseTrack(c)), c.id);
+});
+
+// توزيع المستويات والاشتراك: 3 سهل و3 متوسط و3 صعب و4 خبير، والمجاني قضية واحدة من كل من سهل ومتوسط وصعب
+test('level and tier layout: 3 easy, 3 medium, 3 hard, 4 expert; one free case in each of the first three levels', () => {
+  const count = (lvl) => CASES_LAB.filter((c) => c.level === lvl).length;
+  assert.equal(count('سهل'), 3);
+  assert.equal(count('متوسط'), 3);
+  assert.equal(count('صعب'), 3);
+  assert.equal(count('خبير'), 4);
+  assert.equal(CASES_LAB.length, 13);
+  for (const lvl of ['سهل', 'متوسط', 'صعب']) {
+    assert.equal(CASES_LAB.filter((c) => c.level === lvl && L.caseTier(c) === 'free').length, 1, lvl);
+  }
+  assert.equal(CASES_LAB.filter((c) => c.level === 'خبير' && L.caseTier(c) === 'free').length, 0, 'expert is all paid');
+});
+
+test('paid cases: free users see only the shell and every write is refused with 402', async () => {
+  const paid = CASES_LAB.find((c) => L.caseTier(c) === 'paid' && c.level === 'خبير');
+  const list = await call('GET', `${P}/cases`);
+  const row = list.body.cases.find((c) => c.id === paid.id);
+  assert.equal(row.tier, 'paid');
+  assert.equal(row.locked, true);
+  const detail = await call('GET', `${P}/cases/${paid.id}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.locked, true);
+  assert.equal(detail.body.briefing, null);
+  assert.equal(detail.body.evidence.length, 0);
+  assert.equal(detail.body.tasks.length, 0);
+  const start = await call('POST', `${P}/cases/${paid.id}/start`, {}, u1);
+  assert.equal(start.status, 402);
+  assert.equal(start.body.error, 'subscription_required');
+  const answer = await call('POST', `${P}/cases/${paid.id}/tasks/${paid.tasks[0].id}/answer`, { answer: 'x' }, u1);
+  assert.equal(answer.status, 402);
+});
+
+test('free cases stay open to signed-in users without a paid plan', async () => {
+  const free = CASES_LAB.find((c) => L.caseTier(c) === 'free' && c.level === 'صعب');
+  const fresh = (await call('POST', '/api/auth/register', { username: 'casefresh', email: 'casefresh@t.example', password: 'longenough1' })).body.token;
+  const start = await call('POST', `${P}/cases/${free.id}/start`, {}, fresh);
+  assert.equal(start.status, 200);
+  assert.equal(start.body.view.locked, false);
+});
+
+test('a subscriber can open and start a paid case', async () => {
+  const paid = CASES_LAB.find((c) => L.caseTier(c) === 'paid' && c.level === 'خبير');
+  const row = (await db.query('SELECT id FROM users WHERE username = $1', ['casetwo'])).rows[0];
+  assert.ok(row, 'test user exists');
+  const future = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  await db.query('INSERT INTO user_plans (user_id, plan, expires_at) VALUES ($1,$2,$3)', [row.id, 'pro', future]);
+  const detail = await call('GET', `${P}/cases/${paid.id}`, null, u2);
+  assert.equal(detail.body.locked, false);
+  assert.equal(detail.body.tasks.length, 0, 'tasks still hidden before evidence opens');
+  const start = await call('POST', `${P}/cases/${paid.id}/start`, {}, u2);
+  assert.equal(start.status, 200);
+  assert.equal(start.body.view.locked, false);
 });

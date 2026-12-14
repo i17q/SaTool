@@ -27,6 +27,27 @@ export default function CasesLabRoom() {
     );
   }
 
+  if (view.locked) {
+    return (
+      <div className="cl-root">
+        <div className="crumbs"><Link href="/cases-lab">قضايا التحقيق</Link> / {view.title}</div>
+        <h1>{view.title}</h1>
+        <div className="row" style={{ marginBottom: 12 }}>
+          <span className="tag">{view.level}</span>
+          <span className="tag">للمشتركين</span>
+        </div>
+        <p className="muted">{view.summary}</p>
+        <div className="banner" role="note" style={{ margin: "16px 0" }}>
+          هذه القضية ضمن الاشتراك المدفوع. الاشتراك يفتح الأدلة والمهام والتلميحات والموقع.
+        </div>
+        <div className="row">
+          <Link href="/plans" className="btn">عرض الخطط</Link>
+          <Link href="/cases-lab" className="btn small">العودة للقضايا</Link>
+        </div>
+      </div>
+    );
+  }
+
   const opened = view.evidence.filter((e) => e.opened).length;
   const solved = view.tasks.filter((t) => t.solved).length;
 

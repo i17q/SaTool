@@ -38,7 +38,38 @@ export function checkAnswer(task, answer) {
 export const CASE_TRACKS = ['open', 'investigation', 'regular'];
 export function caseTrack(c) {
   if (CASE_TRACKS.includes(c.track)) return c.track;
-  return c.level === 'مبتدئ' ? 'regular' : 'investigation';
+  return REGULAR_LEVELS.includes(c.level) ? 'regular' : 'investigation';
+}
+const REGULAR_LEVELS = ['سهل', 'مبتدئ'];
+
+// الوصول المدفوع: القضية المدفوعة تفتح لمن لديه خطة مدفوعة فقط
+export const PAID_PLANS = ['basic', 'pro', 'elite'];
+export function caseTier(c) {
+  return c.tier === 'paid' ? 'paid' : 'free';
+}
+export function isCaseLocked(c, premium) {
+  return caseTier(c) === 'paid' && !premium;
+}
+
+// عرض مقفل: يعرض عنوان القضية ومستواها فقط، بلا أدلة ولا مهام ولا موقع
+export function lockedView(c) {
+  return {
+    id: c.id,
+    title: c.title,
+    level: c.level,
+    summary: c.summary,
+    briefing: null,
+    estimatedMinutes: c.estimatedMinutes,
+    tier: 'paid',
+    locked: true,
+    characters: [],
+    session: { state: 'none', remainingSeconds: 0, durationMinutes: CASES_LAB_SESSION_MINUTES },
+    score: { earned: 0, max: maxPoints(c), percent: 0, complete: false, certificate: null },
+    evidence: [],
+    tasks: [],
+    site: { name: c.site.name, pages: [] },
+    active: false,
+  };
 }
 
 export function emptyProgress() {
@@ -110,6 +141,8 @@ export function buildView(c, p, viewer, now) {
     summary: c.summary,
     briefing: c.briefing,
     estimatedMinutes: c.estimatedMinutes,
+    tier: caseTier(c),
+    locked: false,
     characters: c.characters,
     session: { ...session, durationMinutes: CASES_LAB_SESSION_MINUTES },
     score: { earned: earnedPoints(p), max: maxPoints(c), percent: pct, complete, certificate },
@@ -155,8 +188,16 @@ export function buildView(c, p, viewer, now) {
   };
 }
 
-export function mountCasesLab(app, { db, auth, wrap, identify }) {
+export function mountCasesLab(app, { db, auth, wrap, identify, planOf }) {
   const now = () => Date.now();
+  const premiumOf = async (userId) => {
+    if (!userId || !planOf) return false;
+    try {
+      return PAID_PLANS.includes((await planOf(userId))?.plan);
+    } catch {
+      return false;
+    }
+  };
   const readProgress = async (userId, caseId) => {
     const row = (await db.query('SELECT value FROM user_kv WHERE user_id = $1 AND key = $2', [userId, KEY_PREFIX + caseId])).rows[0];
     if (!row) return emptyProgress();
@@ -184,11 +225,14 @@ export function mountCasesLab(app, { db, auth, wrap, identify }) {
   // قائمة القضايا (عامة). إن وُجد حساب يظهر تقدمه
   app.get(`${P}/cases`, wrap(async (req, res) => {
     const viewer = await viewerOf(req);
+    const premium = viewer ? await premiumOf(viewer.id) : false;
     const list = [];
     for (const c of CASES_LAB) {
       const p = viewer ? await readProgress(viewer.id, c.id) : emptyProgress();
       const s = sessionState(p, now());
       list.push({
+        tier: caseTier(c),
+        locked: isCaseLocked(c, premium),
         id: c.id,
         title: c.title,
         level: c.level,
@@ -208,6 +252,7 @@ export function mountCasesLab(app, { db, auth, wrap, identify }) {
     const c = getCase(req.params.id);
     if (!c) return res.status(404).json({ error: 'not_found' });
     const viewer = await viewerOf(req);
+    if (isCaseLocked(c, viewer ? await premiumOf(viewer.id) : false)) return res.json(lockedView(c));
     const p = viewer ? await readProgress(viewer.id, c.id) : emptyProgress();
     res.json(buildView(c, p, viewer || { id: 0 }, now()));
   }));
@@ -215,6 +260,7 @@ export function mountCasesLab(app, { db, auth, wrap, identify }) {
   const guard = async (req, res) => {
     const c = getCase(req.params.id);
     if (!c) { res.status(404).json({ error: 'not_found' }); return null; }
+    if (isCaseLocked(c, await premiumOf(req.user.id))) { res.status(402).json({ error: 'subscription_required' }); return null; }
     const p = await readProgress(req.user.id, c.id);
     return { c, p };
   };

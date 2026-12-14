@@ -46,8 +46,9 @@ export default function CasesLabList() {
                 <div className="row">
                   <span className="tag">{c.level}</span>
                   <span className="tag">{c.estimatedMinutes} دقيقة تقريباً</span>
+                  {c.tier === "paid" && <span className="tag">للمشتركين</span>}
                   <div className="spacer" />
-                  <span className={`tag ${tone}`}>{label}</span>
+                  {c.locked ? <span className="tag">مقفلة</span> : <span className={`tag ${tone}`}>{label}</span>}
                 </div>
                 <h2 style={{ margin: 0 }}>
                   <Link href={`/cases-lab/${c.id}`} style={{ color: "inherit", textDecoration: "none" }}>{c.title}</Link>
@@ -63,9 +64,13 @@ export default function CasesLabList() {
                   </div>
                 </div>
                 <div className="row" style={{ marginTop: "auto" }}>
-                  <Link href={`/cases-lab/${c.id}`} className="btn">
-                    {c.tasksSolved > 0 || c.sessionState !== "none" ? "متابعة" : "افتح القضية"}
-                  </Link>
+                  {c.locked ? (
+                    <Link href="/plans" className="btn">الاشتراك لفتح القضية</Link>
+                  ) : (
+                    <Link href={`/cases-lab/${c.id}`} className="btn">
+                      {c.tasksSolved > 0 || c.sessionState !== "none" ? "متابعة" : "افتح القضية"}
+                    </Link>
+                  )}
                 </div>
               </article>
             );
@@ -107,7 +112,7 @@ export function CasesLabResults() {
           </div>
           <section className="grid">
             {items.map((v) => {
-              const label = v.score.certificate ? "حصلت على شهادة تجريبية" : v.score.complete ? "أكملت القضية دون الحد المطلوب" : "لم تكمل القضية بعد";
+              const label = v.locked ? "مقفلة بالاشتراك" : v.score.certificate ? "حصلت على شهادة تجريبية" : v.score.complete ? "أكملت القضية دون الحد المطلوب" : "لم تكمل القضية بعد";
               const solved = v.tasks.filter((t) => t.solved).length;
               return (
                 <article key={v.id} className="card">
