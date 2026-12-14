@@ -298,7 +298,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/challenges", icon: Target, label: t.challenges },
     { href: "/roulette", icon: Dices, label: language === "ar" ? "الروليت" : "Roulette" },
     { href: "/contests", icon: Trophy, label: language === "ar" ? "المسابقات" : "Contests" },
-    { href: "/ai-bot", icon: Bot, label: language === "ar" ? "ذكاء اصطناعي" : "AI Assistant" },
+    { href: "/ai-bot", icon: Bot, label: language === "ar" ? "المساعد الذكي" : "AI Assistant" },
     { href: "/file-creator", icon: FileText, label: t.fileCreator },
     { href: "/plans", icon: ClipboardList, label: t.plans },
     { href: "/recharge", icon: Coins, label: t.recharge },
@@ -393,7 +393,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="sat-header sticky top-0 z-50">
           <div className="container mx-auto px-3 md:px-4 py-3">
             <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center gap-2 md:gap-3">
-              <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity flex-shrink-0">
+              <Link href="/" className="flex min-w-0 items-center gap-3 hover:opacity-90 transition-opacity">
                 <span className="sat-logo" aria-hidden="true">S</span>
                 <span className="leading-tight">
                   <span className="flex items-center gap-2">
@@ -417,7 +417,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <kbd className="hidden lg:block absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground border border-white/10 rounded-md px-1.5 py-0.5 bg-white/5">Ctrl K</kbd>
               </form>
 
-              <div className="flex gap-1.5 sm:gap-2 items-center flex-shrink-0">
+              <div className="flex min-w-0 max-w-full flex-wrap justify-end gap-1.5 sm:gap-2 items-center">
                 <div className="inline-flex items-center rounded-full border border-white/15 bg-white/5 p-1 gap-1" role="group" aria-label="Language / اللغة">
                   <button
                     type="button"
