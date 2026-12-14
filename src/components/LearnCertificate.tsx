@@ -79,7 +79,7 @@ export function drawLearnCertificate(c: HTMLCanvasElement, i: CertInfo) {
   // footer
   txt("SaTool", W / 2, 1075, 72, "#6fa8ff", "bold"); txt("Learning Platform", W / 2, 1108, 24, "#9fb0e0");
   const when = new Date(i.issuedAt);
-  txt("Saeed", W - 580, 1060, 50, "#e8ecff", "italic", "center"); g.strokeStyle = "rgba(160,170,230,.5)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(W - 700, 1074); g.lineTo(W - 460, 1074); g.stroke();
+  g.strokeStyle = "rgba(160,170,230,.5)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(W - 700, 1074); g.lineTo(W - 460, 1074); g.stroke();
   txt("فريق SaTool", W - 580, 1104, 26, "#fff", "bold"); txt("SaTool Team", W - 580, 1130, 22, "#9fb0e0");
   txt("تاريخ الإصدار", W - 220, 1062, 26, "#d7ddf5"); txt(when.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), W - 220, 1106, 32, "#fff", "bold");
   pill(W / 2 - 300, 1130, 600, 36, "rgba(80,170,255,.7)"); txt(window.location.origin.replace(/^https?:\/\//, ""), W / 2, 1156, 22, "#fff");

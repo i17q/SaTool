@@ -1,7 +1,7 @@
 import { useRef } from "react";
 
 export const SITE_NAME = "SaTool";
-export const OWNER_NAME = "Saeed";
+export const OWNER_NAME = "فريق SaTool";
 
 export function certNumber(certId: string, userId: string | number, iso: string) {
   return `SAT-${certId.toUpperCase().slice(0, 8)}-${String(userId).slice(-4).padStart(4, "0")}-${iso.slice(0, 10).replace(/-/g, "")}`;
@@ -29,9 +29,9 @@ function drawCanvas(c: HTMLCanvasElement, p: { name: string; cert: string; date:
   g.fillStyle = "#333"; g.font = "26px Tahoma, Arial, sans-serif"; g.textAlign = "left"; g.fillText(fmt(p.date), 160, 930);
   g.fillStyle = "#777"; g.font = "20px Tahoma, Arial, sans-serif"; g.fillText("Date", 160, 965);
   g.textAlign = "right";
-  g.fillStyle = "#0f2a4a"; g.font = "italic 64px 'Brush Script MT', 'Segoe Script', cursive"; g.fillText(OWNER_NAME, W - 160, 925);
+  g.fillStyle = "#0f2a4a"; g.font = "bold 40px Tahoma, Arial, sans-serif"; g.fillText(OWNER_NAME, W - 160, 925);
   g.strokeStyle = "#333"; g.lineWidth = 2; g.beginPath(); g.moveTo(W - 480, 945); g.lineTo(W - 160, 945); g.stroke();
-  g.fillStyle = "#777"; g.font = "20px Tahoma, Arial, sans-serif"; g.fillText(`${OWNER_NAME} — Owner, ${SITE_NAME}`, W - 160, 975);
+  g.fillStyle = "#777"; g.font = "20px Tahoma, Arial, sans-serif"; g.fillText("SaTool Team", W - 160, 975);
   g.textAlign = "center"; g.fillStyle = "#999"; g.font = "20px monospace"; g.fillText(`Certificate No. ${p.no}`, W / 2, 1040);
 }
 
