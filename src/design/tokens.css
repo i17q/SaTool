@@ -1,0 +1,117 @@
+/*
+ * SaTool Design System — tokens (phase 0).
+ * Not imported by any page yet. Pages migrate to these tokens in later phases.
+ * Naming: --ds-<group>-<name>. Values are the single source for color, type, space, radius, motion.
+ */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --ds-bg: #f5f8fc;
+  --ds-surface: #ffffff;
+  --ds-surface-2: #eef3f9;
+  --ds-border: #e4eaf2;
+  --ds-border-strong: #cbd5e1;
+
+  /* Text */
+  --ds-text: #17243b;
+  --ds-text-muted: #5b6b82;      /* 5.4:1 on surface, 5.1:1 on bg */
+  --ds-text-on-brand: #ffffff;
+
+  /* Brand */
+  --ds-brand: #0e7490;           /* 5.4:1 with white text (AA). Lighter cyan fails AA on light. */
+  --ds-brand-strong: #155e75;    /* 7.3:1 */
+  --ds-brand-soft: #e0f7fb;
+  --ds-accent: #2563eb;          /* blue-600 */
+  --ds-accent-soft: #e8f0ff;
+  --ds-focus: #2563eb;
+
+  /* Status */
+  --ds-success: #15803d;  --ds-success-soft: #e7f8ee;
+  --ds-warning: #b45309;  --ds-warning-soft: #fff4e0;
+  --ds-danger:  #b91c1c;  --ds-danger-soft:  #fdecec;
+  --ds-info:    #1d4ed8;  --ds-info-soft:    #e8f0ff;
+  /* Text on solid status/accent fills (white on these fills passes AA) */
+  --ds-on-accent: #ffffff;  --ds-on-success: #ffffff;  --ds-on-warning: #ffffff;  --ds-on-danger: #ffffff;
+
+  /* Elevation */
+  --ds-shadow-1: 0 1px 2px rgba(15,23,42,.06);
+  --ds-shadow-2: 0 8px 24px rgba(30,55,90,.07);
+  --ds-shadow-3: 0 24px 60px rgba(15,23,42,.14);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ds-bg: #070d18;
+  --ds-surface: #0d1726;
+  --ds-surface-2: #13213a;
+  --ds-border: #1e2d44;
+  --ds-border-strong: #334155;
+  --ds-text: #e6edf7;
+  --ds-text-muted: #94a3b8;      /* 7.0:1 on surface */
+  --ds-text-on-brand: #04111a;   /* 10.6:1 on brand */
+  --ds-brand: #22d3ee;
+  --ds-brand-strong: #67e8f9;
+  --ds-brand-soft: rgba(34,211,238,.12);
+  --ds-accent: #60a5fa;
+  --ds-accent-soft: rgba(96,165,250,.12);
+  --ds-focus: #67e8f9;
+  --ds-success: #4ade80;  --ds-success-soft: rgba(74,222,128,.12);
+  --ds-warning: #fbbf24;  --ds-warning-soft: rgba(251,191,36,.12);
+  --ds-danger:  #f87171;  --ds-danger-soft:  rgba(248,113,113,.12);
+  --ds-info:    #93c5fd;  --ds-info-soft:    rgba(147,197,253,.12);
+  --ds-on-accent: #04111a;  --ds-on-success: #04111a;  --ds-on-warning: #04111a;  --ds-on-danger: #04111a;
+  --ds-shadow-1: 0 1px 2px rgba(0,0,0,.4);
+  --ds-shadow-2: 0 12px 30px rgba(0,0,0,.35);
+  --ds-shadow-3: 0 24px 60px rgba(0,0,0,.55);
+}
+
+:root {
+  /* Typography: Arabic-first, Latin falls back to Inter. Base 16px. Minimum readable size 12px. */
+  --ds-font-sans: "Noto Sans Arabic", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ds-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ds-text-xs: 0.75rem;    /* 12 */
+  --ds-text-sm: 0.875rem;   /* 14 */
+  --ds-text-base: 1rem;     /* 16 */
+  --ds-text-lg: 1.125rem;   /* 18 */
+  --ds-text-xl: 1.25rem;    /* 20 */
+  --ds-text-2xl: 1.5rem;    /* 24 */
+  --ds-text-3xl: 1.875rem;  /* 30 */
+  --ds-text-4xl: 2.25rem;   /* 36 */
+  --ds-leading: 1.6;
+  --ds-leading-tight: 1.3;
+  --ds-weight-regular: 400;
+  --ds-weight-medium: 500;
+  --ds-weight-bold: 700;
+
+  /* Spacing: 4px grid */
+  --ds-space-1: 4px;   --ds-space-2: 8px;   --ds-space-3: 12px;  --ds-space-4: 16px;
+  --ds-space-5: 20px;  --ds-space-6: 24px;  --ds-space-8: 32px;  --ds-space-10: 40px;
+  --ds-space-12: 48px;
+
+  /* Radius: four values only */
+  --ds-radius-sm: 8px;    /* inputs in dense areas, chips */
+  --ds-radius-md: 12px;   /* buttons, inputs */
+  --ds-radius-lg: 16px;   /* cards */
+  --ds-radius-xl: 20px;   /* panels, modals */
+  --ds-radius-full: 9999px;
+
+  /* Touch and layout */
+  --ds-touch-min: 44px;
+  --ds-container: 1200px;
+  --ds-gutter: 16px;       /* phone side gutter */
+  --ds-gutter-md: 24px;    /* tablet */
+  --ds-gutter-lg: 32px;    /* desktop */
+
+  /* Motion: short, meaningful. Disabled under prefers-reduced-motion. */
+  --ds-dur-fast: 150ms;
+  --ds-dur-base: 220ms;
+  --ds-dur-slow: 320ms;
+  --ds-ease: cubic-bezier(.2,.8,.2,1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ds-dur-fast: 0ms; --ds-dur-base: 0ms; --ds-dur-slow: 0ms; }
+}

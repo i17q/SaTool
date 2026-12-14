@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SaTool Design System</title>
+<link rel="stylesheet" href="../../src/design/tokens.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--ds-font-sans);background:var(--ds-bg);color:var(--ds-text);font-size:var(--ds-text-base);line-height:var(--ds-leading)}
+  .wrap{max-width:var(--ds-container);margin:0 auto;padding:var(--ds-gutter)}
+  @media (min-width:768px){.wrap{padding:var(--ds-gutter-md)}}
+  @media (min-width:1024px){.wrap{padding:var(--ds-gutter-lg)}}
+  h1{font-size:var(--ds-text-3xl);line-height:var(--ds-leading-tight);margin:0 0 var(--ds-space-2);font-weight:700}
+  h2{font-size:var(--ds-text-xl);margin:var(--ds-space-8) 0 var(--ds-space-4);font-weight:700}
+  .muted{color:var(--ds-text-muted);font-size:var(--ds-text-sm)}
+  .grid{display:grid;gap:var(--ds-space-4);grid-template-columns:1fr}
+  @media (min-width:768px){.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:repeat(3,1fr)}}
+  .card{background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-lg);padding:var(--ds-space-5);box-shadow:var(--ds-shadow-1)}
+  .swatch{border-radius:var(--ds-radius-md);padding:var(--ds-space-3);min-height:72px;font-size:var(--ds-text-xs);border:1px solid var(--ds-border)}
+  .btn{min-height:var(--ds-touch-min);padding:0 var(--ds-space-5);border-radius:var(--ds-radius-md);border:1px solid transparent;font:inherit;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:var(--ds-space-2);transition:background var(--ds-dur-fast) var(--ds-ease)}
+  .btn:focus-visible,.field input:focus-visible{outline:2px solid var(--ds-focus);outline-offset:2px}
+  .btn-primary{background:var(--ds-brand);color:var(--ds-text-on-brand)}
+  .btn-secondary{background:var(--ds-surface-2);color:var(--ds-text);border-color:var(--ds-border)}
+  .btn-ghost{background:transparent;color:var(--ds-brand)}
+  .btn-danger{background:var(--ds-danger);color:var(--ds-on-danger)}
+  .btn-row{display:flex;flex-wrap:wrap;gap:var(--ds-space-3)}
+  .field{display:grid;gap:var(--ds-space-2)}
+  .field label{font-weight:500;font-size:var(--ds-text-sm)}
+  .field input{min-height:var(--ds-touch-min);padding:0 var(--ds-space-4);border-radius:var(--ds-radius-md);border:1px solid var(--ds-border-strong);background:var(--ds-surface);color:var(--ds-text);font:inherit;width:100%}
+  .field .err{color:var(--ds-danger);font-size:var(--ds-text-sm)}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--ds-radius-full);font-size:var(--ds-text-xs);font-weight:500}
+  .b-ok{background:var(--ds-success-soft);color:var(--ds-success)}
+  .b-warn{background:var(--ds-warning-soft);color:var(--ds-warning)}
+  .b-bad{background:var(--ds-danger-soft);color:var(--ds-danger)}
+  .b-info{background:var(--ds-info-soft);color:var(--ds-info)}
+  .bar{height:8px;border-radius:var(--ds-radius-full);background:var(--ds-surface-2);overflow:hidden}
+  .bar>span{display:block;height:100%;width:62%;background:var(--ds-brand)}
+  .tabs{display:flex;gap:var(--ds-space-2);overflow-x:auto;border-bottom:1px solid var(--ds-border);padding-bottom:0}
+  .tabs a{min-height:var(--ds-touch-min);display:inline-flex;align-items:center;padding:0 var(--ds-space-4);color:var(--ds-text-muted);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+  .tabs a[aria-current]{color:var(--ds-brand-strong);border-color:var(--ds-brand)}
+  table{width:100%;border-collapse:collapse;font-size:var(--ds-text-sm)}
+  th,td{padding:var(--ds-space-3);border-bottom:1px solid var(--ds-border);text-align:start;white-space:nowrap}
+  .table-wrap{overflow-x:auto;border:1px solid var(--ds-border);border-radius:var(--ds-radius-lg);background:var(--ds-surface)}
+  .empty{text-align:center;padding:var(--ds-space-8) var(--ds-space-4);border:1px dashed var(--ds-border-strong);border-radius:var(--ds-radius-lg)}
+  .type-xs{font-size:var(--ds-text-xs)}.type-sm{font-size:var(--ds-text-sm)}.type-base{font-size:var(--ds-text-base)}.type-lg{font-size:var(--ds-text-lg)}.type-xl{font-size:var(--ds-text-xl)}.type-2xl{font-size:var(--ds-text-2xl)}.type-3xl{font-size:var(--ds-text-3xl)}.type-4xl{font-size:var(--ds-text-4xl)}
+  .mono{font-family:var(--ds-font-mono)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="muted">SaTool Design System · المرحلة 0 · الأساس: tokens.css</p>
+  <h1>نظام التصميم</h1>
+  <p class="muted">ألوان وخطوط ومكونات ومسافات موحدة. هذه الصفحة للعرض فقط ولا تُستخدم في المنصة بعد.</p>
+
+  <h2>الألوان</h2>
+  <div class="grid three">
+    <div class="swatch" style="background:var(--ds-bg)">خلفية · bg</div>
+    <div class="swatch" style="background:var(--ds-surface)">سطح · surface</div>
+    <div class="swatch" style="background:var(--ds-surface-2)">سطح ثانٍ · surface-2</div>
+    <div class="swatch" style="background:var(--ds-brand);color:var(--ds-text-on-brand)">علامة · brand</div>
+    <div class="swatch" style="background:var(--ds-accent);color:var(--ds-on-accent)">تمييز · accent</div>
+    <div class="swatch" style="background:var(--ds-border)">حدّ · border</div>
+    <div class="swatch" style="background:var(--ds-success);color:var(--ds-on-success)">نجاح</div>
+    <div class="swatch" style="background:var(--ds-warning);color:var(--ds-on-warning)">تحذير</div>
+    <div class="swatch" style="background:var(--ds-danger);color:var(--ds-on-danger)">خطأ</div>
+  </div>
+
+  <h2>الخطوط</h2>
+  <div class="card">
+    <div class="type-4xl">الأمن السيبراني</div>
+    <div class="type-3xl">تدريب عملي على الدفاع</div>
+    <div class="type-2xl">مسار التعلم</div>
+    <div class="type-xl">درس: تحليل سجلات الشبكة</div>
+    <div class="type-lg">نص مهم بحجم 18 لقراءة الشروح</div>
+    <p class="type-base" style="margin:var(--ds-space-3) 0">النص الأساسي بحجم 16 مع ارتفاع سطر 1.6، وهو الحجم الافتراضي للمحتوى الطويل والشروح.</p>
+    <div class="type-sm muted">حجم 14 للبيانات الثانوية والتسميات.</div>
+    <div class="type-xs muted">حجم 12 كحد أدنى لأي نص مقروء، ولا نزل تحته.</div>
+    <div class="mono type-sm" style="margin-top:var(--ds-space-3)" dir="ltr">nmap -sV 10.0.0.5</div>
+  </div>
+
+  <h2>الأزرار</h2>
+  <div class="card btn-row">
+    <button class="btn btn-primary">ابدأ التعلم</button>
+    <button class="btn btn-secondary">عرض التفاصيل</button>
+    <button class="btn btn-ghost">إلغاء</button>
+    <button class="btn btn-danger">حذف</button>
+  </div>
+
+  <h2>حقول الإدخال</h2>
+  <div class="grid two">
+    <div class="card field">
+      <label for="e1">البريد الإلكتروني</label>
+      <input id="e1" value="user@example.com" dir="ltr">
+      <span class="muted">سيُستخدم لتسجيل الدخول.</span>
+    </div>
+    <div class="card field">
+      <label for="e2">كلمة المرور</label>
+      <input id="e2" type="password" value="abc" aria-invalid="true" aria-describedby="e2err">
+      <span class="err" id="e2err">8 أحرف على الأقل</span>
+    </div>
+  </div>
+
+  <h2>الحالات والشارات</h2>
+  <div class="card btn-row">
+    <span class="badge b-ok">مكتمل</span>
+    <span class="badge b-warn">قيد المراجعة</span>
+    <span class="badge b-bad">فشل التحقق</span>
+    <span class="badge b-info">جديد</span>
+  </div>
+
+  <h2>البطاقات والتقدم</h2>
+  <div class="grid three">
+    <div class="card">
+      <div class="type-sm muted">المسار الأساسي</div>
+      <div class="type-xl" style="margin:var(--ds-space-2) 0">أساسيات الشبكات</div>
+      <div class="bar" role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+      <div class="type-sm muted" style="margin-top:var(--ds-space-2)">62% · 14 من 24 درساً</div>
+    </div>
+    <div class="card">
+      <div class="type-sm muted">التحدي اليومي</div>
+      <div class="type-xl" style="margin:var(--ds-space-2) 0">مراجعة سجل دخول</div>
+      <span class="badge b-warn">متوسط</span>
+    </div>
+    <div class="card">
+      <div class="type-sm muted">الشهادة</div>
+      <div class="type-xl" style="margin:var(--ds-space-2) 0">SaTool Certified</div>
+      <span class="badge b-ok">صادرة</span>
+    </div>
+  </div>
+
+  <h2>التنقل</h2>
+  <nav class="tabs" aria-label="أقسام">
+    <a href="#" aria-current="page">نظرة عامة</a>
+    <a href="#">الدورات</a>
+    <a href="#">المختبرات</a>
+    <a href="#">باونتي لاب</a>
+    <a href="#">التحديات</a>
+    <a href="#">الإعدادات</a>
+  </nav>
+
+  <h2>الجداول والحالات الفارغة</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المستخدم</th><th>المسار</th><th>التقدم</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <tr><td>ليلى</td><td>الشبكات</td><td>80%</td><td><span class="badge b-ok">مكتمل</span></td></tr>
+        <tr><td>خالد</td><td>الويب</td><td>35%</td><td><span class="badge b-info">جارٍ</span></td></tr>
+        <tr><td>نورة</td><td>التشفير</td><td>10%</td><td><span class="badge b-warn">متأخر</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="empty" style="margin-top:var(--ds-space-4)">
+    <div class="type-lg">لا توجد نتائج بعد</div>
+    <p class="muted">ابدأ أول درس لتظهر تقدمك هنا.</p>
+    <button class="btn btn-primary">اختر درساً</button>
+  </div>
+  <p class="muted" style="margin-top:var(--ds-space-8)">القواعد: أهداف لمس 44px · تركيز ظاهر بحلقة 2px · حركة 150–320ms تحترم تقليل الحركة · أيقونات SVG فقط · أربعة أنصاف أقطار فقط.</p>
+</div>
+</body>
+</html>
