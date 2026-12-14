@@ -118,3 +118,12 @@
 
 }
 
+
+/* Phone width: the four room tabs share the row instead of scrolling sideways with a clipped label. */
+@media (max-width: 639px) {
+  .cl-root .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+  .cl-root .tabs button { padding: 8px 4px; font-size: 13px; line-height: 1.3; white-space: normal; text-align: center; }
+}
+
+/* Focus must not land under the sticky top bar or the phone bottom bar when Tab moves to a control. */
+html:has(.cl-root) { scroll-padding-top: 120px; scroll-padding-bottom: 96px; }
