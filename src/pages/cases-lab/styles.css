@@ -1,8 +1,8 @@
 /* Cases lab styles, scoped under .cl-root so they never leak into SaTool pages. */
-.cl-root { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0a0e13; color: #e8eef5; border-radius: 12px; padding: 4px 0 24px; }
+.cl-root { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: var(--text); border-radius: 12px; padding: 4px 0 24px; }
 .cl-root .ltr-code{direction:ltr;text-align:left;font-family:ui-monospace,monospace}
 .cl-root .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.cl-root .evidence-pre{white-space:pre-wrap;word-break:break-word;margin:10px 0 0;padding:12px;background:#0b1117;border:1px solid #243140;border-radius:10px;font-family:ui-monospace,monospace;font-size:13px;direction:ltr;text-align:left}
+.cl-root .evidence-pre{white-space:pre-wrap;word-break:break-word;margin:10px 0 0;padding:12px;background:var(--field);border:1px solid var(--line);border-radius:10px;font-family:ui-monospace,monospace;font-size:13px;direction:ltr;text-align:left}
 .cl-root {
   --bg: #0a0e13;
   --panel: #111820;
@@ -16,6 +16,9 @@
   --bad: #ff7a59;
   --radius: 12px;
   --gutter: 16px;
+  --field: #0b1117;
+  --field-2: #0d141b;
+  --on-ok: #04130c;
   color-scheme: dark;
 }
 .cl-root * { box-sizing: border-box; }
@@ -65,13 +68,13 @@
   background: var(--panel-2); color: var(--text); cursor: pointer; text-decoration: none; font-size: 15px;
 }
 .cl-root .btn:hover:not(:disabled) { border-color: var(--info); }
-.cl-root .btn.primary { background: var(--ok); color: #04130c; border-color: transparent; font-weight: 700; }
+.cl-root .btn.primary { background: var(--ok); color: var(--on-ok); border-color: transparent; font-weight: 700; }
 .cl-root .btn.danger { color: var(--bad); }
 .cl-root .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .cl-root .btn.small { min-height: 36px; padding: 4px 12px; font-size: 14px; }
 .cl-root input.text, .cl-root textarea.text {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px;
-  border: 1px solid var(--line); background: #0d141b; color: var(--text);
+  border: 1px solid var(--line); background: var(--field-2); color: var(--text);
 }
 .cl-root textarea.text { min-height: 90px; resize: vertical; }
 .cl-root input.text:focus, .cl-root textarea.text:focus { border-color: var(--info); outline: none; }
@@ -92,14 +95,14 @@
 .cl-root .banner.ok { border-color: rgba(61, 220, 151, 0.45); background: rgba(61, 220, 151, 0.08); color: var(--ok); }
 .cl-root .evidence pre {
   white-space: pre-wrap; word-break: break-word; margin: 10px 0 0; padding: 12px;
-  background: #0b1117; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--field); border: 1px solid var(--line); border-radius: 10px;
   font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 13px; direction: ltr; text-align: left;
 }
 .cl-root .locked { opacity: 0.7; }
 .cl-root .task-feedback { font-size: 14px; margin-top: 8px; min-height: 22px; }
 .cl-root .task-feedback.ok { color: var(--ok); }
 .cl-root .task-feedback.bad { color: var(--bad); }
-.cl-root .sitebox { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #0d131a; }
+.cl-root .sitebox { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--field-2); }
 .cl-root .sitebar { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .cl-root .sitebar button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; color: var(--muted); cursor: pointer; min-height: 36px; }
 .cl-root .sitebar button[aria-pressed='true'] { color: var(--text); border-color: var(--info); }
@@ -127,3 +130,22 @@
 
 /* Focus must not land under the sticky top bar or the phone bottom bar when Tab moves to a control. */
 html:has(.cl-root) { scroll-padding-top: 120px; scroll-padding-bottom: 96px; }
+
+/* Light site theme: the cases pages follow the site's light/dark class instead of staying dark. */
+.light .cl-root {
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --panel-2: #eef2f7;
+  --line: #d3dbe6;
+  --text: #111827;
+  --muted: #4b5563;
+  --ok: #0b7a4b;
+  --info: #1d5fb8;
+  --warn: #8a5300;
+  --bad: #b42318;
+  --field: #f8fafc;
+  --field-2: #f1f5f9;
+  --on-ok: #ffffff;
+  color-scheme: light;
+  background: var(--bg);
+}
