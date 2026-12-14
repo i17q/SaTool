@@ -5,6 +5,7 @@
 // Environment entries are a fallback for ids the file does not define.
 import fs from 'node:fs';
 import { parseScenarioList } from './bounty-scenario-check.js';
+import { describeProblems, formatProblem, summarizeSources } from './bounty-diagnostics.js';
 
 const EXTRA_FILE = process.env.BOUNTY_EXTRA_SCENARIOS_FILE || '/etc/secrets/BOUNTY_SCENARIOS_JSON';
 
@@ -24,8 +25,10 @@ const envOnly = fromEnv.targets.filter((s) => !seen.has(s?.id));
 
 export const BOUNTY_TARGETS = [...fromFile.targets, ...envOnly];
 export const BOUNTY_LOAD_ERROR = fromEnv.error || fromFile.error || null;
-const problems = [...(fromEnv.problems || []), ...(fromFile.problems || [])];
-
 // Report problems at boot without removing anything: a live scenario that is slightly off keeps working.
+// Every line says where the scenario came from, so the server log shows which source is actually served.
 if (BOUNTY_LOAD_ERROR) console.warn(`[bounty-lab] ${BOUNTY_LOAD_ERROR}`);
-for (const p of problems) console.warn(`[bounty-lab] scenario ${p.id || `#${p.index}`}: ${p.problems.join('؛ ')}`);
+const summary = summarizeSources({ envTargets: fromEnv.targets, fileTargets: fromFile.targets, activeTargets: BOUNTY_TARGETS });
+console.warn(`[bounty-lab] sources env=${summary.envCount} file=${summary.fileCount} overriddenByFile=${summary.overriddenByFile} envOnly=${summary.envOnly} active=${summary.activeTotal} activeFromFile=${summary.activeFromFile}`);
+for (const d of describeProblems('environment', fromEnv.targets, fromEnv.problems)) console.warn(formatProblem(d));
+for (const d of describeProblems('file', fromFile.targets, fromFile.problems)) console.warn(formatProblem(d));
