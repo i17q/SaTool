@@ -48,12 +48,13 @@ export default function CasesLabList() {
                   <span className="tag">{c.estimatedMinutes} دقيقة تقريباً</span>
                   {c.tier === "paid" && <span className="tag">للمشتركين</span>}
                   <div className="spacer" />
-                  {c.locked ? <span className="tag">مقفلة</span> : <span className={`tag ${tone}`}>{label}</span>}
+                  {!c.locked && <span className={`tag ${tone}`}>{label}</span>}
                 </div>
                 <h2 style={{ margin: 0 }}>
                   <Link href={`/cases-lab/${c.id}`} style={{ color: "inherit", textDecoration: "none" }}>{c.title}</Link>
                 </h2>
                 <p className="muted" style={{ margin: 0 }}>{c.summary}</p>
+                {!c.locked && (
                 <div>
                   <div className="row" style={{ justifyContent: "space-between", fontSize: 13 }}>
                     <span className="muted">المهام المحلولة</span>
@@ -63,6 +64,7 @@ export default function CasesLabList() {
                     <span style={{ width: `${pct}%` }} />
                   </div>
                 </div>
+                )}
                 <div className="row" style={{ marginTop: "auto" }}>
                   {c.locked ? (
                     <Link href="/plans" className="btn">الاشتراك لفتح القضية</Link>
