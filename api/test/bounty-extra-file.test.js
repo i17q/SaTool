@@ -27,6 +27,16 @@ test('scenarios from the secret file are added after the environment ones, witho
   assert.equal(r.err, null);
 });
 
+test('the secret file wins over an environment scenario with the same id', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bx-'));
+  const file = path.join(dir, 'extra.json');
+  fs.writeFileSync(file, JSON.stringify([{ ...scenario('alpha'), name: 'from-file' }]));
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e',
+    `const m = await import(${JSON.stringify(loader)}); console.log(JSON.stringify(m.BOUNTY_TARGETS.map(s => s.name)));`],
+    { env: { PATH: process.env.PATH, BOUNTY_SCENARIOS_JSON: JSON.stringify([{ ...scenario('alpha'), name: 'from-env' }]), BOUNTY_EXTRA_SCENARIOS_FILE: file }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  assert.deepEqual(JSON.parse(out.trim().split('\n').pop()), ['from-file']);
+});
+
 test('a missing secret file changes nothing', () => {
   const r = load({ BOUNTY_SCENARIOS_JSON: JSON.stringify([scenario('alpha')]), BOUNTY_EXTRA_SCENARIOS_FILE: '/nonexistent/x.json' });
   assert.deepEqual(r.ids, ['alpha']);

@@ -1,7 +1,8 @@
 // Paid scenario content is kept out of public source control. It can come from two private places:
 // - BOUNTY_SCENARIOS_JSON (environment variable), and
 // - a Render Secret File (default /etc/secrets/BOUNTY_SCENARIOS_JSON, override with BOUNTY_EXTRA_SCENARIOS_FILE).
-// Environment entries win when the same id appears in both.
+// When the same id appears in both, the secret file wins: it is the managed, validated source.
+// Environment entries are a fallback for ids the file does not define.
 import fs from 'node:fs';
 import { parseScenarioList } from './bounty-scenario-check.js';
 
@@ -18,10 +19,10 @@ function readExtra() {
 
 const fromEnv = parseScenarioList(process.env.BOUNTY_SCENARIOS_JSON);
 const fromFile = readExtra();
-const seen = new Set(fromEnv.targets.map((s) => s?.id));
-const extra = fromFile.targets.filter((s) => !seen.has(s?.id));
+const seen = new Set(fromFile.targets.map((s) => s?.id));
+const envOnly = fromEnv.targets.filter((s) => !seen.has(s?.id));
 
-export const BOUNTY_TARGETS = [...fromEnv.targets, ...extra];
+export const BOUNTY_TARGETS = [...fromFile.targets, ...envOnly];
 export const BOUNTY_LOAD_ERROR = fromEnv.error || fromFile.error || null;
 const problems = [...(fromEnv.problems || []), ...(fromFile.problems || [])];
 
