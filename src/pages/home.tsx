@@ -681,7 +681,7 @@ export default function Home() {
                       
                       <button 
                         onClick={() => isPurchased ? setSelectedTool(tool) : purchaseTool(tool)} 
-                        className={`w-full py-2.5 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border group-hover:shadow-lg ${
+                        className={`w-full min-h-[44px] py-2.5 backdrop-blur-sm text-foreground rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2 border group-hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           index === 0 
                             ? 'bg-gradient-to-r from-yellow-500/30 to-yellow-600/30 hover:from-yellow-500/50 hover:to-yellow-600/50 border-yellow-500/40 hover:border-yellow-400/60' 
                             : 'bg-white/10 hover:bg-white/20 border-white/10 hover:border-white/20'

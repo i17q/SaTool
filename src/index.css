@@ -1806,3 +1806,13 @@ html.light .cert-chip-active { color:#0f766e; background-color:#ccfbf1; border-c
   .sat-net-lines line, .sat-net-nodes circle { animation: none; }
 }
 html.light .sat-net { opacity: .35; }
+
+/* ===== Phase 1–2 touch rule (design system): phones get 44px buttons and tab-like controls ===== */
+@media (max-width: 767px) {
+  main button:not([aria-hidden="true"]):not(.sr-only),
+  main [role="button"],
+  main [role="tab"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

@@ -522,7 +522,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
         {user && !user.email && (
           <div role="status" className="border-b border-sky-500/40 bg-sky-500/10 px-4 py-2 text-center text-sm text-sky-300">
-            حسابك بلا بريد إلكتروني، وبدونه لا يمكنك استعادة كلمة المرور. <Link href="/profile" className="underline">أضف بريدك الآن</Link>
+            حسابك بلا بريد إلكتروني، وبدونه لا يمكنك استعادة كلمة المرور. <Link href="/profile" className="inline-flex min-h-[44px] items-center underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">أضف بريدك الآن</Link>
           </div>
         )}
         {maint?.upcoming && !maint.active && maint.startAt && (
@@ -638,12 +638,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <footer className="border-t border-border bg-card mt-auto pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8">
           <div className="container mx-auto text-center text-muted-foreground text-sm">
             {t.allRightsReserved} &copy; {new Date().getFullYear()} {t.siteName} | 🇦🇪 {t.madeIn}
-            <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 mt-3 text-xs px-4">
-              <Link href="/" className="hover:text-white transition-colors">{t.home}</Link>
-              <Link href="/about" className="hover:text-white transition-colors">{t.about}</Link>
-              <Link href="/privacy" className="hover:text-white transition-colors">{t.privacy}</Link>
-              <Link href="/terms" className="hover:text-white transition-colors">{t.terms}</Link>
-              <Link href="/support" className="hover:text-white transition-colors">{t.support}</Link>
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-3 text-xs px-4">
+              <Link href="/" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.home}</Link>
+              <Link href="/about" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.about}</Link>
+              <Link href="/privacy" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.privacy}</Link>
+              <Link href="/terms" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.terms}</Link>
+              <Link href="/support" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.support}</Link>
             </div>
           </div>
         </footer>
