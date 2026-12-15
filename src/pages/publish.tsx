@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { ScanRing, useScanTimer } from "@/components/security/ScanRing";
 import { Link, useLocation } from "wouter";
 import { Coins, FileText, Gauge, Clock, CloudUpload, Paperclip, Send, Tag, Layers, UploadCloud, X, Star, Users } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtBytes, fmtTime, uploadToolFile, type UploadJob, type UploadProgress } from "@/lib/upload";
-import { VERDICT, ENGINE_LABEL, SCAN_REFUSAL, type ScanFinding } from "@/lib/security-lab";
+import { VERDICT, SCAN_REFUSAL, type ScanFinding } from "@/lib/security-lab";
 import { ScanReport, type EngineResult } from "@/components/security/ScanReport";
 
 const LANGS = [["python", "Python", "🐍"], ["javascript", "JavaScript", "📜"], ["html", "HTML", "🌐"], ["css", "CSS", "🎨"], ["bash", "Bash", "⚡"], ["php", "PHP", "🐘"], ["other", "أخرى", "📦"]];
@@ -25,6 +26,7 @@ export default function PublishPage() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [scan, setScan] = useState<{ busy: boolean; id?: number; verdict?: string; error?: string; engines?: EngineResult[]; findings?: ScanFinding[]; sha?: string }>({ busy: false });
+  const scanTimer = useScanTimer(scan.busy);
   const job = useRef<UploadJob | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const isAdmin = user?.role === "admin";
@@ -137,8 +139,7 @@ export default function PublishPage() {
             {state === "done" && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-muted-foreground">الفحص الأمني:</span>
-                {scan.busy && <span className="text-muted-foreground">جارٍ الفحص…</span>}
-                {scan.busy && <span className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">{Object.values(ENGINE_LABEL).map((l) => <span key={l} className="rounded-full border px-2 py-0.5">{l}</span>)}</span>}
+                {(scan.busy || scan.verdict) && <ScanRing running={scan.busy} failed={!!scan.error && !scan.busy} elapsed={scanTimer.elapsed} finalMs={scanTimer.final} />}
                 {scan.verdict && VERDICT[scan.verdict] && <span className={`rounded-full px-2.5 py-0.5 text-xs ${VERDICT[scan.verdict][1]}`}>{VERDICT[scan.verdict][0]}</span>}
                 {scan.id && <Link href={`/security-lab/${scan.id}`} className="text-primary underline underline-offset-4">عرض التقرير</Link>}
                 {scan.error && <span className="text-rose-400">{scan.error}</span>}

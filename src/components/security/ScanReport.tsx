@@ -20,19 +20,18 @@ export function ScanReport({ verdict, engines, findings, sha }: { verdict: strin
       )}
       {verdict === "warning" && <p className="font-medium text-amber-300">الفحص وجد ملاحظات تحذيرية. التحذيرات تظهر للإدارة وعلى بطاقة الأداة.</p>}
       {shown.length > 0 && (
-        <ul className="space-y-1.5 text-xs">
+        <ul className="divide-y divide-border rounded-lg border border-border text-xs">
           {shown.slice(0, 20).map((x, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-2 py-0.5 ${SEVERITY[x.severity]?.[1] || ""}`}>{SEVERITY[x.severity]?.[0] || x.severity}</span>
-              <span className="font-mono" dir="ltr">{x.file ? `${x.file}${x.line ? `:${x.line}` : ""}` : ""}</span>
-              <span>{x.message}</span>
+            <li key={i} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 px-3 py-2">
+              <span className={`mt-0.5 rounded-full px-2 py-0.5 ${SEVERITY[x.severity]?.[1] || ""}`}>{SEVERITY[x.severity]?.[0] || x.severity}</span>
+              <span className="leading-relaxed">{x.message}</span>
+              {x.file && <span className="col-start-2 font-mono text-[11px] text-muted-foreground" dir="ltr">{`${x.file}${x.line ? `:${x.line}` : ""}`}</span>}
             </li>
           ))}
         </ul>
       )}
       {info > 0 && <p className="text-xs text-muted-foreground">{info} ملاحظة معلوماتية لا تغيّر النتيجة (مذكورة في التقرير).</p>}
       {sha && <p className="font-mono text-[11px] text-muted-foreground" dir="ltr">SHA-256: {sha.slice(0, 16)}…</p>}
-      {verdict && VERDICT[verdict] && <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs ${VERDICT[verdict][1]}`}>{VERDICT[verdict][0]}</span>}
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, ShieldCheck, X } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { SCAN_REFUSAL, type ScanFinding } from "@/lib/security-lab";
 import { ScanReport, type EngineResult } from "@/components/security/ScanReport";
+import { ScanRing, useScanTimer } from "@/components/security/ScanRing";
 
 type Scan = { exempt?: boolean; already?: boolean; scanJobId?: number; verdict?: string; allowed?: boolean; fileSha256?: string; engines?: EngineResult[]; findings?: ScanFinding[]; price?: number };
 
@@ -18,6 +19,7 @@ export default function PurchaseScanDialog({ kind = "community", toolId, toolNam
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState<"scanning" | "ready" | "failed">("scanning");
+  const timer = useScanTimer(phase === "scanning");
 
   useEffect(() => {
     let alive = true;
@@ -57,8 +59,9 @@ export default function PurchaseScanDialog({ kind = "community", toolId, toolNam
           <button onClick={onClose} aria-label="إغلاق" className="rounded-lg border p-2 hover:bg-secondary/40"><X className="h-4 w-4" /></button>
         </div>
 
-        {phase === "scanning" && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />جارٍ فحص الأداة…</p>}
-        {phase === "failed" && <p role="alert" className="text-sm text-rose-400">{err}</p>}
+        {phase === "scanning" && <ScanRing running elapsed={timer.elapsed} finalMs={null} />}
+        {phase === "ready" && <ScanRing running={false} elapsed={timer.elapsed} finalMs={timer.final} />}
+        {phase === "failed" && <><ScanRing running={false} failed elapsed={0} finalMs={null} /><p role="alert" className="text-sm text-rose-400">{err}</p></>}
 
         {phase === "ready" && scan && (
           <>
