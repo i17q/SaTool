@@ -356,7 +356,7 @@ export default function ToolsPage() {
               >
                 <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-white/5 to-transparent"></div>
                 
-                <div className="absolute top-3 right-3 text-2xl font-black text-white/10 group-hover:text-white/20 transition-colors">
+                <div className="absolute top-3 left-4 text-xl font-black text-white/10 group-hover:text-white/20 transition-colors pointer-events-none">
                   #{index + 1}
                 </div>
                 
