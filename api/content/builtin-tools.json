@@ -1,0 +1,256 @@
+{
+  "sources": {
+    "src/data/legacy-tools.ts": "310ad61518647d5aac0048ccd8f27f79cb2d284016f6229a807013317f9e44a0",
+    "src/data/tools-catalog.ts": "326c0d99ba7f3292bd85e17293140e9b4f6cef42b5c25684c48594fa362a311e"
+  },
+  "tools": [
+    {
+      "key": "builtin:ip-lookup",
+      "id": 1,
+      "name": "بحث IP",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import requests\n\ndef get_ip_info(ip):\n    try:\n        response = requests.get(f'http://ip-api.com/json/{ip}')\n        data = response.json()\n        return {\n            \"IP\": ip,\n            \"الدولة\": data.get('country'),\n            \"المدينة\": data.get('city'),\n            \"مزود الخدمة\": data.get('isp')\n        }\n    except:\n        return {\"error\": \"حدث خطأ\"}"
+    },
+    {
+      "key": "builtin:dns-lookup",
+      "id": 2,
+      "name": "فحص DNS",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import dns.resolver\n\ndef dns_lookup(domain, record_type='A'):\n    try:\n        answers = dns.resolver.resolve(domain, record_type)\n        return [str(rdata) for rdata in answers]\n    except:\n        return [\"لم يتم العثور على سجلات\"]"
+    },
+    {
+      "key": "builtin:ping",
+      "id": 3,
+      "name": "اختبار Ping",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import subprocess\nimport platform\n\ndef ping_host(host):\n    param = '-n' if platform.system().lower() == 'windows' else '-c'\n    command = ['ping', param, '4', host]\n    result = subprocess.run(command, capture_output=True, text=True)\n    return result.stdout"
+    },
+    {
+      "key": "builtin:http-headers",
+      "id": 4,
+      "name": "HTTP Headers",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import requests\n\ndef get_headers(url):\n    try:\n        response = requests.get(url, timeout=10)\n        return dict(response.headers)\n    except:\n        return {\"error\": \"حدث خطأ\"}"
+    },
+    {
+      "key": "builtin:password-gen",
+      "id": 5,
+      "name": "مولد كلمة مرور",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import random\nimport string\n\ndef generate_password(length=16):\n    chars = string.ascii_letters + string.digits + \"!@#$%^&*\"\n    return ''.join(random.choice(chars) for _ in range(length))"
+    },
+    {
+      "key": "builtin:json-editor",
+      "id": 6,
+      "name": "محرر JSON",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import json\n\ndef format_json(json_string):\n    try:\n        parsed = json.loads(json_string)\n        return json.dumps(parsed, indent=2, ensure_ascii=False)\n    except json.JSONDecodeError as e:\n        return f\"خطأ: {e}\""
+    },
+    {
+      "key": "builtin:port-scanner",
+      "id": 7,
+      "name": "فحص منافذ الجهاز المحلي",
+      "pointsCost": 50,
+      "isPremium": true,
+      "code": "import socket\n\n# This learning example checks localhost only, never a remote host.\nHOST = \"127.0.0.1\"\n\ndef check_local_ports(start_port=1, end_port=1024):\n    if not (1 <= start_port <= end_port <= 1024):\n        raise ValueError(\"Use a port range between 1 and 1024.\")\n    open_ports = []\n    for port in range(start_port, end_port + 1):\n        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:\n            sock.settimeout(0.25)\n            if sock.connect_ex((HOST, port)) == 0:\n                open_ports.append(port)\n    return open_ports\n\nif __name__ == \"__main__\":\n    print(\"Open localhost ports:\", check_local_ports())"
+    },
+    {
+      "key": "builtin:file-encryptor",
+      "id": 8,
+      "name": "تشفير الملفات",
+      "pointsCost": 75,
+      "isPremium": true,
+      "code": "from Crypto.Cipher import AES\nimport base64\n\ndef encrypt_file(data, key):\n    cipher = AES.new(key.encode(), AES.MODE_EAX)\n    ciphertext, tag = cipher.encrypt_and_digest(data.encode())\n    return base64.b64encode(cipher.nonce + ciphertext).decode()"
+    },
+    {
+      "key": "builtin:whois-lookup",
+      "id": 101,
+      "name": "استعلام WHOIS",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import socket\n\ndef whois(domain, server=\"whois.iana.org\"):\n    with socket.create_connection((server, 43), timeout=10) as s:\n        s.sendall((domain + \"\\r\\n\").encode())\n        data = b\"\"\n        while chunk := s.recv(4096):\n            data += chunk\n    return data.decode(errors=\"ignore\")\n\nif __name__ == \"__main__\":\n    d = input(\"النطاق: \")\n    first = whois(d)\n    refer = [l.split(\":\")[1].strip() for l in first.splitlines() if l.lower().startswith(\"refer:\")]\n    print(whois(d, refer[0]) if refer else first)"
+    },
+    {
+      "key": "builtin:subnet-calculator",
+      "id": 102,
+      "name": "حاسبة الشبكات الفرعية",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import ipaddress\n\ndef info(cidr):\n    n = ipaddress.ip_network(cidr, strict=False)\n    return {\n        \"الشبكة\": str(n.network_address),\n        \"البث\": str(n.broadcast_address),\n        \"القناع\": str(n.netmask),\n        \"عدد العناوين\": n.num_addresses,\n    }\n\nif __name__ == \"__main__\":\n    for k, v in info(input(\"CIDR (192.168.1.0/24): \")).items():\n        print(k, \":\", v)"
+    },
+    {
+      "key": "builtin:traceroute",
+      "id": 103,
+      "name": "تتبع المسار Traceroute",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import subprocess, platform\n\ndef trace(host):\n    cmd = [\"tracert\", host] if platform.system().lower() == \"windows\" else [\"traceroute\", \"-m\", \"20\", host]\n    return subprocess.run(cmd, capture_output=True, text=True).stdout\n\nif __name__ == \"__main__\":\n    print(trace(input(\"العنوان: \")))"
+    },
+    {
+      "key": "builtin:security-headers-audit",
+      "id": 104,
+      "name": "تدقيق ترويسات الأمان",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import requests\n\nWANTED = [\"Strict-Transport-Security\", \"Content-Security-Policy\", \"X-Content-Type-Options\",\n          \"X-Frame-Options\", \"Referrer-Policy\", \"Permissions-Policy\"]\n\ndef audit(url):\n    h = requests.get(url, timeout=10).headers\n    return {name: (\"موجود\" if name in h else \"مفقود\") for name in WANTED}\n\nif __name__ == \"__main__\":\n    for k, v in audit(input(\"الرابط: \")).items():\n        print(k, \":\", v)"
+    },
+    {
+      "key": "builtin:ssl-cert-checker",
+      "id": 105,
+      "name": "فاحص شهادة SSL",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import ssl, socket\n\ndef cert_info(host, port=443):\n    ctx = ssl.create_default_context()\n    with socket.create_connection((host, port), timeout=10) as sock:\n        with ctx.wrap_socket(sock, server_hostname=host) as s:\n            return s.getpeercert()\n\nif __name__ == \"__main__\":\n    c = cert_info(input(\"النطاق: \"))\n    print(\"الجهة المصدرة:\", dict(x[0] for x in c[\"issuer\"]).get(\"organizationName\"))\n    print(\"ينتهي في:\", c[\"notAfter\"])"
+    },
+    {
+      "key": "builtin:cookie-flags-checker",
+      "id": 106,
+      "name": "فاحص أعلام الكوكيز",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import requests\n\ndef check(url):\n    r = requests.get(url, timeout=10)\n    for c in r.raw.headers.getlist(\"Set-Cookie\"):\n        low = c.lower()\n        print(c.split(\"=\")[0], \"| Secure:\", \"secure\" in low, \"| HttpOnly:\", \"httponly\" in low, \"| SameSite:\", \"samesite\" in low)\n\nif __name__ == \"__main__\":\n    check(input(\"الرابط: \"))"
+    },
+    {
+      "key": "builtin:password-strength",
+      "id": 107,
+      "name": "مقيّم قوة كلمة المرور",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import string, math\n\ndef score(pw):\n    pool = 0\n    pool += 26 if any(c.islower() for c in pw) else 0\n    pool += 26 if any(c.isupper() for c in pw) else 0\n    pool += 10 if any(c.isdigit() for c in pw) else 0\n    pool += 32 if any(c in string.punctuation for c in pw) else 0\n    bits = len(pw) * math.log2(pool) if pool else 0\n    return round(bits), \"قوية\" if bits >= 70 else \"متوسطة\" if bits >= 45 else \"ضعيفة\"\n\nif __name__ == \"__main__\":\n    print(score(input(\"كلمة المرور: \")))"
+    },
+    {
+      "key": "builtin:passphrase-generator",
+      "id": 108,
+      "name": "مولد عبارة مرور",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import secrets\n\nWORDS = [\"river\", \"stone\", \"cloud\", \"tiger\", \"maple\", \"ocean\", \"ember\", \"lunar\", \"pixel\", \"cedar\",\n         \"orbit\", \"frost\", \"amber\", \"delta\", \"zebra\", \"coral\", \"storm\", \"quill\", \"raven\", \"solar\"]\n\ndef passphrase(n=5, sep=\"-\"):\n    return sep.join(secrets.choice(WORDS) for _ in range(n)) + sep + str(secrets.randbelow(100))\n\nif __name__ == \"__main__\":\n    print(passphrase())"
+    },
+    {
+      "key": "builtin:breach-check",
+      "id": 109,
+      "name": "فحص تسريب كلمة المرور",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import hashlib, requests\n\ndef times_pwned(password):\n    sha1 = hashlib.sha1(password.encode()).hexdigest().upper()\n    prefix, suffix = sha1[:5], sha1[5:]\n    r = requests.get(\"https://api.pwnedpasswords.com/range/\" + prefix, timeout=10)\n    for line in r.text.splitlines():\n        h, count = line.split(\":\")\n        if h == suffix:\n            return int(count)\n    return 0\n\nif __name__ == \"__main__\":\n    n = times_pwned(input(\"كلمة المرور: \"))\n    print(\"ظهرت\", n, \"مرة في تسريبات\" if n else \"لم تظهر في تسريبات معروفة\")"
+    },
+    {
+      "key": "builtin:file-integrity-monitor",
+      "id": 110,
+      "name": "مراقب سلامة الملفات",
+      "pointsCost": 25,
+      "isPremium": true,
+      "code": "import hashlib, json, os, sys\n\ndef sha256(path):\n    h = hashlib.sha256()\n    with open(path, \"rb\") as f:\n        for chunk in iter(lambda: f.read(65536), b\"\"):\n            h.update(chunk)\n    return h.hexdigest()\n\ndef snapshot(folder):\n    return {os.path.join(r, f): sha256(os.path.join(r, f)) for r, _, fs in os.walk(folder) for f in fs}\n\nif __name__ == \"__main__\":\n    folder, db = sys.argv[1], \"baseline.json\"\n    now = snapshot(folder)\n    if not os.path.exists(db):\n        json.dump(now, open(db, \"w\")); print(\"تم حفظ البصمات الأساسية\")\n    else:\n        old = json.load(open(db))\n        for p in now:\n            if p not in old: print(\"جديد:\", p)\n            elif old[p] != now[p]: print(\"تغيّر:\", p)\n        for p in old:\n            if p not in now: print(\"محذوف:\", p)"
+    },
+    {
+      "key": "builtin:auth-log-analyzer",
+      "id": 111,
+      "name": "محلل سجلات الدخول",
+      "pointsCost": 25,
+      "isPremium": true,
+      "code": "import re, collections, sys\n\nPATTERN = re.compile(r\"Failed password .* from (\\d+\\.\\d+\\.\\d+\\.\\d+)\")\n\ndef top_failures(path, limit=10):\n    counts = collections.Counter()\n    for line in open(path, errors=\"ignore\"):\n        m = PATTERN.search(line)\n        if m:\n            counts[m.group(1)] += 1\n    return counts.most_common(limit)\n\nif __name__ == \"__main__\":\n    for ip, n in top_failures(sys.argv[1] if len(sys.argv) > 1 else \"/var/log/auth.log\"):\n        print(ip, n)"
+    },
+    {
+      "key": "builtin:phishing-url-heuristics",
+      "id": 112,
+      "name": "كاشف الروابط المشبوهة",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "from urllib.parse import urlparse\nimport re\n\ndef check(url):\n    u = urlparse(url if \"//\" in url else \"//\" + url)\n    host, flags = u.hostname or \"\", []\n    if re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\\.\\d+\", host): flags.append(\"عنوان IP بدل اسم نطاق\")\n    if \"@\" in url: flags.append(\"يحتوي @\")\n    if host.count(\".\") >= 4: flags.append(\"نطاقات فرعية كثيرة\")\n    if host.startswith(\"xn--\") or \"xn--\" in host: flags.append(\"نطاق Punycode\")\n    if len(url) > 100: flags.append(\"رابط طويل جداً\")\n    if u.scheme == \"http\": flags.append(\"بدون HTTPS\")\n    return flags or [\"لا علامات واضحة (لا يعني أنه آمن)\"]\n\nif __name__ == \"__main__\":\n    print(check(input(\"الرابط: \")))"
+    },
+    {
+      "key": "builtin:hash-generator",
+      "id": 113,
+      "name": "مولد الهاش",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import hashlib\n\ndef hashes(text):\n    data = text.encode()\n    return {n: hashlib.new(n, data).hexdigest() for n in (\"md5\", \"sha1\", \"sha256\", \"sha512\")}\n\nif __name__ == \"__main__\":\n    for k, v in hashes(input(\"النص: \")).items():\n        print(k, v)"
+    },
+    {
+      "key": "builtin:base64-codec",
+      "id": 114,
+      "name": "ترميز Base64",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import base64\n\ndef enc(s): return base64.b64encode(s.encode()).decode()\ndef dec(s): return base64.b64decode(s).decode(errors=\"replace\")\n\nif __name__ == \"__main__\":\n    mode = input(\"(e)ncode أو (d)ecode: \")\n    text = input(\"النص: \")\n    print(enc(text) if mode.startswith(\"e\") else dec(text))"
+    },
+    {
+      "key": "builtin:jwt-decoder",
+      "id": 115,
+      "name": "قارئ JWT",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import base64, json\n\ndef part(p):\n    return json.loads(base64.urlsafe_b64decode(p + \"=\" * (-len(p) % 4)))\n\ndef decode(token):\n    h, p, _ = token.split(\".\")\n    return part(h), part(p)\n\nif __name__ == \"__main__\":\n    header, payload = decode(input(\"JWT: \").strip())\n    print(json.dumps(header, indent=2)); print(json.dumps(payload, indent=2))"
+    },
+    {
+      "key": "builtin:fernet-encryptor",
+      "id": 116,
+      "name": "تشفير النصوص Fernet",
+      "pointsCost": 25,
+      "isPremium": true,
+      "code": "from cryptography.fernet import Fernet\n\nkey = Fernet.generate_key()\nf = Fernet(key)\n\nif __name__ == \"__main__\":\n    token = f.encrypt(input(\"النص: \").encode())\n    print(\"المفتاح:\", key.decode())\n    print(\"المشفّر:\", token.decode())\n    print(\"بعد فك التشفير:\", f.decrypt(token).decode())"
+    },
+    {
+      "key": "builtin:hash-type-identifier",
+      "id": 117,
+      "name": "معرّف نوع الهاش",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import re\n\nTYPES = {32: \"MD5 / NTLM\", 40: \"SHA-1\", 56: \"SHA-224\", 64: \"SHA-256\", 96: \"SHA-384\", 128: \"SHA-512\"}\n\ndef identify(h):\n    h = h.strip()\n    if h.startswith((\"$2a$\", \"$2b$\", \"$2y$\")): return \"bcrypt\"\n    if h.startswith(\"$6$\"): return \"SHA-512 crypt\"\n    if re.fullmatch(r\"[0-9a-fA-F]+\", h): return TYPES.get(len(h), \"غير معروف\")\n    return \"غير معروف\"\n\nif __name__ == \"__main__\":\n    print(identify(input(\"الهاش: \")))"
+    },
+    {
+      "key": "builtin:strings-extractor",
+      "id": 118,
+      "name": "مستخرج النصوص من الملفات",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import re, sys\n\ndef strings(path, min_len=6):\n    data = open(path, \"rb\").read()\n    return [m.group().decode() for m in re.finditer(rb\"[ -~]{%d,}\" % min_len, data)]\n\nif __name__ == \"__main__\":\n    for s in strings(sys.argv[1]):\n        print(s)"
+    },
+    {
+      "key": "builtin:file-type-detector",
+      "id": 119,
+      "name": "كاشف نوع الملف الحقيقي",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import sys\n\nMAGIC = {b\"\\x89PNG\": \"PNG\", b\"\\xff\\xd8\\xff\": \"JPEG\", b\"%PDF\": \"PDF\", b\"PK\\x03\\x04\": \"ZIP/Office\",\n         b\"MZ\": \"Windows EXE\", b\"\\x7fELF\": \"Linux ELF\", b\"GIF8\": \"GIF\", b\"Rar!\": \"RAR\"}\n\ndef detect(path):\n    head = open(path, \"rb\").read(8)\n    for sig, name in MAGIC.items():\n        if head.startswith(sig):\n            return name\n    return \"غير معروف\"\n\nif __name__ == \"__main__\":\n    print(detect(sys.argv[1]))"
+    },
+    {
+      "key": "builtin:email-mx-check",
+      "id": 120,
+      "name": "فحص بريد النطاق MX",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import dns.resolver\n\ndef mx(domain):\n    try:\n        return sorted((r.preference, str(r.exchange)) for r in dns.resolver.resolve(domain, \"MX\"))\n    except Exception:\n        return []\n\nif __name__ == \"__main__\":\n    email = input(\"البريد: \")\n    records = mx(email.split(\"@\")[-1])\n    print(records or \"لا توجد سجلات MX\")"
+    },
+    {
+      "key": "builtin:regex-tester",
+      "id": 121,
+      "name": "مجرّب التعابير النمطية",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "import re\n\nif __name__ == \"__main__\":\n    pattern = input(\"النمط: \")\n    text = input(\"النص: \")\n    for m in re.finditer(pattern, text):\n        print(m.start(), m.end(), m.group())"
+    },
+    {
+      "key": "builtin:timestamp-converter",
+      "id": 122,
+      "name": "محوّل الطوابع الزمنية",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "from datetime import datetime, timezone\n\nif __name__ == \"__main__\":\n    v = input(\"timestamp أو تاريخ YYYY-MM-DD: \")\n    if v.isdigit():\n        print(datetime.fromtimestamp(int(v), timezone.utc).isoformat())\n    else:\n        print(int(datetime.fromisoformat(v).replace(tzinfo=timezone.utc).timestamp()))"
+    },
+    {
+      "key": "builtin:url-codec",
+      "id": 123,
+      "name": "ترميز الروابط",
+      "pointsCost": 0,
+      "isPremium": false,
+      "code": "from urllib.parse import quote, unquote\n\nif __name__ == \"__main__\":\n    mode = input(\"(e)ncode أو (d)ecode: \")\n    t = input(\"النص: \")\n    print(quote(t, safe=\"\") if mode.startswith(\"e\") else unquote(t))"
+    }
+  ]
+}

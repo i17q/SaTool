@@ -28,7 +28,7 @@ const VULN_RULES = [
 const CONFIG_RULES = [
   ['config.aws-key', 'critical', /\bAKIA[0-9A-Z]{16}\b/, 'مفتاح AWS مكشوف'],
   ['config.private-key', 'critical', /-----BEGIN (RSA |EC |OPENSSH |)PRIVATE KEY-----/, 'مفتاح خاص مكشوف'],
-  ['config.hardcoded-secret', 'high', /(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["']?[^\s"']{6,}/i, 'كلمة مرور أو سر مكتوب داخل الملف'],
+  ['config.hardcoded-secret', 'high', /(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["'][^\s"']{6,}["']/i, 'كلمة مرور أو سر مكتوب داخل الملف'],
   ['config.debug-on', 'medium', /\bDEBUG\s*[:=]\s*(true|1)\b/i, 'وضع التصحيح مفعّل في الإعدادات'],
 ];
 

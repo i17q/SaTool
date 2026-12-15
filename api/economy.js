@@ -1,5 +1,6 @@
 import { staffModerate } from './roles.js';
-import { verdictGate, toolContent, SCAN_FRESH_MS, sha256 } from './security/engine.js';
+import { verdictGate, toolContent, runScan, SCAN_FRESH_MS, sha256 } from './security/engine.js';
+import { readFileSync } from 'node:fs';
 // Plans (time-limited), point packs, community-tool purchases with the 90/5/5 fee split, and the publish limit.
 export const PLANS = {
   free:  { rank: 0, days: 0,  points: 0,     usd: 0 },
@@ -121,6 +122,51 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
       [req.user.id, toolId, String(tool.name || tool.title || toolId).slice(0, 120), price, 'community', new Date().toISOString()]);
     res.json({ ok: true, points, split: { author, admin, treasury }, verdict: gate.verdict, scanJobId });
   }
+
+  // ---- Built-in tools on /tools: same gate as community tools. The catalog is read from the generated file,
+  // so price and code come from the server, never from the browser.
+  const BUILTIN = JSON.parse(readFileSync(new URL('./content/builtin-tools.json', import.meta.url), 'utf8')).tools;
+  const builtinByKey = new Map(BUILTIN.map((t) => [t.key, t]));
+  app.post('/api/builtin/purchase/scan', auth, wrap(async (req, res) => {
+    const key = String(req.body?.key || '');
+    const tool = builtinByKey.get(key);
+    if (!tool) return res.status(404).json({ error: 'not_found' });
+    const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
+    if (owned) return res.json({ already: true });
+    const r = await runScan(db, { ownerId: req.user.id, name: `${key.replace('builtin:', '')}.py`, buf: Buffer.from(tool.code, 'utf8'), toolId: key, source: 'purchase' });
+    const findings = (await db.query('SELECT engine, rule, severity, file, line, message FROM security_findings WHERE job_id = $1 ORDER BY id', [r.id])).rows;
+    res.status(201).json({ scanJobId: r.id, verdict: r.verdict, allowed: r.verdict === 'passed' || r.verdict === 'warning', fileSha256: r.fileSha256, engines: r.engines, findings, price: tool.pointsCost });
+  }));
+  app.post('/api/builtin/purchase', auth, wrap(async (req, res) => {
+    const key = String(req.body?.key || '');
+    const tool = builtinByKey.get(key);
+    if (!tool) return res.status(404).json({ error: 'not_found' });
+    const result = await serialPurchase(`${req.user.id}:${key}`, async () => {
+      const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
+      if (owned) return { status: 200, body: { ok: true, already: true, points: req.user.points } };
+      const scanJobId = Number(req.body?.scanJobId);
+      if (!Number.isInteger(scanJobId) || scanJobId <= 0) return { status: 409, body: { error: 'scan_required' } };
+      const job = (await db.query(
+        `SELECT j.id, j.owner_id, j.status, j.verdict, j.file_sha256, j.finished_at, t.source, t.tool_id
+           FROM scan_jobs j LEFT JOIN tool_scans t ON t.job_id = j.id WHERE j.id = $1`, [scanJobId])).rows[0];
+      if (!job || Number(job.owner_id) !== req.user.id || job.source !== 'purchase' || String(job.tool_id) !== key || job.status !== 'done') return { status: 409, body: { error: 'scan_required' } };
+      if (!job.finished_at || Date.now() - Date.parse(job.finished_at) > SCAN_FRESH_MS) return { status: 409, body: { error: 'scan_expired' } };
+      if (job.file_sha256 !== sha256(Buffer.from(tool.code, 'utf8'))) return { status: 409, body: { error: 'scan_outdated' } };
+      const gate = verdictGate(job);
+      if (!gate.ok) return { status: 409, body: { error: gate.error, verdict: gate.verdict || null, scanJobId } };
+      const price = tool.pointsCost;
+      let points = req.user.points;
+      if (price > 0) {
+        points = await credit(req.user.id, -price, `builtin ${key}`);
+        if (points === undefined) return { status: 400, body: { error: 'insufficient_points' } };
+        await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [price]); // first-party tools: the whole price goes to the treasury
+      }
+      await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
+        [req.user.id, key, String(tool.name).slice(0, 120), price, 'builtin', new Date().toISOString()]);
+      return { status: 200, body: { ok: true, points, verdict: gate.verdict, scanJobId } };
+    });
+    res.status(result.status).json(result.body);
+  }));
 
   app.get('/api/tools/code/:id', auth, wrap(async (req, res) => {
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', req.params.id])).rows[0];
