@@ -137,12 +137,12 @@ export default function ToolRunner() {
       }).catch(() => {});
     }
     
-    // التحقق إذا كان المستخدم قد اشترى هذه الأداة من قبل
-    if (foundTool && user) {
-      const purchased = localStorage.getItem(`tool_purchased_${user.id}_${foundTool.id}`);
-      let inList = false;
-      try { inList = readJSON<any>(`satool_purchased_tools_${user.id}`, []).includes(foundTool.id); } catch { /* ignore */ }
-      setHasPurchased(purchased === "true" || inList);
+    // Built-in tools: ownership is the server's tool_purchases list (the browser cannot grant it)
+    if (foundTool && user && !foundTool.community && foundTool.slug) {
+      const key = `builtin:${foundTool.slug}`;
+      api<{ purchases: { tool_id: string }[] }>("GET", "/api/tools/purchases")
+        .then((r) => setHasPurchased(r.purchases.some((p) => p.tool_id === key)))
+        .catch(() => setHasPurchased(false));
     }
   }, [slug, user]);
 
@@ -151,8 +151,8 @@ export default function ToolRunner() {
       alert("❌ يجب تسجيل الدخول أولاً");
       return;
     }
-    // community tools: scan first, then charge on the server (see PurchaseScanDialog)
-    if (tool.community) { setGateOpen(true); return; }
+    // community and built-in tools: scan first, then the server charges and records ownership (see PurchaseScanDialog)
+    if (tool.community || tool.slug) { setGateOpen(true); return; }
     
     if (user.points < tool.pointsCost) {
       alert(`❌ رصيدك غير كافٍ. تحتاج ${tool.pointsCost} نقطة`);
@@ -214,19 +214,21 @@ export default function ToolRunner() {
   }
 
   const isOwnTool = !!user && (tool.userId === user.id || user.role === "admin"); // owners and admins are exempt from purchase
-  const isPurchasable = tool.community ? !hasPurchased && !isOwnTool : tool.isPremium && !hasPurchased;
-  const canViewCode = tool.community ? (hasPurchased || isOwnTool) : (!tool.isPremium || hasPurchased);
+  const isPurchasable = (tool.community || tool.slug) ? !hasPurchased && !isOwnTool : tool.isPremium && !hasPurchased;
+  const canViewCode = (tool.community || tool.slug) ? (hasPurchased || isOwnTool) : (!tool.isPremium || hasPurchased);
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
-      {gateOpen && tool.community && (
+      {gateOpen && (tool.community || tool.slug) && (
         <PurchaseScanDialog
-          toolId={String(tool.id)} toolName={tool.name} price={Number(tool.pointsCost) || 0}
+          kind={tool.community ? "community" : "builtin"}
+          toolId={tool.community ? String(tool.id) : `builtin:${tool.slug}`}
+          toolName={tool.name} price={Number(tool.pointsCost) || 0}
           onClose={() => setGateOpen(false)}
           onDone={async (r) => {
             setGateOpen(false);
             setHasPurchased(true); refreshUser?.();
-            try { const c = await api<{ code: string }>("GET", `/api/tools/code/${tool.id}`); setTool((x: any) => ({ ...x, code: c.code })); } catch { /* shown on reload */ }
+            if (tool.community) { try { const c = await api<{ code: string }>("GET", `/api/tools/code/${tool.id}`); setTool((x: any) => ({ ...x, code: c.code })); } catch { /* shown on reload */ } }
             alert(r.points !== undefined && Number(tool.pointsCost) > 0 ? `✅ تم الشراء. رصيدك الآن ${r.points} نقطة.` : "✅ أُضيفت الأداة إلى مكتبتك.");
           }}
         />
@@ -265,7 +267,7 @@ export default function ToolRunner() {
             className="w-full py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 mb-4 flex items-center justify-center gap-2"
           >
             <Lock className="w-4 h-4" />
-            {purchasing ? "جاري الشراء..." : tool.community && !(Number(tool.pointsCost) > 0) ? "إضافة الأداة بعد الفحص" : `شراء الأداة (${tool.pointsCost} نقطة)`}
+            {purchasing ? "جاري الشراء..." : !(Number(tool.pointsCost) > 0) ? "إضافة الأداة بعد الفحص" : `شراء الأداة (${tool.pointsCost} نقطة)`}
           </button>
         )}
 

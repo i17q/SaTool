@@ -54,7 +54,6 @@ const VerifyCertificatePage = lazy(() => import("@/pages/verify-certificate"));
 const AdminLearnPage = lazy(() => import("@/pages/admin/learn"));
 const CertificatesPage = lazy(() => import("@/pages/certificates"));
 const LabsPage = lazy(() => import("@/pages/labs"));
-const BountyLabPage = lazy(() => import("@/pages/bounty-lab"));
 const InvestigationsPage = lazy(() => import("@/pages/investigations"));
 const InvestigationRoomPage = lazy(() => import("@/pages/investigation-room"));
 const LabSitePage = lazy(() => import("@/pages/lab-site"));
@@ -179,7 +178,6 @@ function App() {
               <Route path="/verify/:no" component={VerifyCertificatePage} />
               <Route path="/certificates" component={CertificatesPage} />
               <Route path="/labs" component={LabsPage} />
-              <Route path="/bounty-lab" component={BountyLabPage} />
               <Route path="/investigations" component={InvestigationsPage} />
               <Route path="/investigations/:id" component={InvestigationRoomPage} />
               <Route path="/lab/:id" component={LabSitePage} />

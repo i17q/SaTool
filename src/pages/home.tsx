@@ -392,9 +392,6 @@ export default function Home() {
               <Link href={user ? "/roadmap" : "/register"} className="sat-hero-primary inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-black text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:-translate-y-0.5 hover:bg-cyan-200">
                 <Rocket className="h-5 w-5" />{language === "ar" ? "ابدأ التعلّم" : "Start learning"}
               </Link>
-              <Link href="/bounty-lab" className="sat-hero-secondary inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[.06] px-6 py-3.5 font-bold text-white transition hover:bg-white/10">
-                <Terminal className="h-5 w-5" /> Bounty Lab
-              </Link>
             </div>
             <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400 md:justify-start">
               <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />{language === "ar" ? "مسارات منظّمة" : "Structured paths"}</span>

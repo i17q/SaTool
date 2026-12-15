@@ -12,6 +12,8 @@ import {
 // ✅ استيراد نظام الصيانة
 
 import { parseOr } from "@/lib/safe-storage";
+import { api, errorMessage } from "@/lib/api";
+import PurchaseScanDialog from "@/components/tools/PurchaseScanDialog";
 import { toolCategories, catalogTools, LEGACY_CATEGORY } from "@/data/tools-catalog";
 import { defaultTools } from "@/data/legacy-tools";
 const getIcon = (name: string) => {
@@ -34,16 +36,18 @@ const normCat = (c: string) => OLD_CAT[c] || c;
 const getAllTools = () => {
   const stored = localStorage.getItem("satool_uploaded_tools");
   const uploadedTools = stored ? parseOr<any>(stored, []) : [];
+  // serverKey marks tools whose purchase is enforced on the server (keys match api/content/builtin-tools.json)
+  const withKey = (t: any) => ({ ...t, serverKey: t.slug ? `builtin:${t.slug}` : undefined });
   const legacy = defaultTools.map((t: any) => {
     const cat = LEGACY_CATEGORY[t.id];
     const meta = toolCategories.find((c) => c.id === cat);
-    return cat && meta ? { ...t, category: cat, categoryName: meta.nameAr, categoryNameEn: meta.nameEn } : t;
+    return withKey(cat && meta ? { ...t, category: cat, categoryName: meta.nameAr, categoryNameEn: meta.nameEn } : t);
   });
-  return [...legacy, ...catalogTools, ...uploadedTools];
+  return [...legacy, ...catalogTools.map(withKey), ...uploadedTools];
 };
 
 export default function ToolsPage() {
-  const { user, addPoints, removePoints } = useAuth();
+  const { user, addPoints, removePoints, refreshUser } = useAuth() as any;
   const { language, t } = useLanguage();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -51,6 +55,10 @@ export default function ToolsPage() {
   const [purchasedTools, setPurchasedTools] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
+  // Built-in tools are owned on the server (tool_purchases); the browser only mirrors that list.
+  const [ownedKeys, setOwnedKeys] = useState<Set<string>>(new Set());
+  const [gateTool, setGateTool] = useState<any>(null);
+  const isOwned = (t: any) => (t.serverKey ? ownedKeys.has(t.serverKey) : purchasedTools.includes(t.id));
   const [tools, setTools] = useState<any[]>([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -69,6 +77,9 @@ export default function ToolsPage() {
     if (!user) return;
     const purchased = localStorage.getItem(`satool_purchased_tools_${user.id}`);
     setPurchasedTools(purchased ? parseOr<any>(purchased, []) : []);
+    api<{ purchases: { tool_id: string }[] }>("GET", "/api/tools/purchases")
+      .then((r) => setOwnedKeys(new Set(r.purchases.map((p) => p.tool_id))))
+      .catch(() => setOwnedKeys(new Set()));
   };
 
   const purchaseTool = async (tool: any) => {
@@ -77,6 +88,16 @@ export default function ToolsPage() {
       return;
     }
     
+    if (isOwned(tool)) {
+      setSelectedTool(tool);
+      return;
+    }
+    // Built-in tools: scan first, then the server charges and records ownership (see PurchaseScanDialog).
+    if (tool.serverKey) {
+      setGateTool(tool);
+      return;
+    }
+
     if (purchasedTools.includes(tool.id)) {
       setSelectedTool(tool);
       return;
@@ -291,9 +312,23 @@ export default function ToolsPage() {
         </div>
 
         {/* شبكة الأدوات */}
+        {gateTool && (
+          <PurchaseScanDialog
+            kind="builtin" toolId={gateTool.serverKey} toolName={gateTool.name} price={Number(gateTool.pointsCost) || 0}
+            onClose={() => setGateTool(null)}
+            onDone={(r) => {
+              const t = gateTool;
+              setGateTool(null);
+              setOwnedKeys((prev) => new Set([...prev, t.serverKey]));
+              refreshUser?.();
+              alert(r.points !== undefined && Number(t.pointsCost) > 0 ? `✅ تم الشراء. رصيدك الآن ${r.points} نقطة.` : "✅ أُضيفت الأداة إلى مكتبتك.");
+              setSelectedTool(t);
+            }}
+          />
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
           {filteredTools.map((tool, index) => {
-            const isPurchased = purchasedTools.includes(tool.id);
+            const isPurchased = isOwned(tool);
             const displayName = language === 'ar' ? tool.name : (tool.nameEn || tool.name);
             const displayDesc = language === 'ar' ? tool.description : (tool.descriptionEn || tool.description);
             

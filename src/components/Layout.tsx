@@ -292,7 +292,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/dashboard", icon: LayoutDashboard, label: t.dashboard, isPrimary: true },
     { href: "/tools", icon: Wrench, label: t.tools },
     { href: "/chat", icon: MessageSquare, label: t.chat, isChat: true },
-    { href: "/bounty-lab", icon: Bug, label: language === "ar" ? "باونتي لاب" : "Bounty Lab" },
     { href: "/courses", icon: BookOpen, label: t.courses },
     { href: "/cert-paths", icon: Award, label: t.certifications },
     { href: "/challenges", icon: Target, label: t.challenges },
@@ -312,7 +311,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
   const navGroups = [
     { title: language === 'ar' ? 'الأكاديمية' : 'Academy', links: ['/roadmap', '/courses', '/cert-paths', '/certificates'] },
-    { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/bounty-lab', '/investigations', '/challenges'] },
+    { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/investigations', '/challenges'] },
     { title: language === 'ar' ? 'مركز الأدوات' : 'Tools Hub', links: ['/tools', '/community-tools', '/my-tools', '/file-creator'] },
     { title: language === 'ar' ? 'المنافسات والمهام' : 'Events & Tasks', links: ['/tasks', '/contests', '/roulette'] },
     { title: language === 'ar' ? 'الحساب والخطط' : 'Account & Plans', links: ['/plans', '/recharge', '/points', '/profile'] },

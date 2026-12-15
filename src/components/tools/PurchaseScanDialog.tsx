@@ -8,9 +8,12 @@ import { ScanReport, type EngineResult } from "@/components/security/ScanReport"
 type Scan = { exempt?: boolean; already?: boolean; scanJobId?: number; verdict?: string; allowed?: boolean; fileSha256?: string; engines?: EngineResult[]; findings?: ScanFinding[]; price?: number };
 
 // Buying or adding a community tool: scan first, show the result, charge only after the server accepts the scan.
-export default function PurchaseScanDialog({ toolId, toolName, price, onClose, onDone }: {
-  toolId: string; toolName: string; price: number; onClose: () => void; onDone: (r: { points?: number; verdict?: string }) => void;
+// kind "community": toolId is the shared tool id. kind "builtin": toolId is the built-in key (builtin:<slug>).
+export default function PurchaseScanDialog({ kind = "community", toolId, toolName, price, onClose, onDone }: {
+  kind?: "community" | "builtin"; toolId: string; toolName: string; price: number; onClose: () => void; onDone: (r: { points?: number; verdict?: string }) => void;
 }) {
+  const base = kind === "builtin" ? "/api/builtin" : "/api/tools";
+  const idBody = (extra: Record<string, unknown> = {}) => (kind === "builtin" ? { key: toolId, ...extra } : { toolId, ...extra });
   const [scan, setScan] = useState<Scan | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,7 +21,7 @@ export default function PurchaseScanDialog({ toolId, toolName, price, onClose, o
 
   useEffect(() => {
     let alive = true;
-    api<Scan>("POST", "/api/tools/purchase/scan", { toolId })
+    api<Scan>("POST", `${base}/purchase/scan`, idBody())
       .then((s) => {
         if (!alive) return;
         if (s.already || s.exempt) { onDone({}); return; }
@@ -26,13 +29,13 @@ export default function PurchaseScanDialog({ toolId, toolName, price, onClose, o
       })
       .catch((e) => { if (!alive) return; setErr(e instanceof ApiError && SCAN_REFUSAL[e.code] ? SCAN_REFUSAL[e.code] : errorMessage(e)); setPhase("failed"); });
     return () => { alive = false; };
-  }, [toolId]);
+  }, [toolId, kind]);
 
   const confirm = async () => {
     if (!scan?.scanJobId) return;
     setBusy(true); setErr("");
     try {
-      const r = await api<{ points?: number; verdict?: string }>("POST", "/api/tools/purchase", { toolId, scanJobId: scan.scanJobId });
+      const r = await api<{ points?: number; verdict?: string }>("POST", `${base}/purchase`, idBody({ scanJobId: scan.scanJobId }));
       onDone(r);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
