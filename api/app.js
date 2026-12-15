@@ -24,6 +24,7 @@ import { mountFeatures } from './features.js';
 import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
 import { mountToolFiles } from './toolfiles.js';
+import { mountSecurityLab } from './security/routes.js';
 import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
@@ -502,6 +503,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson });
+  mountSecurityLab(app, { db, auth, adminOnly, wrap, env: process.env });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf });
   mountProfile(app, { db, auth, wrap, safeJson, identify });
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming, planOf: app.locals.economy.planOf });

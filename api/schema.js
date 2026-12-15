@@ -456,6 +456,56 @@ export const SCHEMA = [
      expires_at TIMESTAMPTZ NOT NULL,
      stopped_at TIMESTAMPTZ
    )`,
+  `CREATE TABLE IF NOT EXISTS scan_jobs (
+     id SERIAL PRIMARY KEY,
+     owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     file_id BIGINT,
+     file_name TEXT NOT NULL,
+     status TEXT NOT NULL,
+     verdict TEXT,
+     created_at TEXT NOT NULL,
+     finished_at TEXT
+   )`,
+  `CREATE TABLE IF NOT EXISTS scan_results (
+     job_id BIGINT NOT NULL REFERENCES scan_jobs(id) ON DELETE CASCADE,
+     engine TEXT NOT NULL,
+     status TEXT NOT NULL,
+     summary TEXT,
+     duration_ms INTEGER,
+     PRIMARY KEY (job_id, engine)
+   )`,
+  `CREATE TABLE IF NOT EXISTS security_findings (
+     id SERIAL PRIMARY KEY,
+     job_id BIGINT NOT NULL REFERENCES scan_jobs(id) ON DELETE CASCADE,
+     engine TEXT NOT NULL,
+     rule TEXT NOT NULL,
+     severity TEXT NOT NULL,
+     file TEXT,
+     line INTEGER,
+     message TEXT
+   )`,
+  `CREATE TABLE IF NOT EXISTS scan_reports (
+     job_id BIGINT PRIMARY KEY REFERENCES scan_jobs(id) ON DELETE CASCADE,
+     verdict TEXT NOT NULL,
+     body TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS ai_usage_logs (
+     id SERIAL PRIMARY KEY,
+     job_id BIGINT,
+     purpose TEXT NOT NULL,
+     model TEXT,
+     status TEXT NOT NULL,
+     tokens INTEGER,
+     created_at TEXT NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS scan_audit_logs (
+     id SERIAL PRIMARY KEY,
+     actor_id INTEGER,
+     action TEXT NOT NULL,
+     target TEXT,
+     created_at TEXT NOT NULL
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
