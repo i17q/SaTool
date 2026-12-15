@@ -13,6 +13,8 @@ import LoginPage from "@/pages/login";
 const RegisterPage = lazy(() => import("@/pages/register"));
 const ToolsPage = lazy(() => import("@/pages/tools"));
 const ToolRunnerPage = lazy(() => import("@/pages/tool-runner"));
+const SecurityLabPage = lazy(() => import("@/pages/security-lab"));
+const SecurityScanPage = lazy(() => import("@/pages/security-scan"));
 const TasksPage = lazy(() => import("@/pages/tasks"));
 const ResetPasswordPage = lazy(() => import("@/pages/reset-password"));
 const AuthCallbackPage = lazy(() => import("@/pages/auth-callback"));
@@ -126,6 +128,8 @@ function App() {
               {/* أدوات وميزات */}
               <Route path="/tools" component={ToolsPage} />
               <Route path="/tool/:slug" component={ToolRunnerPage} />
+              <Route path="/security-lab" component={SecurityLabPage} />
+              <Route path="/security-lab/:id" component={SecurityScanPage} />
               <Route path="/tasks" component={TasksPage} />
               
               {/* Chat */}
