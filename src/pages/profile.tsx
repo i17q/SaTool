@@ -238,13 +238,13 @@ export default function ProfilePage() {
             </div>
             <p className="text-sm text-muted-foreground mt-1"><bdi>@{user.username}</bdi></p>
             {user.bio && <p className="text-sm mt-2 max-w-xl">{user.bio}</p>}
-            <Link href={`/u/${user.username}`} className="inline-flex min-h-[44px] items-center mt-2 text-xs text-primary">عرض ملفي العام</Link>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-muted-foreground justify-center sm:justify-start">
-              <span className="flex items-center gap-1.5"><Coins className="w-4 h-4 text-amber-400" />{user.points || 0} نقطة</span>
-              {since && <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" />عضو منذ {since}</span>}
-              {d.streak > 0 && <span className="flex items-center gap-1.5"><Flame className="w-4 h-4 text-orange-400" />{d.streak} يوم متواصل</span>}
-            </div>
           </div>
+          <aside className="grid w-full gap-3 rounded-2xl border border-border/60 bg-background/40 p-4 text-sm sm:ms-auto sm:w-64 sm:shrink-0">
+            <span className="flex items-center justify-between gap-2 text-muted-foreground"><span className="flex items-center gap-1.5"><Coins className="h-4 w-4 text-amber-400" aria-hidden="true" />النقاط</span><span className="font-bold tabular-nums">{user.points || 0}</span></span>
+            {d.streak > 0 && <span className="flex items-center justify-between gap-2 text-muted-foreground"><span className="flex items-center gap-1.5"><Flame className="h-4 w-4 text-orange-400" aria-hidden="true" />سلسلة الأيام</span><span className="font-bold tabular-nums">{d.streak}</span></span>}
+            {since && <span className="flex items-center justify-between gap-2 text-muted-foreground"><span className="flex items-center gap-1.5"><Calendar className="h-4 w-4" aria-hidden="true" />عضو منذ</span><span className="text-end text-xs font-semibold">{since}</span></span>}
+            <Link href={`/u/${user.username}`} className="mt-1 inline-flex min-h-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/20">عرض ملفي العام</Link>
+          </aside>
         </div>
         {sum && <div className="mt-6 border-t border-border/60 pt-5"><LevelBar p={sum} /></div>}
       </section>

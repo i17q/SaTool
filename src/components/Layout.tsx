@@ -392,8 +392,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <a href="#main" className="sat-skip">{language === 'ar' ? 'تخطَّ إلى المحتوى' : 'Skip to content'}</a>
         <header className="sat-header sticky top-0 z-50">
           <div className="container mx-auto px-3 md:px-4 py-3">
-            <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center gap-2 md:gap-3">
-              <Link href="/" className="flex min-h-[44px] min-w-0 items-center gap-3 rounded-lg hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <div className="flex flex-row flex-wrap lg:flex-nowrap justify-between items-center gap-2 lg:gap-3">
+              <Link href="/" className="flex min-h-[44px] min-w-0 shrink-0 items-center gap-3 rounded-lg hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="sat-logo" aria-hidden="true">S</span>
                 <span className="leading-tight">
                   <span className="flex items-center gap-2">
@@ -404,7 +404,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </span>
               </Link>
 
-              <form onSubmit={handleSearch} className={`relative flex-1 max-w-xl w-full order-last md:order-none basis-full md:basis-auto ${searchOpen ? "" : "hidden md:block"}`}>
+              <form onSubmit={handleSearch} className={`relative flex-1 max-w-xl w-full order-last lg:order-none basis-full lg:basis-auto ${searchOpen ? "" : "hidden md:block"}`}>
                 <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
                 <input
                   ref={searchRef}
