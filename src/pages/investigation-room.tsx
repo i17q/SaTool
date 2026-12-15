@@ -602,7 +602,7 @@ function TaskCard({ task, progress, busy, act, caseId, openedEvidence, counterFo
             <option value="">اختر دليلاً مفتوحاً</option>
             {evidenceOptions}
           </select>
-          <button disabled={!canSubmit || !choice} onClick={() => submit({ choice })} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40">إرسال الإجابة</button>
+          <button disabled={!canSubmit || !choice} onClick={() => submit({ choice })} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground disabled:cursor-not-allowed">إرسال الإجابة</button>
         </div>
       ) : task.kind === "link" ? (
         <div className="mt-4 space-y-3">
