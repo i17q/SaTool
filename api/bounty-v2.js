@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 
 export const PAID_PLANS = ['basic', 'pro', 'elite'];
 export const CASE_KINDS = ['real', 'story', 'mixed'];
-export const CASE_LEVELS = ['مبتدئ', 'متوسط', 'متقدم'];
+export const CASE_LEVELS = ['مبتدئ', 'متوسط', 'متقدم', 'سهل', 'صعب', 'خبير'];
 export const CASE_TIERS = ['free', 'paid'];
 export const CASE_STATUSES = ['draft', 'published', 'archived'];
 export const TASK_KINDS = ['analysis', 'hypothesis', 'link', 'timeline', 'conclusion'];

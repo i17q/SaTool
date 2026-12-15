@@ -365,7 +365,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS bounty_cases (
      id TEXT PRIMARY KEY,
      kind TEXT NOT NULL CHECK (kind IN ('real','story','mixed')),
-     level TEXT NOT NULL CHECK (level IN ('مبتدئ','متوسط','متقدم')),
+     level TEXT NOT NULL CHECK (level IN ('مبتدئ','متوسط','متقدم','سهل','صعب','خبير')),
      difficulty SMALLINT NOT NULL DEFAULT 1 CHECK (difficulty BETWEEN 1 AND 5),
      tier TEXT NOT NULL DEFAULT 'paid' CHECK (tier IN ('free','paid')),
      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
