@@ -171,9 +171,9 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
     <div className="relative min-h-[calc(100dvh-4rem)] grid grid-cols-1 lg:grid-cols-[.9fr_1.1fr] items-center overflow-hidden bg-[#070d19] text-white">
       <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 18% 35%,rgba(14,116,190,.16),transparent 48%),radial-gradient(ellipse at 85% 70%,rgba(30,64,110,.14),transparent 48%)" }} />
       {/* Interactive SaTool lamp */}
-      <aside className="force-dark relative z-10 flex flex-col items-center justify-center min-h-[330px] lg:min-h-screen px-5 py-8 lg:py-12 overflow-hidden">
+      <aside className="force-dark relative z-10 flex flex-col items-center justify-center min-h-[420px] lg:min-h-screen px-5 py-8 lg:py-12 overflow-hidden">
         <div className="pointer-events-none absolute inset-0 transition-opacity duration-700" style={{ opacity: isOn ? 1 : 0.08, background: "radial-gradient(circle at 50% 38%, rgba(35,145,255,.22), transparent 62%)" }} />
-        <div className="relative flex flex-col items-center">
+        <div className="relative flex origin-top scale-[.72] flex-col items-center sm:scale-100">
           <div className="absolute -top-5 h-44 w-64 rounded-full blur-3xl transition-opacity duration-700" style={{ opacity: isOn ? .8 : 0, background: "radial-gradient(circle, rgba(56,189,248,.42), transparent 72%)" }} />
           <button type="button" onClick={toggleLamp} aria-label={isOn ? "إطفاء المصباح" : "تشغيل المصباح"} title="اضغط لتشغيل أو إطفاء المصباح" className="relative z-10 flex flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded-2xl">
             <span className="h-2 w-24 rounded-t-full border-b border-sky-100/30 bg-slate-700" />
@@ -194,7 +194,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
         </div>
         <div className="relative mt-1 text-center">
           <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[.28em] text-sky-200/90"><ShieldCheck className="h-4 w-4" /> SaTool Security</div>
-          <h1 className="mt-4 text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">تعلّم. طبّق. احمِ.</h1>
+          <h1 className="mt-4 text-2xl leading-[1.4] sm:text-3xl lg:text-4xl font-black tracking-tight text-white">تعلّم. طبّق. احمِ.</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-slate-300">مساحتك العملية لتعلّم الأمن السيبراني وبناء مهاراتك خطوة بخطوة.</p>
           <button type="button" onClick={toggleLamp} className="mt-4 rounded-full border border-sky-300/40 bg-sky-300/10 px-4 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-300/20">
             {isOn ? "اضغط لإطفاء الإضاءة" : "اضغط لإضاءة المكان"}
@@ -221,7 +221,7 @@ export default function AuthForm({ initial }: { initial: "login" | "register" })
             ))}
           </div>
 
-          <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="text-2xl font-extrabold text-white">{mode === "login" ? "مرحباً بعودتك" : "أنشئ حسابك مجاناً"}</h2><p className="mt-1 text-sm text-slate-300">{mode === "login" ? "سجّل الدخول لمتابعة رحلتك في SaTool." : "أنشئ حسابك وابدأ رحلتك في الأمن السيبراني."}</p></div><span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold ${isOn ? "border-sky-300/30 bg-sky-300/10 text-sky-200" : "border-white/10 bg-white/5 text-slate-400"}`}>{isOn ? "LIGHT ON" : "LIGHT OFF"}</span></div>
+          <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="text-2xl font-extrabold text-white">{mode === "login" ? "مرحباً بعودتك" : "أنشئ حسابك مجاناً"}</h2><p className="mt-1 text-sm text-slate-300">{mode === "login" ? "سجّل الدخول لمتابعة رحلتك في SaTool." : "أنشئ حسابك وابدأ رحلتك في الأمن السيبراني."}</p></div><span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${isOn ? "border-sky-300/30 bg-sky-300/10 text-sky-200" : "border-white/10 bg-white/5 text-slate-400"}`}>{isOn ? "الإضاءة مفعّلة" : "الإضاءة مطفأة"}</span></div>
           
 
           {hasProviders && (

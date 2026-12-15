@@ -238,7 +238,6 @@ export default function ProfilePage() {
             </div>
             <p className="text-sm text-muted-foreground mt-1"><bdi>@{user.username}</bdi></p>
             {user.bio && <p className="text-sm mt-2 max-w-xl">{user.bio}</p>}
-            {sum && <div className="mt-3 flex justify-center sm:justify-start"><LevelBar p={sum} /></div>}
             <Link href={`/u/${user.username}`} className="inline-flex min-h-[44px] items-center mt-2 text-xs text-primary">عرض ملفي العام</Link>
             <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-muted-foreground justify-center sm:justify-start">
               <span className="flex items-center gap-1.5"><Coins className="w-4 h-4 text-amber-400" />{user.points || 0} نقطة</span>
@@ -247,6 +246,7 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+        {sum && <div className="mt-6 border-t border-border/60 pt-5"><LevelBar p={sum} /></div>}
       </section>
 
 
@@ -259,28 +259,28 @@ export default function ProfilePage() {
       {tab === "overview" && sum && <div className="mb-5"><ProfileSummary p={sum} /></div>}
 
       {tab === "overview" && (
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className={`${card} p-5`}>
+        <div className="grid gap-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className={`${card} p-5 sm:p-6`}>
+              <h2 className="font-bold mb-3">تقدمك في خريطة التعلم</h2>
+              <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${(d.lessons / totalLessons) * 100}%` }} /></div>
+              <p className="text-xs text-muted-foreground mt-2">{d.lessons} من {learnDone.total} درساً مكتملاً في خريطة التعلم</p>
+              <Link href="/roadmap" className="inline-flex min-h-[44px] items-center gap-1.5 mt-3 text-sm text-primary"><Rocket className="w-4 h-4" />تابع التعلم</Link>
+            </div>
+            <div className={`${card} p-5 sm:p-6`}>
+              <h2 className="font-bold mb-2">حدث الأسبوع</h2>
+              {entry ? <p className="text-sm">مشاركتك: <b>{entry.status === "approved" ? "مقبولة" : entry.status === "rejected" ? "غير مقبولة" : "قيد المراجعة"}</b>{entry.score != null && <> — التقييم {entry.score}/100</>}</p>
+                : <p className="text-sm text-muted-foreground">لم تشارك بعد.</p>}
+              <Link href="/contests" className="inline-flex min-h-[44px] items-center mt-2 text-sm text-primary">افتح المسابقة</Link>
+            </div>
+          </div>
+          <div className={`${card} p-5 sm:p-6`}>
             <h2 className="font-bold mb-3">آخر نشاط</h2>
             {d.acts.length === 0 ? <p className="text-sm text-muted-foreground">لا يوجد نشاط بعد. جرّب أداة أو أكمل درساً.</p> : (
               <ul className="space-y-2.5">{d.acts.slice(0, 10).map((a) => (
                 <li key={a.id} className="flex items-start gap-3 text-sm"><span className="w-8 h-8 rounded-lg bg-secondary/50 flex items-center justify-center shrink-0">{ACT_ICON[a.kind] || "•"}</span><span className="flex-1">{a.text}<span className="block text-xs text-muted-foreground">{ago(a.ts)}</span></span></li>
               ))}</ul>
             )}
-          </div>
-          <div className="space-y-4">
-            <div className={`${card} p-5`}>
-              <h2 className="font-bold mb-3">تقدمك في خريطة التعلم</h2>
-              <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${(d.lessons / totalLessons) * 100}%` }} /></div>
-              <p className="text-xs text-muted-foreground mt-2">{d.lessons} من {learnDone.total} درساً مكتملاً في خريطة التعلم</p>
-              <Link href="/roadmap" className="inline-flex min-h-[44px] items-center gap-1.5 mt-3 text-sm text-primary"><Rocket className="w-4 h-4" />تابع التعلم</Link>
-            </div>
-            <div className={`${card} p-5`}>
-              <h2 className="font-bold mb-2">حدث الأسبوع</h2>
-              {entry ? <p className="text-sm">مشاركتك: <b>{entry.status === "approved" ? "مقبولة" : entry.status === "rejected" ? "غير مقبولة" : "قيد المراجعة"}</b>{entry.score != null && <> — التقييم {entry.score}/100</>}</p>
-                : <p className="text-sm text-muted-foreground">لم تشارك بعد.</p>}
-              <Link href="/contests" className="inline-flex min-h-[44px] items-center mt-2 text-sm text-primary">افتح المسابقة</Link>
-            </div>
           </div>
         </div>
       )}

@@ -472,7 +472,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     </div>
                   </>
                 ) : (
-                  <>
+                  (location === "/login" || location === "/register") ? null : <>
                     <Link href="/login" className="sat-chip px-4 py-2 rounded-full text-sm font-medium transition-colors">{t.login}</Link>
                     <Link href="/register" className="sat-cta px-4 py-2 rounded-full text-sm font-medium">{t.register}</Link>
                   </>

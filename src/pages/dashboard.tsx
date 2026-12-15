@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import {
   Activity, Award, BookOpen, ChevronLeft, ChevronRight, Code2, Compass, Flame,
   GraduationCap, LayoutDashboard, MessageCircle, Shield, Star,
-  Target, Trophy, User, Users, Wallet, Wrench, Zap, Route as RouteIcon
+  Target, Trophy, User, Users, Wallet, Wrench, Zap
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/components/Layout";
@@ -95,7 +95,7 @@ export default function Dashboard() {
   ];
 
   const quick = [
-    { href: "/roadmap", label: t("متابعة التعلم", "Continue learning"), desc: t("خطوتك التالية في المسار", "Your next step on the path"), icon: RouteIcon },
+    { href: "/roadmap", label: t("خارطة التعلم", "Learning map"), desc: t("المسار كاملاً", "The full path"), icon: Compass },
     { href: "/courses", label: t("الدورات", "Courses"), desc: t("تعلم خطوة بخطوة", "Learn step by step"), icon: BookOpen },
     { href: "/challenges", label: t("التحديات", "Challenges"), desc: t("اختبر مهاراتك", "Test your skills"), icon: Target },
     { href: "/tools", label: t("الأدوات", "Tools"), desc: t("جرّب أدوات الأمن", "Try security tools"), icon: Code2 },
@@ -138,28 +138,44 @@ export default function Dashboard() {
             })}
           </nav>
 
-          <section className="grid gap-6 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-7 xl:grid-cols-[1fr_300px] xl:items-center">
-            <div>
-              <p className="text-sm text-muted-foreground">{t("مرحباً بعودتك،", "Welcome back,")}</p>
-              <h1 className="mt-1 break-words text-3xl font-bold tracking-tight sm:text-4xl">{name}</h1>
-              <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">{t("هذه مساحتك لمتابعة رحلتك في الأمن السيبراني.", "Your space to follow your cybersecurity journey.")}</p>
-              <div className="mt-5 flex flex-wrap gap-2">
+          <section className="grid gap-5 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-7 xl:grid-cols-[1fr_340px] xl:items-stretch">
+            <div className="flex min-w-0 flex-col justify-between gap-6">
+              <div>
+                <p className="text-sm text-muted-foreground">{t("مرحباً بعودتك،", "Welcome back,")}</p>
+                <h1 className="mt-1 break-words text-3xl font-bold tracking-tight sm:text-4xl">{name}</h1>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">{t("هذه مساحتك لمتابعة رحلتك في الأمن السيبراني.", "Your space to follow your cybersecurity journey.")}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
                 <Link href="/roadmap" className={`${linkBase} bg-primary px-5 font-bold text-primary-foreground hover:opacity-90`}>{t("متابعة التعلم", "Continue learning")}{isAr ? <ChevronLeft className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}</Link>
                 <Link href="/challenges" className={`${linkBase} border border-border px-5 hover:bg-muted`}><Target className="h-4 w-4" aria-hidden="true" />{t("التحديات", "Challenges")}</Link>
               </div>
             </div>
-            <div className="rounded-2xl border border-border bg-background p-5">
-              <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{t("رتبتك", "Your tier")}</span>
-                <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
+
+            <div className="grid gap-4 rounded-2xl border border-border bg-background p-5">
+              <div>
+                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                  <span>{profile?.tier?.name ?? t("رتبتك", "Your tier")}</span>
+                  <span className="flex items-center gap-2">{t("المستوى", "Level")} <span className="text-2xl font-bold tabular-nums text-primary">{level.level}</span></span>
+                </div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={t("التقدم نحو المستوى التالي", "Progress to the next level")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, level.pct))}>
+                  <div className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.min(100, Math.max(0, level.pct))}%` }} />
+                </div>
+                <p dir="ltr" className="mt-2 text-end text-xs tabular-nums text-muted-foreground">{level.xp - level.from} / {level.to - level.from} XP</p>
               </div>
-              <p className="mt-2 text-xl font-bold">{profile?.tier?.name ?? "—"}</p>
-              <div className="mt-4 flex items-end justify-between">
-                <div><p className="text-xs text-muted-foreground">{t("المستوى", "Level")}</p><p className="text-4xl font-bold tabular-nums text-primary">{level.level}</p></div>
-                <p dir="ltr" className="text-xs tabular-nums text-muted-foreground">{level.xp - level.from} / {level.to - level.from} XP</p>
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={t("التقدم نحو المستوى التالي", "Progress to the next level")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level.pct)}>
-                <div className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.min(100, Math.max(0, level.pct))}%` }} />
+
+              <div className="flex items-center gap-4 border-t border-border pt-4">
+                <div className="relative grid h-20 w-20 shrink-0 place-items-center rounded-full" role="img" aria-label={t(`${mainPct}% مكتمل`, `${mainPct}% complete`)}
+                  style={{ background: `conic-gradient(hsl(var(--primary)) ${mainPct * 3.6}deg, hsl(var(--muted)) 0deg)` }}>
+                  <div className="grid h-14 w-14 place-items-center rounded-full bg-card text-sm font-bold tabular-nums">{mainPct}%</div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-muted-foreground">{t("خطة التعلم الأساسية", "Core learning plan")}</p>
+                  <p className="mt-1 truncate text-sm font-semibold">{main?.ar ?? t("لم تبدأ بعد", "Not started yet")}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {main ? t(`أنهيت ${main.done} من ${main.lessons} درساً`, `You finished ${main.done} of ${main.lessons} lessons`) : t("ابدأ من الخارطة لتظهر تفاصيل تقدمك.", "Start from the roadmap to see your progress.")}
+                  </p>
+                  <Link href="/roadmap" className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">{t("متابعة الخطة", "Continue the plan")}{isAr ? <ChevronLeft className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}</Link>
+                </div>
               </div>
             </div>
           </section>
@@ -183,11 +199,11 @@ export default function Dashboard() {
             })}
           </section>
 
-          <section className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+          <section className="grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-stretch">
             <div className="rounded-3xl border border-border bg-card p-5 sm:p-6">
               <h2 className="flex items-center gap-2 text-base font-bold"><Activity className="h-4 w-4 text-primary" aria-hidden="true" />{t("نشاطك خلال الأسبوع", "Your activity this week")}</h2>
               <p className="mt-1 text-xs text-muted-foreground">{t("يُحسب من نشاطك المسجّل.", "Based on your recorded activity.")}</p>
-              <div className="mt-6 flex h-40 items-end gap-2 sm:gap-4" role="img" aria-label={t(`عدد الأنشطة في الأيام السبعة الأخيرة: ${weekly.map((d) => d.count).join("، ")}`, `Activities over the last 7 days: ${weekly.map((d) => d.count).join(", ")}`)}>
+              <div className="mt-6 flex h-32 items-end gap-2 sm:gap-4" role="img" aria-label={t(`عدد الأنشطة في الأيام السبعة الأخيرة: ${weekly.map((d) => d.count).join("، ")}`, `Activities over the last 7 days: ${weekly.map((d) => d.count).join(", ")}`)}>
                 {weekly.map((day, index) => (
                   <div key={index} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
                     <div className="flex h-full w-full items-end">
@@ -196,40 +212,6 @@ export default function Dashboard() {
                     <span className="text-xs text-muted-foreground">{day.label}</span>
                   </div>
                 ))}
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-border bg-card p-5 sm:p-6">
-              <h2 className="flex items-center gap-2 text-base font-bold"><Target className="h-4 w-4 text-primary" aria-hidden="true" />{t("خطة التعلم الأساسية", "Core learning plan")}</h2>
-              <div className="mt-5 flex items-center gap-5">
-                <div className="relative grid h-28 w-28 shrink-0 place-items-center rounded-full" role="img" aria-label={t(`${mainPct}% مكتمل`, `${mainPct}% complete`)}
-                  style={{ background: `conic-gradient(hsl(var(--primary)) ${mainPct * 3.6}deg, hsl(var(--muted)) 0deg)` }}>
-                  <div className="grid h-20 w-20 place-items-center rounded-full bg-card text-lg font-bold tabular-nums">{mainPct}%</div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{main?.ar ?? t("لم تبدأ بعد", "Not started yet")}</p>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    {main ? t(`أنهيت ${main.done} من ${main.lessons} درساً`, `You finished ${main.done} of ${main.lessons} lessons`) : t("ابدأ من الخارطة لتظهر تفاصيل تقدمك.", "Start from the roadmap to see your progress.")}
-                  </p>
-                  <Link href="/roadmap" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">{t("متابعة الخطة", "Continue the plan")}{isAr ? <ChevronLeft className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}</Link>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
-            <div className="rounded-3xl border border-border bg-card p-5 sm:p-6">
-              <h2 className="flex items-center gap-2 text-base font-bold"><Zap className="h-4 w-4 text-primary" aria-hidden="true" />{t("ابدأ من هنا", "Quick access")}</h2>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {quick.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link key={item.href + item.label} href={item.href} className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-background p-3 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                      <span className="min-w-0"><span className="block text-sm font-semibold">{item.label}</span><span className="block truncate text-xs text-muted-foreground">{item.desc}</span></span>
-                    </Link>
-                  );
-                })}
               </div>
             </div>
 
@@ -250,6 +232,21 @@ export default function Dashboard() {
               ) : (
                 <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm leading-6 text-muted-foreground">{t("ابدأ رحلتك! ستظهر نشاطاتك هنا.", "Start your journey! Your activity will appear here.")}</p>
               )}
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-border bg-card p-5 sm:p-6">
+            <h2 className="flex items-center gap-2 text-base font-bold"><Zap className="h-4 w-4 text-primary" aria-hidden="true" />{t("ابدأ من هنا", "Quick access")}</h2>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {quick.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link key={item.href + item.label} href={item.href} className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-background p-3 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                    <span className="min-w-0"><span className="block text-sm font-semibold">{item.label}</span><span className="block truncate text-xs text-muted-foreground">{item.desc}</span></span>
+                  </Link>
+                );
+              })}
             </div>
           </section>
 
