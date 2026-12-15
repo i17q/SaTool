@@ -56,7 +56,8 @@ test('a tool cannot expose someone else\'s file by pointing fileId at it', async
   const victim = await regFull('sec_v'), spy = await regFull('sec_s'), reader = await regFull('sec_r');
   const f = await up('secret.py', Buffer.from('print("secret")'), victim.token); assert.equal(f.status, 201);
   const tool = { id: 'spy-tool', userId: spy.id, name: 'x', price: 0, isPublic: true, fileId: f.body.id, code: 'print(1)' };
-  assert.equal((await call('POST', '/api/shared/satool_user_tools/ops', { add: [tool] }, spy.token)).status, 200);
+  // the spy cannot scan the victim's file, so the publish gate refuses it
+  assert.equal((await call('POST', '/api/shared/satool_user_tools/ops', { add: [tool] }, spy.token)).status, 409);
   assert.equal((await get(f.body.id, reader.token)).status, 404);
   assert.equal((await get(f.body.id, victim.token)).status, 200);
 });

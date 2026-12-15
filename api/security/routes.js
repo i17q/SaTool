@@ -71,3 +71,12 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
 
   return { configured: () => Boolean(securityAiConfig(env)) };
 }
+
+// Publishing gate: a tool that references an uploaded file may be saved only after its latest scan is clear.
+// review_required and blocked both stop publication; a missing scan is refused too.
+export async function scanClear(db, fileId, ownerId) {
+  const j = (await db.query('SELECT verdict FROM scan_jobs WHERE file_id = $1 AND owner_id = $2 AND status = $3 ORDER BY id DESC LIMIT 1', [fileId, ownerId, 'done'])).rows[0];
+  if (!j) return { ok: false, error: 'scan_required' };
+  if (j.verdict === 'passed' || j.verdict === 'warning') return { ok: true, verdict: j.verdict };
+  return { ok: false, error: 'scan_blocked', verdict: j.verdict };
+}

@@ -64,6 +64,7 @@ test('tool files: type checked by content, download rules follow the tool, owner
   assert.equal((await get(py.body.id, boss)).status, 200);
   // publishing a free public tool that references the file opens it to everyone signed in
   const me = (await call('GET', '/api/auth/me', null, a)).body.user;
+  assert.equal((await call('POST', '/api/security/scans', { fileId: py.body.id }, a)).status, 201);
   const tool = { id: 777, name: 't', userId: me.id, isPublic: true, price: 0, fileId: py.body.id, fileName: 'tool.py' };
   await call('POST', '/api/shared/satool_user_tools/ops', { add: [tool] }, a);
   const dl = await get(py.body.id, b); assert.equal(dl.status, 200);

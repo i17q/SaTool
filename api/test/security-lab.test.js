@@ -82,3 +82,13 @@ test('explanation sends findings only, not source code', async () => {
   assert.equal(r.ok, true);
   assert.ok(!body.includes('SECRET_CODE'));
 });
+
+test('publish gate: needs a finished, clear scan of the same file owned by the same user', async () => {
+  const { scanClear } = await import('../security/routes.js');
+  const db = (rows) => ({ query: async (sql, params) => ({ rows: rows(sql, params) }) });
+  assert.deepEqual(await scanClear(db(() => []), 9, 7), { ok: false, error: 'scan_required' });
+  assert.equal((await scanClear(db(() => [{ verdict: 'passed' }]), 9, 7)).ok, true);
+  assert.equal((await scanClear(db(() => [{ verdict: 'warning' }]), 9, 7)).ok, true);
+  assert.equal((await scanClear(db(() => [{ verdict: 'blocked' }]), 9, 7)).error, 'scan_blocked');
+  assert.equal((await scanClear(db(() => [{ verdict: 'review_required' }]), 9, 7)).error, 'scan_blocked');
+});

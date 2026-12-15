@@ -24,7 +24,7 @@ import { mountFeatures } from './features.js';
 import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
 import { mountToolFiles } from './toolfiles.js';
-import { mountSecurityLab } from './security/routes.js';
+import { mountSecurityLab, scanClear } from './security/routes.js';
 import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
@@ -725,6 +725,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (key === 'satool_user_tools' && !isAdmin) {
         delete item.featured; // only admins can feature a tool
         if (!(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
+      }
+      if (key === 'satool_user_tools' && item.fileId != null) {
+        const gate = await scanClear(db, Number(item.fileId), owner);
+        if (!gate.ok) return res.status(409).json({ error: gate.error, verdict: gate.verdict || null });
       }
       const ins = await db.query(
         `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO NOTHING RETURNING item_id`,

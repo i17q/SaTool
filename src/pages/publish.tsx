@@ -4,6 +4,7 @@ import { Coins, FileText, Gauge, Clock, CloudUpload, Paperclip, Send, Tag, Layer
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtBytes, fmtTime, uploadToolFile, type UploadJob, type UploadProgress } from "@/lib/upload";
+import { VERDICT } from "@/lib/security-lab";
 
 const LANGS = [["python", "Python", "🐍"], ["javascript", "JavaScript", "📜"], ["html", "HTML", "🌐"], ["css", "CSS", "🎨"], ["bash", "Bash", "⚡"], ["php", "PHP", "🐘"], ["other", "أخرى", "📦"]];
 const CATS = ["أدوات برمجية", "شبكات", "أمن سيبراني", "تحليل بيانات", "أتمتة", "تعليم", "أخرى"];
@@ -22,6 +23,7 @@ export default function PublishPage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [scan, setScan] = useState<{ busy: boolean; id?: number; verdict?: string; error?: string }>({ busy: false });
   const job = useRef<UploadJob | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const isAdmin = user?.role === "admin";
@@ -36,14 +38,26 @@ export default function PublishPage() {
     if (file.size === 0) { setErr("الملف فارغ"); return; }
     setFile(file); setFileId(null); setProg({ loaded: 0, total: file.size, percent: 0, speed: 0, remaining: 0 }); setState("uploading");
     const j = uploadToolFile(file, setProg); job.current = j;
-    j.promise.then((r) => { setFileId(r.id); setState("done"); })
+    j.promise.then((r) => { setFileId(r.id); setState("done"); void runScan(r.id); })
       .catch((e) => { if (e.code === "cancelled") return; setState("error"); setErr(e.code === "network" ? "انقطع الاتصال أثناء الرفع. حاول مرة أخرى" : errorMessage(new ApiError(0, e.code || "upload_failed"))); });
   };
   const cancel = () => {
     job.current?.cancel(); job.current = null;
     if (fileId) api("DELETE", `/api/tools/files/${fileId}`).catch(() => {});
-    setFile(null); setFileId(null); setProg(null); setState("idle");
+    setFile(null); setFileId(null); setProg(null); setState("idle"); setScan({ busy: false });
   };
+
+  // Every uploaded file is scanned before it can be published. The server enforces the same rule.
+  const runScan = async (id: number) => {
+    setScan({ busy: true });
+    try {
+      const r = await api<{ id: number; verdict: string }>("POST", "/api/security/scans", { fileId: id });
+      setScan({ busy: false, id: r.id, verdict: r.verdict });
+    } catch (e) {
+      setScan({ busy: false, error: errorMessage(e) });
+    }
+  };
+  const scanClear = !!scan.verdict && (scan.verdict === "passed" || scan.verdict === "warning");
 
   const submit = async () => {
     if (!user) return;
@@ -52,6 +66,7 @@ export default function PublishPage() {
     if (f.description.trim().length < 5) { setErr("اكتب وصفاً مختصراً للأداة"); return; }
     if (state === "uploading") { setErr("انتظر انتهاء رفع الملف أو ألغِه"); return; }
     if (!fileId && !f.code.trim()) { setErr("ارفع ملفاً أو الصق الكود"); return; }
+    if (fileId && !scanClear) { setErr(scan.busy ? "انتظر انتهاء الفحص الأمني" : "الملف لم يجتز الفحص الأمني، لا يمكن نشره"); return; }
     if (f.code.length > 16000) { setErr("الكود النصي يتجاوز الحد المسموح (16,000 حرف). استخدم رفع الملف بدلاً منه."); return; }
     setBusy(true);
     try {
@@ -111,6 +126,16 @@ export default function PublishPage() {
               <button onClick={cancel} aria-label={state === "uploading" ? "إلغاء الرفع" : "إزالة الملف"} className="rounded-lg border p-2 hover:bg-secondary/40"><X className="w-4 h-4" /></button>
             </div>
             <div className="h-2.5 rounded-full bg-secondary overflow-hidden"><div className={`h-full transition-all ${state === "error" ? "bg-rose-500" : state === "done" ? "bg-emerald-500" : "bg-primary"}`} style={{ width: `${prog.percent}%` }} /></div>
+            {state === "done" && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted-foreground">الفحص الأمني:</span>
+                {scan.busy && <span className="text-muted-foreground">جارٍ الفحص…</span>}
+                {scan.verdict && VERDICT[scan.verdict] && <span className={`rounded-full px-2.5 py-0.5 text-xs ${VERDICT[scan.verdict][1]}`}>{VERDICT[scan.verdict][0]}</span>}
+                {scan.id && <Link href={`/security-lab/${scan.id}`} className="text-primary underline underline-offset-4">عرض التقرير</Link>}
+                {scan.error && <span className="text-rose-400">{scan.error}</span>}
+                {scan.verdict && !scanClear && <span className="text-rose-400">لا يمكن نشر هذا الملف</span>}
+              </div>
+            )}
             {state === "uploading" && (
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground" dir="ltr">
                 <span className="inline-flex items-center gap-1"><Gauge className="w-3.5 h-3.5" />{prog.speed ? `${(prog.speed / 1048576).toFixed(1)} MB/s` : "..."}</span>
