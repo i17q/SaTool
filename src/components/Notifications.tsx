@@ -90,7 +90,7 @@ export default function Notifications() {
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full mt-2 w-[min(22rem,90vw)] bg-card border border-border rounded-xl shadow-xl z-50 max-h-[26rem] overflow-y-auto">
+        <div className="fixed inset-x-3 top-16 z-50 max-h-[26rem] overflow-y-auto rounded-xl border border-border bg-card shadow-xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 sm:w-[min(22rem,90vw)]">
           <div className="sticky top-0 bg-card px-4 py-3 border-b border-border flex items-center justify-between">
             <span className="font-bold text-sm">الإشعارات</span>
             {unread > 0 && (

@@ -58,13 +58,13 @@ export default function CommunityToolsPage() {
         <p className="mt-1">عند بيع أداة: {eco?.authorPercent ?? 90}% لصاحبها و5% للإدارة و5% للخزينة. شحن النقاط نفسه غير خاضع لأي ضريبة.</p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative min-w-[12rem] flex-1">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="relative col-span-2 min-w-0 sm:min-w-[12rem] sm:flex-1">
           <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن أداة" className="w-full rounded-lg border border-border bg-background py-2 pr-9 pl-3 text-sm" />
         </div>
-        <select value={price} onChange={(e) => setPrice(e.target.value as any)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm"><option value="all">الكل</option><option value="free">مجانية</option><option value="paid">مدفوعة</option></select>
-        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm"><option value="new">الأحدث</option><option value="popular">الأكثر استخداماً</option><option value="cheap">الأقل سعراً</option></select>
+        <select value={price} onChange={(e) => setPrice(e.target.value as any)} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm sm:w-auto"><option value="all">الكل</option><option value="free">مجانية</option><option value="paid">مدفوعة</option></select>
+        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm sm:w-auto"><option value="new">الأحدث</option><option value="popular">الأكثر استخداماً</option><option value="cheap">الأقل سعراً</option></select>
       </div>
 
       {msg && <p className="rounded-lg bg-muted p-2 text-sm">{msg}</p>}
