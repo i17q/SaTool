@@ -41,8 +41,8 @@ export default function RoadmapTrackPage() {
           <div className="min-w-0 flex-1"><h1 className="text-xl font-bold sm:text-2xl">{t.title}</h1>
             <span className={`inline-block mt-2 text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[t.level]}`}>{LEVEL_NAME[t.level]}</span></div></div>
         <p className="mt-4 text-sm text-muted-foreground">{t.description}</p>
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
-          {[[d.units.length, "وحدات"], [lessons.length, "دروس"], [Math.round(minutes / 6) / 10, "ساعة تقريباً"], [labs, "مختبرات"]].map(([v, l]) => (
+        <div className="mt-4 grid grid-cols-2 gap-3 text-center text-sm">
+          {[[d.units.length, "وحدات"], [Math.round(minutes / 6) / 10, "ساعة تقريباً"]].map(([v, l]) => (
             <div key={String(l)} className="rounded-xl bg-background/50 border py-3"><div className="text-xl font-bold">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>))}
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">

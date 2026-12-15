@@ -33,11 +33,15 @@ export default function RoadmapExamPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 space-y-5" dir="rtl">
       <Link href={`/roadmap/${p?.trackId}`} className="text-sm text-muted-foreground inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4 rotate-180" />العودة للمسار</Link>
-      <header className="rounded-2xl border border-primary/25 bg-gradient-to-l from-primary/10 via-card to-card p-5 md:p-6 space-y-4">
-        <div className="text-xs font-bold text-primary">{isFinal ? "اختبار المسار" : "اختبار الوحدة"}</div>
-        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">{isFinal ? "الاختبار النهائي" : "اختبار الوحدة"}</h1>
-        <div className="inline-grid min-w-32 text-center rounded-xl border bg-background/70 p-3"><div className="text-2xl font-black">{qs.length}</div><div className="text-xs text-muted-foreground mt-1">سؤالاً</div></div>
-        <ul className="text-sm text-muted-foreground leading-7 list-disc pr-5 space-y-0.5">
+      <header className="rounded-2xl border border-primary/25 bg-gradient-to-l from-primary/10 via-card to-card p-4 md:p-6 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-primary">{isFinal ? "اختبار المسار" : "اختبار الوحدة"}</div>
+            <h1 className="text-xl md:text-3xl font-extrabold tracking-tight">{isFinal ? "الاختبار النهائي" : "اختبار الوحدة"}</h1>
+          </div>
+          <div className="shrink-0 text-center rounded-xl border bg-background/70 px-4 py-2"><div className="text-xl font-black leading-none">{qs.length}</div><div className="text-xs text-muted-foreground mt-1">سؤالاً</div></div>
+        </div>
+        <ul className="text-sm text-muted-foreground leading-6 list-disc pr-5 space-y-0.5">
           <li>الأسئلة مختارة عشوائياً من بنك الأسئلة.</li>
           <li>بعد التسليم ترى سبب كل إجابة، وتظهر الإجابات الصحيحة عند النجاح.</li>
           <li>لكل اختبار حد يومي للمحاولات، وبين المحاولات فترة انتظار.</li>

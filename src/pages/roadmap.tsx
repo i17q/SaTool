@@ -184,12 +184,12 @@ export default function RoadmapPage() {
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="relative min-w-0 flex-1"><Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن تخصص..." aria-label="ابحث عن تخصص" className="w-full rounded-xl border bg-background py-2.5 pl-3 pr-9 text-sm outline-none focus:ring-2 focus:ring-primary" /></div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 self-start">
               <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="المستوى" className="rounded-xl border bg-background px-3 py-2.5 text-sm">
                 <option value="all">كل المستويات</option>{Object.entries(LEVEL_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
               <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((v) => !v)} className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm ${favoritesOnly ? "border-amber-400/60 bg-amber-500/10 text-amber-400" : "hover:bg-secondary/40"}`}><Star className="h-4 w-4" aria-hidden />المفضلة ({favorites.length})</button>
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />المتاح فقط</label>
+              <label className="flex h-10 shrink-0 cursor-pointer items-center gap-2 self-start whitespace-nowrap rounded-xl border px-3 text-sm"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />المتاح فقط</label>
             </div>
           </div>
           <div role="group" aria-label="التصنيفات" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">

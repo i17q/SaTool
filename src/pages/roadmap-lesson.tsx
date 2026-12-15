@@ -103,7 +103,7 @@ export default function RoadmapLessonPage() {
           <div className="flex items-center justify-between mb-4"><h2 className="font-bold">محتوى الدرس</h2><span className="text-xs text-muted-foreground">{stage} من {stages.length}</span></div>
           <nav className="flex lg:flex-col gap-2 overflow-x-auto" aria-label="مراحل الدرس">
             {stages.map((s, i) => (
-              <button key={s} onClick={() => go(i)} className={`min-w-[150px] lg:min-w-0 w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-right border transition ${i===stage?"border-primary/50 bg-primary/10 text-primary":i<stage?"border-emerald-500/20 text-emerald-400 hover:bg-secondary/50":"border-transparent hover:border-border hover:bg-secondary/40 text-muted-foreground"}`}>
+              <button key={s} onClick={() => go(i)} className={`w-[150px] shrink-0 lg:w-full lg:min-w-0 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-right border transition ${i===stage?"border-primary/50 bg-primary/10 text-primary":i<stage?"border-emerald-500/20 text-emerald-400 hover:bg-secondary/50":"border-transparent hover:border-border hover:bg-secondary/40 text-muted-foreground"}`}>
                 <span className="w-7 h-7 rounded-full border grid place-items-center text-xs shrink-0">{i<stage?"✓":String(i+1).padStart(2,"0")}</span><span className="flex-1">{s}</span>
               </button>))}
           </nav>
