@@ -32,7 +32,7 @@ function MyFiles({ card }: { card: string }) {
 const TABS: [Tab, string][] = [["overview", "نظرة عامة"], ["privacy", "الخصوصية والأجهزة"], ["purchases", "المشتريات"], ["tools", "أدواتي"], ["files", "ملفاتي"], ["certs", "الشهادات"], ["achievements", "الإنجازات"], ["points", "سجل النقاط"], ["settings", "الإعدادات"]];
 const ROLE: Record<string, [string, string]> = {
   admin: ["الإدارة", "bg-red-500/20 text-red-400"], moderator: ["مشرف", "bg-amber-500/20 text-amber-400"],
-  trainer: ["مدرب", "bg-sky-500/20 text-sky-400"], user: ["عضو", "bg-slate-500/20 text-slate-300"],
+  trainer: ["مدرب", "bg-sky-500/20 text-sky-400"], user: ["عضو", "bg-muted text-muted-foreground"],
 };
 const DEFAULT_TOOLS = [
   { id: 1, name: "بحث IP", icon: "🌐", pointsCost: 0 }, { id: 2, name: "فحص DNS", icon: "🔍", pointsCost: 0 }, { id: 3, name: "اختبار Ping", icon: "📡", pointsCost: 0 },

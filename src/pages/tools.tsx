@@ -429,7 +429,7 @@ export default function ToolsPage() {
         </div>
 
         {/* شبكة الأدوات */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
           {filteredTools.map((tool, index) => {
             const isPurchased = purchasedTools.includes(tool.id);
             const displayName = language === 'ar' ? tool.name : (tool.nameEn || tool.name);
