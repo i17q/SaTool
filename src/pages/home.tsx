@@ -351,8 +351,8 @@ export default function Home() {
                 </g>
               </svg>
               <div className="absolute inset-0 bg-gradient-to-t from-[#06111f]/90 via-transparent to-[#06111f]/10" />
-              <div className="sat-hero-corner absolute left-4 top-4 rounded-lg border border-cyan-200/25 bg-[#06111f]/70 px-3 py-2 text-xs font-mono tracking-[.18em] text-cyan-100 backdrop-blur-md">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 mr-2 animate-pulse" />{language === "ar" ? "المنصة تعمل" : "SYSTEM ONLINE"}
+              <div className={`sat-hero-corner absolute left-4 top-4 rounded-lg border border-cyan-200/25 bg-[#06111f]/70 px-3 py-2 text-xs text-cyan-100 backdrop-blur-md ${language === "ar" ? "" : "font-mono tracking-[.18em]"}`}>
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 ms-2 animate-pulse" />{language === "ar" ? "المنصة تعمل" : "SYSTEM ONLINE"}
               </div>
               <div className="sat-hero-float absolute right-4 top-1/3 hidden rounded-xl border border-cyan-200/25 bg-[#071827]/75 p-3 text-xs text-cyan-100 shadow-xl backdrop-blur-md sm:block">
                 <div className="flex items-center gap-2"><Shield className="h-4 w-4 text-cyan-300" /><span className="font-bold">{language === "ar" ? "طبقة الحماية" : "DEFENSE LAYER"}</span></div>
@@ -361,7 +361,7 @@ export default function Home() {
               </div>
               <div className="absolute bottom-0 left-0 right-0 flex flex-wrap items-end justify-between gap-3 p-4 md:p-6">
                 <div>
-                  <div className="text-xs font-bold tracking-[.28em] text-cyan-200">{language === "ar" ? "أكاديمية SaTool" : "SATool / CYBER ACADEMY"}</div>
+                  <div className={`text-xs font-bold text-cyan-200 ${language === "ar" ? "" : "tracking-[.28em]"}`}>{language === "ar" ? "أكاديمية SaTool" : "SATool / CYBER ACADEMY"}</div>
                   <div className="mt-1 text-lg font-black md:text-2xl">{language === "ar" ? "تعلّم. طبّق. تطوّر." : "Learn. Practice. Evolve."}</div>
                 </div>
                 <div className="rounded-xl border border-emerald-300/25 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-200 backdrop-blur">
@@ -376,7 +376,7 @@ export default function Home() {
             </div>
           </div>
           <div className="sat-hero-copy relative order-1 text-center md:order-2 md:text-right">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-xs font-bold tracking-[.16em] text-cyan-200">
+            <div className={`mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-xs font-bold text-cyan-200 ${language === "ar" ? "" : "tracking-[.16em]"}`}>
               <Shield className="h-4 w-4" />{language === "ar" ? "منصة تعلّم الأمن السيبراني" : "CYBERSECURITY LEARNING PLATFORM"}
             </div>
             <h1 className="sat-hero-title text-4xl font-black leading-[1.15] tracking-tight md:text-6xl">
