@@ -530,9 +530,9 @@ export default function Courses() {
               const { emoji, name } = splitTitle(course.title);
               return (
                 <div key={course.id} onClick={() => setSelectedCourse(course)}
-                  className="group bg-card border rounded-2xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1 hover:shadow-xl flex flex-col"
-                  style={{ borderColor: `${look.a}55` }}>
-                  <div className="relative h-24 flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${look.a}, ${look.b})` }}>
+                  className="group bg-card border border-border rounded-2xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl flex flex-col">
+                  <div className="h-1" style={{ background: look.a }} aria-hidden="true" />
+                  <div className="relative h-24 flex items-center justify-center bg-muted/40">
                     <span className="text-5xl drop-shadow-lg transition-transform group-hover:scale-110">{emoji}</span>
                     <span className="absolute top-2 right-2 text-[11px] font-bold bg-black/30 text-white px-2 py-0.5 rounded-full">{look.kind}</span>
                     {isCompleted && <span className="absolute top-2 left-2 bg-emerald-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">✅ {tCourses.completed}</span>}
@@ -542,13 +542,13 @@ export default function Courses() {
                     <h3 className="text-base font-bold mb-1">{name}</h3>
                     <p className="text-muted-foreground text-sm mb-3 line-clamp-2">{course.description}</p>
                     <div className="flex gap-2 mb-3 mt-auto">
-                      <span className="text-xs px-2 py-1 rounded" style={{ background: `${look.a}22`, color: look.a }}>{course.duration}</span>
-                      <span className="text-xs px-2 py-1 rounded" style={{ background: `${look.b}22`, color: look.b }}>{course.level}</span>
+                      <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground">{course.duration}</span>
+                      <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground">{course.level}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
-                      <div className="h-full rounded-full" style={{ width: `${isCompleted ? 100 : progress}%`, background: `linear-gradient(90deg, ${look.a}, ${look.b})` }} />
+                      <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${isCompleted ? 100 : progress}%` }} />
                     </div>
-                    <span className="text-sm font-bold text-center rounded-lg py-1.5 text-white" style={{ background: `linear-gradient(135deg, ${look.a}, ${look.b})` }}>
+                    <span className="text-sm font-bold text-center rounded-lg py-1.5 bg-primary text-primary-foreground group-hover:opacity-90">
                       {isCompleted ? "مراجعة" : progress > 0 ? "متابعة" : "ابدأ الدورة"}
                     </span>
                   </div>

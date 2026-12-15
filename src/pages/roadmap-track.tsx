@@ -37,8 +37,8 @@ export default function RoadmapTrackPage() {
     <div className="max-w-none mx-auto px-4 md:px-8 py-6 space-y-6" dir="rtl">
       <Link href="/roadmap" className="text-sm text-muted-foreground inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4 rotate-180" />كل المسارات</Link>
       <header className="rounded-3xl border bg-gradient-to-br from-primary/20 via-card to-card p-6">
-        <div className="flex items-start gap-4"><ProgressRing value={pct} size={64} stroke={6} label={t.title} /><div className="text-5xl">{t.icon}</div>
-          <div className="min-w-0"><h1 className="text-2xl font-bold">{t.title}</h1>
+        <div className="flex items-start gap-4"><div className="shrink-0"><ProgressRing value={pct} size={64} stroke={6} label={t.title} /></div><div className="shrink-0 text-4xl sm:text-5xl" aria-hidden="true">{t.icon}</div>
+          <div className="min-w-0 flex-1"><h1 className="text-xl font-bold sm:text-2xl">{t.title}</h1>
             <span className={`inline-block mt-2 text-xs rounded-full border px-2.5 py-1 ${LEVEL_COLOR[t.level]}`}>{LEVEL_NAME[t.level]}</span></div></div>
         <p className="mt-4 text-sm text-muted-foreground">{t.description}</p>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
