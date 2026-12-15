@@ -461,6 +461,7 @@ export const SCHEMA = [
      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      file_id BIGINT,
      file_name TEXT NOT NULL,
+     file_sha256 TEXT,
      status TEXT NOT NULL,
      verdict TEXT,
      created_at TEXT NOT NULL,

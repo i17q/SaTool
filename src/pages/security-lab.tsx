@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ShieldCheck, Upload, Loader2, ChevronLeft } from "lucide-react";
 import { api, API_BASE, getToken, ApiError } from "@/lib/api";
-import { VERDICT, ENGINE_LABEL, STAGES } from "@/lib/security-lab";
+import { VERDICT, ENGINE_LABEL, SEVERITY, STAGES, type ScanFinding } from "@/lib/security-lab";
+import { useAuth } from "@/lib/auth";
+
+type Warning = { toolId: string; name: string; ownerId: number; scanJobId: number | null; findings: ScanFinding[] };
 
 type Job = { id: number; file_name: string; status: string; verdict: string | null; created_at: string };
 
@@ -20,9 +23,20 @@ async function uploadToolFile(file: File): Promise<number> {
 
 export default function SecurityLabPage() {
   const [, navigate] = useLocation();
+  const { user } = useAuth() as any;
+  const isAdmin = user?.role === "admin";
+  const [warnings, setWarnings] = useState<Warning[] | null>(null);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  // Admins see published tools that went out with a Warning verdict, with the findings behind it.
+  useEffect(() => {
+    if (!isAdmin) return;
+    api<{ items: Warning[] }>("GET", "/api/admin/security/warnings")
+      .then((d) => setWarnings(d.items))
+      .catch(() => setWarnings([]));
+  }, [isAdmin]);
 
   useEffect(() => {
     api<{ items: Job[] }>("GET", "/api/security/scans")
@@ -60,6 +74,36 @@ export default function SecurityLabPage() {
           ))}
         </ol>
       </header>
+
+      {isAdmin && (
+        <section className="rounded-2xl border border-border bg-card p-5">
+          <h2 className="font-semibold">أدوات منشورة بتحذيرات</h2>
+          {warnings === null && <p className="mt-2 text-sm text-muted-foreground">جارٍ التحميل…</p>}
+          {warnings && warnings.length === 0 && <p className="mt-2 text-sm text-muted-foreground">لا توجد أدوات منشورة بتحذيرات.</p>}
+          {warnings && warnings.length > 0 && (
+            <ul className="mt-3 space-y-3 text-sm">
+              {warnings.map((w) => (
+                <li key={w.toolId} className="rounded-xl border border-amber-500/30 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{w.name}</span>
+                    <span className="text-xs text-muted-foreground">رقم المالك {w.ownerId}</span>
+                    {w.scanJobId && <Link href={`/security-lab/${w.scanJobId}`} className="text-xs text-primary underline underline-offset-4">التقرير</Link>}
+                  </div>
+                  <ul className="mt-2 space-y-1 text-xs">
+                    {w.findings.filter((x) => x.severity !== "informational").map((x, i) => (
+                      <li key={i} className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2 py-0.5 ${SEVERITY[x.severity]?.[1] || ""}`}>{SEVERITY[x.severity]?.[0] || x.severity}</span>
+                        <span className="font-mono" dir="ltr">{x.file ? `${x.file}${x.line ? `:${x.line}` : ""}` : ""}</span>
+                        <span>{x.message}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-3 font-bold">فحص أداة جديدة</h2>

@@ -4,7 +4,7 @@ import { Coins, FileText, Gauge, Clock, CloudUpload, Paperclip, Send, Tag, Layer
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtBytes, fmtTime, uploadToolFile, type UploadJob, type UploadProgress } from "@/lib/upload";
-import { VERDICT } from "@/lib/security-lab";
+import { VERDICT, SEVERITY, SCAN_REFUSAL, type ScanFinding } from "@/lib/security-lab";
 
 const LANGS = [["python", "Python", "🐍"], ["javascript", "JavaScript", "📜"], ["html", "HTML", "🌐"], ["css", "CSS", "🎨"], ["bash", "Bash", "⚡"], ["php", "PHP", "🐘"], ["other", "أخرى", "📦"]];
 const CATS = ["أدوات برمجية", "شبكات", "أمن سيبراني", "تحليل بيانات", "أتمتة", "تعليم", "أخرى"];
@@ -23,7 +23,7 @@ export default function PublishPage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
-  const [scan, setScan] = useState<{ busy: boolean; id?: number; verdict?: string; error?: string }>({ busy: false });
+  const [scan, setScan] = useState<{ busy: boolean; id?: number; verdict?: string; error?: string; findings?: ScanFinding[] }>({ busy: false });
   const job = useRef<UploadJob | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const isAdmin = user?.role === "admin";
@@ -52,7 +52,12 @@ export default function PublishPage() {
     setScan({ busy: true });
     try {
       const r = await api<{ id: number; verdict: string }>("POST", "/api/security/scans", { fileId: id });
-      setScan({ busy: false, id: r.id, verdict: r.verdict });
+      // Warnings are allowed, but the author must see exactly what was flagged before publishing.
+      let findings: ScanFinding[] | undefined;
+      if (r.verdict === "warning") {
+        try { findings = (await api<{ findings: ScanFinding[] }>("GET", `/api/security/scans/${r.id}`)).findings; } catch { findings = undefined; }
+      }
+      setScan({ busy: false, id: r.id, verdict: r.verdict, findings });
     } catch (e) {
       setScan({ busy: false, error: errorMessage(e) });
     }
@@ -82,7 +87,11 @@ export default function PublishPage() {
       };
       await api("POST", "/api/shared/satool_user_tools/ops", { add: [tool] });
       nav("/my-tools");
-    } catch (e) { setErr(errorMessage(e)); }
+    } catch (e) {
+      // Server-side gate refusals carry a code; show what to do about it rather than the raw code.
+      const code = e instanceof ApiError ? e.code : "";
+      setErr(SCAN_REFUSAL[code] || errorMessage(e));
+    }
     setBusy(false);
   };
 
@@ -134,6 +143,22 @@ export default function PublishPage() {
                 {scan.id && <Link href={`/security-lab/${scan.id}`} className="text-primary underline underline-offset-4">عرض التقرير</Link>}
                 {scan.error && <span className="text-rose-400">{scan.error}</span>}
                 {scan.verdict && !scanClear && <span className="text-rose-400">لا يمكن نشر هذا الملف</span>}
+              </div>
+            )}
+            {state === "done" && scan.verdict === "warning" && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                <p className="font-medium text-amber-300">الفحص وجد ملاحظات تحذيرية. يمكن النشر، وستظهر هذه التحذيرات للإدارة وعلى بطاقة الأداة.</p>
+                {scan.findings && scan.findings.length > 0 && (
+                  <ul className="mt-2 space-y-1.5 text-xs">
+                    {scan.findings.filter((x) => x.severity !== "informational").map((x, i) => (
+                      <li key={i} className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2 py-0.5 ${SEVERITY[x.severity]?.[1] || ""}`}>{SEVERITY[x.severity]?.[0] || x.severity}</span>
+                        <span className="font-mono" dir="ltr">{x.file ? `${x.file}${x.line ? `:${x.line}` : ""}` : ""}</span>
+                        <span>{x.message}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
             {state === "uploading" && (

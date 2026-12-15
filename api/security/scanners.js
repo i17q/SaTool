@@ -85,7 +85,8 @@ export function configurationEngine(name, text) {
 
 function statusOf(findings) {
   if (findings.some((f) => RANK[f.severity] >= 4)) return 'failed';
-  if (findings.length) return 'warning';
+  // Informational notes are shown in the report but do not change the status.
+  if (findings.some((f) => RANK[f.severity] >= 2)) return 'warning';
   return 'passed';
 }
 

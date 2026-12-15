@@ -712,6 +712,15 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     else if ((w.n += add.length) > 60) return res.status(429).json({ error: 'rate_limited' });
     const valid = (it) => it && typeof it === 'object' && !Array.isArray(it) && ['string', 'number'].includes(typeof it.id) && String(it.id).length <= 80 && JSON.stringify(it).length <= 20_000;
 
+    // Server-side publish gate. The client's securityVerdict/scanJobId are never trusted: they are rewritten from the scan check.
+    const applyScanGate = async (item, fileOwner) => {
+      delete item.securityVerdict; delete item.scanJobId; delete item.scanFileSha256;
+      if (item.fileId == null) return null;
+      const gate = await scanClear(db, item.fileId, fileOwner);
+      if (!gate.ok) return { error: gate.error, verdict: gate.verdict || null, scanJobId: gate.scanJobId || null };
+      item.securityVerdict = gate.verdict; item.scanJobId = gate.scanJobId; item.scanFileSha256 = gate.fileSha256;
+      return null;
+    };
     for (const item of add) {
       if (!valid(item)) continue;
       let owner = Number(item[cfg.ownerField]);
@@ -726,9 +735,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         delete item.featured; // only admins can feature a tool
         if (!(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
       }
-      if (key === 'satool_user_tools' && item.fileId != null) {
-        const gate = await scanClear(db, Number(item.fileId), owner);
-        if (!gate.ok) return res.status(409).json({ error: gate.error, verdict: gate.verdict || null });
+      if (key === 'satool_user_tools') {
+        const g = await applyScanGate(item, owner);
+        if (g) return res.status(409).json(g);
       }
       const ins = await db.query(
         `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (key, item_id) DO NOTHING RETURNING item_id`,
@@ -750,6 +759,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (!row || !canChange(row)) continue;
       item[cfg.ownerField] = row.owner_id; // ownership can't be transferred
       if (key === 'satool_user_tools' && !isAdmin) { const was = safeJson(row.data, {}); if (was.featured) item.featured = true; else delete item.featured; }
+      if (key === 'satool_user_tools') {
+        const g = await applyScanGate(item, row.owner_id);
+        if (g) return res.status(409).json(g);
+      }
       await notifyShared('update', key, item, safeJson(row.data, null), me, row.owner_id, row.owner_id);
       await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [JSON.stringify(item), key, String(item.id)]);
     }

@@ -27,3 +27,13 @@ export const SEVERITY: Record<string, [string, string]> = {
   informational: ["معلومة", "bg-slate-500/20 text-slate-300"],
 };
 export const STAGES = ["الاستلام", "فحص الملفات", "فحص الأكواد", "فحص الثغرات", "فحص المكتبات والإعدادات", "تحليل الذكاء الاصطناعي"];
+
+export interface ScanFinding { engine: string; rule: string; severity: string; file: string | null; line: number | null; message: string }
+
+// Why the server refused a publish (409 from the shared-items gate). Shown to the user as plain Arabic.
+export const SCAN_REFUSAL: Record<string, string> = {
+  scan_required: "لم يُفحص هذا الملف بعد. شغّل الفحص ثم انشر.",
+  scan_outdated: "تغيّر محتوى الملف منذ آخر فحص. الفحص القديم لا يكفي، أعد الفحص.",
+  scan_blocked: "أوقف الفحص نشر هذه الأداة.",
+  file_not_owned: "هذا الملف لا يخصك، لا يمكن نشره.",
+};

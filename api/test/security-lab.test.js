@@ -83,12 +83,28 @@ test('explanation sends findings only, not source code', async () => {
   assert.ok(!body.includes('SECRET_CODE'));
 });
 
-test('publish gate: needs a finished, clear scan of the same file owned by the same user', async () => {
+test('publish gate: owner, same bytes as scanned, and the newest scan must be finished and clear', async () => {
   const { scanClear } = await import('../security/routes.js');
-  const db = (rows) => ({ query: async (sql, params) => ({ rows: rows(sql, params) }) });
-  assert.deepEqual(await scanClear(db(() => []), 9, 7), { ok: false, error: 'scan_required' });
-  assert.equal((await scanClear(db(() => [{ verdict: 'passed' }]), 9, 7)).ok, true);
-  assert.equal((await scanClear(db(() => [{ verdict: 'warning' }]), 9, 7)).ok, true);
-  assert.equal((await scanClear(db(() => [{ verdict: 'blocked' }]), 9, 7)).error, 'scan_blocked');
-  assert.equal((await scanClear(db(() => [{ verdict: 'review_required' }]), 9, 7)).error, 'scan_blocked');
+  const { createHash } = await import('node:crypto');
+  const bytes = Buffer.from('print(1)\n');
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  const make = ({ owner = 7, data = bytes, job = { id: 3, status: 'done', verdict: 'passed', file_sha256: sha } } = {}) => ({
+    query: async (sql) => {
+      if (sql.includes('FROM tool_files')) return { rows: [{ id: 9, owner_id: owner, data }] };
+      if (sql.includes('FROM scan_jobs')) return { rows: job ? [job] : [] };
+      return { rows: [] };
+    },
+  });
+  assert.deepEqual(await scanClear(make({ job: null }), 9, 7), { ok: false, error: 'scan_required' });
+  assert.equal((await scanClear(make(), 9, 7)).ok, true);
+  assert.equal((await scanClear(make(), 9, 7)).scanJobId, 3);
+  assert.equal((await scanClear(make({ job: { id: 3, status: 'done', verdict: 'warning', file_sha256: sha } }), 9, 7)).ok, true);
+  assert.equal((await scanClear(make({ job: { id: 3, status: 'done', verdict: 'blocked', file_sha256: sha } }), 9, 7)).error, 'scan_blocked');
+  assert.equal((await scanClear(make({ job: { id: 3, status: 'done', verdict: 'review_required', file_sha256: sha } }), 9, 7)).error, 'scan_blocked');
+  // A scan still running does not count, even if an older scan passed.
+  assert.equal((await scanClear(make({ job: { id: 4, status: 'scanning', verdict: null, file_sha256: sha } }), 9, 7)).error, 'scan_required');
+  // Another user's file, or a stale scan of different bytes, is refused.
+  assert.equal((await scanClear(make({ owner: 8 }), 9, 7)).error, 'file_not_owned');
+  assert.equal((await scanClear(make({ data: Buffer.from('print(2)\n') }), 9, 7)).error, 'scan_outdated');
+  assert.equal((await scanClear(make(), 'abc', 7)).error, 'file_not_owned');
 });
