@@ -467,6 +467,12 @@ export const SCHEMA = [
      created_at TEXT NOT NULL,
      finished_at TEXT
    )`,
+  `CREATE TABLE IF NOT EXISTS tool_scans (
+     job_id BIGINT PRIMARY KEY REFERENCES scan_jobs(id) ON DELETE CASCADE,
+     source TEXT NOT NULL,
+     tool_id TEXT,
+     created_at TEXT NOT NULL
+   )`,
   `CREATE TABLE IF NOT EXISTS scan_results (
      job_id BIGINT NOT NULL REFERENCES scan_jobs(id) ON DELETE CASCADE,
      engine TEXT NOT NULL,

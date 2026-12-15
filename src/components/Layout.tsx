@@ -332,6 +332,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     ['/admin', language === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'],
     ['/admin/users', language === 'ar' ? 'المستخدمون' : 'Users'],
     ['/admin/tools', language === 'ar' ? 'إدارة الأدوات' : 'Manage tools'],
+    ['/admin/security', language === 'ar' ? 'فحوصات الأمان' : 'Security scans'],
     ['/admin/categories', language === 'ar' ? 'تصنيفات الأدوات' : 'Tool categories'],
     ['/admin/tickets', language === 'ar' ? 'تذاكر الدعم' : 'Support tickets'],
     ['/admin/chat', language === 'ar' ? 'إدارة المحادثات' : 'Chat moderation'],

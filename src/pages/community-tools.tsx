@@ -1,3 +1,4 @@
+import PurchaseScanDialog from "@/components/tools/PurchaseScanDialog";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Coins, Lock, Plus, Search, Wrench } from "lucide-react";
@@ -35,16 +36,16 @@ export default function CommunityToolsPage() {
   }, [tools, q, sort, price]);
 
   const open = (t: Tool) => nav(`/tool/community_${t.id}`);
-  const buy = async (t: Tool) => {
-    if (!confirm(`شراء "${t.name}" مقابل ${t.price} نقطة؟ ${eco?.authorPercent ?? 90}% تذهب لصاحب الأداة والباقي رسوم المنصة.`)) return;
-    setBusy(String(t.id)); setMsg("");
-    try { await api("POST", "/api/tools/purchase", { toolId: String(t.id) }); refreshUser?.(); load(); setMsg(`تم شراء "${t.name}". يمكنك فتحها الآن.`); }
-    catch (e) { setMsg(errorMessage(e)); }
-    setBusy(null);
+  // Buying or adding opens the scan dialog; the server charges only after a passed or warning scan.
+  const [gate, setGate] = useState<Tool | null>(null);
+  const afterGate = (t: Tool, r: { points?: number }) => {
+    setGate(null); refreshUser?.(); load();
+    setMsg(Number(t.price) > 0 ? `تم شراء "${t.name}". يمكنك فتحها الآن.` : `أُضيفت "${t.name}" إلى مكتبتك.`);
   };
 
   return (
     <div dir="rtl" className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
+      {gate && <PurchaseScanDialog toolId={String(gate.id)} toolName={gate.name} price={Number(gate.price) || 0} onClose={() => setGate(null)} onDone={(r) => afterGate(gate, r)} />}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">أدوات المجتمع</h1>
@@ -75,7 +76,7 @@ export default function CommunityToolsPage() {
         {list.map((t) => {
           const mine = t.userId === user?.id;
           const paid = (t.price || 0) > 0;
-          const can = !paid || mine || owned.has(String(t.id)) || !t.locked;
+          const can = mine || owned.has(String(t.id));
           return (
             <div key={String(t.id)} className="flex flex-col rounded-xl border border-border bg-card p-4">
               <div className="flex items-start justify-between gap-2">
@@ -89,7 +90,7 @@ export default function CommunityToolsPage() {
               </div>
               <div className="mt-3 flex gap-2">
                 {can ? <button onClick={() => open(t)} className="rounded-lg bg-primary px-4 py-1.5 text-sm text-primary-foreground">افتح الأداة</button>
-                  : <button disabled={busy === String(t.id)} onClick={() => buy(t)} className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-1.5 text-sm text-black disabled:opacity-50"><Lock className="h-3.5 w-3.5" />اشترِ بـ {t.price} نقطة</button>}
+                  : <button onClick={() => setGate(t)} className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-1.5 text-sm text-black"><Lock className="h-3.5 w-3.5" />{paid ? `اشترِ بـ ${t.price} نقطة` : "أضِف بعد الفحص"}</button>}
               </div>
             </div>
           );

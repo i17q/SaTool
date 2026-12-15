@@ -4,7 +4,8 @@ import { Coins, FileText, Gauge, Clock, CloudUpload, Paperclip, Send, Tag, Layer
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtBytes, fmtTime, uploadToolFile, type UploadJob, type UploadProgress } from "@/lib/upload";
-import { VERDICT, SEVERITY, SCAN_REFUSAL, type ScanFinding } from "@/lib/security-lab";
+import { VERDICT, ENGINE_LABEL, SCAN_REFUSAL, type ScanFinding } from "@/lib/security-lab";
+import { ScanReport, type EngineResult } from "@/components/security/ScanReport";
 
 const LANGS = [["python", "Python", "🐍"], ["javascript", "JavaScript", "📜"], ["html", "HTML", "🌐"], ["css", "CSS", "🎨"], ["bash", "Bash", "⚡"], ["php", "PHP", "🐘"], ["other", "أخرى", "📦"]];
 const CATS = ["أدوات برمجية", "شبكات", "أمن سيبراني", "تحليل بيانات", "أتمتة", "تعليم", "أخرى"];
@@ -23,7 +24,7 @@ export default function PublishPage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
-  const [scan, setScan] = useState<{ busy: boolean; id?: number; verdict?: string; error?: string; findings?: ScanFinding[] }>({ busy: false });
+  const [scan, setScan] = useState<{ busy: boolean; id?: number; verdict?: string; error?: string; engines?: EngineResult[]; findings?: ScanFinding[]; sha?: string }>({ busy: false });
   const job = useRef<UploadJob | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const isAdmin = user?.role === "admin";
@@ -51,13 +52,11 @@ export default function PublishPage() {
   const runScan = async (id: number) => {
     setScan({ busy: true });
     try {
-      const r = await api<{ id: number; verdict: string }>("POST", "/api/security/scans", { fileId: id });
-      // Warnings are allowed, but the author must see exactly what was flagged before publishing.
-      let findings: ScanFinding[] | undefined;
-      if (r.verdict === "warning") {
-        try { findings = (await api<{ findings: ScanFinding[] }>("GET", `/api/security/scans/${r.id}`)).findings; } catch { findings = undefined; }
-      }
-      setScan({ busy: false, id: r.id, verdict: r.verdict, findings });
+      const r = await api<{ id: number; verdict: string; engines: EngineResult[] }>("POST", "/api/security/scans", { fileId: id });
+      // The author sees every engine result and each finding (file, line, message) before deciding to publish.
+      let findings: ScanFinding[] | undefined; let sha: string | undefined;
+      try { const d = await api<{ findings: ScanFinding[]; fileSha256: string | null }>("GET", `/api/security/scans/${r.id}`); findings = d.findings; sha = d.fileSha256 || undefined; } catch { findings = undefined; }
+      setScan({ busy: false, id: r.id, verdict: r.verdict, engines: r.engines, findings, sha });
     } catch (e) {
       setScan({ busy: false, error: errorMessage(e) });
     }
@@ -139,26 +138,16 @@ export default function PublishPage() {
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-muted-foreground">الفحص الأمني:</span>
                 {scan.busy && <span className="text-muted-foreground">جارٍ الفحص…</span>}
+                {scan.busy && <span className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">{Object.values(ENGINE_LABEL).map((l) => <span key={l} className="rounded-full border px-2 py-0.5">{l}</span>)}</span>}
                 {scan.verdict && VERDICT[scan.verdict] && <span className={`rounded-full px-2.5 py-0.5 text-xs ${VERDICT[scan.verdict][1]}`}>{VERDICT[scan.verdict][0]}</span>}
                 {scan.id && <Link href={`/security-lab/${scan.id}`} className="text-primary underline underline-offset-4">عرض التقرير</Link>}
                 {scan.error && <span className="text-rose-400">{scan.error}</span>}
                 {scan.verdict && !scanClear && <span className="text-rose-400">لا يمكن نشر هذا الملف</span>}
               </div>
             )}
-            {state === "done" && scan.verdict === "warning" && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                <p className="font-medium text-amber-300">الفحص وجد ملاحظات تحذيرية. يمكن النشر، وستظهر هذه التحذيرات للإدارة وعلى بطاقة الأداة.</p>
-                {scan.findings && scan.findings.length > 0 && (
-                  <ul className="mt-2 space-y-1.5 text-xs">
-                    {scan.findings.filter((x) => x.severity !== "informational").map((x, i) => (
-                      <li key={i} className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-2 py-0.5 ${SEVERITY[x.severity]?.[1] || ""}`}>{SEVERITY[x.severity]?.[0] || x.severity}</span>
-                        <span className="font-mono" dir="ltr">{x.file ? `${x.file}${x.line ? `:${x.line}` : ""}` : ""}</span>
-                        <span>{x.message}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            {state === "done" && scan.verdict && (
+              <div className="rounded-xl border border-border p-3">
+                <ScanReport verdict={scan.verdict} engines={scan.engines} findings={scan.findings} sha={scan.sha} />
               </div>
             )}
             {state === "uploading" && (

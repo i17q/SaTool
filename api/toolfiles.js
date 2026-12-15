@@ -54,9 +54,9 @@ export function mountToolFiles(app, { db, auth, wrap, safeJson }) {
       const t = cands.find((r) => safeJson(r.data, {}).isPublic !== false) || cands[0];
       const tool = t && safeJson(t.data, {});
       if (!tool || tool.isPublic === false) return res.status(404).json({ error: 'not_found' });
-      const price = Number(tool.price ?? tool.pointsCost ?? 0) || 0;
-      const owned = price > 0 && (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, t.item_id])).rows[0];
-      if (price > 0 && !owned) return res.status(403).json({ error: 'not_purchased' });
+      // Uploaded files of community tools are released only to buyers (free tools included, after their purchase scan).
+      const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, t.item_id])).rows[0];
+      if (!owned) return res.status(403).json({ error: 'not_purchased' });
     }
     const data = Buffer.from(f.data);
     res.setHeader('Content-Type', 'application/octet-stream');

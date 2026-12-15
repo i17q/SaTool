@@ -66,6 +66,13 @@ test('plans are bought with server-side prices, expire, and can be gifted', asyn
   assert.equal((await call('PUT', '/api/data/satool_user_plan_' + b.id, { value: 'x' }, b.token)).status >= 400, true); // cannot forge the plan key
 });
 
+// Purchase = scan first (POST /api/tools/purchase/scan), then charge with that scan (POST /api/tools/purchase).
+const buyTool = async (token, toolId) => {
+  const s = await call('POST', '/api/tools/purchase/scan', { toolId }, token);
+  if (s.body.already || s.body.exempt) return s;
+  return call('POST', '/api/tools/purchase', { toolId, scanJobId: s.body.scanJobId }, token);
+};
+
 test('community tool sale splits 90/5/5 and publishing is limited for free users', async () => {
   const author = await mk('maker', 0); const buyer = await mk('shopper', 1000);
   const tool = { id: 'tool-a', userId: author.id, name: 'ماسح', price: 200, code: 'print(1)' };
@@ -74,11 +81,11 @@ test('community tool sale splits 90/5/5 and publishing is limited for free users
   assert.equal(second.status, 429); assert.equal(second.body.error, 'publish_limit');
   const bossId = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).rows[0].id;
   const t0 = (await db.query('SELECT balance FROM treasury WHERE id = 1')).rows[0].balance; const b0 = await pts(bossId);
-  const r = (await call('POST', '/api/tools/purchase', { toolId: 'tool-a', price: 1 }, buyer.token)).body; // client price ignored
+  const r = (await buyTool(buyer.token, 'tool-a')).body; // client price ignored
   assert.deepEqual(r.split, { author: 180, admin: 10, treasury: 10 });
   assert.equal(await pts(buyer.id), 800); assert.equal(await pts(author.id), 180); assert.equal(await pts(bossId), b0 + 10);
   assert.equal((await db.query('SELECT balance FROM treasury WHERE id = 1')).rows[0].balance, t0 + 10);
-  assert.equal((await call('POST', '/api/tools/purchase', { toolId: 'tool-a' }, buyer.token)).body.already, true); // no double charge
+  assert.equal((await buyTool(buyer.token, 'tool-a')).body.already, true); // no double charge
   assert.equal(await pts(buyer.id), 800);
   assert.equal((await call('GET', '/api/tools/purchases', undefined, buyer.token)).body.purchases.length, 1);
   // paid code stays private until purchased

@@ -652,7 +652,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       items = items.filter((t) => t.isPublic !== false || t.userId === user.id); // private tools are visible to their owner only
       // paid tools keep their code private until bought
       const bought = new Set((await db.query('SELECT tool_id FROM tool_purchases WHERE user_id = $1', [user.id])).rows.map((r) => r.tool_id));
-      items = items.map((t) => ((Number(t.price ?? t.pointsCost ?? 0) > 0 && t.userId !== user.id && !bought.has(String(t.id))) ? { ...t, code: undefined, locked: true } : t));
+      items = items.map((t) => ((t.userId !== user.id && !bought.has(String(t.id))) ? { ...t, code: undefined, locked: true } : t));
     }
     return items;
   };

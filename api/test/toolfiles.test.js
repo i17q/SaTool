@@ -62,17 +62,18 @@ test('tool files: type checked by content, download rules follow the tool, owner
   assert.equal((await get(py.body.id, b)).status, 404);
   assert.equal((await get(py.body.id, a)).status, 200);
   assert.equal((await get(py.body.id, boss)).status, 200);
-  // publishing a free public tool that references the file opens it to everyone signed in
+  // a public tool that references the file releases it only to buyers, free tools included (after their purchase scan)
   const me = (await call('GET', '/api/auth/me', null, a)).body.user;
   assert.equal((await call('POST', '/api/security/scans', { fileId: py.body.id }, a)).status, 201);
   const tool = { id: 777, name: 't', userId: me.id, isPublic: true, price: 0, fileId: py.body.id, fileName: 'tool.py' };
   await call('POST', '/api/shared/satool_user_tools/ops', { add: [tool] }, a);
+  assert.equal((await get(py.body.id, b)).status, 403);
+  const s = await call('POST', '/api/tools/purchase/scan', { toolId: '777' }, b);
+  assert.equal(s.status, 201);
+  assert.equal((await call('POST', '/api/tools/purchase', { toolId: '777', scanJobId: s.body.scanJobId }, b)).status, 200);
   const dl = await get(py.body.id, b); assert.equal(dl.status, 200);
   assert.equal(dl.headers.get('content-disposition').startsWith('attachment'), true);
   assert.equal(await dl.text(), 'print("hi")');
-  // a paid tool keeps its file for buyers
-  await call('POST', '/api/shared/satool_user_tools/ops', { update: [{ ...tool, price: 50 }] }, a);
-  assert.equal((await get(py.body.id, b)).status, 403);
   assert.equal((await get(py.body.id, a)).status, 200);
   // someone else cannot delete it
   await call('DELETE', `/api/tools/files/${zip.body.id}`, null, b);

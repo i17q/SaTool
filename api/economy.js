@@ -1,4 +1,5 @@
 import { staffModerate } from './roles.js';
+import { verdictGate, toolContent, SCAN_FRESH_MS, sha256 } from './security/engine.js';
 // Plans (time-limited), point packs, community-tool purchases with the 90/5/5 fee split, and the publish limit.
 export const PLANS = {
   free:  { rank: 0, days: 0,  points: 0,     usd: 0 },
@@ -65,16 +66,44 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
     res.json({ points });
   }));
 
-  // Community tool purchase: price comes from the stored tool, never from the browser.
+  // Community tool purchase, step 2: charge and grant only with a fresh, matching, passed-or-warning scan of this buyer.
+  // Points are never taken before the scan is accepted. Concurrent requests for the same tool are serialized.
   app.post('/api/tools/purchase', auth, wrap(async (req, res) => {
     const toolId = String(req.body?.toolId || '');
+    const result = await serialPurchase(`${req.user.id}:${toolId}`, () => completePurchase(req, res, toolId));
+    return result;
+  }));
+  const locks = new Map();
+  const serialPurchase = (key, fn) => {
+    const run = (locks.get(key) || Promise.resolve()).then(fn, fn);
+    locks.set(key, run.catch(() => {}));
+    return run;
+  };
+  async function completePurchase(req, res, toolId) {
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', toolId])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     const tool = safeJson(row.data, {});
     if (tool.isPublic === false && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(404).json({ error: 'not_found' });
-    const price = Math.max(0, Math.floor(Number(tool.price ?? tool.pointsCost ?? tool.points ?? 0)) || 0);
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, toolId])).rows[0];
     if (owned) return res.json({ ok: true, already: true, points: req.user.points });
+    if (row.owner_id === req.user.id) return res.status(409).json({ error: 'own_tool' });
+    const price = Math.max(0, Math.floor(Number(tool.price ?? tool.pointsCost ?? tool.points ?? 0)) || 0);
+
+    // Scan gate: the job must be this buyer's purchase scan of this tool, finished recently, of the bytes stored now.
+    const scanJobId = Number(req.body?.scanJobId);
+    if (!Number.isInteger(scanJobId) || scanJobId <= 0) return res.status(409).json({ error: 'scan_required' });
+    const job = (await db.query(
+      `SELECT j.id, j.owner_id, j.status, j.verdict, j.file_sha256, j.finished_at, t.source, t.tool_id
+         FROM scan_jobs j LEFT JOIN tool_scans t ON t.job_id = j.id WHERE j.id = $1`, [scanJobId])).rows[0];
+    if (!job || Number(job.owner_id) !== req.user.id || job.source !== 'purchase' || String(job.tool_id) !== toolId) return res.status(409).json({ error: 'scan_required' });
+    if (job.status !== 'done') return res.status(409).json({ error: 'scan_required' });
+    if (!job.finished_at || Date.now() - Date.parse(job.finished_at) > SCAN_FRESH_MS) return res.status(409).json({ error: 'scan_expired' });
+    const c = await toolContent(db, tool, row.owner_id);
+    if (c.error) return res.status(409).json({ error: c.error });
+    if (job.file_sha256 !== sha256(c.buf)) return res.status(409).json({ error: 'scan_outdated' });
+    const gate = verdictGate(job);
+    if (!gate.ok) return res.status(409).json({ error: gate.error, verdict: gate.verdict || null, scanJobId });
+
     let points = req.user.points; let author = 0; let admin = 0; let treasury = 0;
     if (price > 0) {
       points = await credit(req.user.id, -price, `tool ${toolId}`);
@@ -90,8 +119,9 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
     }
     await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
       [req.user.id, toolId, String(tool.name || tool.title || toolId).slice(0, 120), price, 'community', new Date().toISOString()]);
-    res.json({ ok: true, points, split: { author, admin, treasury } });
-  }));
+    res.json({ ok: true, points, split: { author, admin, treasury }, verdict: gate.verdict, scanJobId });
+  }
+
   app.get('/api/tools/code/:id', auth, wrap(async (req, res) => {
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', req.params.id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
@@ -99,7 +129,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
     if (tool.isPublic === false && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(404).json({ error: 'not_found' });
     const price = Math.max(0, Math.floor(Number(tool.price ?? tool.pointsCost ?? tool.points ?? 0)) || 0);
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, req.params.id])).rows[0];
-    if (price > 0 && !owned && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(403).json({ error: 'not_purchased' });
+    if (!owned && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(403).json({ error: 'not_purchased' });
     res.json({ code: String(tool.code || '') });
   }));
   app.get('/api/economy/publish-status', auth, wrap(async (req, res) => {

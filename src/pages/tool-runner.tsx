@@ -5,6 +5,7 @@ import { downloadToolFile } from "@/lib/upload";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Copy, CheckCircle, Coins, ArrowRight, Download, Eye, Lock } from "lucide-react";
+import PurchaseScanDialog from "@/components/tools/PurchaseScanDialog";
 
 import { readJSON, parseOr } from "@/lib/safe-storage";
 import { catalogTools } from "@/data/tools-catalog";
@@ -77,6 +78,7 @@ export default function ToolRunner() {
   const [tool, setTool] = useState<any>(null);
   const [hasPurchased, setHasPurchased] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
 
   useEffect(() => {
     // 1. البحث في localStorage (الأدوات المرفوعة من صفحة الأدمن)
@@ -128,7 +130,7 @@ export default function ToolRunner() {
     setTool(foundTool || null);
     if (foundTool?.community && user) {
       api<{ purchases: { tool_id: string }[] }>("GET", "/api/tools/purchases").then(async (r) => {
-        const mine = foundTool.userId === user.id || r.purchases.some((p) => p.tool_id === String(foundTool.id));
+        const mine = foundTool.userId === user.id || user.role === "admin" || r.purchases.some((p) => p.tool_id === String(foundTool.id));
         if (!mine) return;
         setHasPurchased(true);
         if (!foundTool.code) { try { const c = await api<{ code: string }>("GET", `/api/tools/code/${foundTool.id}`); setTool((x: any) => ({ ...x, code: c.code })); } catch { /* ignore */ } }
@@ -149,6 +151,8 @@ export default function ToolRunner() {
       alert("❌ يجب تسجيل الدخول أولاً");
       return;
     }
+    // community tools: scan first, then charge on the server (see PurchaseScanDialog)
+    if (tool.community) { setGateOpen(true); return; }
     
     if (user.points < tool.pointsCost) {
       alert(`❌ رصيدك غير كافٍ. تحتاج ${tool.pointsCost} نقطة`);
@@ -157,17 +161,6 @@ export default function ToolRunner() {
     
     setPurchasing(true);
     
-    if (tool.community) {
-      // community tools are bought on the server: price from the stored tool, 90% author / 5% admin / 5% treasury
-      try {
-        await api("POST", "/api/tools/purchase", { toolId: String(tool.id) });
-        const c = await api<{ code: string }>("GET", `/api/tools/code/${tool.id}`);
-        setTool((x: any) => ({ ...x, code: c.code }));
-        setHasPurchased(true); setPurchasing(false); refreshUser?.();
-        alert(`✅ تم شراء الأداة. خُصم ${tool.pointsCost} نقطة، منها 90% لصاحب الأداة و5% للإدارة و5% لخزنة المنصة.`);
-      } catch { setPurchasing(false); alert("❌ تعذر الشراء. تحقق من رصيدك وحاول مرة أخرى"); }
-      return;
-    }
     // خصم النقاط (يتأكد منه الخادم)
     if (tool.pointsCost > 0) {
       const charged = await removePoints(tool.pointsCost);
@@ -220,11 +213,24 @@ export default function ToolRunner() {
     );
   }
 
-  const isPurchasable = tool.isPremium && !hasPurchased;
-  const canViewCode = !tool.isPremium || hasPurchased;
+  const isOwnTool = !!user && (tool.userId === user.id || user.role === "admin"); // owners and admins are exempt from purchase
+  const isPurchasable = tool.community ? !hasPurchased && !isOwnTool : tool.isPremium && !hasPurchased;
+  const canViewCode = tool.community ? (hasPurchased || isOwnTool) : (!tool.isPremium || hasPurchased);
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
+      {gateOpen && tool.community && (
+        <PurchaseScanDialog
+          toolId={String(tool.id)} toolName={tool.name} price={Number(tool.pointsCost) || 0}
+          onClose={() => setGateOpen(false)}
+          onDone={async (r) => {
+            setGateOpen(false);
+            setHasPurchased(true); refreshUser?.();
+            try { const c = await api<{ code: string }>("GET", `/api/tools/code/${tool.id}`); setTool((x: any) => ({ ...x, code: c.code })); } catch { /* shown on reload */ }
+            alert(r.points !== undefined && Number(tool.pointsCost) > 0 ? `✅ تم الشراء. رصيدك الآن ${r.points} نقطة.` : "✅ أُضيفت الأداة إلى مكتبتك.");
+          }}
+        />
+      )}
       <Link href="/tools" className="inline-flex items-center gap-2 text-muted-foreground hover:text-white mb-6">
         <ArrowRight className="w-4 h-4" /> العودة للأدوات
       </Link>
@@ -259,7 +265,7 @@ export default function ToolRunner() {
             className="w-full py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 mb-4 flex items-center justify-center gap-2"
           >
             <Lock className="w-4 h-4" />
-            {purchasing ? "جاري الشراء..." : `شراء الأداة (${tool.pointsCost} نقطة)`}
+            {purchasing ? "جاري الشراء..." : tool.community && !(Number(tool.pointsCost) > 0) ? "إضافة الأداة بعد الفحص" : `شراء الأداة (${tool.pointsCost} نقطة)`}
           </button>
         )}
 
