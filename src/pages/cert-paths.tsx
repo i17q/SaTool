@@ -162,7 +162,7 @@ function CertDetails({ cert, onBack }: any) {
       setScore(result.score);
       setQs((current) => current.map((q: any) => {
         const reviewed = result.detail.find((d: any) => d.id === q.id);
-        return reviewed ? { ...q, text: reviewed.text, correctAnswer: reviewed.correctAnswer, explanation: reviewed.explanation } : q;
+        return reviewed ? { ...q, text: reviewed.text, ok: reviewed.ok, correctAnswer: reviewed.correctAnswer, explanation: reviewed.explanation } : q;
       }));
       setCertificate(result.certificate || null);
       setExamCompleted(true);
@@ -301,11 +301,17 @@ function CertDetails({ cert, onBack }: any) {
               {qs.map((q: any, index: number) => (
                 <div key={q.id} className="rounded-xl border border-border p-4">
                   <p className="font-bold mb-2">{index + 1}. {q.text}</p>
-                  <p className={answers[q.id] === q.correctAnswer ? "text-green-400 text-sm" : "text-red-400 text-sm"}>
+                  <p className={q.ok ? "text-green-400 text-sm" : "text-red-400 text-sm"}>
                     إجابتك: {answers[q.id] || "لم تتم الإجابة"}
                   </p>
-                  <p className="text-green-400 text-sm">الإجابة الصحيحة: {q.correctAnswer}</p>
-                  <p className="text-muted-foreground text-sm mt-2">{q.explanation}</p>
+                  {q.correctAnswer ? (
+                    <>
+                      <p className="text-green-400 text-sm">الإجابة الصحيحة: {q.correctAnswer}</p>
+                      <p className="text-muted-foreground text-sm mt-2">{q.explanation}</p>
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground text-sm mt-2">تظهر الإجابات الصحيحة بعد اجتياز الاختبار.</p>
+                  )}
                 </div>
               ))}
             </div>

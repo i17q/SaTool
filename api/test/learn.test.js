@@ -178,6 +178,19 @@ test('practice exams are server graded and issue one verifiable certificate per 
   assert.equal((await call('GET', '/api/practice-exams/not-a-real-exam', undefined, t)).status, 404);
 });
 
+test('practice exam: a failed submit never reveals the answer key', async () => {
+  const u = (await call('POST', '/api/auth/register', { username: 'keyprobe', email: 'keyprobe@t.example', password: 'longenough1' })).body;
+  const t = u.token;
+  const exam = await call('GET', '/api/practice-exams/aplus', undefined, t);
+  const blank = await call('POST', '/api/practice-exams/aplus/submit', { sessionId: exam.body.sessionId, answers: {} }, t);
+  assert.equal(blank.status, 200);
+  assert.equal(blank.body.passed, false);
+  for (const d of blank.body.detail) {
+    assert.equal(d.correctAnswer, undefined);
+    assert.equal(d.explanation, undefined);
+  }
+});
+
 
 
 test('specialty curricula pass publishing quality checks and premium labs enforce plan access', async () => {

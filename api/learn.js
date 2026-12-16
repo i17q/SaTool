@@ -462,17 +462,22 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const bank = CERT_QUESTION_BANKS[id];
     if (!bank || !practiceNames[id]) return res.status(404).json({ error: 'not_found' });
     const scope = `practice:${id}`;
+    // same attempt limits as the other exams, so the grader cannot be used to probe the bank
+    const blocked = await attemptGate(req, scope, T.examFailCooldown, T.examDailyAttempts);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error, retryAfter: blocked.retryAfter });
     const sess = await takeSession(req.user.id, scope, req.body?.sessionId);
     if (sess.error) return res.status(sess.status).json({ error: sess.error, retryAfter: sess.retryAfter });
     const byId = new Map(bank.map((q) => [q.id, q]));
     const served = sess.qids.map((qid) => byId.get(qid)).filter(Boolean);
     if (served.length !== bank.length) return res.status(400).json({ error: 'invalid_session' });
     const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
-    const detail = served.map((q) => ({ id: q.id, text: q.text, userAnswer: typeof answers[q.id] === 'string' ? answers[q.id] : '', correctAnswer: q.correctAnswer, explanation: q.explanation,
-      ok: answers[q.id] === q.correctAnswer }));
-    const correct = detail.filter((q) => q.ok).length;
+    const graded = served.map((q) => ({ q, ok: answers[q.id] === q.correctAnswer }));
+    const correct = graded.filter((g) => g.ok).length;
     const score = Math.round(correct / served.length * 100);
     const passed = score >= 70;
+    // the answer key and explanations are released only after a pass, never on a failed attempt
+    const detail = graded.map(({ q, ok }) => ({ id: q.id, text: q.text, userAnswer: typeof answers[q.id] === 'string' ? answers[q.id] : '', ok,
+      ...(passed ? { correctAnswer: q.correctAnswer, explanation: q.explanation } : {}) }));
     const now = new Date().toISOString();
     const previous = (await db.query('SELECT cert_no, cert_data, best FROM learn_exams WHERE user_id = $1 AND scope = $2', [req.user.id, scope])).rows[0];
     let certNo = previous?.cert_no || null;
