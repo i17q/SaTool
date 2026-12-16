@@ -2,6 +2,10 @@
 // The server decides access, grades answers, awards points and issues certificates.
 // Answer keys, hints and hidden evidence never leave the server in a normal response.
 import { randomBytes } from 'node:crypto';
+import { gradeConclusion, MAX_ANSWER_CHARS } from './bounty-grader.js';
+
+// A written conclusion passes at this AI score (0-100).
+export const PASS_SCORE = 70;
 
 export const PAID_PLANS = ['basic', 'pro', 'elite'];
 export const CASE_KINDS = ['real', 'story', 'mixed'];
@@ -48,13 +52,7 @@ export function gradeAnswer(task, key, answer) {
     const expected = key.order || [];
     return answer.order.length === expected.length && answer.order.every((id, i) => id === expected[i]);
   }
-  if (task.kind === 'conclusion') {
-    if (typeof answer.text !== 'string' || answer.text.length === 0 || answer.text.length > 2000) return null;
-    const text = normalizeText(answer.text);
-    const groups = key.groups || [];
-    const matched = groups.filter((g) => g.some((kw) => text.includes(normalizeText(kw)))).length;
-    return matched >= (key.minGroups || groups.length);
-  }
+  // conclusion tasks are graded by AI in the submit handler, not here.
   return null;
 }
 
@@ -305,6 +303,43 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
     const st = p.answers[task.id] || { attempts: 0, solved: false };
     if (st.solved) return res.json({ correct: true, alreadySolved: true });
     if (st.attempts >= MAX_ATTEMPTS) return res.status(429).json({ error: 'attempts_exhausted' });
+    if (task.kind === 'conclusion') {
+      // The written conclusion is graded by AI, and only after the player has opened every piece of evidence.
+      const unread = (await evidenceOf(c.id)).filter((e) => !(p.opened || []).includes(e.id)).length;
+      if (unread) return res.status(409).json({ error: 'read_case_first', unread });
+      const text = req.body?.answer?.text;
+      if (typeof text !== 'string' || text.trim().length < 20 || text.length > MAX_ANSWER_CHARS) return res.status(400).json({ error: 'invalid_answer' });
+      const key = j(task.answer_key, {});
+      const graded = await gradeConclusion(process.env, {
+        caseTitle: c.title, background: c.background, explanation: task.explanation,
+        keyPoints: (key.groups || []).map((g) => g[0]), text,
+      });
+      // A failed grader call costs no attempt, so the player is never penalised for an outage.
+      if (!graded.ok) return res.status(503).json({ error: 'grader_unavailable' });
+      st.attempts += 1;
+      st.score = graded.score;
+      p.answers[task.id] = st;
+      const solved = graded.score >= PASS_SCORE;
+      let awarded = 0;
+      if (solved) {
+        st.solved = true;
+        const firstTry = st.attempts === 1;
+        awarded = Math.round(task.points * (graded.score / 100) * (firstTry ? 1 : 0.5));
+        p.taskPoints[task.id] = { awarded, firstTry };
+        if (awarded > 0) {
+          try {
+            await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1, $2)', [req.user.id, `bounty:${c.id}:${task.id}`]);
+            await credit(req.user.id, awarded, `bounty ${c.id}:${task.id}`);
+          } catch { /* already paid for this task */ }
+        }
+      }
+      await saveProgress(req.user.id, c.id, p);
+      return res.json({
+        correct: solved, score: graded.score, feedback: graded.feedback, attempts: st.attempts,
+        remainingAttempts: MAX_ATTEMPTS - st.attempts,
+        ...(solved ? { awarded, explanation: task.explanation } : {}),
+      });
+    }
     const correct = gradeAnswer(task, j(task.answer_key, {}), req.body?.answer);
     if (correct === null) return res.status(400).json({ error: 'invalid_answer' });
     st.attempts += 1;

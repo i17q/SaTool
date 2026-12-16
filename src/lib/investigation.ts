@@ -45,6 +45,7 @@ export type CaseDetail = {
 export type SubmitResult = {
   correct: boolean; attempts?: number; remainingAttempts?: number;
   awarded?: number; explanation?: string; alreadySolved?: boolean;
+  score?: number; feedback?: string;
 };
 
 export type CompleteResult = {

@@ -216,8 +216,43 @@ test('grading: link, timeline and conclusion types', async () => {
   assert.equal((await call('POST', `${c}/tasks/t2/submit`, { answer: { links: [{ from: 'e2', to: 'e1' }] } }, free)).body.correct, true, 'pair order does not matter');
   assert.equal((await call('POST', `${c}/tasks/t3/submit`, { answer: { order: ['e2', 'e1'] } }, free)).body.correct, false);
   assert.equal((await call('POST', `${c}/tasks/t3/submit`, { answer: { order: ['e1', 'e2'] } }, free)).body.correct, true);
-  assert.equal((await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'لا شيء' } }, free)).body.correct, false);
-  assert.equal((await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'تمت سرقة الحساب' } }, free)).body.correct, true, 'Arabic normalised match');
+  // Conclusions are graded by AI; this fake grader stands in for the model.
+  const realFetch = globalThis.fetch;
+  process.env.FREEMODEL_API_KEY_3 = 'test-grader-key';
+  globalThis.fetch = async (url, opts) => {
+    if (!String(url).includes('freemodel')) return realFetch(url, opts); // the test's own HTTP calls
+    const user = JSON.parse(opts.body).messages[1].content;
+    const score = user.includes('تمت سرقة') ? 85 : 20;
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ score, feedback: 'تعليق' }) } }] }) };
+  };
+  try {
+    const wrong = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'لا أعرف ماذا حدث هنا تماماً' } }, free);
+    assert.equal(wrong.body.correct, false);
+    assert.equal(wrong.body.score, 20);
+    const right = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'تمت سرقة الحساب من داخل المؤسسة' } }, free);
+    assert.equal(right.body.correct, true, 'AI score above the pass mark');
+    assert.equal(right.body.score, 85);
+  } finally { globalThis.fetch = realFetch; delete process.env.FREEMODEL_API_KEY_3; }
+});
+
+test('conclusion: gated by reading, rejects short text, and spends no attempt when the grader is down', async () => {
+  const c = '/api/bounty-lab/v2/cases/free-case';
+  // A fresh reader who has not opened any evidence yet.
+  const reader = (await call('POST', '/api/auth/register', { username: 'bv2reader', email: 'bv2reader@t.example', password: 'longenough1' })).body.token;
+  await call('POST', `${c}/start`, {}, reader);
+  const early = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'نص كافٍ للاختبار هنا' } }, reader);
+  assert.equal(early.status, 409);
+  assert.equal(early.body.error, 'read_case_first');
+  // Grader not configured in this run: 503 and no attempt is spent.
+  await call('POST', `${c}/evidence/e1/open`, null, reader);
+  await call('POST', `${c}/evidence/e2/open`, null, reader);
+  const attemptsOf = async () => (await call('GET', c, null, reader)).body.tasks.find((t) => t.id === 't4').attempts;
+  const before = await attemptsOf();
+  const noKey = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'نص كافٍ للاختبار هنا' } }, reader);
+  assert.equal(noKey.status, 503);
+  assert.equal(noKey.body.error, 'grader_unavailable');
+  assert.equal(await attemptsOf(), before, 'outage costs no attempt');
+  assert.equal((await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'قصير' } }, reader)).status, 400);
 });
 
 test('attempts are capped per task', async () => {

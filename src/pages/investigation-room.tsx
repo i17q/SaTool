@@ -43,6 +43,8 @@ const ERRORS: Record<string, string> = {
   invalid_progress: "تعذّر حفظ التغيير. تحقّق من البيانات.",
   incomplete: "أنهِ كل المهام قبل إغلاق القضية.",
   network_error: "تعذّر الاتصال بالخادم. حاول مرة أخرى.",
+  read_case_first: "اقرأ كل الأدلة قبل إرسال الاستنتاج.",
+  grader_unavailable: "التصحيح غير متاح الآن، ولم تُحتسب محاولة. حاول بعد قليل.",
 };
 const errorText = (e: unknown) => (e instanceof ApiError ? ERRORS[e.code] || "حدث خطأ، حاول مرة أخرى." : "حدث خطأ، حاول مرة أخرى.");
 
@@ -656,13 +658,15 @@ function TaskCard({ task, progress, busy, act, caseId, openedEvidence, counterFo
 // ---------- conclusion ----------
 
 function ConclusionSection(ctx: Ctx & { task?: TaskItem }) {
-  const { task, progress, busy, act, caseId } = ctx;
+  const { task, progress, busy, act, caseId, evidence } = ctx;
   const [text, setText] = useState("");
-  const [result, setResult] = useState<{ correct: boolean; awarded?: number; explanation?: string; remainingAttempts?: number } | null>(null);
+  const [result, setResult] = useState<{ correct: boolean; score?: number; feedback?: string; awarded?: number; explanation?: string; remainingAttempts?: number } | null>(null);
+  const unreadCount = evidence.filter((e) => !e.opened).length;
+  const readingComplete = evidence.length > 0 && unreadCount === 0;
   const [submitting, setSubmitting] = useState(false);
   const done = Boolean(progress?.completedAt);
   if (!task) return <Empty>لا يوجد استنتاج مطلوب في هذه القضية.</Empty>;
-  const locked = task.solved || task.attempts >= 8;
+  const locked = task.solved || task.attempts >= 8 || !readingComplete;
 
   const submit = async () => {
     setSubmitting(true);
@@ -677,16 +681,18 @@ function ConclusionSection(ctx: Ctx & { task?: TaskItem }) {
     <div className="space-y-4">
       <h3 className="font-black">{task.title}</h3>
       <p className="text-sm leading-7 text-muted-foreground">{task.brief}</p>
-      <textarea aria-label="نص الاستنتاج" value={text} onChange={(e) => setText(e.target.value)} disabled={locked || busy || submitting} maxLength={4000} rows={7}
-        className="w-full rounded-xl border border-border p-3 text-sm leading-7 disabled:bg-background" placeholder="اكتب استنتاجك بالتفصيل" />
+      {!readingComplete && <p role="note" className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">اقرأ كل الأدلة أولاً ({evidence.length - unreadCount}/{evidence.length}). بعدها تفتح كتابة الاستنتاج.</p>}
+      <textarea aria-label="نص الاستنتاج" value={text} onChange={(e) => setText(e.target.value)} disabled={locked || busy || submitting} maxLength={2000} rows={7}
+        className="w-full rounded-xl border border-border p-3 text-sm leading-7 disabled:bg-background" placeholder="اكتب استنتاجك بالتفصيل: من المسؤول، وكيف تم، وما الأدلة التي تثبت ذلك" />
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={locked || busy || submitting || text.trim().length < 20} onClick={submit} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-40">إرسال الاستنتاج</button>
-        <span className="text-xs text-muted-foreground tabular-nums">{text.length}/4000 · المحاولات {task.attempts}/8</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{text.length}/2000 · المحاولات {task.attempts}/8 · يصحح الذكاء الاصطناعي إجابتك</span>
       </div>
             {result && (
         <div role="status" className={`rounded-xl p-3 text-sm ${result.correct ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>
-          {result.correct ? <>إجابة مقبولة{result.awarded !== undefined ? ` · ${result.awarded} نقطة` : ""}{result.explanation && <p className="mt-1 leading-6">{result.explanation}</p>}</>
-            : <>لم يكتمل الاستنتاج بعد{result.remainingAttempts !== undefined ? `، بقي ${result.remainingAttempts} محاولات` : ""}. راجع الأدلة وأعد الصياغة.</>}
+          {result.correct ? <>إجابة مقبولة{result.score !== undefined ? ` · الدرجة ${result.score}/100` : ""}{result.awarded !== undefined ? ` · ${result.awarded} نقطة` : ""}{result.explanation && <p className="mt-1 leading-6">{result.explanation}</p>}</>
+            : <>لم يكتمل الاستنتاج بعد{result.score !== undefined ? ` · الدرجة ${result.score}/100` : ""}{result.remainingAttempts !== undefined ? `، بقي ${result.remainingAttempts} محاولات` : ""}.</>}
+          {result.feedback && <p className="mt-2 leading-6 text-foreground">{result.feedback}</p>}
         </div>
       )}
       <div className="border-t border-border pt-4">
