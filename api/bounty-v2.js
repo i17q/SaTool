@@ -94,7 +94,7 @@ export function validateCasePayload(id, body) {
   return null;
 }
 
-export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf }) {
+export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf, entitlements }) {
   const P = '/api/bounty-lab/v2';
   const j = (v, d) => (typeof v === 'string' ? safeJson(v, d) : (v ?? d));
   const now = () => new Date().toISOString();
@@ -108,8 +108,8 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
     const viewer = await identify(req);
     if (!viewer) return { viewer: null, allowed: c.tier !== 'paid' };
     if (viewer.role === 'admin') return { viewer, allowed: true };
-    const { plan } = await planOf(viewer.id);
-    return { viewer, allowed: c.tier !== 'paid' || PAID_PLANS.includes(plan) };
+    const allowed = c.tier !== 'paid' || (await entitlements.state(viewer.id, 'bounty.paid_cases')).allowed;
+    return { viewer, allowed };
   };
   // Sends 401 (no account) or 402 (no active plan) and returns null when the request must stop.
   const enforce = async (req, res, c, { login = false } = {}) => {

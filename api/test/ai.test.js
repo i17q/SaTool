@@ -27,7 +27,7 @@ test('no provider: site questions are answered from built-in knowledge', async (
   const { call, token, srv } = await mk({ geminiKey: null, authEnv: {} });
   assert.equal((await call('GET', '/api/ai/status', null, token)).body.enabled, false);
   const r = await call('POST', '/api/ai/ask', { question: 'كم سعر شحن النقاط؟' }, token);
-  assert.equal(r.status, 200); assert.match(r.body.answer, /6\.99/);
+  assert.equal(r.status, 200); assert.match(r.body.answer, /1\.99/);
   assert.match((await call('POST', '/api/ai/ask', { question: 'ما الخطط؟' }, token)).body.answer, /نقطة/);
   srv.closeAllConnections?.(); srv.close();
 });

@@ -1,9 +1,8 @@
 // Per-user files from the file creator. Private to their owner; the quota depends on the plan.
-const LIMITS = { free: 15, basic: 50, pro: 200, elite: 500 };
 const MAX_BYTES = 200_000;
 const TYPES = ['text', 'json', 'html', 'css', 'javascript', 'python', 'markdown'];
 
-export function mountFiles(app, { db, auth, wrap, planOf }) {
+export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
   const clean = (b) => {
     const name = typeof b?.name === 'string' ? b.name.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 80) : '';
     const type = TYPES.includes(b?.type) ? b.type : 'text';
@@ -11,7 +10,7 @@ export function mountFiles(app, { db, auth, wrap, planOf }) {
     if (!name || Buffer.byteLength(content) > MAX_BYTES) return null;
     return { name, type, content };
   };
-  const quota = async (uid) => { const { plan } = await planOf(uid); return LIMITS[plan] ?? LIMITS.free; };
+  const quota = async (uid) => entitlements.limitOf(uid, 'uploads.files');
   const row = (r, withContent) => ({ id: r.id, name: r.name, type: r.type, size: Buffer.byteLength(r.content ?? ''), updatedAt: r.updated_at, ...(withContent ? { content: r.content } : {}) });
 
   app.get('/api/files', auth, wrap(async (req, res) => {

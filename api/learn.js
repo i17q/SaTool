@@ -130,7 +130,7 @@ export function cleanTrack(t) {
   };
 }
 
-export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing, planOf }) {
+export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing, planOf, entitlements }) {
   // Anti-farming limits. Relaxed automatically inside the node test runner (so unrelated suites stay fast); the
   // security tests pass `timing` explicitly to exercise the real rules.
   const relaxed = process.env.LEARN_TIMING === 'off' || (process.env.NODE_TEST_CONTEXT && process.env.LEARN_TIMING !== 'strict');
@@ -217,7 +217,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     return { open, unitState, finalOpen: units.length > 0 && prevAllDone };
   };
 
-  const premiumAccess = async (userId) => { const p = planOf ? await planOf(userId) : { plan: 'free' }; return ['basic', 'pro', 'elite'].includes(p.plan); };
+  const premiumAccess = async (userId) => (entitlements ? (await entitlements.state(userId, 'roadmap.premium_lessons')).allowed : false);
+  const labPremiumAccess = async (userId) => (entitlements ? (await entitlements.state(userId, 'labs.premium')).allowed : false);
   // Never send lab answer keys to the browser. The client receives shuffled options with original indexes;
   // only the server grades the submitted choices.
   // Python exercises: the expected output and the full solution stay on the server (see /check and /solution below).
@@ -237,7 +238,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     return Number.isInteger(given) && given === q.answer;
   };
 
-  mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf });
+  mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf, entitlements });
 
   // ---- learner endpoints ----
   app.get('/api/learn/tracks', auth, wrap(async (req, res) => {
@@ -353,7 +354,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const { units } = await outline({ ...safeJson(trow?.data, {}), id: row.track_id });
     const prog = await progressOf(req.user.id);
     if (!gate(units, prog, row.track_id).open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
-    if (lesson.labPremium && !(await premiumAccess(req.user.id))) return res.status(403).json({ error: 'plan_required' });
+    if (lesson.labPremium && !(await labPremiumAccess(req.user.id))) return res.status(403).json({ error: 'plan_required' });
     const blocked = await attemptGate(req, `lab:${lesson.id}`, T.lessonFailCooldown, 0);
     if (blocked) return res.status(blocked.status).json({ error: blocked.error, retryAfter: blocked.retryAfter });
     const sess = await takeSession(req.user.id, `lab:${lesson.id}`, req.body?.sessionId);

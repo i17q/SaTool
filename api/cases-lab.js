@@ -188,12 +188,12 @@ export function buildView(c, p, viewer, now) {
   };
 }
 
-export function mountCasesLab(app, { db, auth, wrap, identify, planOf }) {
+export function mountCasesLab(app, { db, auth, wrap, identify, planOf, entitlements }) {
   const now = () => Date.now();
   const premiumOf = async (userId) => {
     if (!userId || !planOf) return false;
     try {
-      return PAID_PLANS.includes((await planOf(userId))?.plan);
+      return (await entitlements.state(userId, 'bounty.paid_cases')).allowed;
     } catch {
       return false;
     }

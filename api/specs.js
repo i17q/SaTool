@@ -54,7 +54,7 @@ export function cleanSpec(x, id) {
   };
 }
 
-export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf }) {
+export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify, loadTracks, outline, progressOf, entitlements }) {
   // bundled catalog plus specializations the admin created from the panel
   const allSpecs = async () => {
     const rows = (await db.query('SELECT id, data FROM custom_specs ORDER BY created_at, id')).rows;
@@ -117,12 +117,13 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
   }));
   const planOf = async (userId) => { const m = await specMap(); return (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => m.has(id) && id !== CORE_ID); };
 
+  const maxOptional = async (uid) => (entitlements ? entitlements.limitOf(uid, 'roadmap.optional_specs') : MAX_OPTIONAL);
   app.locals.specs = { summarize, planOf, all: allSpecs };
   const card = (s, x) => ({ id: s.id, cat: s.cat, ar: s.ar, en: s.en, icon: s.icon, level: s.level, levels: x.levels || [s.level], hours: s.hours, desc: s.desc, available: x.available, maintenance: x.maintenance, lessons: x.lessons, done: x.done, next: x.next, practice: x.practice });
 
   app.get('/api/learn/specs', auth, wrap(async (req, res) => {
     const sum = await summarize(req.user.id, false);
-    res.json({ categories: CATEGORIES, max: MAX_OPTIONAL, core: CORE_ID, plan: await planOf(req.user.id), specs: (await allSpecs()).map((s) => card(s, sum[s.id])) });
+    res.json({ categories: CATEGORIES, max: await maxOptional(req.user.id), core: CORE_ID, plan: await planOf(req.user.id), specs: (await allSpecs()).map((s) => card(s, sum[s.id])) });
   }));
 
   app.get('/api/learn/specs/:id', auth, wrap(async (req, res) => {
@@ -144,7 +145,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
       spec: { ...card(s, sum), goals: s.goals, skills: s.skills, prereqs: s.prereqs.map((p) => ({ id: p, ar: byId.get(p)?.ar || p })) },
       stats: { practice: sum.practice, units: sum.units, lessons: sum.lessons, done: sum.done, minutes: sum.minutes, labs: curriculum.flatMap((c) => c.units.flatMap((u) => u.lessons)).filter((l) => l.hasLab).length,
         quizzes: curriculum.flatMap((c) => c.units.flatMap((u) => u.lessons)).reduce((n, l) => n + l.quiz, 0), exams: curriculum.length },
-      curriculum, inPlan: s.id === CORE_ID || plan.includes(s.id), core: s.id === CORE_ID, planFull: plan.length >= MAX_OPTIONAL,
+      curriculum, inPlan: s.id === CORE_ID || plan.includes(s.id), core: s.id === CORE_ID, planFull: plan.length >= (await maxOptional(req.user.id)),
     });
   }));
 
@@ -157,7 +158,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     if (!sp.available) return res.status(403).json({ error: 'spec_not_available' });
     const plan = await planOf(req.user.id);
     if (plan.includes(id)) return res.json({ plan });
-    if (plan.length >= MAX_OPTIONAL) return res.status(409).json({ error: 'plan_full' });
+    if (plan.length >= (await maxOptional(req.user.id))) return res.status(409).json({ error: 'plan_full' });
     await db.query('INSERT INTO user_specs (user_id, spec_id, added_at) VALUES ($1,$2,$3)', [req.user.id, id, new Date().toISOString()]);
     res.status(201).json({ plan: await planOf(req.user.id) });
   }));
