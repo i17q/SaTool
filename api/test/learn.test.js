@@ -78,12 +78,12 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
   assert.equal(bad.detail.some((d) => 'correct' in d), false, 'a failed attempt does not reveal the answer key');
   assert.equal((await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l1.sessionId, answers: solve(l1.questions) }, t)).status, 409, 'a session is single-use');
   const ok = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l1c.sessionId, answers: solve(l1c.questions), seconds: 120 }, t)).body;
-  assert.equal(ok.passed, true); assert.equal(ok.score, 100); assert.equal(ok.reward, 5);
+  assert.equal(ok.passed, true); assert.equal(ok.score, 100); assert.equal(ok.reward, 20);
   const l1b = (await call('GET', '/api/learn/lessons/cb-what-is', undefined, t)).body;
   assert.equal(ok.detail.every((d) => 'correct' in d), true, 'a passed attempt shows the answers');
   const again = (await call('POST', '/api/learn/lessons/cb-what-is/submit', { sessionId: l1b.sessionId, answers: solve(l1b.questions) }, t)).body;
   assert.equal(again.reward, 0);
-  assert.equal((await call('GET', '/api/auth/me', undefined, t)).body.user.points, 105);
+  assert.equal((await call('GET', '/api/auth/me', undefined, t)).body.user.points, 120);
 
   // unit exam stays closed until both lessons are done
   assert.equal((await call('GET', '/api/learn/exams/unit:cyber-basics:u-concepts', undefined, t)).status, 403);
@@ -95,7 +95,7 @@ test('learning flow: locking, server grading, one-time rewards, unit exams, fina
   assert.equal(ex.questions.length, 10);
   assert.equal((await call('POST', '/api/learn/exams/unit:cyber-basics:u-concepts', { answers: { 'x:1': 0 } }, t)).status, 400);
   const exr = (await call('POST', '/api/learn/exams/unit:cyber-basics:u-concepts', { sessionId: ex.sessionId, answers: solve(ex.questions) }, t)).body;
-  assert.equal(exr.passed, true); assert.equal(exr.reward, 10);
+  assert.equal(exr.passed, true); assert.equal(exr.reward, 60);
   assert.equal((await call('GET', '/api/learn/lessons/cb-passwords', undefined, t)).status, 200);
 
   // finish the remaining units

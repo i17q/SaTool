@@ -609,7 +609,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/claims/daily', auth, wrap(async (req, res) => {
     const t = await takeDaily(req.user.id, 'daily');
     if (!t.ok) return res.status(409).json({ error: 'already_claimed' });
-    const reward = Math.min(20 + t.prevStreak * 5, 60);
+    const reward = Math.min(15 + t.prevStreak * 5, 100);
     const points = await credit(req.user.id, reward, 'daily reward');
     res.json({ reward, streak: t.prevStreak + 1, points });
   }));
