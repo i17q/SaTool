@@ -8,12 +8,12 @@ export const PLANS = {
   pro:   { rank: 2, days: 30, points: 15000, usd: 9.99 },
   elite: { rank: 3, days: 60, points: 25000, usd: 19.99 },
 };
-const BASE_USD_PER_POINT = 6.99 / 1000; // the 1000-point pack sets the undiscounted rate
+const BASE_USD_PER_POINT = 1.99 / 1000; // the 1000-point pack sets the undiscounted rate
 export const PACKS = [
-  { id: 'p1000', points: 1000, usd: 6.99 },
-  { id: 'p5500', points: 5500, usd: 13.99 },
-  { id: 'p11500', points: 11500, usd: 23.99 },
-  { id: 'p25000', points: 25000, usd: 30 },
+  { id: 'p1000', points: 1000, usd: 1.99 },
+  { id: 'p5500', points: 5500, usd: 6.75 },
+  { id: 'p11500', points: 11500, usd: 12 },
+  { id: 'p25000', points: 25000, usd: 20.99 },
 ].map((p) => ({ ...p, discountPercent: Math.max(0, Math.round((1 - p.usd / (p.points * BASE_USD_PER_POINT)) * 100)) }));
 export const AUTHOR_PERCENT = 90; // the rest: 5% admin, 5% treasury
 export const FREE_PUBLISH_DAYS = 3;

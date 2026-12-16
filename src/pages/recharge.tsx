@@ -101,14 +101,14 @@ interface RechargePackage {
   discount?: number;
 }
 
-// 1000 points = $6.99 is the undiscounted rate; the badge shows how much cheaper each bigger pack is.
-const BASE = 6.99 / 1000;
+// 1000 points = $1.99 is the undiscounted rate; the badge shows how much cheaper each bigger pack is.
+const BASE = 1.99 / 1000;
 const pct = (points: number, price: number) => Math.max(0, Math.round((1 - price / (points * BASE)) * 100));
 const rechargePackages: RechargePackage[] = [
-  { id: "pkg-1", name: "حزمة برونزية", points: 1000, price: 6.99, icon: Coins, color: "from-amber-600 to-amber-700" },
-  { id: "pkg-2", name: "حزمة فضية", points: 5500, price: 13.99, icon: Coins, color: "from-gray-400 to-gray-500", discount: pct(5500, 13.99), popular: true },
-  { id: "pkg-3", name: "حزمة ذهبية", points: 11500, price: 23.99, icon: Coins, color: "from-yellow-500 to-yellow-600", discount: pct(11500, 23.99) },
-  { id: "pkg-4", name: "حزمة ألماسية", points: 25000, price: 30, icon: Coins, color: "from-cyan-500 to-blue-600", discount: pct(25000, 30), popular: true },
+  { id: "pkg-1", name: "حزمة برونزية", points: 1000, price: 1.99, icon: Coins, color: "from-amber-600 to-amber-700" },
+  { id: "pkg-2", name: "حزمة فضية", points: 5500, price: 6.75, icon: Coins, color: "from-gray-400 to-gray-500", discount: pct(5500, 6.75), popular: true },
+  { id: "pkg-3", name: "حزمة ذهبية", points: 11500, price: 12, icon: Coins, color: "from-yellow-500 to-yellow-600", discount: pct(11500, 12) },
+  { id: "pkg-4", name: "حزمة ألماسية", points: 25000, price: 20.99, icon: Coins, color: "from-cyan-500 to-blue-600", discount: pct(25000, 20.99), popular: true },
 ];
 
 export default function RechargePage() {

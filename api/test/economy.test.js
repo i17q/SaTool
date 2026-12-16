@@ -42,9 +42,9 @@ const pts = async (id) => (await db.query('SELECT points FROM users WHERE id = $
 
 test('point packs: discounts are computed from the 1000-point rate', async () => {
   const c = (await call('GET', '/api/economy/config')).body;
-  assert.deepEqual(c.packs.map((p) => [p.points, p.usd]), [[1000, 6.99], [5500, 13.99], [11500, 23.99], [25000, 30]]);
+  assert.deepEqual(c.packs.map((p) => [p.points, p.usd]), [[1000, 1.99], [5500, 6.75], [11500, 12], [25000, 20.99]]);
   assert.equal(c.packs[0].discountPercent, 0);
-  assert.ok(c.packs[1].discountPercent > 50 && c.packs[3].discountPercent > c.packs[2].discountPercent);
+  assert.ok(c.packs[1].discountPercent > 30 && c.packs[3].discountPercent > c.packs[2].discountPercent);
   assert.deepEqual(c.plans.map((p) => [p.id, p.days]), [['free', 0], ['basic', 30], ['pro', 30], ['elite', 60]]);
 });
 
