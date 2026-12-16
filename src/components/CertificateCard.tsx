@@ -47,7 +47,7 @@ export default function CertificateCard(props: { name: string; cert: string; dat
   const print = () => {
     const w = window.open("");
     if (!w) return;
-    w.document.write(`<title>${props.no}</title><style>@page{size:landscape;margin:0}body{margin:0}img{width:100%}</style><img src="${ref.current!.toDataURL("image/png")}" onload="print()">`);
+    w.document.write(`<title>${String(props.no).replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)}</title><style>@page{size:landscape;margin:0}body{margin:0}img{width:100%}</style><img src="${ref.current!.toDataURL("image/png")}" onload="print()">`);
     w.document.close();
   };
   return (

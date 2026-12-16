@@ -220,7 +220,13 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   const premiumAccess = async (userId) => { const p = planOf ? await planOf(userId) : { plan: 'free' }; return ['basic', 'pro', 'elite'].includes(p.plan); };
   // Never send lab answer keys to the browser. The client receives shuffled options with original indexes;
   // only the server grades the submitted choices.
-  const publicLesson = (l, hasPremium) => ({ ...l, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { title: l.lab.title, scenario: l.lab.scenario, steps: l.lab.steps.map((s, n) => ({ id: `${l.id}:lab:${n}`, q: s.q, options: shuffle(s.options.map((t, i) => ({ i, t }))) })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
+  // Python exercises: the expected output and the full solution stay on the server (see /check and /solution below).
+  const publicExercise = (x) => {
+    if (!x || typeof x !== 'object' || x.kind === 'web') return x;
+    const { expected, solution, ...rest } = x;
+    return { ...rest, hasSolution: Boolean(solution) };
+  };
+  const publicLesson = (l, hasPremium) => ({ ...l, exercises: Array.isArray(l.exercises) ? l.exercises.map(publicExercise) : l.exercises, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { title: l.lab.title, scenario: l.lab.scenario, steps: l.lab.steps.map((s, n) => ({ id: `${l.id}:lab:${n}`, q: s.q, options: shuffle(s.options.map((t, i) => ({ i, t }))) })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
   // questions for the client never carry the answer; options are shuffled with their original index
   const serveQuestions = (qs) => qs.map((q) => ({
     id: q.id, type: q.type, q: q.q,
@@ -288,11 +294,53 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const sessionId = await openSession(req.user.id, `lesson:${lesson.id}`, lesson.quiz.map((_, n) => `${lesson.id}:${n}`), T.lessonTtl, T.lessonReadFloor || T.lessonReadFactor ? readSec : 0);
     const canUseLab = Boolean(lesson.lab && (!lesson.labPremium || hasPremium));
     const labSessionId = canUseLab ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * T.examSecondsPerQuestion)) : null;
+    const pub = publicLesson(lesson, hasPremium);
+    pub.exercises = await exercisesWithState(req.user.id, lesson, pub);
     res.json({
       sessionId, labSessionId, retryAfter: gateErr?.retryAfter || 0,
-      lesson: publicLesson(lesson, hasPremium), questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
+      lesson: pub, questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
       next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : null, trackTitle: track.title, passPercent: PASS_PERCENT,
     });
+  }));
+
+  // Python exercises: the output is compared here, and the solution is released only after two real attempts.
+  const normOut = (s) => String(s).replace(/\r/g, '').trim().split('\n').map((l) => l.trimEnd()).join('\n');
+  const EXERCISE_TRY_CAP = 200;
+  const exerciseCtx = async (user, lessonId, n) => {
+    const row = (await db.query('SELECT id, track_id, published, data FROM learn_lessons WHERE id = $1', [lessonId])).rows[0];
+    if (!row || !row.published) return { error: 404 };
+    const lesson = { ...safeJson(row.data, {}), id: row.id };
+    const item = Number.isInteger(n) && Array.isArray(lesson.exercises) ? lesson.exercises[n] : null;
+    if (!item || item.kind === 'web') return { error: 404 };
+    const trow = (await db.query('SELECT data FROM learn_tracks WHERE id = $1', [row.track_id])).rows[0];
+    const { units } = await outline({ ...safeJson(trow?.data, {}), id: row.track_id });
+    const prog = await progressOf(user.id);
+    if (user.role !== 'admin' && !gate(units, prog, row.track_id).open.has(lesson.id)) return { error: 403 };
+    return { lesson, item, scope: `ex:${lesson.id}:${n}` };
+  };
+  const exerciseTries = async (userId, scope) => {
+    const rows = (await db.query('SELECT passed FROM learn_attempts WHERE user_id = $1 AND scope = $2', [userId, scope])).rows;
+    return { tries: rows.length, done: rows.some((r) => Number(r.passed) === 1) };
+  };
+  const exercisesWithState = async (userId, lesson, pub) => Promise.all((pub.exercises || []).map(async (x, n) => (
+    x && x.kind !== 'web' ? { ...x, ...(await exerciseTries(userId, `ex:${lesson.id}:${n}`)) } : x)));
+  app.post('/api/learn/lessons/:id/exercises/:n/check', auth, wrap(async (req, res) => {
+    const c = await exerciseCtx(req.user, String(req.params.id), Number(req.params.n));
+    if (c.error) return res.status(c.error).json({ error: c.error === 403 ? 'locked' : 'not_found' });
+    const before = await exerciseTries(req.user.id, c.scope);
+    if (before.tries >= EXERCISE_TRY_CAP) return res.status(429).json({ error: 'too_many_attempts' });
+    const out = typeof req.body?.out === 'string' ? req.body.out.slice(0, 20000) : '';
+    const ok = normOut(out) === normOut(String(c.item.expected || ''));
+    await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, c.scope, ok ? 100 : 0, ok ? 1 : 0, new Date().toISOString()]);
+    res.json({ ok, ...(await exerciseTries(req.user.id, c.scope)) });
+  }));
+  app.post('/api/learn/lessons/:id/exercises/:n/solution', auth, wrap(async (req, res) => {
+    const c = await exerciseCtx(req.user, String(req.params.id), Number(req.params.n));
+    if (c.error) return res.status(c.error).json({ error: c.error === 403 ? 'locked' : 'not_found' });
+    if (!c.item.solution) return res.status(404).json({ error: 'no_solution' });
+    const st = await exerciseTries(req.user.id, c.scope);
+    if (!st.done && st.tries < 2) return res.status(403).json({ error: 'solution_locked', tries: st.tries });
+    res.json({ solution: String(c.item.solution) });
   }));
 
   // Practical labs are graded server-side; client-side completion flags are never trusted.

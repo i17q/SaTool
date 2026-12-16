@@ -32,7 +32,7 @@ export interface Lesson {
   id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[];
   sections: Section[]; terms: { term: string; def: string }[]; summary: string[]; cards: { front: string; back: string }[];
   activity?: Activity; contentLocked?: boolean; labLocked?: boolean; requiredPlan?: string | null; lab?: { title: string; scenario: string; steps: PublicLabStep[] };
-  exercises?: { kind?: "py" | "web"; title: string; task: string; starter: string; expected: string; hint: string; hints?: string[]; solution?: string; checks?: { sel: string; msg: string; count?: number; text?: string; css?: Record<string, string>; attr?: Record<string, string>; click?: string }[] }[];
+  exercises?: { kind?: "py" | "web"; title: string; task: string; starter: string; expected?: string; hint: string; hints?: string[]; solution?: string; hasSolution?: boolean; tries?: number; done?: boolean; checks?: { sel: string; msg: string; count?: number; text?: string; css?: Record<string, string>; attr?: Record<string, string>; click?: string }[] }[];
 }
 export interface GradeDetail { id: string; ok: boolean; why: string; q: string; correct?: string | string[] }
 export interface GradeResult { score: number; passed: boolean; passPercent: number; detail: GradeDetail[]; reward: number; points?: number; certNo?: string | null }

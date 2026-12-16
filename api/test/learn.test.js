@@ -24,6 +24,7 @@ function sqliteDb() {
 }
 
 import cyber from '../content/cyber-basics.js';
+import pyCore from '../content/python-core.js';
 import { cleanLesson, lessonProblems } from '../learn.js';
 import { CERT_QUESTION_BANKS } from '../certification-exams.js';
 import { SPECIALTY_TRACKS } from '../content/specialty-tracks.js';
@@ -245,4 +246,30 @@ test('client cannot forge practical completion with the lesson quiz payload', as
   assert.equal(graded.body.passed, true);
   const progress = (await call('GET', '/api/learn/progress', undefined, user.token)).body;
   assert.equal(progress.lessons['cb-what-is'].lab, false);
+});
+
+test('python exercises: expected output and solution stay on the server; the server checks and reveals after two attempts', async () => {
+  const boss = (await call('POST', '/api/auth/login', { username: 'boss', email: 'boss@t.example', password: 'Sup3rSecret!pw' })).body.token;
+  await app.locals.learn.seed([pyCore]);
+  const lesson = pyCore.lessons.find((l) => Array.isArray(l.exercises) && l.exercises.some((x) => x.kind !== 'web' && x.solution));
+  const n = lesson.exercises.findIndex((x) => x.kind !== 'web' && x.solution);
+  const ex = lesson.exercises[n];
+  const got = await call('GET', `/api/learn/lessons/${lesson.id}`, undefined, boss);
+  assert.equal(got.status, 200);
+  const shown = got.body.lesson.exercises[n];
+  assert.equal(shown.expected, undefined);
+  assert.equal(shown.solution, undefined);
+  assert.equal(shown.hasSolution, true);
+  const base2 = `/api/learn/lessons/${lesson.id}/exercises/${n}`;
+  const wrong = await call('POST', `${base2}/check`, { out: 'definitely wrong output' }, boss);
+  assert.equal(wrong.status, 200);
+  assert.equal(wrong.body.ok, false);
+  assert.equal(wrong.body.tries, 1);
+  assert.equal((await call('POST', `${base2}/solution`, undefined, boss)).status, 403);
+  const right = await call('POST', `${base2}/check`, { out: ex.expected }, boss);
+  assert.equal(right.body.ok, true);
+  assert.equal(right.body.done, true);
+  const sol = await call('POST', `${base2}/solution`, undefined, boss);
+  assert.equal(sol.status, 200);
+  assert.equal(sol.body.solution, ex.solution);
 });

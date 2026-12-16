@@ -416,7 +416,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!target) return res.status(404).json({ error: 'not_found' });
     const { role, displayName, points, banned } = req.body || {};
     // moderators manage members; role changes and anything touching an admin account are admin-only
-    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined)) return res.status(403).json({ error: 'admin_only' });
+    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined || (points !== undefined && id === req.user.id))) return res.status(403).json({ error: 'admin_only' });
     if (banned !== undefined) {
       if (typeof banned !== 'boolean' || id === req.user.id || target.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
@@ -452,6 +452,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!Number.isInteger(id) || !isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_request' });
     const tgt = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
     if (tgt && tgt.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
+    // staff cannot grant or deduct points on their own account (no self-funding)
+    if (req.user.role !== 'admin' && id === req.user.id) return res.status(403).json({ error: 'admin_only' });
     const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, id]);
     if (!rows[0]) return res.status(400).json({ error: 'invalid_request' });
     await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [id, delta, String(reason || 'admin').slice(0, 120), req.user.id]);
@@ -791,6 +793,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
     const ex = (await db.query('SELECT seq, data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0];
     const before = ex ? safeJson(ex.data, null) : null;
+    // moderators run the weekly event, but its points are an economy setting: only admins may change them
+    if (name === 'weekly_event' && req.user.role !== 'admin') {
+      const pts = (v) => ['rewardPoints', 'participationPoints', 'submissionPoints'].map((k) => Number(v?.[k] ?? 0)).join(',');
+      if (pts(value) !== pts(before)) return res.status(403).json({ error: 'admin_only' });
+    }
     if (ex) await db.query('UPDATE shared_items SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE key = $2 AND item_id = $3', [data, 'config', name]);
     else await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$3,$4)', ['config', name, req.user.id, data]);
     pconfig.invalidate();

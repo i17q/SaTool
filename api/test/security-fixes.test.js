@@ -85,3 +85,15 @@ test('client point awards are refused whatever the reason, and rewards/once cann
   assert.equal((await call('POST', '/api/points/delta', { delta: 1, reason: 'other' }, u.token)).status, 403);
   assert.equal((await call('POST', '/api/rewards/once', { ref: 'anything', amount: 500 }, u.token)).status, 400);
 });
+
+test('moderators cannot fund themselves or change weekly-event points', async () => {
+  const m = await regFull('sec_mod');
+  const boss2 = boss;
+  assert.equal((await call('PATCH', `/api/admin/users/${m.id}`, { role: 'moderator' }, boss2)).status, 200);
+  const mod = (await call('POST', '/api/auth/login', { username: 'sec_mod', password: 'Passw0rd!long' })).body.token;
+  assert.equal((await call('POST', `/api/admin/users/${m.id}/points`, { delta: 500, reason: 'self' }, mod)).status, 403);
+  assert.equal((await call('PATCH', `/api/admin/users/${m.id}`, { points: 999999 }, mod)).status, 403);
+  const event = { id: 'sec-ev', title: 'x', startsAt: '2030-01-01T00:00:00Z', endsAt: '2030-01-08T00:00:00Z', participationPoints: 5000, submissionPoints: 5000, rewardPoints: 100000 };
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: event }, mod)).status, 403);
+});
+
