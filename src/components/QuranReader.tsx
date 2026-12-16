@@ -191,14 +191,7 @@ export default function QuranReader() {
     setReadVerses(newSet);
     localStorage.setItem(`quran_read_${user.id}`, JSON.stringify(Array.from(newSet)));
     
-    const earnedPoints = 10;
-    const newPoints = totalPoints + earnedPoints;
-    setTotalPoints(newPoints);
-    localStorage.setItem(`quran_points_${user.id}`, newPoints.toString());
-    
-    if (addPoints) addPoints(earnedPoints);
-    
-    setMessage(`✅ +${earnedPoints} نقطة! تم قراءة الآية ${verseIndex + 1}`);
+    setMessage(`✅ تم قراءة الآية ${verseIndex + 1}`);
     setTimeout(() => setMessage(""), 3000);
   };
 

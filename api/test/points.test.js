@@ -41,18 +41,18 @@ const me = async (t) => (await call('GET', '/api/auth/me', null, t.token)).body.
 
 test('daily reward: once per day, streak grows, server picks the amount', async () => {
   const r1 = await call('POST', '/api/claims/daily', { reward: 99999 }, a.token);
-  assert.equal(r1.body.reward, 50);
-  assert.equal(r1.body.points, 150);
+  assert.equal(r1.body.reward, 20);
+  assert.equal(r1.body.points, 120);
   assert.equal((await call('POST', '/api/claims/daily', {}, a.token)).status, 409);
   // pretend the last claim was yesterday with a 3-day streak
   const y = new Date(Date.now() + 4 * 3600_000 - 86_400_000).toISOString().slice(0, 10);
   await db.query('UPDATE claims SET day = $1, streak = 3 WHERE user_id = $2 AND kind = $3', [y, a.user.id, 'daily']);
   const r2 = await call('POST', '/api/claims/daily', {}, a.token);
-  assert.equal(r2.body.reward, 80);
+  assert.equal(r2.body.reward, 35);
   assert.equal(r2.body.streak, 4);
   // a broken streak restarts
   await db.query('UPDATE claims SET day = $1 WHERE user_id = $2 AND kind = $3', ['2020-01-01', a.user.id, 'daily']);
-  assert.equal((await call('POST', '/api/claims/daily', {}, a.token)).body.reward, 50);
+  assert.equal((await call('POST', '/api/claims/daily', {}, a.token)).body.reward, 20);
   const c = await call('GET', '/api/claims', null, a.token);
   assert.equal(c.body.claims.daily.claimedToday, true);
 });
@@ -60,7 +60,7 @@ test('daily reward: once per day, streak grows, server picks the amount', async 
 test('quiz reward: once per day and capped', async () => {
   assert.equal((await call('POST', '/api/claims/quiz', { score: -5 }, b.token)).status, 400);
   const r = await call('POST', '/api/claims/quiz', { score: 5000 }, b.token);
-  assert.equal(r.body.reward, 100);
+  assert.equal(r.body.reward, 25);
   assert.equal((await call('POST', '/api/claims/quiz', { score: 10 }, b.token)).status, 409);
 });
 
@@ -68,7 +68,7 @@ test('roulette: server draws once per day', async () => {
   const before = await me(b);
   const r = await call('POST', '/api/games/roulette', { prize: 1000 }, b.token);
   assert.equal(r.status, 200);
-  assert.ok([0, 5, 10, 15, 20, 30, 50, 75, 100].includes(r.body.prize));
+  assert.ok([0, 5, 10, 15, 25].includes(r.body.prize));
   assert.equal(await me(b), before + r.body.prize);
   assert.equal((await call('POST', '/api/games/roulette', {}, b.token)).status, 409);
 });
@@ -140,9 +140,10 @@ test('one-time rewards pay once per ref and are capped', async () => {
   const before = await me(a);
   assert.equal((await call('POST', '/api/rewards/once', { ref: 'free:1', amount: 500 }, a.token)).status, 400);
   assert.equal((await call('POST', '/api/rewards/once', { ref: 'x'.repeat(5), amount: 500 }, a.token)).status, 400);
-  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 500 }, a.token)).body.points, before + 50); // amount is fixed by the server
-  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 50 }, a.token)).status, 409);
-  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 50 }, b.token)).status, 200);
+  // course completion is timed in the browser, so course refs never pay
+  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 500 }, a.token)).status, 403);
+  assert.equal((await call('POST', '/api/rewards/once', { ref: 'course:1', amount: 50 }, b.token)).status, 403);
+  assert.equal(await me(a), before);
   assert.equal((await call('POST', '/api/gifts/abc/ack', {}, a.token)).status, 400);
 });
 

@@ -609,7 +609,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/claims/daily', auth, wrap(async (req, res) => {
     const t = await takeDaily(req.user.id, 'daily');
     if (!t.ok) return res.status(409).json({ error: 'already_claimed' });
-    const reward = Math.min(50 + t.prevStreak * 10, 200);
+    const reward = Math.min(20 + t.prevStreak * 5, 60);
     const points = await credit(req.user.id, reward, 'daily reward');
     res.json({ reward, streak: t.prevStreak + 1, points });
   }));
@@ -619,7 +619,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!Number.isInteger(score) || score < 0) return res.status(400).json({ error: 'invalid_score' });
     const t = await takeDaily(req.user.id, 'quiz');
     if (!t.ok) return res.status(409).json({ error: 'already_claimed' });
-    const reward = Math.min(score, 100);
+    const reward = Math.min(Math.floor(score / 4), 25);
     const points = reward > 0 ? await credit(req.user.id, reward, 'quiz') : req.user.points;
     res.json({ reward, points });
   }));
@@ -832,13 +832,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // ---- one-time rewards (courses, certificates, achievements): each ref pays once per user ----
   app.post('/api/rewards/once', auth, wrap(async (req, res) => {
     const { ref } = req.body || {};
-    // only known reward kinds, with the amount fixed here: the browser cannot pick a ref or an amount
-    if (typeof ref !== 'string' || !/^course:[a-z0-9-]{1,40}$/.test(ref)) return res.status(400).json({ error: 'invalid_request' });
-    const amount = 50;
-    if (Number((await db.query("SELECT COUNT(*) AS n FROM rewards_once WHERE user_id = $1 AND ref LIKE 'course:%'", [req.user.id])).rows[0].n) >= 40) return res.status(429).json({ error: 'reward_limit' });
-    try { await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [req.user.id, ref]); }
-    catch { return res.status(409).json({ error: 'already_rewarded' }); }
-    res.json({ points: await credit(req.user.id, amount, `reward ${ref}`) });
+    // course completion is timed in the browser, so it cannot prove anything: course points are off
+    if (typeof ref === 'string' && ref.startsWith('course:')) return res.status(403).json({ error: 'course_rewards_disabled' });
+    // no other one-time reward kinds exist yet
+    return res.status(400).json({ error: 'invalid_request' });
   }));
 
   // ---- games: draws happen on the server ----

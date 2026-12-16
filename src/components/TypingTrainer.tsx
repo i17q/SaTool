@@ -119,7 +119,6 @@ export default function TypingTrainer() {
     const newPoints = earnedPoints + amount;
     setEarnedPoints(newPoints);
     localStorage.setItem("typing_points", newPoints.toString());
-    if (user && addPoints) addPoints(amount);
   };
 
   const updateLessonProgress = (lessonName: string, newProgress: number) => {

@@ -210,9 +210,8 @@ function CourseDetail({
                 localStorage.setItem(`completed_courses_${user.id}`, JSON.stringify(completedList));
                 
                 logActivity(user.id, "course", `أكملت دورة "${course.title}"`);
-                api("POST", "/api/rewards/once", { ref: `course:${course.id}`, amount: 50 }).catch(() => {});
                 setIsCompleted(true);
-                alert(`🎉 تهانينا! أكملت دورة "${course.title}" وحصلت على 50 نقطة!`);
+                alert(`🎉 تهانينا! أكملت دورة "${course.title}" `);
                 
                 if (intervalRef.current) clearInterval(intervalRef.current);
               }

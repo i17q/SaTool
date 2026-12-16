@@ -1,5 +1,5 @@
 // Server-side settings that only the API reads (chat filter, roulette, price overrides). Stored in shared_items under key 'private_config'.
-export const DEFAULT_PRIZES = [5, 10, 15, 20, 0, 30, 5, 50, 0, 75, 100];
+export const DEFAULT_PRIZES = [0, 0, 5, 0, 0, 10, 0, 0, 15, 0, 25];
 export function makeConfig(db) {
   let siteCache = null, siteAt = 0;
   const parse = (t, fb) => { try { return JSON.parse(t); } catch { return fb; } };

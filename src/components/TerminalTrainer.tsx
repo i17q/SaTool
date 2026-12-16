@@ -45,12 +45,6 @@ const savePoints = () => {
   localStorage.setItem("terminal_points", userPoints.toString());
 };
 
-const addPoints = (amount: number) => {
-  userPoints += amount;
-  savePoints();
-  return userPoints;
-};
-
 // دالة الحصول على الملف أو المجلد
 const getNodeAtPath = (path: string): File | null => {
   if (path === "/") return fileSystem["/"];
@@ -529,13 +523,7 @@ ${randomChallenge}
 📌 اكتب 'help' لرؤية جميع الأوامر المتاحة`;
   }
   
-  // إضافة النقاط
-  if (earnedPoints > 0) {
-    addPoints(earnedPoints);
-    output += `\n\n✨ +${earnedPoints} نقطة! (إجمالي: ${userPoints + earnedPoints})`;
-  }
-  
-  return { output, points: earnedPoints };
+  return { output, points: 0 };
 };
 
 export default function TerminalTrainer({ tool = "kali" }: { tool?: string }) {

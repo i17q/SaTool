@@ -70,7 +70,6 @@ export default function WebEditor() {
     const newPoints = points + amount;
     setPoints(newPoints);
     localStorage.setItem(`web_editor_points_${user.id}`, newPoints.toString());
-    if (addPoints) addPoints(amount);
   };
 
   const updatePreview = () => {

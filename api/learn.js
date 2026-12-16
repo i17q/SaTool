@@ -6,8 +6,8 @@ import { mountSpecs } from './specs.js';
 import { CERT_QUESTION_BANKS } from './certification-exams.js';
 
 export const PASS_PERCENT = 70;
-const LESSON_POINTS = 15;
-const UNIT_EXAM_POINTS = 30;
+const LESSON_POINTS = 5;
+const UNIT_EXAM_POINTS = 10;
 const UNIT_EXAM_SIZE = 10;
 const FINAL_EXAM_SIZE = 20;
 const ID_RE = /^[a-z0-9][a-z0-9_-]{1,60}$/;
@@ -126,7 +126,7 @@ export function cleanTrack(t) {
     id: t.id, title: str(t.title, 160), description: str(t.description, 2000), icon: str(t.icon, 8) || '📘',
     level: ['specialist', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(t.level) ? t.level : 'beginner',
     category: str(t.category, 40) || 'general', goals: strList(t.goals, 240, 10), skills: strList(t.skills, 80, 15),
-    requirements: str(t.requirements, 400), points: Math.min(Math.max(Number(t.points) || 150, 0), 1000), units,
+    requirements: str(t.requirements, 400), points: Math.min(Math.max(Number(t.points) || 50, 0), 1000), units,
   };
 }
 
@@ -483,7 +483,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, scope, score, passed ? 1 : 0, now]);
     let reward = 0; let points;
     if (passed && !was) {
-      const amount = c.kind === 'unit' ? UNIT_EXAM_POINTS : (c.track.t.points || 150);
+      const amount = c.kind === 'unit' ? UNIT_EXAM_POINTS : (c.track.t.points || 50);
       try { await db.query('INSERT INTO rewards_once (user_id, ref) VALUES ($1,$2)', [req.user.id, `learn:${scope}`]); reward = amount; } catch { /* already paid */ }
       if (reward) points = await credit(req.user.id, reward, `exam ${scope}`);
     }

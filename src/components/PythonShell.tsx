@@ -22,16 +22,7 @@ export default function PythonShell() {
     terminalEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [history]);
 
-  const addPoints = (amount: number) => {
-    const newPoints = points + amount;
-    setPoints(newPoints);
-    localStorage.setItem("python_shell_points", newPoints.toString());
-    
-    const totalPoints = parseInt(localStorage.getItem("user_points") || "0");
-    localStorage.setItem("user_points", (totalPoints + amount).toString());
-  };
-
-  const [busy, setBusy] = useState(false);
+const [busy, setBusy] = useState(false);
   const lastOk = useRef("");
   const say = (...lines: string[]) => setHistory((prev) => [...prev, ...lines.map((content) => ({ type: "output" as const, content }))]);
 
@@ -58,8 +49,6 @@ export default function PythonShell() {
       setBusy(false);
       const lines = replLines(r);
       if (lines.length) say(...lines.map((l) => l.text));
-      // training points are local to this browser and only for code that really ran; repeating the same command earns nothing
-      if (r.ok && lastOk.current !== cmd) { addPoints(r.out.trim() ? 10 : 5); lastOk.current = cmd; }
     }
     setHistory((prev) => [...prev, { type: "output", content: "" }]);
   };
