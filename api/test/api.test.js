@@ -85,15 +85,14 @@ test('per-user data store isolates users and blocks protected keys', async () =>
   assert.deepEqual((await call('GET', '/api/data', null, alice.token)).body.data, {});
 });
 
-test('points: server enforces limits and floor', async () => {
-  assert.equal((await call('POST', '/api/points/delta', { delta: 501 }, alice.token)).status, 400);
+test('points: clients cannot award themselves points, and spending respects the floor', async () => {
   assert.equal((await call('POST', '/api/points/delta', { delta: 1.5 }, alice.token)).status, 400);
-  assert.equal((await call('POST', '/api/points/delta', { delta: 50, reason: 'quiz' }, alice.token)).body.points, 150);
+  assert.equal((await call('POST', '/api/points/delta', { delta: 50, reason: 'quiz' }, alice.token)).status, 403);
+  assert.equal((await call('POST', '/api/points/delta', { delta: 500 }, bob.token)).status, 403);
   assert.equal((await call('POST', '/api/points/delta', { delta: -1000 }, alice.token)).status, 400);
-  assert.equal((await call('POST', '/api/points/delta', { delta: -50 }, alice.token)).body.points, 100);
-  for (let i = 0; i < 3; i++) await call('POST', '/api/points/delta', { delta: 500 }, bob.token);
-  assert.equal((await call('POST', '/api/points/delta', { delta: 500 }, bob.token)).status, 200); // 2000 total
-  assert.equal((await call('POST', '/api/points/delta', { delta: 1 }, bob.token)).status, 429);
+  assert.equal((await call('POST', '/api/points/delta', { delta: -50 }, alice.token)).body.points, 50);
+  const me = await call('GET', '/api/auth/me', undefined, alice.token);
+  assert.equal(me.body.user.points, 50);
 });
 
 test('admin endpoints are admin-only', async () => {
@@ -112,7 +111,7 @@ test('admin can manage users; last admin is protected; role change applies immed
   assert.equal((await call('PATCH', `/api/admin/users/${alice.user.id}`, { role: 'user' }, boss.token)).status, 200);
   assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 403);
   assert.equal((await call('PATCH', `/api/admin/users/${boss.user.id}`, { role: 'user' }, boss.token)).status, 400);
-  assert.equal((await call('POST', `/api/admin/users/${alice.user.id}/points`, { delta: 25, reason: 'gift' }, boss.token)).body.points, 125);
+  assert.equal((await call('POST', `/api/admin/users/${alice.user.id}/points`, { delta: 25, reason: 'gift' }, boss.token)).body.points, 75);
   assert.equal((await call('DELETE', `/api/admin/users/${boss.user.id}`, null, boss.token)).status, 400);
   assert.equal((await call('DELETE', `/api/admin/users/${bob.user.id}`, null, boss.token)).status, 200);
   assert.equal((await call('GET', '/api/auth/me', null, bob.token)).status, 401);

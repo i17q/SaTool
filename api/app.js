@@ -38,9 +38,6 @@ const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
 const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last)/;
 const MAX_VALUE = 256 * 1024;
 const MAX_KEYS = 500;
-const MAX_AWARD = 500;          // max points a single client-initiated award may add
-const MAX_AWARD_PER_HOUR = 2000;
-const MAX_AWARD_PER_DAY = 5000;
 
 const deviceOf = (ua = '') => {
   const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'جهاز غير معروف';
@@ -395,13 +392,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/points/delta', auth, wrap(async (req, res) => {
     const { delta, reason } = req.body || {};
     if (!isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_delta' });
-    if (delta > 0) {
-      if (delta > MAX_AWARD) return res.status(400).json({ error: 'award_too_large' });
-      // limits are read from the log so they survive restarts and hold across instances
-      const since = (ms) => new Date(Date.now() - ms).toISOString().replace('T', ' ').slice(0, 19);
-      const sum = async (ms) => Number((await db.query("SELECT COALESCE(SUM(delta), 0) AS n FROM points_log WHERE user_id = $1 AND actor_id = $1 AND delta > 0 AND reason LIKE 'client:%' AND created_at > $2", [req.user.id, since(ms)])).rows[0].n);
-      if ((await sum(3_600_000)) + delta > MAX_AWARD_PER_HOUR || (await sum(86_400_000)) + delta > MAX_AWARD_PER_DAY) return res.status(429).json({ error: 'award_rate_limited' });
-    }
+    // Points are awarded only by the server (lessons, exams, bounty, missions, recharge codes).
+    // A client can never add points to its own balance; it may only spend them.
+    if (delta > 0) return res.status(403).json({ error: 'client_award_disabled' });
     const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, req.user.id]);
     if (!rows[0]) return res.status(400).json({ error: 'insufficient_points' });
     await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [req.user.id, delta, `client:${String(reason || '').slice(0, 100)}`, req.user.id]);

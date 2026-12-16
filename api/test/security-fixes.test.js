@@ -79,9 +79,9 @@ test('login: attempts against one account are limited across IP-independent coun
   assert.equal((await call('POST', '/api/auth/login', { username: 'sec_lock', password: 'Passw0rd!long' })).status, 429);
 });
 
-test('points/delta limits survive in the log and cannot be dodged with a different reason', async () => {
+test('client point awards are refused whatever the reason, and rewards/once cannot mint points', async () => {
   const u = await regFull('sec_pts');
-  for (let i = 0; i < 4; i++) assert.equal((await call('POST', '/api/points/delta', { delta: 500, reason: 'r' + i }, u.token)).status, 200);
-  assert.equal((await call('POST', '/api/points/delta', { delta: 1, reason: 'other' }, u.token)).status, 429);
+  for (let i = 0; i < 4; i++) assert.equal((await call('POST', '/api/points/delta', { delta: 500, reason: 'r' + i }, u.token)).status, 403);
+  assert.equal((await call('POST', '/api/points/delta', { delta: 1, reason: 'other' }, u.token)).status, 403);
   assert.equal((await call('POST', '/api/rewards/once', { ref: 'anything', amount: 500 }, u.token)).status, 400);
 });
