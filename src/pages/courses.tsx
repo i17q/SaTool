@@ -354,6 +354,26 @@ export default function Courses() {
   
   // ✅ جميع الخطافات في المستوى الأعلى
   const [selectedCourse, setSelectedCourse] = useState<any>(null);
+  const [courseTiers, setCourseTiers] = useState<Record<string, string>>({});
+  const [entAllowed, setEntAllowed] = useState<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    api<{ tiers: Record<string, string> }>("GET", "/api/courses/tiers").then((r) => setCourseTiers(r.tiers)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!user) { setEntAllowed(null); return; }
+    api<{ features: { id: string; allowed: boolean }[] }>("GET", "/api/plans/entitlements")
+      .then((r) => setEntAllowed(Object.fromEntries(r.features.map((f) => [f.id, f.allowed]))))
+      .catch(() => setEntAllowed({}));
+  }, [user?.id]);
+  // what the card may do: open, ask to sign in, ask for a plan, or wait for the entitlement check
+  const courseAccess = (courseId: number): { state: "open" | "login" | "plan" | "loading"; need?: string } => {
+    const tier = courseTiers[String(courseId)] || "paid";
+    if (tier === "free") return user ? { state: "open" } : { state: "login" };
+    if (!user) return { state: "login" };
+    if (entAllowed === null) return { state: "loading" };
+    const feature = tier === "advanced" ? "courses.advanced" : "courses.paid";
+    return entAllowed[feature] ? { state: "open" } : { state: "plan", need: tier === "advanced" ? "Elite" : "Basic" };
+  };
   const [selectedTraining, setSelectedTraining] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<"courses" | "trainings" | "certifications">("courses");
   const [searchTerm, setSearchTerm] = useState("");
@@ -521,9 +541,15 @@ export default function Courses() {
               const progress = courseProgress[course.id] || 0;
               const look = courseLook(course.title, course.id);
               const { emoji, name } = splitTitle(course.title);
+              const access = courseAccess(course.id);
               return (
-                <div key={course.id} onClick={() => setSelectedCourse(course)}
-                  className="group bg-card border border-border rounded-2xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl flex flex-col">
+                <div key={course.id}
+                  onClick={() => {
+                    if (access.state === "open") setSelectedCourse(course);
+                    else if (access.state === "login") window.location.assign("/login");
+                    else if (access.state === "plan") window.location.assign("/plans");
+                  }}
+                  className={`group bg-card border border-border rounded-2xl overflow-hidden transition-all flex flex-col ${access.state === "open" ? "cursor-pointer hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl" : "cursor-pointer opacity-80 hover:border-amber-400/40"}`}>
                   <div className="h-1" style={{ background: look.a }} aria-hidden="true" />
                   <div className="relative h-24 flex items-center justify-center bg-muted/40">
                     <span className="text-5xl drop-shadow-lg transition-transform group-hover:scale-110">{emoji}</span>
@@ -541,9 +567,22 @@ export default function Courses() {
                     <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
                       <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${isCompleted ? 100 : progress}%` }} />
                     </div>
-                    <span className="text-sm font-bold text-center rounded-lg py-1.5 bg-primary text-primary-foreground group-hover:opacity-90">
-                      {isCompleted ? "مراجعة" : progress > 0 ? "متابعة" : "ابدأ الدورة"}
-                    </span>
+                    {access.state === "open" && (
+                      <span className="text-sm font-bold text-center rounded-lg py-1.5 bg-primary text-primary-foreground group-hover:opacity-90">
+                        {isCompleted ? "مراجعة" : progress > 0 ? "متابعة" : "ابدأ الدورة"}
+                      </span>
+                    )}
+                    {access.state === "plan" && (
+                      <span className="text-sm font-bold text-center rounded-lg py-1.5 bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                        🔒 يتطلب باقة {access.need} أو أعلى · عرض الباقات
+                      </span>
+                    )}
+                    {access.state === "login" && (
+                      <span className="text-sm font-bold text-center rounded-lg py-1.5 bg-muted text-muted-foreground">🔒 سجّل الدخول للمشاهدة</span>
+                    )}
+                    {access.state === "loading" && (
+                      <span className="text-sm text-center rounded-lg py-1.5 bg-muted text-muted-foreground">جارٍ التحقق من الاشتراك...</span>
+                    )}
                   </div>
                 </div>
               );
