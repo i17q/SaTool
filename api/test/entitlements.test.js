@@ -271,3 +271,26 @@ test('labPremium: the advanced lab is refused for free, basic and pro, and allow
   const std = await call('GET', '/api/learn/lessons/fx-std-lab', undefined, boss.token);
   assert.equal(std.body.lesson.labLocked, false, 'a normal lab is never reported as locked');
 });
+
+test('each account gets exactly its plan column from the catalogue (every feature, four accounts)', async () => {
+  const accounts = [[free, 'free'], [basic, 'basic'], [pro, 'pro'], [elite, 'elite']];
+  for (const [u, plan] of accounts) {
+    const got = (await call('GET', '/api/plans/entitlements', undefined, u.token)).body.features;
+    assert.equal(got.length, FEATURES.length, plan);
+    for (const f of FEATURES) {
+      const row = got.find((g) => g.id === f.id);
+      assert.ok(row, `${plan}:${f.id} missing`);
+      const want = f.values[plan];
+      if (typeof want === 'boolean') assert.equal(row.allowed, want, `${plan}:${f.id}`);
+      else assert.equal(row.value, want, `${plan}:${f.id}`);
+    }
+  }
+});
+
+test('plans differ where the matrix says they differ: Pro-only and Elite-only features are not shared', async () => {
+  const bools = (p) => FEATURES.filter((f) => typeof f.values[p] === 'boolean' && f.values[p]).map((f) => f.id);
+  const eliteOnly = FEATURES.filter((f) => typeof f.values.elite === 'boolean' && f.values.elite && !f.values.pro).map((f) => f.id);
+  assert.deepEqual(eliteOnly.sort(), ['courses.advanced', 'labs.premium'].sort());
+  assert.ok(bools('pro').includes('marketplace.unlimited_publish') && !bools('basic').includes('marketplace.unlimited_publish'));
+  assert.ok(!bools('free').includes('bounty.paid_cases') && bools('basic').includes('bounty.paid_cases'));
+});
