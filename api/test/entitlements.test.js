@@ -246,3 +246,28 @@ test('legacy bounty scenarios use the catalogue: the premium flag follows bounty
   assert.equal((await call('GET', '/api/bounty-lab/scenarios', undefined, elite.token)).body.premium, true);
 });
 
+
+// Fixture lessons (not curriculum ids): one with an Elite-only advanced lab, one with a normal lab.
+test('labPremium: the advanced lab is refused for free, basic and pro, and allowed for elite (server side)', async () => {
+  const track = { id: 'fx-track', title: 'مسار اختبار', sort: 0, units: [{ id: 'fx-u1', title: 'وحدة', lessons: ['fx-adv-lab'] }, { id: 'fx-u2', title: 'وحدة', lessons: ['fx-std-lab'] }] };
+  const lab = { title: 'مختبر تجريبي', steps: [{ prompt: 'اختر', options: ['أ', 'ب'], answer: 0 }] };
+  const lesson = (id, labPremium) => ({ id, title: id, minutes: 5, level: 'intermediate', intro: 'تمهيد', sections: [], goals: [], terms: [], summary: 'ملخص', quiz: [], exercises: [], lab, labPremium, contentPremium: false });
+  await db.query('INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,1,$3)', [track.id, 0, JSON.stringify(track)]);
+  await db.query('INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1,$2,1,$3)', ['fx-adv-lab', track.id, JSON.stringify(lesson('fx-adv-lab', true))]);
+  await db.query('INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1,$2,1,$3)', ['fx-std-lab', track.id, JSON.stringify(lesson('fx-std-lab', false))]);
+  for (const [u, name] of [[free, 'free'], [basic, 'basic'], [pro, 'pro']]) {
+    const r = await call('GET', '/api/learn/lessons/fx-adv-lab', undefined, u.token);
+    assert.equal(r.status, 200, `${name}: lesson opens`);
+    assert.equal(r.body.lesson.labLocked, true, `${name}: advanced lab must be reported as locked`);
+    assert.equal(r.body.labSessionId ?? null, null, `${name}: no lab session may be opened`);
+    const submit = await call('POST', '/api/learn/lessons/fx-adv-lab/lab/submit', { sessionId: 'x', answers: {} }, u.token);
+    assert.equal(submit.status, 403, `${name}: submit must be refused`);
+    assert.equal(submit.body.error, 'plan_required', `${name}: refusal must name the plan requirement`);
+  }
+  const e = await call('GET', '/api/learn/lessons/fx-adv-lab', undefined, elite.token);
+  assert.equal(e.body.lesson.labLocked, false, 'elite: advanced lab is open');
+  assert.ok(e.body.labSessionId, 'elite: a lab session is opened');
+  // the normal-lab lesson sits behind the advanced one for normal users; admin bypasses the sequence gate
+  const std = await call('GET', '/api/learn/lessons/fx-std-lab', undefined, boss.token);
+  assert.equal(std.body.lesson.labLocked, false, 'a normal lab is never reported as locked');
+});

@@ -214,10 +214,16 @@ test('specialty curricula pass publishing quality checks and premium labs enforc
   assert.equal(freeLesson.lesson.requiredPlan, 'basic');
   await db.query('INSERT INTO user_plans (user_id, plan, expires_at) VALUES ($1,$2,$3)', [u.user.id, 'basic', new Date(Date.now() + 30 * 86400000).toISOString()]);
   const paidLesson = (await call('GET', '/api/learn/lessons/eh-risk', undefined, u.token)).body;
-  assert.ok(paidLesson.lesson.lab, 'basic plan unlocks the premium practical lab');
-  assert.equal(paidLesson.lesson.labLocked, false);
+  assert.equal(paidLesson.lesson.lab, undefined, 'advanced labs are Elite-only: basic does not get the lab');
+  assert.equal(paidLesson.lesson.labLocked, true);
+  assert.equal(paidLesson.labSessionId ?? null, null, 'basic gets no lab session for an advanced lab');
   assert.equal(paidLesson.lesson.contentLocked, false);
   assert.ok(paidLesson.lesson.sections.length >= 2, 'paid plan receives the full explanation');
+  await db.query('DELETE FROM user_plans WHERE user_id = $1', [u.user.id]);
+  await db.query('INSERT INTO user_plans (user_id, plan, expires_at) VALUES ($1,$2,$3)', [u.user.id, 'elite', new Date(Date.now() + 30 * 86400000).toISOString()]);
+  const eliteLesson = (await call('GET', '/api/learn/lessons/eh-risk', undefined, u.token)).body;
+  assert.ok(eliteLesson.lesson.lab, 'elite plan unlocks the advanced practical lab');
+  assert.equal(eliteLesson.lesson.labLocked, false);
 });
 
 

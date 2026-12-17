@@ -244,7 +244,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const { expected, solution, ...rest } = x;
     return { ...rest, hasSolution: Boolean(solution) };
   };
-  const publicLesson = (l, hasPremium) => ({ ...l, exercises: Array.isArray(l.exercises) ? l.exercises.map(publicExercise) : l.exercises, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || hasPremium) ? { title: l.lab.title, scenario: l.lab.scenario, steps: l.lab.steps.map((s, n) => ({ id: `${l.id}:lab:${n}`, q: s.q, options: shuffle(s.options.map((t, i) => ({ i, t }))) })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !hasPremium), requiredPlan: (l.labPremium || l.contentPremium) ? 'basic' : null });
+  const publicLesson = (l, hasPremium, labAccess = false) => ({ ...l, exercises: Array.isArray(l.exercises) ? l.exercises.map(publicExercise) : l.exercises, ...(l.contentPremium && !hasPremium ? { intro: 'هذا شرح متقدم ضمن المحتوى المميز. تظهر أهداف الدرس وملخصه، ويتطلب الشرح التفصيلي اشتراكاً مدفوعاً.', sections: [], terms: [], cards: [], summary: ['الملخص التفصيلي متاح ضمن الاشتراك المميز.'], activity: undefined } : {}), quiz: undefined, quizCount: l.quiz.length, lab: l.lab && (!l.labPremium || labAccess) ? { title: l.lab.title, scenario: l.lab.scenario, steps: l.lab.steps.map((s, n) => ({ id: `${l.id}:lab:${n}`, q: s.q, options: shuffle(s.options.map((t, i) => ({ i, t }))) })) } : undefined, contentLocked: Boolean(l.contentPremium && !hasPremium), labLocked: Boolean(l.lab && l.labPremium && !labAccess), labRequiredPlan: l.labPremium ? 'elite' : null, requiredPlan: l.contentPremium ? 'basic' : (l.labPremium ? 'elite' : null) });
   // questions for the client never carry the answer; options are shuffled with their original index
   const serveQuestions = (qs) => qs.map((q) => ({
     id: q.id, type: q.type, q: q.q,
@@ -310,13 +310,16 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const seen = (await db.query('SELECT COUNT(*) AS n FROM learn_attempts WHERE user_id = $1 AND scope = $2', [req.user.id, `lesson:${lesson.id}`])).rows[0].n;
     const readSec = Number(seen) > 0 ? 0 : Math.min(Math.max((lesson.minutes || 10) * 60 * T.lessonReadFactor, T.lessonReadFloor), T.lessonReadCap);
     const sessionId = await openSession(req.user.id, `lesson:${lesson.id}`, lesson.quiz.map((_, n) => `${lesson.id}:${n}`), T.lessonTtl, T.lessonReadFloor || T.lessonReadFactor ? readSec : 0);
-    const canUseLab = Boolean(lesson.lab && (!lesson.labPremium || hasPremium));
+    const labAccess = await labPremiumAccess(req.user.id);
+    const canUseLab = Boolean(lesson.lab && (!lesson.labPremium || labAccess));
+    const labLocked = Boolean(lesson.lab && lesson.labPremium && !labAccess);
     let labBlocked = null;
     let labSlot = { ok: true };
     if (canUseLab) labSlot = await claimLabSlot(req.user.id, lesson.id);
     if (canUseLab && !labSlot.ok) labBlocked = labSlot.reason;
     const labSessionId = canUseLab && labSlot.ok ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * T.examSecondsPerQuestion)) : null;
-    const pub = publicLesson(lesson, hasPremium);
+    const pub = publicLesson(lesson, hasPremium, labAccess);
+    pub.labLocked = labLocked;
     pub.exercises = await exercisesWithState(req.user.id, lesson, pub);
     res.json({
       sessionId, labSessionId, labBlocked, retryAfter: gateErr?.retryAfter || 0,
