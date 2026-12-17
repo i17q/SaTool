@@ -1,3 +1,4 @@
+import CourseTiersEditor from "@/components/admin/CourseTiersEditor";
 import EntitlementsEditor from "@/components/admin/EntitlementsEditor";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
@@ -44,6 +45,7 @@ export default function AdminPlansPage() {
         </>
       )}
       <EntitlementsEditor />
+      <CourseTiersEditor />
     </AdminShell>
   );
 }

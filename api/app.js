@@ -16,6 +16,7 @@ import { mountMissions } from './missions.js';
 import { mountTeams } from './teams.js';
 import { mountAi } from './ai.js';
 import { makeEntitlements, mountEntitlements } from './entitlements.js';
+import { mountCourses } from './course-catalog.js';
 import { makeConfig, DEFAULT_PRIZES } from './pconfig.js';
 import { verify as verifyTotp } from './totp.js';
 import { mountAdmin } from './admin.js';
@@ -508,6 +509,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson, entitlements: ent });
+  mountCourses(app, { auth, adminOnly, wrap, ent, pconfig });
   mountSecurityLab(app, { db, auth, adminOnly, wrap, env: process.env });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf, entitlements: ent });
   mountProfile(app, { db, auth, wrap, safeJson, identify });

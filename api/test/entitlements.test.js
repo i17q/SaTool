@@ -198,3 +198,31 @@ test('lab concurrency: open sessions count against the plan limit; expired or en
   assert.equal((await feat(b, 'labs.concurrent')).value, 2);
   assert.equal((await feat(b, 'labs.concurrent')).allowed, false);
 });
+
+test('courses: free courses open to every signed-in user; paid and advanced need the plan; links never leave the server otherwise', async () => {
+  assert.equal((await call('GET', '/api/courses/1/video')).status, 401);
+  assert.equal((await call('GET', '/api/courses/999/video', undefined, free.token)).status, 404);
+  const f1 = await call('GET', '/api/courses/1/video', undefined, free.token);
+  assert.equal(f1.status, 200); assert.match(f1.body.url, /youtube\.com\/embed\//);
+  const locked = await call('GET', '/api/courses/4/video', undefined, free.token);
+  assert.equal(locked.status, 403); assert.equal(locked.body.error, 'plan_required'); assert.equal(locked.body.url, undefined);
+  assert.equal((await call('GET', '/api/courses/4/video', undefined, basic.token)).status, 200);
+  assert.equal((await call('GET', '/api/courses/20/video', undefined, free.token)).status, 403, 'advanced is locked for free');
+  assert.equal((await call('GET', '/api/courses/20/video', undefined, elite.token)).status, 200);
+});
+
+test('courses: admin can move a course tier (free/paid/advanced), with validation; non-admins cannot', async () => {
+  assert.equal((await call('PUT', '/api/admin/course-tiers', { tiers: { 4: 'free' } }, free.token)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/course-tiers', { tiers: { 4: 'gold' } }, boss.token)).status, 400);
+  assert.equal((await call('PUT', '/api/admin/course-tiers', { tiers: { 999: 'free' } }, boss.token)).status, 400);
+  assert.equal((await call('PUT', '/api/admin/course-tiers', { tiers: { 4: 'free' } }, boss.token)).status, 200);
+  assert.equal((await call('GET', '/api/courses/4/video', undefined, free.token)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/course-tiers', { tiers: { 4: 'paid' } }, boss.token)).status, 200);
+  assert.equal((await call('GET', '/api/courses/4/video', undefined, free.token)).status, 403);
+});
+
+test('courses: no video link is shipped in the course page source', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../src/pages/courses.tsx', import.meta.url), 'utf8');
+  assert.equal(/youtube\.com\/embed/.test(src), false);
+});

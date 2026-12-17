@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { parseOr } from "@/lib/safe-storage";
+import CourseVideo from "@/components/CourseVideo";
 // ============= دوال المساعدة (بدون تغيير) =============
 const durationToSeconds = (duration: string): number => {
   const parts = duration.split(':');
@@ -44,38 +45,38 @@ const getCompletedCourses = (userId: number): number[] => {
 
 // ============= بيانات الدورات والتدريبات (بدون تغيير) =============
 const courses = [
-  { id: 1, title: "🌐 أساسيات الشبكات", duration: "12:20", level: "مبتدئ", description: "افهم كيف تعمل الشبكات: IP، DNS، Ping، والمنافذ", videoUrl: "https://www.youtube.com/embed/3QhU9jd03a0" },
-  { id: 2, title: "🐧 لينكس Linux (للاختراق)", duration: "2:34:11", level: "مبتدئ", description: "تعلم أساسيات نظام لينكس المستخدم في الاختراق", videoUrl: "https://www.youtube.com/embed/v_1zB2WNN14" },
-  { id: 3, title: "🔒 أساسيات الأمن السيبراني", duration: "6:00:00", level: "مبتدئ", description: "دورة كاملة للأمن السيبراني والهكر الأخلاقي", videoUrl: "https://www.youtube.com/embed/qaNZKH5NohQ" },
-  { id: 4, title: "🔐 أساسيات التشفير", duration: "11:55", level: "متوسط", description: "تعلم أساسيات التشفير والحماية", videoUrl: "https://www.youtube.com/embed/NuyzuNBFWxQ" },
-  { id: 5, title: "🐍 بايثون Python (للأمن)", duration: "6:14:07", level: "مبتدئ", description: "تعلم لغة بايثون لصنع أدوات اختراق", videoUrl: "https://www.youtube.com/embed/_uQrJ0TkZlc" },
-  { id: 6, title: "💻 C++ (للأدوات)", duration: "8:00:00", level: "متوسط", description: "تعلم لغة C++ لصنع أدوات متقدمة", videoUrl: "https://www.youtube.com/embed/ZzaPdXTrSb8" },
-  { id: 7, title: "☕ جافا Java (للأدوات)", duration: "10:00:00", level: "متوسط", description: "تعلم لغة جافا لصنع أدوات اختراق", videoUrl: "https://www.youtube.com/embed/eIrMbAQSU34" },
-  { id: 8, title: "🛠️ كيف تصنع أداة اختراق", duration: "3:00:29", level: "متوسط", description: "تعلم بناء سكريبت اختراق بسيط", videoUrl: "https://www.youtube.com/embed/8ext9G7xspg" },
-  { id: 9, title: "🔍 Nmap (مسح المنافذ)", duration: "2:00:00", level: "مبتدئ", description: "تعلم استخدام Nmap لمسح الشبكات والمنافذ", videoUrl: "https://www.youtube.com/embed/4t4kBkMsDbQ" },
-  { id: 10, title: "💣 Metasploit (استغلال الثغرات)", duration: "3:00:00", level: "متوسط", description: "تعلم استخدام Metasploit لاستغلال الثغرات", videoUrl: "https://www.youtube.com/embed/NUq5n7L8gwI" },
-  { id: 11, title: "📡 Wireshark (تحليل الحزم)", duration: "2:00:00", level: "مبتدئ", description: "تعلم تحليل حزم الشبكات باستخدام Wireshark", videoUrl: "https://www.youtube.com/embed/lb1Dw0elw0Q" },
-  { id: 12, title: "🎯 Hydra (اختراق كلمات المرور)", duration: "1:30:00", level: "متوسط", description: "تعلم استخدام Hydra لاختراق كلمات المرور", videoUrl: "https://www.youtube.com/embed/MQCQv7sSJ7A" },
-  { id: 13, title: "📱 Aircrack-ng (اختراق الواي فاي)", duration: "2:00:00", level: "متوسط", description: "تعلم اختراق شبكات الواي فاي بـ Aircrack", videoUrl: "https://www.youtube.com/embed/X0uWmKqLOU4" },
-  { id: 14, title: "🎭 John the Ripper (فك التشفير)", duration: "1:30:00", level: "متوسط", description: "تعلم فك تشفير كلمات المرور بـ John", videoUrl: "https://www.youtube.com/embed/jA7Rz6iC-WI" },
-  { id: 15, title: "🎣 BeEF (صيد المتصفحات)", duration: "2:00:00", level: "متوسط", description: "تعلم اختراق المتصفحات بـ BeEF", videoUrl: "https://www.youtube.com/embed/3Kq1MIfTWCE" },
-  { id: 16, title: "🗺️ Maltego (جمع المعلومات)", duration: "2:00:00", level: "مبتدئ", description: "تعلم جمع المعلومات باستخدام Maltego", videoUrl: "https://www.youtube.com/embed/5hrK3k_wG9Y" },
-  { id: 17, title: "📧 Social Engineering Toolkit", duration: "2:00:00", level: "متوسط", description: "تعلم الهندسة الاجتماعية والتصيد", videoUrl: "https://www.youtube.com/embed/21A_sM_jO7k" },
-  { id: 18, title: "🕸️ Burp Suite (اختراق الويب)", duration: "3:00:00", level: "متوسط", description: "تعلم اختراق تطبيقات الويب بـ Burp Suite", videoUrl: "https://www.youtube.com/embed/T8E94leZ5N4" },
-  { id: 19, title: "📝 SQLmap (حقن SQL)", duration: "1:30:00", level: "متوسط", description: "تعلم استغلال حقن SQL بـ SQLmap", videoUrl: "https://www.youtube.com/embed/7lzP2hTbD2Q" },
-  { id: 20, title: "🎭 Bettercap (MITM)", duration: "2:00:00", level: "متقدم", description: "تعلم هجمات رجل في المنتصف بـ Bettercap", videoUrl: "https://www.youtube.com/embed/kYz3lLp9j5A" },
-  { id: 21, title: "💻 Bash Scripting (للأتمتة)", duration: "3:00:00", level: "مبتدئ", description: "تعلم كتابة سكربتات Bash للأتمتة", videoUrl: "https://www.youtube.com/embed/SPwyp2NG-bE" },
-  { id: 22, title: "🟨 JavaScript (لاختراق الويب)", duration: "8:00:00", level: "متوسط", description: "تعلم JavaScript لاختراق تطبيقات الويب", videoUrl: "https://www.youtube.com/embed/PkZNo7MFNFg" },
-  { id: 23, title: "🗄️ SQL (لاختراق قواعد البيانات)", duration: "1:56:59", level: "مبتدئ", description: "تعلم SQL لاستغلال قواعد البيانات", videoUrl: "https://www.youtube.com/embed/uUdKAYl-F7g" },
-  { id: 24, title: "⚙️ Assembly (للهندسة العكسية)", duration: "10:00:00", level: "متقدم", description: "تعلم لغة Assembly لفهم الثغرات", videoUrl: "https://www.youtube.com/embed/qg7KboOgpOQ" },
-  { id: 25, title: "🔧 PowerShell (لاختراق ويندوز)", duration: "4:00:00", level: "متوسط", description: "تعلم PowerShell للاختراق على ويندوز", videoUrl: "https://www.youtube.com/embed/6_gfrx-5O1w" },
-  { id: 26, title: "📜 Ruby (لـ Metasploit)", duration: "5:00:00", level: "متوسط", description: "تعلم Ruby لتطوير وحدات Metasploit", videoUrl: "https://www.youtube.com/embed/8wZ2ZD0JVK0" },
-  { id: 27, title: "⚡ Go (للأدوات السريعة)", duration: "4:00:00", level: "متوسط", description: "تعلم Go لصنع أدوات سريعة وقوية", videoUrl: "https://www.youtube.com/embed/yyUHQIec83I" },
-  { id: 28, title: "🛡️ Firewalls (جدران الحماية)", duration: "3:00:00", level: "متوسط", description: "تعلم إعداد جدران الحماية", videoUrl: "https://www.youtube.com/embed/k2vWpPmj-1o" },
-  { id: 29, title: "🕵️ IDS/IPS (كشف الاختراق)", duration: "2:00:00", level: "متوسط", description: "تعلم أنظمة كشف ومنع الاختراق", videoUrl: "https://www.youtube.com/embed/6nFkC6CmTJE" },
-  { id: 30, title: "🔎 Forensics (التحقق الجنائي)", duration: "4:00:00", level: "متقدم", description: "تعلم التحقيق الجنائي الرقمي", videoUrl: "https://www.youtube.com/embed/EJTLVj6pbo4" },
-  { id: 31, title: "🌍 OSINT (جمع المعلومات)", duration: "3:00:00", level: "مبتدئ", description: "تعلم جمع المعلومات من المصادر المفتوحة", videoUrl: "https://www.youtube.com/embed/q0Sq4S7_tZg" },
-  { id: 32, title: "📱 اختراق الأندرويد", duration: "4:00:00", level: "متقدم", description: "تعلم اختراق تطبيقات وأجهزة الأندرويد", videoUrl: "https://www.youtube.com/embed/9kOgQKujF7Q" }
+  { id: 1, title: "🌐 أساسيات الشبكات", duration: "12:20", level: "مبتدئ", description: "افهم كيف تعمل الشبكات: IP، DNS، Ping، والمنافذ" },
+  { id: 2, title: "🐧 لينكس Linux (للاختراق)", duration: "2:34:11", level: "مبتدئ", description: "تعلم أساسيات نظام لينكس المستخدم في الاختراق" },
+  { id: 3, title: "🔒 أساسيات الأمن السيبراني", duration: "6:00:00", level: "مبتدئ", description: "دورة كاملة للأمن السيبراني والهكر الأخلاقي" },
+  { id: 4, title: "🔐 أساسيات التشفير", duration: "11:55", level: "متوسط", description: "تعلم أساسيات التشفير والحماية" },
+  { id: 5, title: "🐍 بايثون Python (للأمن)", duration: "6:14:07", level: "مبتدئ", description: "تعلم لغة بايثون لصنع أدوات اختراق" },
+  { id: 6, title: "💻 C++ (للأدوات)", duration: "8:00:00", level: "متوسط", description: "تعلم لغة C++ لصنع أدوات متقدمة" },
+  { id: 7, title: "☕ جافا Java (للأدوات)", duration: "10:00:00", level: "متوسط", description: "تعلم لغة جافا لصنع أدوات اختراق" },
+  { id: 8, title: "🛠️ كيف تصنع أداة اختراق", duration: "3:00:29", level: "متوسط", description: "تعلم بناء سكريبت اختراق بسيط" },
+  { id: 9, title: "🔍 Nmap (مسح المنافذ)", duration: "2:00:00", level: "مبتدئ", description: "تعلم استخدام Nmap لمسح الشبكات والمنافذ" },
+  { id: 10, title: "💣 Metasploit (استغلال الثغرات)", duration: "3:00:00", level: "متوسط", description: "تعلم استخدام Metasploit لاستغلال الثغرات" },
+  { id: 11, title: "📡 Wireshark (تحليل الحزم)", duration: "2:00:00", level: "مبتدئ", description: "تعلم تحليل حزم الشبكات باستخدام Wireshark" },
+  { id: 12, title: "🎯 Hydra (اختراق كلمات المرور)", duration: "1:30:00", level: "متوسط", description: "تعلم استخدام Hydra لاختراق كلمات المرور" },
+  { id: 13, title: "📱 Aircrack-ng (اختراق الواي فاي)", duration: "2:00:00", level: "متوسط", description: "تعلم اختراق شبكات الواي فاي بـ Aircrack" },
+  { id: 14, title: "🎭 John the Ripper (فك التشفير)", duration: "1:30:00", level: "متوسط", description: "تعلم فك تشفير كلمات المرور بـ John" },
+  { id: 15, title: "🎣 BeEF (صيد المتصفحات)", duration: "2:00:00", level: "متوسط", description: "تعلم اختراق المتصفحات بـ BeEF" },
+  { id: 16, title: "🗺️ Maltego (جمع المعلومات)", duration: "2:00:00", level: "مبتدئ", description: "تعلم جمع المعلومات باستخدام Maltego" },
+  { id: 17, title: "📧 Social Engineering Toolkit", duration: "2:00:00", level: "متوسط", description: "تعلم الهندسة الاجتماعية والتصيد" },
+  { id: 18, title: "🕸️ Burp Suite (اختراق الويب)", duration: "3:00:00", level: "متوسط", description: "تعلم اختراق تطبيقات الويب بـ Burp Suite" },
+  { id: 19, title: "📝 SQLmap (حقن SQL)", duration: "1:30:00", level: "متوسط", description: "تعلم استغلال حقن SQL بـ SQLmap" },
+  { id: 20, title: "🎭 Bettercap (MITM)", duration: "2:00:00", level: "متقدم", description: "تعلم هجمات رجل في المنتصف بـ Bettercap" },
+  { id: 21, title: "💻 Bash Scripting (للأتمتة)", duration: "3:00:00", level: "مبتدئ", description: "تعلم كتابة سكربتات Bash للأتمتة" },
+  { id: 22, title: "🟨 JavaScript (لاختراق الويب)", duration: "8:00:00", level: "متوسط", description: "تعلم JavaScript لاختراق تطبيقات الويب" },
+  { id: 23, title: "🗄️ SQL (لاختراق قواعد البيانات)", duration: "1:56:59", level: "مبتدئ", description: "تعلم SQL لاستغلال قواعد البيانات" },
+  { id: 24, title: "⚙️ Assembly (للهندسة العكسية)", duration: "10:00:00", level: "متقدم", description: "تعلم لغة Assembly لفهم الثغرات" },
+  { id: 25, title: "🔧 PowerShell (لاختراق ويندوز)", duration: "4:00:00", level: "متوسط", description: "تعلم PowerShell للاختراق على ويندوز" },
+  { id: 26, title: "📜 Ruby (لـ Metasploit)", duration: "5:00:00", level: "متوسط", description: "تعلم Ruby لتطوير وحدات Metasploit" },
+  { id: 27, title: "⚡ Go (للأدوات السريعة)", duration: "4:00:00", level: "متوسط", description: "تعلم Go لصنع أدوات سريعة وقوية" },
+  { id: 28, title: "🛡️ Firewalls (جدران الحماية)", duration: "3:00:00", level: "متوسط", description: "تعلم إعداد جدران الحماية" },
+  { id: 29, title: "🕵️ IDS/IPS (كشف الاختراق)", duration: "2:00:00", level: "متوسط", description: "تعلم أنظمة كشف ومنع الاختراق" },
+  { id: 30, title: "🔎 Forensics (التحقق الجنائي)", duration: "4:00:00", level: "متقدم", description: "تعلم التحقيق الجنائي الرقمي" },
+  { id: 31, title: "🌍 OSINT (جمع المعلومات)", duration: "3:00:00", level: "مبتدئ", description: "تعلم جمع المعلومات من المصادر المفتوحة" },
+  { id: 32, title: "📱 اختراق الأندرويد", duration: "4:00:00", level: "متقدم", description: "تعلم اختراق تطبيقات وأجهزة الأندرويد" }
 ];
 export const COURSES_COUNT = courses.length;
 
@@ -240,14 +241,7 @@ function CourseDetail({
           {isCompleted && <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">✅ {tCourses.completed}</span>}
         </div>
 
-        <div className="aspect-video mb-6">
-          <iframe 
-            className="w-full h-full rounded-xl" 
-            src={course.videoUrl} 
-            title={course.title} 
-            allowFullScreen
-          ></iframe>
-        </div>
+        <CourseVideo courseId={course.id} title={course.title} />
 
         <p className="text-muted-foreground mb-6">{course.description}</p>
 

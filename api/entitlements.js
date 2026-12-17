@@ -28,6 +28,9 @@ export const FEATURES = [
   // AI tools (security scanner)
   { id: 'ai_tools.scans', section: 'ai_tools', label: 'فحوصات الأدوات (يومياً)', kind: 'limit', period: 'day', values: { free: 3, basic: 20, pro: 60, elite: 150 } },
   { id: 'ai_tools.explanations', section: 'ai_tools', label: 'شرح نتائج الفحص بالذكاء الاصطناعي (يومياً)', kind: 'limit', period: 'day', values: { free: 2, basic: 15, pro: 40, elite: 100 } },
+  // Courses (links are served by the server only; tier per course is set in course-catalog)
+  { id: 'courses.paid', section: 'courses', label: 'الكورسات المدفوعة', kind: 'bool', values: { free: false, basic: true, pro: true, elite: true } },
+  { id: 'courses.advanced', section: 'courses', label: 'الكورسات المتقدمة', kind: 'bool', values: { free: false, basic: true, pro: true, elite: true } },
   // Uploads
   { id: 'uploads.tool_storage_mb', section: 'uploads', label: 'مساحة ملفات الأدوات (ميغابايت)', kind: 'limit', period: 'total', values: { free: 100, basic: 100, pro: 100, elite: 100 } },
   { id: 'uploads.files', section: 'uploads', label: 'عدد الملفات المرفوعة', kind: 'limit', period: 'total', values: { free: 15, basic: 50, pro: 200, elite: 500 } },
