@@ -73,6 +73,8 @@ export const errorMessage = (e: unknown): string => {
   const code = e instanceof ApiError ? e.code : "";
   const map: Record<string, string> = {
     invalid_credentials: "اسم المستخدم أو كلمة المرور غير صحيحة",
+    plan_required: "هذه الميزة غير متاحة في باقتك الحالية. رقِّ اشتراكك لفتحها.",
+    limit_reached: "وصلت إلى الحد المسموح لهذه الميزة في باقتك. يتجدد الحد حسب فترته.",
     too_many_attempts: "محاولات كثيرة، حاول بعد 15 دقيقة",
     invalid_username: "اسم المستخدم يجب أن يكون 3-32 حرفاً (حروف وأرقام و _ . - فقط)",
     reserved_username: "اسم المستخدم محجوز",

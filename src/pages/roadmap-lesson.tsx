@@ -184,8 +184,8 @@ export default function RoadmapLessonPage() {
             <span className="rounded-xl bg-violet-500/15 p-3 text-violet-300"><Lightbulb className="w-5 h-5"/></span>
           </div>
           {l.lab && d.labSessionId && <section className="rounded-xl border bg-background/70 p-3 space-y-3"><div><div className="text-[11px] text-violet-400 font-bold">مختبر الدرس</div><h3 className="font-bold mt-1">{l.lab.title}</h3></div><LabView key={d.labSessionId} lab={l.lab} onSubmit={submitLab} onRetry={reload}/></section>}
-          {l.lab && !d.labSessionId && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><h3 className="font-bold">جلسة المختبر غير جاهزة</h3><p className="text-xs leading-6 text-muted-foreground">تعذر تجهيز جلسة آمنة لهذا المختبر. أعد المحاولة لإنشاء جلسة جديدة.</p><button type="button" onClick={reload} className="rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">إعادة تجهيز المختبر</button></section>}
-          {l.labLocked && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><div className="flex items-center gap-2 font-bold"><LockKeyhole className="w-4 h-4 text-amber-400"/>مختبر متقدم</div><p className="text-xs leading-6 text-muted-foreground">هذا المختبر يتطلب الخطة الأساسية أو أعلى.</p><Link href="/plans" className="inline-flex rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">عرض الخطط</Link></section>}
+          {l.lab && !d.labSessionId && !l.labLocked && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><h3 className="font-bold">جلسة المختبر غير جاهزة</h3><p className="text-xs leading-6 text-muted-foreground">تعذر تجهيز جلسة آمنة لهذا المختبر. أعد المحاولة لإنشاء جلسة جديدة.</p><button type="button" onClick={reload} className="rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">إعادة تجهيز المختبر</button></section>}
+          {l.labLocked && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><div className="flex items-center gap-2 font-bold"><LockKeyhole className="w-4 h-4 text-amber-400"/>مختبر متقدم</div><p className="text-xs leading-6 text-muted-foreground">هذا المختبر متاح لباقة Elite فقط.</p><Link href="/plans" className="inline-flex rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">عرض الخطط</Link></section>}
           {l.exercises?.length ? <section className="rounded-xl border bg-background/70 p-3 space-y-3"><div><div className="text-[11px] text-violet-400 font-bold">تدريبات إضافية</div><h3 className="font-bold mt-1">جرّب بنفسك</h3></div>{l.exercises[0]?.kind === "web" ? <WebExercises items={l.exercises} onAllDone={() => {}}/> : <CodeExercises saveKey={l.id} items={l.exercises} onAllDone={() => {}}/>}</section> : null}
           {!l.lab && !l.labLocked && !l.exercises?.length && <div className="rounded-xl border border-dashed p-5 text-center"><p className="font-semibold">لا يوجد مختبر مرفق بهذا الدرس حتى الآن</p><p className="text-xs text-muted-foreground mt-2">يمكنك إكمال الشرح والانتقال إلى الدرس التالي.</p></div>}
         </aside>
@@ -202,7 +202,7 @@ export default function RoadmapLessonPage() {
       {name === "التطبيق" && l.lab && d.labSessionId && (
         <section className="space-y-3"><h2 className="text-lg font-bold">{l.lab.title}</h2><LabView key={d.labSessionId} lab={l.lab} onSubmit={submitLab} onRetry={reload} /></section>
       )}
-      {name === "التطبيق" && l.lab && !d.labSessionId && (
+      {name === "التطبيق" && l.lab && !d.labSessionId && !l.labLocked && (
         <section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-5 space-y-3">
           <h2 className="font-bold">جلسة المختبر غير جاهزة</h2>
           <p className="text-sm text-muted-foreground">{d.labBlocked === "concurrency_limit" ? "وصلت إلى الحد الأقصى من المختبرات المفتوحة في وقت واحد حسب باقتك. أنهِ مختبراً مفتوحاً أو رقِّ باقتك." : "لم يتم إنشاء جلسة التدريب لهذا الدرس. أعد تجهيزها قبل البدء حتى تُحفظ إجاباتك وتُقيّم من الخادم."}</p>
@@ -213,7 +213,7 @@ export default function RoadmapLessonPage() {
         <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-card p-6 text-center space-y-3">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 grid place-items-center"><Crown className="w-7 h-7 text-amber-300" /></div>
           <h2 className="text-lg font-bold">مختبر عملي ضمن الاشتراك</h2>
-          <p className="text-sm text-muted-foreground">هذا المختبر المتقدم متاح لمشتركي الخطة الأساسية أو أعلى. الشرح والاختبار النظري لهذا الدرس متاحان للجميع.</p>
+          <p className="text-sm text-muted-foreground">هذا المختبر المتقدم متاح لباقة Elite فقط. الشرح والاختبار النظري لهذا الدرس متاحان حسب باقتك.</p>
           <Link href="/plans" className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-2.5 font-bold"><LockKeyhole className="w-4 h-4" />عرض الخطط</Link>
         </section>
       )}
