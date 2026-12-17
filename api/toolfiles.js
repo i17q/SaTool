@@ -21,7 +21,7 @@ export function checkFile(name, buf) {
   return { ext, mime: t.mime };
 }
 
-export function mountToolFiles(app, { db, auth, wrap, safeJson }) {
+export function mountToolFiles(app, { db, auth, wrap, safeJson, entitlements }) {
   const uploads = new Map();
   const cleanName = (n) => String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 100);
 
@@ -35,7 +35,8 @@ export function mountToolFiles(app, { db, auth, wrap, safeJson }) {
     if (recent.length >= 15 && req.user.role !== 'admin') return res.status(429).json({ error: 'rate_limited' });
     uploads.set(req.user.id, [...recent, Date.now()]);
     const used = Number((await db.query('SELECT COALESCE(SUM(size), 0) AS n FROM tool_files WHERE owner_id = $1', [req.user.id])).rows[0].n);
-    if (req.user.role !== 'admin' && used + buf.length > USER_QUOTA) return res.status(413).json({ error: 'file_quota' });
+    const quotaBytes = entitlements ? (await entitlements.limitOf(req.user.id, 'uploads.tool_storage_mb')) * 1024 * 1024 : USER_QUOTA;
+    if (req.user.role !== 'admin' && used + buf.length > quotaBytes) return res.status(413).json({ error: 'file_quota' });
     const ins = await db.query('INSERT INTO tool_files (owner_id, name, mime, size, data, created_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [req.user.id, name, f.mime, buf.length, buf, new Date().toISOString()]);
     res.status(201).json({ id: Number(ins.rows[0].id), name, size: buf.length });
   }));

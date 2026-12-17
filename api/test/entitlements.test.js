@@ -164,3 +164,8 @@ test('final exams stay open to free users (no change to existing access) and the
   const r = await call('POST', '/api/learn/exams/final:python', {}, free.token);
   assert.notEqual(r.body.error, 'plan_required');
 });
+
+test('tool-file storage comes from the catalogue (same 100 MB default for every plan)', async () => {
+  assert.equal((await feat(free, 'uploads.tool_storage_mb')).value, 100);
+  assert.equal((await feat(elite, 'uploads.tool_storage_mb')).value, 100);
+});
