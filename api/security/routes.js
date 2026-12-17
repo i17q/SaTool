@@ -74,7 +74,7 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
     const rows = (await db.query(
       `SELECT j.id, j.file_name, j.file_sha256, j.verdict, j.status, j.finished_at, u.username, ${SOURCE_SQL} AS source, t.tool_id
          FROM scan_jobs j LEFT JOIN tool_scans t ON t.job_id = j.id LEFT JOIN users u ON u.id = j.owner_id
-        WHERE j.status = 'done' AND ($1 IS NULL OR ${SOURCE_SQL} = $1) AND ($2 IS NULL OR j.verdict = $2)
+        WHERE j.status = 'done' AND (CAST($1 AS TEXT) IS NULL OR ${SOURCE_SQL} = CAST($1 AS TEXT)) AND (CAST($2 AS TEXT) IS NULL OR j.verdict = CAST($2 AS TEXT))
         ORDER BY j.id DESC LIMIT 200`, [source, verdict])).rows;
     const items = [];
     for (const r of rows) {
