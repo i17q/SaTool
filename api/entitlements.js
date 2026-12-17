@@ -96,16 +96,36 @@ export function makeEntitlements({ db, pconfig, getPlanOf }) {
   // number a user may use for a limit feature (used by code that needs the cap, e.g. optional specs)
   const limitOf = async (userId, featureId) => (await state(userId, featureId)).value;
 
+  // Serialises check-and-reserve per key inside this process, so parallel requests cannot all pass one check.
+  // The app runs as one web instance; a multi-instance deployment would need an atomic counter in the database.
+  const locks = new Map();
+  const withLock = (key, fn) => {
+    const prev = locks.get(key) || Promise.resolve();
+    const run = prev.catch(() => {}).then(fn);
+    const tail = run.catch(() => {});
+    locks.set(key, tail);
+    tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
+    return run;
+  };
+
   // route middleware: refuses locked features, reserves one use for limit features, refunds it when the route fails
   const gate = (featureId) => async (req, res, next) => {
     try {
-      const st = await state(req.user.id, featureId);
-      if (!st.allowed) {
+      const f = byId.get(featureId);
+      const reserved = await withLock(`${req.user.id}:${featureId}`, async () => {
+        const st = await state(req.user.id, featureId);
+        if (!st.allowed) return { denied: st };
+        if (st.kind === 'limit') await addUsage(req.user.id, f, 1);
+        return { ok: true, limit: st.kind === 'limit' };
+      });
+      if (reserved.denied) {
+        const st = reserved.denied;
         return res.status(403).json({ error: st.kind === 'bool' ? 'plan_required' : 'limit_reached', feature: featureId, plan: st.plan, limit: st.value, used: st.used ?? null, period: st.period ?? null });
       }
-      if (st.kind === 'limit') {
-        await addUsage(req.user.id, byId.get(featureId), 1);
-        res.on('finish', () => { if (res.statusCode >= 400) addUsage(req.user.id, byId.get(featureId), -1).catch(() => {}); });
+      if (reserved.limit) {
+        res.on('finish', () => {
+          if (res.statusCode >= 400) withLock(`${req.user.id}:${featureId}`, () => addUsage(req.user.id, f, -1)).catch(() => {});
+        });
       }
       return next();
     } catch (e) { console.error(e); return res.status(500).json({ error: 'server_error' }); }
@@ -149,7 +169,7 @@ export function makeEntitlements({ db, pconfig, getPlanOf }) {
     return clean;
   };
 
-  return { FEATURES, state, gate, limitOf, valueFor, forUser, matrix, saveOverrides, invalidate, activeLabs };
+  return { FEATURES, state, gate, limitOf, valueFor, forUser, matrix, saveOverrides, invalidate, activeLabs, withLock };
 }
 
 // public and admin routes for the catalogue

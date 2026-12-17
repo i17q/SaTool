@@ -155,8 +155,11 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   // a lab opens only if the user is under the concurrent-lab limit of their plan; reopening the same lab is free
   const LAB_SESSION_MS = 30 * 60 * 1000;
   const endStaleLabs = (userId) => db.query("UPDATE lab_sessions SET ended_at = $2, status = 'expired' WHERE user_id = $1 AND ended_at IS NULL AND expires_at <= $2", [userId, nowIso()]);
-  const claimLabSlot = async (userId, lessonId) => {
-    if (!entitlements) return { ok: true };
+  const claimLabSlot = (userId, lessonId) => {
+    if (!entitlements) return Promise.resolve({ ok: true });
+    return entitlements.withLock(`lab-slot:${userId}`, () => claimLabSlotOnce(userId, lessonId));
+  };
+  const claimLabSlotOnce = async (userId, lessonId) => {
     await endStaleLabs(userId);
     const key = `lab:${lessonId}`;
     const mine = (await db.query('SELECT id FROM lab_sessions WHERE user_id = $1 AND lab_key = $2 AND ended_at IS NULL AND expires_at > $3', [userId, key, nowIso()])).rows[0];

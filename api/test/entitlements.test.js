@@ -245,3 +245,4 @@ test('legacy bounty scenarios use the catalogue: the premium flag follows bounty
   assert.equal((await call('GET', '/api/bounty-lab/scenarios', undefined, basic.token)).body.premium, true);
   assert.equal((await call('GET', '/api/bounty-lab/scenarios', undefined, elite.token)).body.premium, true);
 });
+

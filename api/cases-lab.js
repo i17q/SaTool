@@ -43,7 +43,6 @@ export function caseTrack(c) {
 const REGULAR_LEVELS = ['سهل', 'مبتدئ'];
 
 // الوصول المدفوع: القضية المدفوعة تفتح لمن لديه خطة مدفوعة فقط
-export const PAID_PLANS = ['basic', 'pro', 'elite'];
 export function caseTier(c) {
   return c.tier === 'paid' ? 'paid' : 'free';
 }

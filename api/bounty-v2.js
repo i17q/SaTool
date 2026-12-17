@@ -7,7 +7,6 @@ import { gradeConclusion, MAX_ANSWER_CHARS } from './bounty-grader.js';
 // A written conclusion passes at this AI score (0-100).
 export const PASS_SCORE = 70;
 
-export const PAID_PLANS = ['basic', 'pro', 'elite'];
 export const CASE_KINDS = ['real', 'story', 'mixed'];
 export const CASE_LEVELS = ['مبتدئ', 'متوسط', 'متقدم', 'سهل', 'صعب', 'خبير'];
 export const CASE_TIERS = ['free', 'paid'];
