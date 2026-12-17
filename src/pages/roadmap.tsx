@@ -198,21 +198,23 @@ export default function RoadmapPage() {
             ))}
           </div>
           {shown.length === 0 && <div className="text-center text-muted-foreground py-10">لا توجد تخصصات تطابق بحثك.</div>}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} favorite={favorites.includes(s.id)} onToggleFavorite={toggleFavorite} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{shown.map((s) => <SpecTile key={s.id} s={s} inPlan={data.plan.includes(s.id)} planFull={mine.length >= data.max} favorite={favorites.includes(s.id)} onToggleFavorite={toggleFavorite} />)}</div>
         </>
       )}
     </div>
   );
 }
 
-function SpecTile({ s, inPlan, favorite, onToggleFavorite }: { s: SpecCard; inPlan: boolean; favorite: boolean; onToggleFavorite: (id: string) => void }) {
+function SpecTile({ s, inPlan, planFull, favorite, onToggleFavorite }: { s: SpecCard; inPlan: boolean; planFull: boolean; favorite: boolean; onToggleFavorite: (id: string) => void }) {
   const pct = s.lessons ? Math.round((s.done / s.lessons) * 100) : 0;
   const status = inPlan
     ? { label: "في خطتك", cls: "text-emerald-700", icon: <CheckCircle2 className="h-4 w-4" aria-hidden /> }
     : s.maintenance
       ? { label: "تحت الصيانة", cls: "text-amber-700", icon: <Wrench className="h-4 w-4" aria-hidden /> }
-      : s.available
-        ? { label: "متاح الآن", cls: "text-cyan-700", icon: <Sparkles className="h-4 w-4" aria-hidden /> }
+      : s.available && planFull
+        ? { label: "حد باقتك ممتلئ · رقِّ الباقة", cls: "text-amber-700", icon: <Lock className="h-4 w-4" aria-hidden /> }
+        : s.available
+          ? { label: "متاح الآن", cls: "text-cyan-700", icon: <Sparkles className="h-4 w-4" aria-hidden /> }
         : { label: "قيد التجهيز", cls: "text-muted-foreground", icon: <Lock className="h-4 w-4" aria-hidden /> };
   return (
     <article className={`group relative flex flex-col rounded-2xl border border-border bg-card p-5 text-foreground transition hover:border-cyan-500 hover:shadow-lg hover:shadow-cyan-500/10 ${s.maintenance ? "opacity-70" : ""}`}>

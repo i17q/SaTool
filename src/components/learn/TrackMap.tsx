@@ -191,6 +191,16 @@ function UnitBanner({ u, index, top }: { u: Unit; index: number; top: number }) 
 function StepNode({ item, trackId, onCertificate, d }: { item: Item; trackId: string; onCertificate: () => void; d: TrackDetail }) {
   if (item.kind === "lesson") {
     const { lesson: l, state } = item;
+    // advanced lessons outside the plan are shown locked and never open the lesson
+    if (l.contentLocked) {
+      return (
+        <NodeFrame label={l.title} meta="🔒 يتطلب باقة Basic أو أعلى" muted href="/plans">
+          <span className="relative mx-auto grid h-12 w-12 place-items-center rounded-full border-2 border-amber-400/50 bg-card text-amber-300">
+            <Crown className="h-4 w-4" />
+          </span>
+        </NodeFrame>
+      );
+    }
     const body = (
       <span className={`relative mx-auto grid h-12 w-12 place-items-center rounded-full border-2 transition ${NODE[state]}`}>
         {state === "done" ? <CheckCircle2 className="h-5 w-5" /> : state === "locked" ? <Lock className="h-4 w-4" /> : <PlayCircle className="h-5 w-5" />}
