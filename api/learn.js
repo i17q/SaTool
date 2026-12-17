@@ -152,6 +152,20 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       [id, userId, scope, JSON.stringify(qids), nowIso(), plus(readSec), plus(ttl)]);
     return id;
   };
+  // a lab opens only if the user is under the concurrent-lab limit of their plan; reopening the same lab is free
+  const LAB_SESSION_MS = 30 * 60 * 1000;
+  const endStaleLabs = (userId) => db.query("UPDATE lab_sessions SET ended_at = $2, status = 'expired' WHERE user_id = $1 AND ended_at IS NULL AND expires_at <= $2", [userId, nowIso()]);
+  const claimLabSlot = async (userId, lessonId) => {
+    if (!entitlements) return { ok: true };
+    await endStaleLabs(userId);
+    const key = `lab:${lessonId}`;
+    const mine = (await db.query('SELECT id FROM lab_sessions WHERE user_id = $1 AND lab_key = $2 AND ended_at IS NULL AND expires_at > $3', [userId, key, nowIso()])).rows[0];
+    if (mine) return { ok: true };
+    const st = await entitlements.state(userId, 'labs.concurrent');
+    if (!st.allowed) return { ok: false, reason: 'concurrency_limit', limit: st.value, active: st.used };
+    await db.query('INSERT INTO lab_sessions (user_id, lab_key, started_at, expires_at, status) VALUES ($1,$2,$3,$4,\'active\')', [userId, key, nowIso(), new Date(Date.now() + LAB_SESSION_MS).toISOString()]);
+    return { ok: true };
+  };
   const takeSession = async (userId, scope, id) => {
     const row = typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? (await db.query('SELECT id, user_id, scope, qids, issued_at, ready_at, expires_at, used FROM exam_sessions WHERE id = $1', [id])).rows[0] : null;
     if (!row || row.user_id !== userId || row.scope !== scope) return { status: 400, error: 'invalid_session' };
@@ -294,11 +308,15 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const readSec = Number(seen) > 0 ? 0 : Math.min(Math.max((lesson.minutes || 10) * 60 * T.lessonReadFactor, T.lessonReadFloor), T.lessonReadCap);
     const sessionId = await openSession(req.user.id, `lesson:${lesson.id}`, lesson.quiz.map((_, n) => `${lesson.id}:${n}`), T.lessonTtl, T.lessonReadFloor || T.lessonReadFactor ? readSec : 0);
     const canUseLab = Boolean(lesson.lab && (!lesson.labPremium || hasPremium));
-    const labSessionId = canUseLab ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * T.examSecondsPerQuestion)) : null;
+    let labBlocked = null;
+    let labSlot = { ok: true };
+    if (canUseLab) labSlot = await claimLabSlot(req.user.id, lesson.id);
+    if (canUseLab && !labSlot.ok) labBlocked = labSlot.reason;
+    const labSessionId = canUseLab && labSlot.ok ? await openSession(req.user.id, `lab:${lesson.id}`, lesson.lab.steps.map((_, n) => `${lesson.id}:lab:${n}`), T.lessonTtl, Math.min(60, lesson.lab.steps.length * T.examSecondsPerQuestion)) : null;
     const pub = publicLesson(lesson, hasPremium);
     pub.exercises = await exercisesWithState(req.user.id, lesson, pub);
     res.json({
-      sessionId, labSessionId, retryAfter: gateErr?.retryAfter || 0,
+      sessionId, labSessionId, labBlocked, retryAfter: gateErr?.retryAfter || 0,
       lesson: pub, questions: serveQuestions(lesson.quiz.map((q, n) => ({ ...q, id: `${lesson.id}:${n}` }))),
       next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : null, trackTitle: track.title, passPercent: PASS_PERCENT,
     });
@@ -345,6 +363,17 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   }));
 
   // Practical labs are graded server-side; client-side completion flags are never trusted.
+  // the user's open lab sessions and their limit; ending one frees a slot (rows are kept for audit)
+  app.get('/api/labs/sessions', auth, wrap(async (req, res) => {
+    await endStaleLabs(req.user.id);
+    const rows = (await db.query('SELECT lab_key, started_at, expires_at FROM lab_sessions WHERE user_id = $1 AND ended_at IS NULL AND expires_at > $2 ORDER BY started_at', [req.user.id, nowIso()])).rows;
+    const st = entitlements ? await entitlements.state(req.user.id, 'labs.concurrent') : { value: 0 };
+    res.json({ sessions: rows, limit: st.value, active: rows.length });
+  }));
+  app.delete('/api/labs/sessions/:lessonId', auth, wrap(async (req, res) => {
+    const r = await db.query("UPDATE lab_sessions SET ended_at = $3, status = 'ended' WHERE user_id = $1 AND lab_key = $2 AND ended_at IS NULL", [req.user.id, `lab:${req.params.lessonId}`, nowIso()]);
+    res.json({ ok: true, ended: r.rowCount ?? 0 });
+  }));
   app.post('/api/learn/lessons/:id/lab/submit', auth, wrap(async (req, res) => {
     const row = (await db.query('SELECT id, track_id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
     if (!row || !row.published) return res.status(404).json({ error: 'not_found' });
@@ -372,6 +401,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     await db.query('INSERT INTO learn_attempts (user_id, scope, score, passed, at) VALUES ($1,$2,$3,$4,$5)', [req.user.id, `lab:${lesson.id}`, score, passed ? 1 : 0, now]);
     if (passed) {
       await db.query('UPDATE learn_progress SET lab_done = 1 WHERE user_id = $1 AND lesson_id = $2', [req.user.id, lesson.id]);
+      await db.query("UPDATE lab_sessions SET ended_at = $2, status = 'completed' WHERE user_id = $1 AND lab_key = $3 AND ended_at IS NULL", [req.user.id, now, `lab:${lesson.id}`]);
     }
     res.json({ score, passed, passPercent: PASS_PERCENT, detail });
   }));

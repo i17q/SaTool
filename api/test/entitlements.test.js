@@ -169,3 +169,32 @@ test('tool-file storage comes from the catalogue (same 100 MB default for every 
   assert.equal((await feat(free, 'uploads.tool_storage_mb')).value, 100);
   assert.equal((await feat(elite, 'uploads.tool_storage_mb')).value, 100);
 });
+
+test('lab concurrency: open sessions count against the plan limit; expired or ended ones do not; ending frees a slot', async () => {
+  const u = free;
+  const open = (key, expires) => db.query("INSERT INTO lab_sessions (user_id, lab_key, started_at, expires_at, status) VALUES ($1,$2,$3,$4,'active')", [u.user.id, key, new Date().toISOString(), expires]);
+  const future = new Date(Date.now() + 600000).toISOString();
+  const past = new Date(Date.now() - 600000).toISOString();
+  // free: limit 1
+  await open('lab:a', future);
+  assert.equal((await feat(u, 'labs.concurrent')).allowed, false);
+  assert.equal((await feat(u, 'labs.concurrent')).used, 1);
+  // an expired session does not count
+  await db.query("UPDATE lab_sessions SET expires_at = $2 WHERE user_id = $1", [u.user.id, past]);
+  assert.equal((await feat(u, 'labs.concurrent')).used, 0);
+  assert.equal((await feat(u, 'labs.concurrent')).allowed, true);
+  // ending a session through the API frees the slot and keeps the row
+  await db.query("UPDATE lab_sessions SET expires_at = $2 WHERE user_id = $1", [u.user.id, future]);
+  const list = (await call('GET', '/api/labs/sessions', undefined, u.token)).body;
+  assert.equal(list.active, 1);
+  assert.equal(list.limit, 1);
+  assert.equal((await call('DELETE', '/api/labs/sessions/a', undefined, u.token)).status, 200);
+  assert.equal((await call('GET', '/api/labs/sessions', undefined, u.token)).body.active, 0);
+  const rows = (await db.query("SELECT status FROM lab_sessions WHERE user_id = $1", [u.user.id])).rows;
+  assert.equal(rows.length, 1, 'session rows are kept for audit');
+  // basic: limit 2
+  const b = basic;
+  await db.query("INSERT INTO lab_sessions (user_id, lab_key, started_at, expires_at, status) VALUES ($1,'lab:x',$2,$3,'active'), ($1,'lab:y',$2,$3,'active')", [b.user.id, new Date().toISOString(), future]);
+  assert.equal((await feat(b, 'labs.concurrent')).value, 2);
+  assert.equal((await feat(b, 'labs.concurrent')).allowed, false);
+});

@@ -9,7 +9,7 @@ import WebExercises from "@/components/learn/WebExercises";
 import { ActivityView, FlipCards, LabView } from "@/components/learn/Activities";
 import type { GradeResult, Lesson, Question } from "@/lib/learn";
 
-interface Payload { sessionId: string; labSessionId?: string | null; retryAfter?: number; lesson: Lesson; questions: Question[]; next: string | null; trackTitle: string; passPercent: number }
+interface Payload { sessionId: string; labSessionId?: string | null; labBlocked?: string | null; retryAfter?: number; lesson: Lesson; questions: Question[]; next: string | null; trackTitle: string; passPercent: number }
 
 export default function RoadmapLessonPage() {
   const [, p] = useRoute("/roadmap/:trackId/:lessonId");
@@ -205,7 +205,7 @@ export default function RoadmapLessonPage() {
       {name === "التطبيق" && l.lab && !d.labSessionId && (
         <section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-5 space-y-3">
           <h2 className="font-bold">جلسة المختبر غير جاهزة</h2>
-          <p className="text-sm text-muted-foreground">لم يتم إنشاء جلسة التدريب لهذا الدرس. أعد تجهيزها قبل البدء حتى تُحفظ إجاباتك وتُقيّم من الخادم.</p>
+          <p className="text-sm text-muted-foreground">{d.labBlocked === "concurrency_limit" ? "وصلت إلى الحد الأقصى من المختبرات المفتوحة في وقت واحد حسب باقتك. أنهِ مختبراً مفتوحاً أو رقِّ باقتك." : "لم يتم إنشاء جلسة التدريب لهذا الدرس. أعد تجهيزها قبل البدء حتى تُحفظ إجاباتك وتُقيّم من الخادم."}</p>
           <button type="button" onClick={reload} className="rounded-xl bg-primary text-primary-foreground px-5 py-2.5 font-bold">إعادة تجهيز المختبر</button>
         </section>
       )}

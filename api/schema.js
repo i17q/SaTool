@@ -513,6 +513,16 @@ export const SCHEMA = [
      target TEXT,
      created_at TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS lab_sessions (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     lab_key TEXT NOT NULL,
+     started_at TEXT NOT NULL,
+     expires_at TEXT NOT NULL,
+     ended_at TEXT,
+     status TEXT NOT NULL DEFAULT 'active'
+   )`,
+   `CREATE INDEX IF NOT EXISTS lab_sessions_user_idx ON lab_sessions (user_id, ended_at)`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).

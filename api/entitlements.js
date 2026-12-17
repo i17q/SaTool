@@ -4,7 +4,7 @@
 // Usage counters live in user_kv (one row per user per feature per period), so they survive restarts.
 
 export const PLAN_IDS = ['free', 'basic', 'pro', 'elite'];
-export const PERIODS = ['day', 'month', 'total'];
+export const PERIODS = ['day', 'month', 'total', 'concurrent'];
 
 // kind 'bool': the feature is open or locked.  kind 'limit': a number per period (0 = locked).
 export const FEATURES = [
@@ -13,6 +13,7 @@ export const FEATURES = [
   { id: 'roadmap.optional_specs', section: 'roadmap', label: 'التخصصات الإضافية (بجانب Python الإلزامي)', kind: 'limit', period: 'total', values: { free: 2, basic: 2, pro: 2, elite: 2 } },
   { id: 'roadmap.final_exams', section: 'roadmap', label: 'الاختبارات النهائية للمسارات', kind: 'bool', values: { free: true, basic: true, pro: true, elite: true } },
   // Labs
+  { id: 'labs.concurrent', section: 'labs', label: 'المختبرات المفتوحة في وقت واحد', kind: 'limit', period: 'concurrent', values: { free: 1, basic: 2, pro: 5, elite: 10 } },
   { id: 'labs.premium', section: 'labs', label: 'المختبرات المتقدمة', kind: 'bool', values: { free: false, basic: true, pro: true, elite: true } },
   { id: 'labs.runs', section: 'labs', label: 'تشغيل المختبرات (يومياً)', kind: 'limit', period: 'day', values: { free: 5, basic: 30, pro: 80, elite: 200 } },
   // Learning Room (AI assistant)
@@ -61,9 +62,13 @@ export function makeEntitlements({ db, pconfig, getPlanOf }) {
     return PLAN_IDS.includes(p.plan) ? p : { plan: 'free', expiresAt: null };
   };
 
+  // open lab sessions for a user; expired ones are not counted
+  const activeLabs = async (userId) => Number((await db.query('SELECT COUNT(*) AS n FROM lab_sessions WHERE user_id = $1 AND ended_at IS NULL AND expires_at > $2', [userId, new Date().toISOString()])).rows[0]?.n || 0);
   const usageKey = (f) => `ent:${f.id}:${periodKey(f.period)}`;
-  const usedOf = async (userId, f) =>
-    Number((await db.query('SELECT value FROM user_kv WHERE user_id = $1 AND key = $2', [userId, usageKey(f)])).rows[0]?.value || 0);
+  const usedOf = async (userId, f) => {
+    if (f.period === 'concurrent') return activeLabs(userId);
+    return Number((await db.query('SELECT value FROM user_kv WHERE user_id = $1 AND key = $2', [userId, usageKey(f)])).rows[0]?.value || 0);
+  };
   const addUsage = async (userId, f, n) => {
     const cur = await usedOf(userId, f);
     const next = Math.max(0, cur + n);
@@ -140,7 +145,7 @@ export function makeEntitlements({ db, pconfig, getPlanOf }) {
     return clean;
   };
 
-  return { FEATURES, state, gate, limitOf, valueFor, forUser, matrix, saveOverrides, invalidate };
+  return { FEATURES, state, gate, limitOf, valueFor, forUser, matrix, saveOverrides, invalidate, activeLabs };
 }
 
 // public and admin routes for the catalogue
