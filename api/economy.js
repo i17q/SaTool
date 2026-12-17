@@ -19,7 +19,7 @@ export const AUTHOR_PERCENT = 90; // the rest: 5% admin, 5% treasury
 export const FREE_PUBLISH_DAYS = 3;
 const DAY = 86_400_000;
 
-export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson }) {
+export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements }) {
   const planOf = async (userId) => {
     const row = (await db.query('SELECT plan, expires_at FROM user_plans WHERE user_id = $1', [userId])).rows[0];
     if (!row || !PLANS[row.plan] || (row.expires_at && new Date(row.expires_at).getTime() < Date.now())) return { plan: 'free', expiresAt: null };
@@ -190,7 +190,8 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson 
 
   const api_publishAllowed = (id) => publishAllowed(id);
   async function publishAllowed(userId) {
-    if ((PLANS[(await planOf(userId)).plan]?.rank || 0) >= PLANS.pro.rank) return true;
+    if (entitlements) { if ((await entitlements.state(userId, 'marketplace.unlimited_publish')).allowed) return true; }
+    else if ((PLANS[(await planOf(userId)).plan]?.rank || 0) >= PLANS.pro.rank) return true;
     const last = (await db.query('SELECT at FROM publish_log WHERE user_id = $1 ORDER BY at DESC LIMIT 1', [userId])).rows[0];
     return !last || Date.now() - new Date(last.at).getTime() >= FREE_PUBLISH_DAYS * DAY;
   }

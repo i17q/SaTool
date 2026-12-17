@@ -505,7 +505,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/tools/purchase', auth, ent.gate('marketplace.purchases'));
   app.post('/api/tools/purchase/scan', auth, ent.gate('ai_tools.scans'));
   app.post('/api/security/scans/:id/explain', auth, ent.gate('ai_tools.explanations'));
-  app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson });
+  app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements: ent });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson, entitlements: ent });
@@ -588,8 +588,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // Bounty Lab: paid scenario details are returned only after server-side entitlement verification.
   app.get('/api/bounty-lab/scenarios', wrap(async (req, res) => {
     const viewer = await identify(req);
-    const plan = viewer ? await app.locals.economy.planOf(viewer.id) : { plan: 'free' };
-    const premium = Boolean(viewer && ['basic', 'pro', 'elite'].includes(plan.plan));
+    const premium = viewer ? (await ent.state(viewer.id, 'bounty.paid_cases')).allowed : false;
     res.setHeader('Cache-Control', 'private, no-store');
     const scenarios = BOUNTY_TARGETS.map((item, index) => index < 3 || premium ? enrichBountyScenario(item) : ({
       id: item.id, name: item.name, ar: item.ar, category: item.category, industry: item.industry,
@@ -605,8 +604,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const viewer = await identify(req);
     if (index >= 3) {
       if (!viewer) return res.status(401).json({ error: 'unauthorized' });
-      const plan = await app.locals.economy.planOf(viewer.id);
-      const premium = ['basic', 'pro', 'elite'].includes(plan.plan);
+      const premium = (await ent.state(viewer.id, 'bounty.paid_cases')).allowed;
       if (!premium) return res.status(402).json({ error: 'subscription_required' });
     }
     res.setHeader('Cache-Control', 'private, no-store');

@@ -10,14 +10,14 @@ export const PERIODS = ['day', 'month', 'total', 'concurrent'];
 export const FEATURES = [
   // Roadmap (learning tracks)
   { id: 'roadmap.premium_lessons', section: 'roadmap', label: 'الدروس المتقدمة', kind: 'bool', values: { free: false, basic: true, pro: true, elite: true } },
-  { id: 'roadmap.optional_specs', section: 'roadmap', label: 'التخصصات الإضافية (بجانب Python الإلزامي)', kind: 'limit', period: 'total', values: { free: 2, basic: 2, pro: 2, elite: 2 } },
+  { id: 'roadmap.optional_specs', section: 'roadmap', label: 'التخصصات الإضافية (بجانب Python الإلزامي)', kind: 'limit', period: 'total', values: { free: 2, basic: 2, pro: 3, elite: 5 } },
   { id: 'roadmap.final_exams', section: 'roadmap', label: 'الاختبارات النهائية للمسارات', kind: 'bool', values: { free: true, basic: true, pro: true, elite: true } },
   // Labs
   { id: 'labs.concurrent', section: 'labs', label: 'المختبرات المفتوحة في وقت واحد', kind: 'limit', period: 'concurrent', values: { free: 1, basic: 2, pro: 5, elite: 10 } },
-  { id: 'labs.premium', section: 'labs', label: 'المختبرات المتقدمة', kind: 'bool', values: { free: false, basic: true, pro: true, elite: true } },
+  { id: 'labs.premium', section: 'labs', label: 'المختبرات المتقدمة', kind: 'bool', values: { free: false, basic: false, pro: false, elite: true } },
   { id: 'labs.runs', section: 'labs', label: 'تشغيل المختبرات (يومياً)', kind: 'limit', period: 'day', values: { free: 5, basic: 30, pro: 80, elite: 200 } },
   // Learning Room (AI assistant)
-  { id: 'learning_room.ai_questions', section: 'learning_room', label: 'أسئلة المساعد التعليمي (يومياً)', kind: 'limit', period: 'day', values: { free: 5, basic: 30, pro: 100, elite: 300 } },
+  { id: 'learning_room.ai_questions', section: 'learning_room', label: 'أسئلة المساعد التعليمي (يومياً)', kind: 'limit', period: 'day', values: { free: 5, basic: 50, pro: 150, elite: 500 } },
   // Assessments
   { id: 'assessments.attempts', section: 'assessments', label: 'محاولات الاختبارات والتقييمات (يومياً)', kind: 'limit', period: 'day', values: { free: 20, basic: 60, pro: 150, elite: 400 } },
   // Bounty Lab
@@ -30,9 +30,10 @@ export const FEATURES = [
   { id: 'ai_tools.explanations', section: 'ai_tools', label: 'شرح نتائج الفحص بالذكاء الاصطناعي (يومياً)', kind: 'limit', period: 'day', values: { free: 2, basic: 15, pro: 40, elite: 100 } },
   // Courses (links are served by the server only; tier per course is set in course-catalog)
   { id: 'courses.paid', section: 'courses', label: 'الكورسات المدفوعة', kind: 'bool', values: { free: false, basic: true, pro: true, elite: true } },
-  { id: 'courses.advanced', section: 'courses', label: 'الكورسات المتقدمة', kind: 'bool', values: { free: false, basic: true, pro: true, elite: true } },
+  { id: 'courses.advanced', section: 'courses', label: 'الكورسات المتقدمة', kind: 'bool', values: { free: false, basic: false, pro: false, elite: true } },
   // Uploads
-  { id: 'uploads.tool_storage_mb', section: 'uploads', label: 'مساحة ملفات الأدوات (ميغابايت)', kind: 'limit', period: 'total', values: { free: 100, basic: 100, pro: 100, elite: 100 } },
+  { id: 'uploads.tool_storage_mb', section: 'uploads', label: 'مساحة ملفات الأدوات (ميغابايت)', kind: 'limit', period: 'total', values: { free: 100, basic: 250, pro: 500, elite: 1000 } },
+  { id: 'marketplace.unlimited_publish', section: 'marketplace', label: 'نشر الأدوات دون فاصل زمني', kind: 'bool', values: { free: false, basic: false, pro: true, elite: true } },
   { id: 'uploads.files', section: 'uploads', label: 'عدد الملفات المرفوعة', kind: 'limit', period: 'total', values: { free: 15, basic: 50, pro: 200, elite: 500 } },
 ];
 

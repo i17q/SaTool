@@ -75,13 +75,13 @@ test('free plan: learning room limit is enforced on the server, and refused call
 test('basic plan gets its own, higher limit, not the pro or elite one', async () => {
   for (let i = 0; i < 6; i++) assert.equal((await ask(basic)).status, 200);
   const f = await feat(basic, 'learning_room.ai_questions');
-  assert.equal(f.value, 30);
+  assert.equal(f.value, 50);
   assert.equal(f.used, 6);
 });
 
 test('elite gets the largest limit', async () => {
-  assert.equal((await feat(elite, 'learning_room.ai_questions')).value, 300);
-  assert.equal((await feat(pro, 'learning_room.ai_questions')).value, 100);
+  assert.equal((await feat(elite, 'learning_room.ai_questions')).value, 500);
+  assert.equal((await feat(pro, 'learning_room.ai_questions')).value, 150);
 });
 
 test('failed requests refund their reserved use (invalid tool id is a 400, never a 403 from the quota)', async () => {
@@ -99,7 +99,9 @@ test('bool features follow the plan: paid cases open for basic and up, not for f
   assert.equal((await feat(free, 'roadmap.premium_lessons')).allowed, false);
   assert.equal((await feat(basic, 'roadmap.premium_lessons')).allowed, true);
   assert.equal((await feat(free, 'labs.premium')).allowed, false);
-  assert.equal((await feat(pro, 'labs.premium')).allowed, true);
+  assert.equal((await feat(basic, 'labs.premium')).allowed, false, 'advanced labs are Elite-only');
+  assert.equal((await feat(pro, 'labs.premium')).allowed, false, 'advanced labs are Elite-only');
+  assert.equal((await feat(elite, 'labs.premium')).allowed, true);
 });
 
 test('expired subscription returns the user to free limits and keeps purchased points', async () => {
@@ -126,7 +128,7 @@ test('admin can change one plan value; others stay as they were; non-admins cann
   assert.equal(save.status, 200);
   const changed = save.body.features.find((f) => f.id === 'learning_room.ai_questions');
   assert.equal(changed.values.free, 1);
-  assert.equal(changed.values.basic, 30);
+  assert.equal(changed.values.basic, 50);
   // the free user spent 5 earlier today, so the new limit of 1 is already reached
   assert.equal((await ask(free)).status, 403);
   // restore the default
@@ -153,10 +155,17 @@ test('uploads limit now comes from the catalogue: free 15, basic 50', async () =
   assert.equal((await call('GET', '/api/files', undefined, basic.token)).body.limit, 50);
 });
 
-test('optional specializations stay capped at two for every plan', async () => {
-  for (const u of [free, basic, pro, elite]) {
-    assert.equal((await feat(u, 'roadmap.optional_specs')).value, 2);
+test('optional specializations: 2 for free and basic, 3 for pro, 5 for elite', async () => {
+  const want = { free: 2, basic: 2, pro: 3, elite: 5 };
+  for (const [u, n] of [[free, 'free'], [basic, 'basic'], [pro, 'pro'], [elite, 'elite']]) {
+    assert.equal((await feat(u, 'roadmap.optional_specs')).value, want[n]);
   }
+});
+
+test('publishing without the cadence: pro and elite only (basic keeps the cadence)', async () => {
+  assert.equal((await feat(basic, 'marketplace.unlimited_publish')).allowed, false);
+  assert.equal((await feat(pro, 'marketplace.unlimited_publish')).allowed, true);
+  assert.equal((await feat(elite, 'marketplace.unlimited_publish')).allowed, true);
 });
 
 test('final exams stay open to free users (no change to existing access) and the catalogue says so', async () => {
@@ -165,9 +174,11 @@ test('final exams stay open to free users (no change to existing access) and the
   assert.notEqual(r.body.error, 'plan_required');
 });
 
-test('tool-file storage comes from the catalogue (same 100 MB default for every plan)', async () => {
+test('tool-file storage comes from the catalogue: 100, 250, 500, 1000 MB', async () => {
   assert.equal((await feat(free, 'uploads.tool_storage_mb')).value, 100);
-  assert.equal((await feat(elite, 'uploads.tool_storage_mb')).value, 100);
+  assert.equal((await feat(basic, 'uploads.tool_storage_mb')).value, 250);
+  assert.equal((await feat(pro, 'uploads.tool_storage_mb')).value, 500);
+  assert.equal((await feat(elite, 'uploads.tool_storage_mb')).value, 1000);
 });
 
 test('lab concurrency: open sessions count against the plan limit; expired or ended ones do not; ending frees a slot', async () => {
@@ -208,6 +219,8 @@ test('courses: free courses open to every signed-in user; paid and advanced need
   assert.equal(locked.status, 403); assert.equal(locked.body.error, 'plan_required'); assert.equal(locked.body.url, undefined);
   assert.equal((await call('GET', '/api/courses/4/video', undefined, basic.token)).status, 200);
   assert.equal((await call('GET', '/api/courses/20/video', undefined, free.token)).status, 403, 'advanced is locked for free');
+  assert.equal((await call('GET', '/api/courses/20/video', undefined, basic.token)).status, 403, 'advanced is Elite-only');
+  assert.equal((await call('GET', '/api/courses/20/video', undefined, pro.token)).status, 403, 'advanced is Elite-only');
   assert.equal((await call('GET', '/api/courses/20/video', undefined, elite.token)).status, 200);
 });
 
@@ -225,4 +238,10 @@ test('courses: no video link is shipped in the course page source', async () => 
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../../src/pages/courses.tsx', import.meta.url), 'utf8');
   assert.equal(/youtube\.com\/embed/.test(src), false);
+});
+
+test('legacy bounty scenarios use the catalogue: the premium flag follows bounty.paid_cases', async () => {
+  assert.equal((await call('GET', '/api/bounty-lab/scenarios', undefined, free.token)).body.premium, false);
+  assert.equal((await call('GET', '/api/bounty-lab/scenarios', undefined, basic.token)).body.premium, true);
+  assert.equal((await call('GET', '/api/bounty-lab/scenarios', undefined, elite.token)).body.premium, true);
 });
