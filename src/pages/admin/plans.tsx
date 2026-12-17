@@ -1,5 +1,6 @@
 import CourseTiersEditor from "@/components/admin/CourseTiersEditor";
 import EntitlementsEditor from "@/components/admin/EntitlementsEditor";
+import AiUsagePanel from "@/components/admin/AiUsagePanel";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import AdminShell, { box, inp, btn, btn2 } from "@/components/admin/AdminShell";
@@ -44,6 +45,7 @@ export default function AdminPlansPage() {
           </section>
         </>
       )}
+      <AiUsagePanel />
       <EntitlementsEditor />
       <CourseTiersEditor />
     </AdminShell>

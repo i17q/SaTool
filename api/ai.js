@@ -4,6 +4,7 @@
 import { PLANS, PACKS, AUTHOR_PERCENT, FREE_PUBLISH_DAYS } from './economy.js';
 import { MISSIONS } from './missions.js';
 import { requireRole } from './roles.js';
+import { estimateTokens } from './ai-meter.js';
 const adminGate = requireRole('admin');
 const staffGate = requireRole('admin', 'moderator');
 
@@ -63,6 +64,16 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
 }
 
 export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements }) {
+  // every provider call goes through the meter when one is mounted (cap, usage rows, failure rows)
+  const metered = (purpose, p, system, turns) => {
+    if (!meter) return callProvider(p, fetchImpl, system, turns);
+    const chars = system.length + turns.reduce((n, t) => n + String(t.content || '').length, 0);
+    return meter.run({ purpose, model: p.model, estimate: estimateTokens(chars, 1000), fn: async () => {
+      let usage = null;
+      const value = await callProvider(p, fetchImpl, system, turns, (u) => { usage = u; });
+      return { value, usage };
+    } });
+  };
   const provider = () => pickProvider(env, geminiKey);
 
   async function tracks() {
@@ -154,7 +165,6 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     }
 
     // Budget first, then the ticket's monthly auto-reply allowance. Out of either: no reply, the ticket stays open for the team.
-    if (meter && !(await meter.allow())) return res.json({ escalated: false, skipped: true, reason: 'ai_budget_reached' });
     if (entitlements) {
       const r = await entitlements.reserve(row.owner_id, 'support.auto_replies');
       if (r.denied) return res.json({ escalated: false, skipped: true, reason: 'auto_reply_limit', limit: r.denied.value, used: r.denied.used });
@@ -177,7 +187,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       `رسالة المستخدم الأخيرة: ${String(lastMessage).slice(0, 2000)}`,
     ].join('\n');
     try {
-      const raw = await callProvider(p, fetchImpl, system + '\n\n' + context, [{ role: 'user', content: 'حل المشكلة أو اسأل عن المعلومة الناقصة. أعد JSON المطلوب فقط.' }], (u, m) => meter?.record('support', u, m).catch(() => {}));
+      const raw = await metered('support', p, system + '\n\n' + context, [{ role: 'user', content: 'حل المشكلة أو اسأل عن المعلومة الناقصة. أعد JSON المطلوب فقط.' }]);
       const match = String(raw || '').match(/\{[\s\S]*\}/);
       const parsed = match ? readJson(match[0]) : null;
       const replyText = typeof parsed?.reply === 'string' ? parsed.reply.trim() : '';
@@ -191,8 +201,9 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         ['satool_ticket_replies', String(reply.id), row.owner_id, row.owner_id, JSON.stringify(reply)]);
       return res.json({ escalated: false, reply });
     } catch (e) {
-      console.error('support ai failed', e.message);
       if (reservedFor) await entitlements.release(reservedFor, 'support.auto_replies');
+      if (e?.code === 'ai_budget_reached') return res.json({ escalated: false, skipped: true, reason: 'ai_budget_reached' });
+      console.error('support ai failed', e.message);
       return escalate('support_ai_provider_error');
     }
   });
@@ -302,10 +313,8 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       try {
         const key = supportKey();
         if (!key) throw new Error('support_ai_key_missing');
-        if (meter && !(await meter.allow())) throw new Error('ai_budget_reached');
         const model = env.SUPPORT_AI_MODEL || env.AI_MODEL || DEFAULT_MODEL.freemodel;
-        const raw = await callProvider({ name: 'freemodel', key, keys: [key], model }, fetchImpl,
-          'أنت محلل تجربة مستخدم ودعم فني لمنصة تعليمية عربية. أخرج JSON صالحاً فقط دون Markdown.', [{ role: 'user', content: prompt }], (u, m) => meter?.record('daily_report', u, m).catch(() => {}));
+        const raw = await metered('daily_report', { name: 'freemodel', key, keys: [key], model }, 'أنت محلل تجربة مستخدم ودعم فني لمنصة تعليمية عربية. أخرج JSON صالحاً فقط دون Markdown.', [{ role: 'user', content: prompt }]);
         const match = String(raw || '').match(/\{[\s\S]*\}/);
         report = match ? readJson(match[0]) : null;
         if (!report || typeof report.summary !== 'string') throw new Error('invalid_report_json');
@@ -345,17 +354,18 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   }));
 
   const use = new Map();
-  // Admin: daily token cap for every AI service, and today's use by service.
+  // Admin: AI usage today and this month, per service, and the daily cap (enabled + dailyTokens).
   app.get('/api/admin/ai-budget', auth, adminGate, wrap(async (_req, res) => {
-    const cap = meter ? await meter.capOf() : 0;
-    res.json({ dailyTokens: cap, usedToday: meter ? await meter.usedToday() : 0, byService: meter ? await meter.breakdownToday() : [] });
+    if (!meter) return res.status(503).json({ error: 'ai_meter_missing' });
+    res.json(await meter.stats());
   }));
   app.put('/api/admin/ai-budget', auth, adminGate, wrap(async (req, res) => {
-    const n = req.body?.dailyTokens;
-    if (!Number.isInteger(n) || n < 0 || n > 1000000000) return res.status(400).json({ error: 'invalid_budget' });
     if (!meter) return res.status(503).json({ error: 'ai_meter_missing' });
-    await meter.setCap(n);
-    res.json({ dailyTokens: n });
+    const { enabled, dailyTokens } = req.body || {};
+    if (enabled !== undefined && typeof enabled !== 'boolean') return res.status(400).json({ error: 'invalid_budget' });
+    if (dailyTokens !== undefined && (!Number.isInteger(dailyTokens) || dailyTokens < 0 || dailyTokens > 1000000000)) return res.status(400).json({ error: 'invalid_budget' });
+    await meter.setSettings({ enabled, dailyTokens });
+    res.json(await meter.stats());
   }));
   app.get('/api/ai/status', auth, wrap(async (_req, res) => { const p = provider(); res.json({ enabled: Boolean(p), provider: p?.name || null }); }));
 
@@ -385,8 +395,10 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       `المستخدم: ${me.display_name || me.username}، خطته: ${PLAN_NAME[plan] || plan}، رصيده ${me.points} نقطة.`,
       'حقائق المنصة:', await siteFacts(),
     ].join('\n');
-    if (meter && !(await meter.allow())) return res.status(503).json({ error: 'ai_budget_reached' });
-    try { res.json({ answer: (await callProvider(p, fetchImpl, system, merged, (u, m) => meter?.record('assistant', u, m).catch(() => {}))) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
-    catch (e) { console.error('ai', e.message); res.status(502).json({ error: 'ai_failed' }); }
+    try { res.json({ answer: (await metered('assistant', p, system, merged)) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
+    catch (e) {
+      if (e.code === 'ai_budget_reached') return res.status(503).json({ error: 'ai_budget_reached' });
+      console.error('ai', e.message); res.status(502).json({ error: 'ai_failed' });
+    }
   }));
 }

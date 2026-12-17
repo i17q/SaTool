@@ -60,10 +60,20 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
     const job = (await db.query('SELECT id, owner_id FROM scan_jobs WHERE id = $1', [Number(req.params.id)])).rows[0];
     if (!job || (job.owner_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
     const findings = (await db.query('SELECT engine, rule, severity, file, line, message FROM security_findings WHERE job_id = $1', [job.id])).rows;
-    if (meter && !(await meter.allow())) return res.status(503).json({ error: 'ai_budget_reached' });
-    const r = await explainFindings(env, findings, fetchImpl);
-    await db.query('INSERT INTO ai_usage_logs (job_id, purpose, model, status, tokens, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-      [job.id, 'explain', r.model || null, r.ok ? 'ok' : (r.error || 'failed'), r.tokens ?? null, now()]);
+    let r;
+    try {
+      const run = () => explainFindings(env, findings, fetchImpl);
+      r = meter
+        ? await meter.run({ purpose: 'explain', model: null, jobId: job.id, estimate: 1600, fn: async () => {
+          const out = await run();
+          if (!out.ok) throw Object.assign(new Error(out.error || 'failed'), { code: out.error || 'failed' });
+          return { value: out, usage: out.usage };
+        } })
+        : await run();
+    } catch (e) {
+      if (e?.code === 'ai_budget_reached') return res.status(503).json({ error: 'ai_budget_reached' });
+      return res.status(503).json({ error: e?.code || 'failed' });
+    }
     if (!r.ok) return res.status(503).json({ error: r.error });
     res.json({ text: r.text });
   }));

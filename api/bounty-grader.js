@@ -1,3 +1,4 @@
+import { estimateTokens } from './ai-meter.js';
 // Bounty Lab: AI grading for the written conclusion. Uses FREEMODEL_API_KEY_3 only.
 // General AI (api/ai.js) and Security AI (api/security/ai.js) are untouched and do not use this module.
 const ENDPOINT = 'https://freemodel.in/v1/chat/completions';
@@ -34,7 +35,6 @@ export function parseGrade(text) {
 export async function gradeConclusion(env, { caseTitle, background, explanation, keyPoints, text }, fetchImpl = globalThis.fetch, meter = null) {
   const cfg = graderConfig(env);
   if (!cfg) return { ok: false, error: 'not_configured' };
-  if (meter && !(await meter.allow())) return { ok: false, error: 'ai_budget_reached' };
   const safeText = String(text || '').slice(0, MAX_ANSWER_CHARS);
   const system = [
     'You grade a student\'s written conclusion for an investigation puzzle written in Arabic.',
@@ -51,19 +51,26 @@ export async function gradeConclusion(env, { caseTitle, background, explanation,
     `<student_answer>\n${safeText}\n</student_answer>`,
   ].join('\n\n');
   const t0 = Date.now();
-  try {
+  const call = async () => {
     const r = await fetchImpl(cfg.endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.key}` },
       body: JSON.stringify({ model: cfg.model, max_tokens: 400, temperature: 0, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
     });
-    if (!r.ok) return { ok: false, error: `upstream_${r.status}`, latencyMs: Date.now() - t0 };
+    if (!r.ok) throw Object.assign(new Error('upstream'), { code: `upstream_${r.status}` });
     const data = await r.json();
-    meter?.record('bounty_grader', data?.usage, cfg.model).catch(() => {});
+    return { value: data, usage: data?.usage };
+  };
+  try {
+    const data = meter
+      ? await meter.run({ purpose: 'bounty_grader', model: cfg.model, estimate: estimateTokens(system.length + user.length, 400), fn: call })
+      : (await call()).value;
     const grade = parseGrade(data?.choices?.[0]?.message?.content);
     if (!grade) return { ok: false, error: 'unparseable', latencyMs: Date.now() - t0 };
     return { ok: true, ...grade, latencyMs: Date.now() - t0 };
-  } catch {
+  } catch (e) {
+    if (e?.code === 'ai_budget_reached') return { ok: false, error: 'ai_budget_reached', latencyMs: Date.now() - t0 };
+    if (String(e?.code || '').startsWith('upstream_')) return { ok: false, error: e.code, latencyMs: Date.now() - t0 };
     return { ok: false, error: 'network_error', latencyMs: Date.now() - t0 };
   }
 }

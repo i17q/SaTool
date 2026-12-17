@@ -25,7 +25,7 @@ export const FEATURES = [
   { id: 'bounty.attempts', section: 'bounty', label: 'محاولات القضايا (يومياً)', kind: 'limit', period: 'day', values: { free: 10, basic: 60, pro: 150, elite: 400 } },
   // Marketplace
   { id: 'marketplace.purchases', section: 'marketplace', label: 'مشتريات الأدوات (شهرياً)', kind: 'limit', period: 'month', values: { free: 2, basic: 10, pro: 30, elite: 100 } },
-  // Support: automatic AI replies to tickets (monthly). Values are proposals until the owner confirms them.
+  // Support: automatic AI replies to tickets (monthly). Values approved by the owner on 2026-12-18; editable from admin.
   { id: 'support.auto_replies', section: 'support', label: 'الردود التلقائية للدعم الفني (شهرياً)', kind: 'limit', period: 'month', values: { free: 3, basic: 20, pro: 60, elite: 150 } },
   // AI tools (security scanner)
   { id: 'ai_tools.scans', section: 'ai_tools', label: 'فحوصات الأدوات (يومياً)', kind: 'limit', period: 'day', values: { free: 3, basic: 20, pro: 60, elite: 150 } },

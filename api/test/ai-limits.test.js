@@ -64,21 +64,29 @@ test('support auto-replies stop at the free monthly allowance; the ticket stays 
   } finally { srv.close(); }
 });
 
-test('AI budget: calls stop at the daily token cap and the usage is recorded per service', async () => {
+test('AI budget: the cap blocks calls only when enabled; usage is split by service; admin-only', async () => {
   const { call, token, admin, srv } = await setup();
   try {
-    assert.equal((await call('PUT', '/api/admin/ai-budget', { dailyTokens: 150 }, token)).status, 403);
+    assert.equal((await call('PUT', '/api/admin/ai-budget', { enabled: true, dailyTokens: 1000000 }, token)).status, 403);
     assert.equal((await call('PUT', '/api/admin/ai-budget', { dailyTokens: -1 }, admin)).status, 400);
-    assert.equal((await call('PUT', '/api/admin/ai-budget', { dailyTokens: 150 }, admin)).status, 200);
-    assert.equal((await call('POST', '/api/ai/ask', { question: 'ما هي الشهادات؟' }, token)).status, 200); // 100 used
-    assert.equal((await call('POST', '/api/ai/ask', { question: 'وما الجديد؟' }, token)).status, 200);     // 200 used, cap passed after this
+    assert.equal((await call('PUT', '/api/admin/ai-budget', { enabled: 'yes' }, admin)).status, 400);
+    const on = await call('PUT', '/api/admin/ai-budget', { enabled: true, dailyTokens: 1000000 }, admin);
+    assert.equal(on.status, 200);
+    assert.equal(on.body.capActive, true);
+    assert.equal((await call('POST', '/api/ai/ask', { question: 'ما هي الشهادات؟' }, token)).status, 200); // 100 tokens
+    assert.equal((await call('POST', '/api/ai/ask', { question: 'وما الجديد؟' }, token)).status, 200);     // 100 tokens
+    const st = (await call('GET', '/api/admin/ai-budget', undefined, admin)).body;
+    assert.equal(st.usedToday, 200);
+    assert.equal(st.today.total.ok, 2);
+    assert.deepEqual(st.today.byService.map((s) => [s.service, s.calls, s.ok, s.tokens]), [['assistant', 2, 2, 200]]);
+    // lower the cap below the reservation for the next call: it is refused before the provider is reached
+    assert.equal((await call('PUT', '/api/admin/ai-budget', { dailyTokens: 1 }, admin)).status, 200);
     const blocked = await call('POST', '/api/ai/ask', { question: 'سؤال ثالث' }, token);
     assert.equal(blocked.status, 503);
     assert.equal(blocked.body.error, 'ai_budget_reached');
-    const st = (await call('GET', '/api/admin/ai-budget', undefined, admin)).body;
-    assert.equal(st.dailyTokens, 150);
-    assert.equal(st.usedToday, 200);
-    assert.deepEqual(st.byService.map((s) => [s.service, s.calls, s.tokens]), [['assistant', 2, 200]]);
-    assert.equal(calls, 2); // the blocked call never reached the provider
+    assert.equal(calls, 2);
+    // turning it off lets calls through again
+    assert.equal((await call('PUT', '/api/admin/ai-budget', { enabled: false }, admin)).body.capActive, false);
+    assert.equal((await call('POST', '/api/ai/ask', { question: 'رابع' }, token)).status, 200);
   } finally { srv.close(); }
 });

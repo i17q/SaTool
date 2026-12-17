@@ -18,7 +18,7 @@ async function call(cfg, messages, fetchImpl) {
     const data = await r.json();
     const text = data?.choices?.[0]?.message?.content;
     if (typeof text !== 'string' || !text.trim()) return { ok: false, status: r.status, latencyMs, error: 'empty_response' };
-    return { ok: true, status: r.status, latencyMs, text, tokens: data?.usage?.total_tokens ?? null };
+    return { ok: true, status: r.status, latencyMs, text, tokens: data?.usage?.total_tokens ?? null, usage: data?.usage ?? null };
   } catch (err) {
     return { ok: false, status: 0, latencyMs: Date.now() - t0, error: 'network_error' };
   }
