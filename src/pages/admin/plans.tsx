@@ -1,3 +1,4 @@
+import EntitlementsEditor from "@/components/admin/EntitlementsEditor";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import AdminShell, { box, inp, btn, btn2 } from "@/components/admin/AdminShell";
@@ -42,6 +43,7 @@ export default function AdminPlansPage() {
           </section>
         </>
       )}
+      <EntitlementsEditor />
     </AdminShell>
   );
 }

@@ -1,3 +1,4 @@
+import PlanLimits from "@/components/PlanLimits";
 ﻿import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -794,6 +795,7 @@ export default function PlansPage() {
           animation: float linear infinite;
         }
       `}</style>
+      <PlanLimits />
     </div>
   );
 }
