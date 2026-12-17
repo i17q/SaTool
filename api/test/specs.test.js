@@ -117,3 +117,23 @@ test('custom specialization creation is safe when duplicate admin requests race'
   const row = await db.query('SELECT spec_id FROM spec_settings WHERE spec_id = $1', ['race-spec']);
   assert.equal(row.rows.length, 1);
 });
+
+test('direct request beyond the plan limit is refused by the server: free 2, pro 3', async () => {
+  // Free: already covered in the plan test (third extra -> 409 plan_full).
+  // Pro: three extras allowed, the fourth is refused even when sent directly.
+  const t = await reg('spec_pro');
+  const uid = (await call('GET', '/api/auth/me', null, t)).body.user.id;
+  await db.query('INSERT INTO user_plans (user_id, plan, expires_at) VALUES ($1,$2,$3)', [uid, 'pro', new Date(Date.now() + 30 * 86400000).toISOString()]);
+  for (const id of ['network-security', 'web-security', 'devops']) {
+    assert.equal((await call('PUT', `/api/admin/learn/specs/${id}`, { published: true, trackIds: ['cyber-basics'], maintenance: false }, boss)).status, 200);
+  }
+  assert.equal((await call('POST', '/api/learn/plan', { specId: 'cyber-fundamentals' }, t)).status, 201);
+  assert.equal((await call('POST', '/api/learn/plan', { specId: 'network-security' }, t)).status, 201);
+  assert.equal((await call('POST', '/api/learn/plan', { specId: 'web-security' }, t)).status, 201);
+  const r = await call('POST', '/api/learn/plan', { specId: 'devops' }, t);
+  assert.equal(r.status, 409);
+  assert.equal(r.body.error, 'plan_full');
+  const list = (await call('GET', '/api/learn/specs', null, t)).body;
+  assert.equal(list.plan.length, 3); // three extras; the core is not counted
+  assert.equal(list.max, 3);
+});
