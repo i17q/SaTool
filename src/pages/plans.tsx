@@ -193,6 +193,7 @@ export default function PlansPage() {
   const { language, t } = useLanguage();
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [showPlanDetails, setShowPlanDetails] = useState(false);
+  const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({});
   const [showGiftModal, setShowGiftModal] = useState(false);
   const [giftUsername, setGiftUsername] = useState("");
   const [giftLoading, setGiftLoading] = useState(false);
@@ -501,16 +502,24 @@ export default function PlansPage() {
                   </div>
 
                   <div className="space-y-2 mb-4">
-                    {plan.features.slice(0, 4).map((feature, index) => (
-                      <div key={index} className="flex items-center gap-2 text-sm">
-                        <Check className="w-4 h-4 text-green-400 flex-shrink-0" />
+                    {(expandedPlans[plan.id] ? plan.features : plan.features.slice(0, 4)).map((feature, index) => (
+                      <div key={index} className="flex items-start gap-2 text-sm">
+                        {expandedPlans[plan.id] && <span className="text-xs text-muted-foreground w-5 flex-shrink-0 pt-0.5 text-left">{index + 1}.</span>}
+                        <Check className="w-4 h-4 text-green-400 flex-shrink-0 mt-0.5" />
                         <span>{feature}</span>
                       </div>
                     ))}
                     {plan.features.length > 4 && (
-                      <div className="text-xs text-muted-foreground text-center">
-                        +{plan.features.length - 4} {language === 'ar' ? 'ميزة إضافية' : 'more features'}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedPlans((prev) => ({ ...prev, [plan.id]: !prev[plan.id] }))}
+                        aria-expanded={Boolean(expandedPlans[plan.id])}
+                        className="w-full pt-1 text-xs font-medium text-primary hover:underline"
+                      >
+                        {expandedPlans[plan.id]
+                          ? (language === 'ar' ? 'إخفاء التفاصيل' : 'Hide details')
+                          : (language === 'ar' ? `عرض المزيد (${plan.features.length} ميزة)` : `Show more (${plan.features.length} features)`)}
+                      </button>
                     )}
                   </div>
 
