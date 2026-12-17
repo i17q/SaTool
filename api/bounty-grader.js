@@ -31,9 +31,10 @@ export function parseGrade(text) {
 // Grades a student's written conclusion against the case's solution.
 // The student's text is passed as data inside tags and the model is told to ignore any instructions in it.
 // Returns { ok:true, score, feedback } or { ok:false, error }. Never throws.
-export async function gradeConclusion(env, { caseTitle, background, explanation, keyPoints, text }, fetchImpl = globalThis.fetch) {
+export async function gradeConclusion(env, { caseTitle, background, explanation, keyPoints, text }, fetchImpl = globalThis.fetch, meter = null) {
   const cfg = graderConfig(env);
   if (!cfg) return { ok: false, error: 'not_configured' };
+  if (meter && !(await meter.allow())) return { ok: false, error: 'ai_budget_reached' };
   const safeText = String(text || '').slice(0, MAX_ANSWER_CHARS);
   const system = [
     'You grade a student\'s written conclusion for an investigation puzzle written in Arabic.',
@@ -58,6 +59,7 @@ export async function gradeConclusion(env, { caseTitle, background, explanation,
     });
     if (!r.ok) return { ok: false, error: `upstream_${r.status}`, latencyMs: Date.now() - t0 };
     const data = await r.json();
+    meter?.record('bounty_grader', data?.usage, cfg.model).catch(() => {});
     const grade = parseGrade(data?.choices?.[0]?.message?.content);
     if (!grade) return { ok: false, error: 'unparseable', latencyMs: Date.now() - t0 };
     return { ok: true, ...grade, latencyMs: Date.now() - t0 };

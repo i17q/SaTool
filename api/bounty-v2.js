@@ -93,7 +93,7 @@ export function validateCasePayload(id, body) {
   return null;
 }
 
-export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf, entitlements }) {
+export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf, entitlements, meter }) {
   const P = '/api/bounty-lab/v2';
   const j = (v, d) => (typeof v === 'string' ? safeJson(v, d) : (v ?? d));
   const now = () => new Date().toISOString();
@@ -312,7 +312,7 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
       const graded = await gradeConclusion(process.env, {
         caseTitle: c.title, background: c.background, explanation: task.explanation,
         keyPoints: (key.groups || []).map((g) => g[0]), text,
-      });
+      }, undefined, meter);
       // A failed grader call costs no attempt, so the player is never penalised for an outage.
       if (!graded.ok) return res.status(503).json({ error: 'grader_unavailable' });
       st.attempts += 1;

@@ -15,6 +15,7 @@ import { mountEconomy } from './economy.js';
 import { mountMissions } from './missions.js';
 import { mountTeams } from './teams.js';
 import { mountAi } from './ai.js';
+import { makeAiMeter } from './ai-meter.js';
 import { makeEntitlements, mountEntitlements } from './entitlements.js';
 import { mountCourses } from './course-catalog.js';
 import { makeConfig, DEFAULT_PRIZES } from './pconfig.js';
@@ -137,6 +138,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   const notify = makeNotifier(db);
   // one catalogue of plan entitlements; every plan check below reads from it
   const ent = makeEntitlements({ db, pconfig, getPlanOf: () => app.locals.economy.planOf });
+  const aiMeter = makeAiMeter({ db, pconfig });
   app.locals.entitlements = ent;
   mountEntitlements(app, { auth, adminOnly, wrap, ent });
   mountFeatures(app, { pconfig, identify, wrap });
@@ -144,7 +146,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // plan gates go in before the routes they guard are mounted, so each gate runs before its handler
   app.post('/api/ai/ask', auth, ent.gate('learning_room.ai_questions'));
-  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify });
+  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify, meter: aiMeter, entitlements: ent });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
@@ -510,7 +512,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson, entitlements: ent });
   mountCourses(app, { auth, adminOnly, wrap, ent, pconfig });
-  mountSecurityLab(app, { db, auth, adminOnly, wrap, env: process.env });
+  mountSecurityLab(app, { db, auth, adminOnly, wrap, env: process.env, meter: aiMeter });
   mountFiles(app, { db, auth, wrap, planOf: app.locals.economy.planOf, entitlements: ent });
   mountProfile(app, { db, auth, wrap, safeJson, identify });
   app.post('/api/learn/lessons/:id/lab/submit', auth, ent.gate('labs.runs'));
@@ -518,7 +520,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/learn/exams/:scope', auth, (req, res, next) => (String(req.params.scope).startsWith('final:') ? ent.gate('roadmap.final_exams') : ent.gate('assessments.attempts'))(req, res, next));
   app.post('/api/bounty-lab/v2/cases/:id/tasks/:tid/submit', auth, ent.gate('bounty.attempts'));
   app.locals.learn = mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, identify, timing: learnTiming, planOf: app.locals.economy.planOf, entitlements: ent });
-  mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf: app.locals.economy.planOf, entitlements: ent });
+  mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit, safeJson, planOf: app.locals.economy.planOf, entitlements: ent, meter: aiMeter });
   mountCasesLab(app, { db, auth, wrap, identify, planOf: app.locals.economy.planOf, entitlements: ent });
 
 

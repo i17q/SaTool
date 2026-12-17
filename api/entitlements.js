@@ -25,6 +25,8 @@ export const FEATURES = [
   { id: 'bounty.attempts', section: 'bounty', label: 'محاولات القضايا (يومياً)', kind: 'limit', period: 'day', values: { free: 10, basic: 60, pro: 150, elite: 400 } },
   // Marketplace
   { id: 'marketplace.purchases', section: 'marketplace', label: 'مشتريات الأدوات (شهرياً)', kind: 'limit', period: 'month', values: { free: 2, basic: 10, pro: 30, elite: 100 } },
+  // Support: automatic AI replies to tickets (monthly). Values are proposals until the owner confirms them.
+  { id: 'support.auto_replies', section: 'support', label: 'الردود التلقائية للدعم الفني (شهرياً)', kind: 'limit', period: 'month', values: { free: 3, basic: 20, pro: 60, elite: 150 } },
   // AI tools (security scanner)
   { id: 'ai_tools.scans', section: 'ai_tools', label: 'فحوصات الأدوات (يومياً)', kind: 'limit', period: 'day', values: { free: 3, basic: 20, pro: 60, elite: 150 } },
   { id: 'ai_tools.explanations', section: 'ai_tools', label: 'شرح نتائج الفحص بالذكاء الاصطناعي (يومياً)', kind: 'limit', period: 'day', values: { free: 2, basic: 15, pro: 40, elite: 100 } },
@@ -169,7 +171,17 @@ export function makeEntitlements({ db, pconfig, getPlanOf }) {
     return clean;
   };
 
-  return { FEATURES, state, gate, limitOf, valueFor, forUser, matrix, saveOverrides, invalidate, activeLabs, withLock };
+  // check-and-reserve one use without a route (used by background AI work); release gives it back when the work fails
+  const reserve = (userId, featureId) => withLock(`${userId}:${featureId}`, async () => {
+    const f = byId.get(featureId);
+    const st = await state(userId, featureId);
+    if (!st.allowed) return { denied: st };
+    if (st.kind === 'limit') await addUsage(userId, f, 1);
+    return { ok: true, limit: st.kind === 'limit' };
+  });
+  const release = (userId, featureId) => withLock(`${userId}:${featureId}`, () => addUsage(userId, byId.get(featureId), -1)).catch(() => {});
+
+  return { FEATURES, state, gate, reserve, release, limitOf, valueFor, forUser, matrix, saveOverrides, invalidate, activeLabs, withLock };
 }
 
 // public and admin routes for the catalogue

@@ -20,7 +20,7 @@ export function pickProvider(env, geminiKey) {
   return name ? { name, key: keys[name], keys: name === 'freemodel' ? freeModelKeys : [keys[name]], model: env.AI_MODEL || DEFAULT_MODEL[name] } : null;
 }
 
-async function callProvider(p, fetchImpl, system, turns) {
+async function callProvider(p, fetchImpl, system, turns, onUsage) {
   if (p.name === 'freemodel') {
     const keys = p.keys?.length ? p.keys : [p.key];
     // Distribute new requests across configured keys, then fail over if a key is limited.
@@ -31,7 +31,7 @@ async function callProvider(p, fetchImpl, system, turns) {
       const key = keys[(start + i) % keys.length];
       const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
         body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
-      if (r.ok) return (await r.json()).choices?.[0]?.message?.content || '';
+      if (r.ok) { const data = await r.json(); onUsage?.(data.usage, p.model); return data.choices?.[0]?.message?.content || ''; }
       lastStatus = r.status;
       // Try the next configured key when this key is invalid, forbidden, out of quota, or rate-limited.
       if (![401, 402, 403, 429].includes(r.status)) throw new Error(`freemodel ${r.status}`);
@@ -42,21 +42,27 @@ async function callProvider(p, fetchImpl, system, turns) {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns }) });
     if (!r.ok) throw new Error(`anthropic ${r.status}`);
-    return (await r.json()).content?.map((c) => c.text || '').join('') || '';
+    const data = await r.json();
+    onUsage?.(data.usage ? { prompt_tokens: data.usage.input_tokens, completion_tokens: data.usage.output_tokens } : null, p.model);
+    return data.content?.map((c) => c.text || '').join('') || '';
   }
   if (p.name === 'openai') {
     const r = await fetchImpl('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
       body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
     if (!r.ok) throw new Error(`openai ${r.status}`);
-    return (await r.json()).choices?.[0]?.message?.content || '';
+    const data = await r.json();
+    onUsage?.(data.usage, p.model);
+    return data.choices?.[0]?.message?.content || '';
   }
   const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
   if (!r.ok) throw new Error(`gemini ${r.status}`);
-  return (await r.json()).candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const data = await r.json();
+  onUsage?.(data.usageMetadata ? { prompt_tokens: data.usageMetadata.promptTokenCount, completion_tokens: data.usageMetadata.candidatesTokenCount } : null, p.model);
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 }
 
-export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify }) {
+export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements }) {
   const provider = () => pickProvider(env, geminiKey);
 
   async function tracks() {
@@ -104,6 +110,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   const supportKey = () => { const key = env.FREEMODEL_API_KEY_3 || env.FREEMODEL_API_KEY3; return typeof key === 'string' ? key.trim() : ''; };
 
   const supportAiRun = wrap(async (req, res) => {
+    let reservedFor = null;
     const ticketId = String(req.params.id || '');
     if (!/^\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId])).rows[0];
@@ -146,6 +153,13 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       return escalate('user_requested_human');
     }
 
+    // Budget first, then the ticket's monthly auto-reply allowance. Out of either: no reply, the ticket stays open for the team.
+    if (meter && !(await meter.allow())) return res.json({ escalated: false, skipped: true, reason: 'ai_budget_reached' });
+    if (entitlements) {
+      const r = await entitlements.reserve(row.owner_id, 'support.auto_replies');
+      if (r.denied) return res.json({ escalated: false, skipped: true, reason: 'auto_reply_limit', limit: r.denied.value, used: r.denied.used });
+      reservedFor = r.limit ? row.owner_id : null;
+    }
     const p = { name: 'freemodel', key: supportKey(), keys: [supportKey()], model: env.SUPPORT_AI_MODEL || env.AI_MODEL || DEFAULT_MODEL.freemodel };
     const system = [
       'أنت مساعد الدعم الفني الرسمي لمنصة SaTool. مهمتك تشخيص مشاكل المستخدمين ومساعدتهم بحلول عملية دقيقة ومختصرة باللغة العربية الواضحة وبأسلوب ودود.',
@@ -163,7 +177,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       `رسالة المستخدم الأخيرة: ${String(lastMessage).slice(0, 2000)}`,
     ].join('\n');
     try {
-      const raw = await callProvider(p, fetchImpl, system + '\n\n' + context, [{ role: 'user', content: 'حل المشكلة أو اسأل عن المعلومة الناقصة. أعد JSON المطلوب فقط.' }]);
+      const raw = await callProvider(p, fetchImpl, system + '\n\n' + context, [{ role: 'user', content: 'حل المشكلة أو اسأل عن المعلومة الناقصة. أعد JSON المطلوب فقط.' }], (u, m) => meter?.record('support', u, m).catch(() => {}));
       const match = String(raw || '').match(/\{[\s\S]*\}/);
       const parsed = match ? readJson(match[0]) : null;
       const replyText = typeof parsed?.reply === 'string' ? parsed.reply.trim() : '';
@@ -178,6 +192,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       return res.json({ escalated: false, reply });
     } catch (e) {
       console.error('support ai failed', e.message);
+      if (reservedFor) await entitlements.release(reservedFor, 'support.auto_replies');
       return escalate('support_ai_provider_error');
     }
   });
@@ -287,9 +302,10 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       try {
         const key = supportKey();
         if (!key) throw new Error('support_ai_key_missing');
+        if (meter && !(await meter.allow())) throw new Error('ai_budget_reached');
         const model = env.SUPPORT_AI_MODEL || env.AI_MODEL || DEFAULT_MODEL.freemodel;
         const raw = await callProvider({ name: 'freemodel', key, keys: [key], model }, fetchImpl,
-          'أنت محلل تجربة مستخدم ودعم فني لمنصة تعليمية عربية. أخرج JSON صالحاً فقط دون Markdown.', [{ role: 'user', content: prompt }]);
+          'أنت محلل تجربة مستخدم ودعم فني لمنصة تعليمية عربية. أخرج JSON صالحاً فقط دون Markdown.', [{ role: 'user', content: prompt }], (u, m) => meter?.record('daily_report', u, m).catch(() => {}));
         const match = String(raw || '').match(/\{[\s\S]*\}/);
         report = match ? readJson(match[0]) : null;
         if (!report || typeof report.summary !== 'string') throw new Error('invalid_report_json');
@@ -329,6 +345,18 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   }));
 
   const use = new Map();
+  // Admin: daily token cap for every AI service, and today's use by service.
+  app.get('/api/admin/ai-budget', auth, adminGate, wrap(async (_req, res) => {
+    const cap = meter ? await meter.capOf() : 0;
+    res.json({ dailyTokens: cap, usedToday: meter ? await meter.usedToday() : 0, byService: meter ? await meter.breakdownToday() : [] });
+  }));
+  app.put('/api/admin/ai-budget', auth, adminGate, wrap(async (req, res) => {
+    const n = req.body?.dailyTokens;
+    if (!Number.isInteger(n) || n < 0 || n > 1000000000) return res.status(400).json({ error: 'invalid_budget' });
+    if (!meter) return res.status(503).json({ error: 'ai_meter_missing' });
+    await meter.setCap(n);
+    res.json({ dailyTokens: n });
+  }));
   app.get('/api/ai/status', auth, wrap(async (_req, res) => { const p = provider(); res.json({ enabled: Boolean(p), provider: p?.name || null }); }));
 
   app.post('/api/ai/ask', auth, wrap(async (req, res) => {
@@ -357,7 +385,8 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       `المستخدم: ${me.display_name || me.username}، خطته: ${PLAN_NAME[plan] || plan}، رصيده ${me.points} نقطة.`,
       'حقائق المنصة:', await siteFacts(),
     ].join('\n');
-    try { res.json({ answer: (await callProvider(p, fetchImpl, system, merged)) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
+    if (meter && !(await meter.allow())) return res.status(503).json({ error: 'ai_budget_reached' });
+    try { res.json({ answer: (await callProvider(p, fetchImpl, system, merged, (u, m) => meter?.record('assistant', u, m).catch(() => {}))) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
     catch (e) { console.error('ai', e.message); res.status(502).json({ error: 'ai_failed' }); }
   }));
 }

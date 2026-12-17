@@ -7,7 +7,7 @@ export { scanClear };
 const safeParse = (v) => { try { return typeof v === 'string' ? JSON.parse(v) : (v || {}); } catch { return {}; } };
 const SOURCE_SQL = "COALESCE(t.source, 'upload')";
 
-export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImpl = fetch }) {
+export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImpl = fetch, meter }) {
   const now = () => new Date().toISOString();
   const audit = (actor, action, target) =>
     db.query('INSERT INTO scan_audit_logs (actor_id, action, target, created_at) VALUES ($1,$2,$3,$4)', [actor, action, String(target), now()]);
@@ -60,6 +60,7 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
     const job = (await db.query('SELECT id, owner_id FROM scan_jobs WHERE id = $1', [Number(req.params.id)])).rows[0];
     if (!job || (job.owner_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
     const findings = (await db.query('SELECT engine, rule, severity, file, line, message FROM security_findings WHERE job_id = $1', [job.id])).rows;
+    if (meter && !(await meter.allow())) return res.status(503).json({ error: 'ai_budget_reached' });
     const r = await explainFindings(env, findings, fetchImpl);
     await db.query('INSERT INTO ai_usage_logs (job_id, purpose, model, status, tokens, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
       [job.id, 'explain', r.model || null, r.ok ? 'ok' : (r.error || 'failed'), r.tokens ?? null, now()]);

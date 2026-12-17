@@ -7,7 +7,7 @@ const PLANS: Plan[] = ["free", "basic", "pro", "elite"];
 const PLAN_NAME: Record<Plan, string> = { free: "مجانية", basic: "الأساسية", pro: "الاحترافية", elite: "النخبة" };
 const SECTION_NAME: Record<string, string> = {
   roadmap: "خارطة التعلم", labs: "المختبرات", learning_room: "غرفة التعلم", assessments: "الاختبارات والتقييمات",
-  bounty: "Bounty Lab", marketplace: "متجر الأدوات", ai_tools: "أدوات الذكاء الاصطناعي", uploads: "الملفات",
+  bounty: "Bounty Lab", marketplace: "متجر الأدوات", ai_tools: "أدوات الذكاء الاصطناعي", support: "الدعم الفني", uploads: "الملفات",
 };
 const PERIOD_NAME: Record<string, string> = { day: "يومياً", month: "شهرياً", total: "إجمالاً" };
 
