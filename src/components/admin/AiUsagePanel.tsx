@@ -3,7 +3,7 @@ import { api, errorMessage } from "@/lib/api";
 import { box, inp, btn, btn2 } from "@/components/admin/AdminShell";
 
 // Counts for one period (today or this month) as the server reports them.
-interface Totals { calls: number; ok: number; failed: number; usageUnknown: number; tokens: number }
+interface Totals { calls: number; ok: number; failed: number; usageUnknown: number; tokens: number; inputTokens: number; outputTokens: number }
 interface ServiceRow extends Totals { service: string }
 interface Period { total: Totals; byService: ServiceRow[] }
 interface Stats {
@@ -80,13 +80,15 @@ export default function AiUsagePanel() {
               <th className="py-2 font-medium">ناجحة</th>
               <th className="py-2 font-medium">فاشلة</th>
               <th className="py-2 font-medium">بلا بيانات</th>
+              <th className="py-2 font-medium">إدخال اليوم</th>
+              <th className="py-2 font-medium">إخراج اليوم</th>
               <th className="py-2 font-medium">توكنات اليوم</th>
               <th className="py-2 font-medium">توكنات الشهر</th>
             </tr>
           </thead>
           <tbody>
             {stats.today.byService.length === 0 && (
-              <tr><td colSpan={7} className="py-4 text-center text-muted-foreground">لا توجد طلبات اليوم</td></tr>
+              <tr><td colSpan={9} className="py-4 text-center text-muted-foreground">لا توجد طلبات اليوم</td></tr>
             )}
             {stats.today.byService.map((s) => {
               const m = stats.month.byService.find((x) => x.service === s.service);
@@ -97,6 +99,8 @@ export default function AiUsagePanel() {
                   <td className="py-2 tabular-nums">{n(s.ok)}</td>
                   <td className="py-2 tabular-nums">{n(s.failed)}</td>
                   <td className="py-2 tabular-nums">{n(s.usageUnknown)}</td>
+                  <td className="py-2 tabular-nums">{n(s.inputTokens)}</td>
+                  <td className="py-2 tabular-nums">{n(s.outputTokens)}</td>
                   <td className="py-2 tabular-nums">{n(s.tokens)}</td>
                   <td className="py-2 tabular-nums">{n(m?.tokens ?? 0)}</td>
                 </tr>

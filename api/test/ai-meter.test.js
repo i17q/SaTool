@@ -17,26 +17,28 @@ async function setup() {
   const pconfig = makeConfig(db);
   return { db, pconfig, meter: makeAiMeter({ db, pconfig }) };
 }
-const rows = async (db) => JSON.parse(JSON.stringify((await db.query('SELECT purpose, status, tokens FROM ai_usage_logs ORDER BY id')).rows));
+const rows = async (db) => JSON.parse(JSON.stringify((await db.query('SELECT purpose, status, tokens, input_tokens, output_tokens FROM ai_usage_logs ORDER BY id')).rows));
 
 test('a call with usage is recorded as ok with its total tokens', async () => {
   const { db, meter } = await setup();
   const v = await meter.run({ purpose: 'assistant', model: 'm', estimate: 900, fn: async () => ({ value: 'hi', usage: { prompt_tokens: 60, completion_tokens: 40 } }) });
   assert.equal(v, 'hi');
-  assert.deepEqual(await rows(db), [{ purpose: 'assistant', status: 'ok', tokens: 100 }]);
+  assert.deepEqual(await rows(db), [{ purpose: 'assistant', status: 'ok', tokens: 100, input_tokens: 60, output_tokens: 40 }]);
+  const st = await meter.stats();
+  assert.deepEqual([st.today.total.inputTokens, st.today.total.outputTokens], [60, 40]);
 });
 
 test('a call without usage is recorded as usage_unknown and charged its estimate', async () => {
   const { db, meter } = await setup();
   await meter.run({ purpose: 'support', model: 'm', estimate: 900, fn: async () => ({ value: 'x', usage: null }) });
   await meter.run({ purpose: 'support', model: 'm', estimate: 900, fn: async () => ({ value: 'y', usage: { total_tokens: 0 } }) });
-  assert.deepEqual(await rows(db), [{ purpose: 'support', status: 'usage_unknown', tokens: 900 }, { purpose: 'support', status: 'usage_unknown', tokens: 900 }]);
+  assert.deepEqual(await rows(db), [{ purpose: 'support', status: 'usage_unknown', tokens: 900, input_tokens: null, output_tokens: null }, { purpose: 'support', status: 'usage_unknown', tokens: 900, input_tokens: null, output_tokens: null }]);
 });
 
 test('a failed call is recorded as failed with zero tokens and the error is rethrown', async () => {
   const { db, meter } = await setup();
   await assert.rejects(meter.run({ purpose: 'explain', model: 'm', estimate: 500, fn: async () => { throw Object.assign(new Error('x'), { code: 'upstream_500' }); } }), (e) => e.code === 'upstream_500');
-  assert.deepEqual(await rows(db), [{ purpose: 'explain', status: 'failed', tokens: 0 }]);
+  assert.deepEqual(await rows(db), [{ purpose: 'explain', status: 'failed', tokens: 0, input_tokens: null, output_tokens: null }]);
 });
 
 test('with the cap on, parallel calls cannot all pass one check: only what fits is reserved', async () => {

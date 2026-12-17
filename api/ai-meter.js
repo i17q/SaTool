@@ -16,6 +16,14 @@ export class AiBudgetError extends Error {
 // Rough, conservative token estimate: about 2 characters per token, plus the output cap.
 export const estimateTokens = (chars, maxOutput) => Math.ceil(chars / 2) + maxOutput;
 
+// input and output tokens as the provider names them (OpenAI-style, Anthropic-style, Gemini-style)
+const splitOf = (usage) => {
+  if (!usage || typeof usage !== 'object') return { input: null, output: null };
+  const input = usage.prompt_tokens ?? usage.input_tokens ?? null;
+  const output = usage.completion_tokens ?? usage.output_tokens ?? null;
+  return { input: Number.isFinite(input) ? input : null, output: Number.isFinite(output) ? output : null };
+};
+
 const tokensOf = (usage) => {
   if (!usage || typeof usage !== 'object') return 0;
   return Number(usage.total_tokens ?? ((usage.prompt_tokens || 0) + (usage.completion_tokens || 0))) || 0;
@@ -44,11 +52,11 @@ export function makeAiMeter({ db, pconfig }) {
     inFlight += estimate;
   });
 
-  const finish = ({ purpose, model, estimate, jobId, status, tokens }) => serial(async () => {
+  const finish = ({ purpose, model, estimate, jobId, status, tokens, input = null, output = null }) => serial(async () => {
     inFlight = Math.max(0, inFlight - estimate);
     await db.query(
-      'INSERT INTO ai_usage_logs (job_id, purpose, model, status, tokens, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
-      [jobId ?? null, purpose, model || null, status, tokens, new Date().toISOString()]);
+      'INSERT INTO ai_usage_logs (job_id, purpose, model, status, tokens, input_tokens, output_tokens, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+      [jobId ?? null, purpose, model || null, status, tokens, input, output, new Date().toISOString()]);
   });
 
   return {
@@ -65,7 +73,8 @@ export function makeAiMeter({ db, pconfig }) {
         throw e;
       }
       const total = tokensOf(out?.usage);
-      if (total > 0) await finish({ purpose, model, estimate: est, jobId, status: 'ok', tokens: total });
+      const { input, output } = splitOf(out?.usage);
+      if (total > 0) await finish({ purpose, model, estimate: est, jobId, status: 'ok', tokens: total, input, output });
       else await finish({ purpose, model, estimate: est, jobId, status: 'usage_unknown', tokens: est });
       return out.value;
     },
@@ -82,14 +91,15 @@ export function makeAiMeter({ db, pconfig }) {
     async stats() {
       const s = await settings();
       const rowsFor = async (prefix) => (await db.query(
-        'SELECT purpose, status, COUNT(*) AS n, COALESCE(SUM(tokens), 0) AS t FROM ai_usage_logs WHERE created_at LIKE $1 GROUP BY purpose, status',
+        'SELECT purpose, status, COUNT(*) AS n, COALESCE(SUM(tokens), 0) AS t, COALESCE(SUM(input_tokens), 0) AS i, COALESCE(SUM(output_tokens), 0) AS o FROM ai_usage_logs WHERE created_at LIKE $1 GROUP BY purpose, status',
         [prefix])).rows;
       const summarize = (rows) => {
-        const byService = {}; const total = { calls: 0, ok: 0, failed: 0, usageUnknown: 0, tokens: 0 };
+        const byService = {}; const total = { calls: 0, ok: 0, failed: 0, usageUnknown: 0, tokens: 0, inputTokens: 0, outputTokens: 0 };
         for (const r of rows) {
-          const svc = byService[r.purpose] || (byService[r.purpose] = { service: r.purpose, calls: 0, ok: 0, failed: 0, usageUnknown: 0, tokens: 0 });
-          const n = Number(r.n) || 0; const t = Number(r.t) || 0;
+          const svc = byService[r.purpose] || (byService[r.purpose] = { service: r.purpose, calls: 0, ok: 0, failed: 0, usageUnknown: 0, tokens: 0, inputTokens: 0, outputTokens: 0 });
+          const n = Number(r.n) || 0; const t = Number(r.t) || 0; const i = Number(r.i) || 0; const o = Number(r.o) || 0;
           svc.calls += n; svc.tokens += t; total.calls += n; total.tokens += t;
+          svc.inputTokens += i; svc.outputTokens += o; total.inputTokens += i; total.outputTokens += o;
           if (r.status === 'ok') { svc.ok += n; total.ok += n; }
           else if (r.status === 'failed') { svc.failed += n; total.failed += n; }
           else if (r.status === 'usage_unknown') { svc.usageUnknown += n; total.usageUnknown += n; }

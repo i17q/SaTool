@@ -504,6 +504,8 @@ export const SCHEMA = [
      model TEXT,
      status TEXT NOT NULL,
      tokens INTEGER,
+     input_tokens INTEGER,
+     output_tokens INTEGER,
      created_at TEXT NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS scan_audit_logs (
@@ -527,6 +529,8 @@ export const SCHEMA = [
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
+  `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS input_tokens INTEGER`,
+  `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS output_tokens INTEGER`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy TEXT NOT NULL DEFAULT 'members'`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS show_activity INTEGER NOT NULL DEFAULT 1`,
