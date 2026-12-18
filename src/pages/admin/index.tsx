@@ -1,933 +1,244 @@
-import { useEffect, useState } from "react";
-import { label, VERB } from "@/lib/audit-labels";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useLocation } from "wouter";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useLocation, Link } from "wouter";
-import { 
-  Shield, 
-  Users, 
-  Wrench, 
-  FolderOpen, 
-  Ticket, 
-  MessageCircle, 
-  ClipboardList, 
-  Coins, 
-  Upload, 
-  Gamepad2, 
-  UserCog, 
-  Gift, 
-  Bot, 
-  BarChart3, 
-  Lock, 
-  FileText,
-  Activity,
-  Clock,
-  AlertTriangle,
-  CheckCircle,
-  TrendingUp,
-  Star,
-  Crown,
-  Zap,
-  Settings,
-  Database,
-  Server,
-  Globe,
-  Mail,
-  Bell,
-  Calendar,
-  ArrowUpRight,
-  MoreHorizontal,
-  Landmark,
-  Wallet,
-  DollarSign,
-  Key,
-  Save,
-  X,
-  Eye,
-  EyeOff,
-  LogOut,
-  Sun,
-  Moon,
-  Laptop,
-  ChevronDown,
-  Trophy,
-  Users as UsersIcon,
-  MessageSquare,
-  Award,
-  Target,
-  BookOpen,
-  FileText as FileTextIcon,
-  Plus,
-  Trash2,
-  Edit,
-  Search,
-  Filter
-} from "lucide-react";
+import { label, VERB } from "@/lib/audit-labels";
+import AdminShell, { box, inp, btn, btn2, danger } from "@/components/admin/AdminShell";
 
-export default function AdminDashboardPage() {
-  const { user, isLoading, logout } = useAuth();
-  const [, setLocation] = useLocation();
-  const [language, setLanguage] = useState<"ar" | "en">(() => {
-    return (localStorage.getItem('admin_language') as "ar" | "en") || "ar";
-  });
-  const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
-    try { return (localStorage.getItem('site_theme') as "light" | "dark" | "system") || "dark"; } catch { return "dark"; }
-  });
-  const chooseTheme = (t: "light" | "dark" | "system") => {
-    try { localStorage.setItem('site_theme', t); } catch {}
-    setTheme(t);
-    window.dispatchEvent(new CustomEvent('satool-theme', { detail: t }));
-  };
-  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
-  const [isThemeOpen, setIsThemeOpen] = useState(false);
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [passwordLoading, setPasswordLoading] = useState(false);
-  const [passwordError, setPasswordError] = useState("");
-  const [stats, setStats] = useState({
-    totalUsers: 0,
-    totalTools: 0,
-    totalCategories: 0,
-    totalTickets: 0,
-    openTickets: 0,
-    totalChats: 0,
-    totalWarnings: 0,
-    proSubscribers: 0,
-    totalPoints: 0,
-    treasury: 0,
-    submissions: 0
-  });
-  
-  // ====== خزنة الموقع ======
-  const [treasury, setTreasury] = useState(0);
-  const [addTreasuryAmount, setAddTreasuryAmount] = useState("");
-  const [withdrawTreasuryAmount, setWithdrawTreasuryAmount] = useState("");
-  const [isTreasuryLoading, setIsTreasuryLoading] = useState(false);
-  const [treasuryError, setTreasuryError] = useState("");
+// Admin home at /admin. Every number comes from an endpoint the admin rank may call.
+// Screens are reached from the shell navigation, so this page links to them only from the
+// alerts and search results, not from a second copy of the menu.
 
-  // تحميل البيانات
-  useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) {
-      setLocation("/");
-    }
-  }, [user, isLoading]);
+interface Stats {
+  users: number; roles: Record<string, number>; newLast7: number; proUsers: number; totalPoints: number;
+  bannedUsers: number; tools: number; categories: number; openTickets: number; chatMessages: number;
+}
+interface AdminUser { id: number; username: string; displayName: string; email: string; role: string; points: number; banned: boolean; createdAt: string }
+interface Activity { id: number; who: string; method: string; path: string; at: string }
 
-  useEffect(() => {
-    loadStats();
-    loadTreasury();
-  }, []);
+const ROLE_LABEL: Record<string, string> = { admin: "أدمن", moderator: "مشرف", trainer: "مدرب", user: "عضو" };
 
-  // every number comes from the database through the API, not from this browser
-  const loadStats = () => {
-    api<any>("GET", "/api/admin/stats").then((r) => setStats((p: any) => ({
-      ...p,
-      totalUsers: r.users, totalTools: r.tools, totalCategories: r.categories, totalTickets: r.tickets, openTickets: r.openTickets ?? 0,
-      totalChats: r.chatMessages, totalWarnings: r.bannedUsers, proSubscribers: r.proUsers, totalPoints: r.totalPoints, treasury: r.treasury, submissions: r.eventEntries ?? 0,
-    }))).catch(() => {});
-  };
+const ago = (iso: string) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  return m < 1 ? "الآن" : m < 60 ? `منذ ${m} دقيقة` : m < 1440 ? `منذ ${Math.round(m / 60)} ساعة` : `منذ ${Math.round(m / 1440)} يوم`;
+};
 
-  const loadTreasury = () => {
-    api<{ balance: number }>("GET", "/api/admin/treasury").then((r) => { setTreasury(r.balance); setStats((p: any) => ({ ...p, treasury: r.balance })); }).catch(() => {});
-  };
+function Kpi({ label: text, value, hint, href, tone = "cyan" }: { label: string; value: number | string | undefined; hint?: string; href?: string; tone?: "cyan" | "amber" | "rose" }) {
+  const color = tone === "amber" ? "text-amber-300" : tone === "rose" ? "text-rose-300" : "text-cyan-200";
+  const body = (
+    <>
+      <div className="text-xs text-muted-foreground">{text}</div>
+      <div className={`mt-1 text-2xl font-black tabular-nums ${color}`}>{value === undefined ? "…" : typeof value === "number" ? value.toLocaleString("ar") : value}</div>
+      {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
+    </>
+  );
+  return href ? <Link href={href} className={`${box} block transition hover:border-primary/40`}>{body}</Link> : <div className={box}>{body}</div>;
+}
 
-  // ====== إدارة الخزنة ======
-  const handleAddToTreasury = async () => {
-    const amount = parseInt(addTreasuryAmount);
-    if (isNaN(amount) || amount <= 0) {
-      setTreasuryError(language === 'ar' ? '❌ أدخل مبلغ صحيح' : '❌ Enter a valid amount');
-      return;
-    }
-
-    // التحقق من رصيد الأدمن
-    if (user && user.points < amount) {
-      setTreasuryError(language === 'ar' 
-        ? `❌ رصيدك غير كافٍ. لديك ${user.points} نقطة` 
-        : `❌ Insufficient balance. You have ${user.points} points`);
-      return;
-    }
-
-    setIsTreasuryLoading(true);
-    setTreasuryError("");
-
+function PasswordDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: string) => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    if (!current) return setErr("أدخل كلمة المرور الحالية");
+    if (next.length < 8) return setErr("كلمة المرور الجديدة 8 أحرف على الأقل");
+    if (next !== confirm) return setErr("كلمتا المرور غير متطابقتين");
+    setBusy(true);
     try {
-      // الخادم ينقل النقاط من رصيدك للخزنة
-      const r = await api<{ balance: number }>("POST", "/api/admin/treasury", { delta: amount });
-      const newTreasury = r.balance;
-
-      setTreasury(newTreasury);
-      setAddTreasuryAmount("");
-      alert(language === 'ar' 
-        ? `✅ تم إضافة ${amount} نقطة للخزنة وخصمها من رصيدك` 
-        : `✅ Added ${amount} points to treasury and deducted from your balance`);
-    } catch (error) {
-      console.error("Error adding to treasury:", error);
-      setTreasuryError(language === 'ar' ? '❌ حدث خطأ' : '❌ An error occurred');
+      await api("POST", "/api/auth/change-password", { currentPassword: current, newPassword: next });
+      onDone("تم تغيير كلمة المرور");
+      onClose();
+    } catch (e2) {
+      setErr(errorMessage(e2));
+    } finally {
+      setBusy(false);
     }
-
-    setIsTreasuryLoading(false);
-    loadStats();
   };
-
-  const handleWithdrawFromTreasury = async () => {
-    const amount = parseInt(withdrawTreasuryAmount);
-    if (isNaN(amount) || amount <= 0) {
-      setTreasuryError(language === 'ar' ? '❌ أدخل مبلغ صحيح' : '❌ Enter a valid amount');
-      return;
-    }
-
-    if (amount > treasury) {
-      setTreasuryError(language === 'ar' 
-        ? `❌ رصيد الخزنة غير كافٍ. المتاح ${treasury} نقطة` 
-        : `❌ Insufficient treasury balance. Available ${treasury} points`);
-      return;
-    }
-
-    setIsTreasuryLoading(true);
-    setTreasuryError("");
-
-    try {
-      // الخادم ينقل النقاط من الخزنة لرصيدك
-      const r = await api<{ balance: number }>("POST", "/api/admin/treasury", { delta: -amount });
-      const newTreasury = r.balance;
-
-      setTreasury(newTreasury);
-      setWithdrawTreasuryAmount("");
-      alert(language === 'ar' 
-        ? `✅ تم سحب ${amount} نقطة من الخزنة وإضافتها لحسابك` 
-        : `✅ Withdrew ${amount} points from treasury and added to your account`);
-    } catch (error) {
-      console.error("Error withdrawing from treasury:", error);
-      setTreasuryError(language === 'ar' ? '❌ حدث خطأ' : '❌ An error occurred');
-    }
-
-    setIsTreasuryLoading(false);
-    loadStats();
-  };
-
-  // الثيم يملكه Layout (site_theme)، هذه الصفحة تختار فقط
-
-  useEffect(() => {
-    localStorage.setItem('admin_language', language);
-    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-  }, [language]);
-
-  const handleLogout = () => {
-    logout();
-    setLocation("/");
-  };
-
-  const handleChangePassword = async () => {
-    setPasswordError("");
-
-    if (!currentPassword) {
-      setPasswordError(language === 'ar' ? "❌ أدخل كلمة المرور الحالية" : "❌ Enter your current password");
-      return;
-    }
-
-    if (!newPassword || newPassword.length < 8) {
-      setPasswordError(language === 'ar' ? "❌ كلمة المرور يجب أن تكون 8 أحرف على الأقل" : "❌ Password must be at least 8 characters");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPasswordError(language === 'ar' ? "❌ كلمة المرور غير متطابقة" : "❌ Passwords do not match");
-      return;
-    }
-
-    setPasswordLoading(true);
-
-    try {
-      await api("POST", "/api/auth/change-password", { currentPassword, newPassword });
-      alert(language === 'ar' ? '✅ تم تغيير كلمة المرور بنجاح!' : '✅ Password changed successfully!');
-      setShowPasswordModal(false);
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setPasswordError("");
-    } catch (error) {
-      setPasswordError("❌ " + errorMessage(error));
-    }
-
-    setPasswordLoading(false);
-  };
-
-  // ترجمات
-  const t = {
-    title: language === 'ar' ? '👑 لوحة التحكم' : '👑 Dashboard',
-    subtitle: language === 'ar' ? `مرحباً ${user?.displayName || "Administrator"}، إليك ملخص النشاطات` : `Welcome ${user?.displayName || "Administrator"}, here's your activity summary`,
-    notifications: language === 'ar' ? 'الإشعارات' : 'Notifications',
-    logout: language === 'ar' ? 'تسجيل الخروج' : 'Logout',
-    changePassword: language === 'ar' ? 'تغيير كلمة المرور' : 'Change Password',
-    newPassword: language === 'ar' ? 'كلمة المرور الجديدة' : 'New Password',
-    confirmPassword: language === 'ar' ? 'تأكيد كلمة المرور' : 'Confirm Password',
-    cancel: language === 'ar' ? 'إلغاء' : 'Cancel',
-    save: language === 'ar' ? 'تغيير كلمة المرور' : 'Change Password',
-    passwordMinLength: language === 'ar' ? 'يجب أن تكون 8 أحرف على الأقل' : 'Must be at least 8 characters',
-    languageLabel: language === 'ar' ? 'اللغة' : 'Language',
-    themeLabel: language === 'ar' ? 'المظهر' : 'Theme',
-    light: language === 'ar' ? 'فاتح' : 'Light',
-    dark: language === 'ar' ? 'داكن' : 'Dark',
-    system: language === 'ar' ? 'النظام' : 'System',
-    treasury: language === 'ar' ? '💰 خزنة الموقع' : '💰 Treasury',
-    treasuryDesc: language === 'ar' ? 'الرسوم المستقطعة من الهدايا والمسابقات (20%)' : 'Fees from gifts and contests (20%)',
-    addBalance: language === 'ar' ? 'إضافة رصيد (من حسابك)' : 'Add Balance (from your account)',
-    withdraw: language === 'ar' ? 'سحب رصيد (لحسابك)' : 'Withdraw (to your account)',
-    reset: language === 'ar' ? 'تصفير' : 'Reset',
-    users: language === 'ar' ? 'المستخدمين' : 'Users',
-    tools: language === 'ar' ? 'الأدوات' : 'Tools',
-    categories: language === 'ar' ? 'الأقسام' : 'Categories',
-    tickets: language === 'ar' ? 'التذاكر' : 'Tickets',
-    messages: language === 'ar' ? 'الرسائل' : 'Messages',
-    openTickets: language === 'ar' ? 'التذاكر المفتوحة' : 'Open Tickets',
-    warnings: language === 'ar' ? 'تحذيرات الشات' : 'Chat Warnings',
-    proSubscribers: language === 'ar' ? 'مشتركين PRO' : 'PRO Subscribers',
-    totalPoints: language === 'ar' ? 'إجمالي النقاط' : 'Total Points',
-    lastUpdate: language === 'ar' ? '📅 آخر تحديث' : '📅 Last Update',
-    recentActivity: language === 'ar' ? '📋 النشاطات الأخيرة' : '📋 Recent Activity',
-    showAll: language === 'ar' ? 'عرض الكل' : 'Show All',
-    viewAll: language === 'ar' ? 'عرض الكل' : 'View All',
-    savePassword: language === 'ar' ? 'حفظ' : 'Save',
-    submissions: language === 'ar' ? '📤 المشاركات' : '📤 Submissions',
-    submissionsDesc: language === 'ar' ? 'إدارة مشاركات المستخدمين في المسابقات' : 'Manage user contest submissions',
-    evaluate: language === 'ar' ? 'تقييم' : 'Evaluate',
-    approve: language === 'ar' ? 'قبول' : 'Approve',
-    reject: language === 'ar' ? 'رفض' : 'Reject',
-    pending: language === 'ar' ? 'قيد المراجعة' : 'Pending',
-    approved: language === 'ar' ? 'مقبول' : 'Approved',
-    rejected: language === 'ar' ? 'مرفوض' : 'Rejected',
-    noSubmissions: language === 'ar' ? 'لا توجد مشاركات حتى الآن' : 'No submissions yet',
-    code: language === 'ar' ? '📝 الكود' : '📝 Code',
-    file: language === 'ar' ? '📎 الملف' : '📎 File',
-    points: language === 'ar' ? 'نقطة' : 'points',
-  };
-
-  if (isLoading || !user || user.role !== "admin") return null;
-
-  const adminCards = [
-    {
-      id: 1,
-      title: language === 'ar' ? "إدارة الأدوات" : "Manage Tools",
-      description: language === 'ar' ? "إضافة وتعديل وحذف الأدوات" : "Add, edit and delete tools",
-      icon: <Wrench className="w-6 h-6" />,
-      href: "/admin/tools",
-      color: "from-blue-500/20 to-blue-600/20",
-      borderColor: "border-blue-500/30"
-    },
-    {
-      id: 3,
-      title: language === 'ar' ? "إدارة التذاكر" : "Manage Tickets",
-      description: language === 'ar' ? "مراجعة تذاكر الدعم" : "Review support tickets",
-      icon: <Ticket className="w-6 h-6" />,
-      href: "/admin/tickets",
-      color: "from-yellow-500/20 to-yellow-600/20",
-      borderColor: "border-yellow-500/30"
-    },
-    {
-      id: 4,
-      title: language === 'ar' ? "إدارة الشات" : "Manage Chat",
-      description: language === 'ar' ? "مراقبة الشات وإدارة التحذيرات" : "Monitor chat and manage warnings",
-      icon: <MessageCircle className="w-6 h-6" />,
-      href: "/admin/chat",
-      color: "from-purple-500/20 to-purple-600/20",
-      borderColor: "border-purple-500/30"
-    },
-    {
-      id: 5,
-      title: language === 'ar' ? "إدارة الخطط" : "Manage Plans",
-      description: language === 'ar' ? "تعديل خطط الاشتراك" : "Edit subscription plans",
-      icon: <ClipboardList className="w-6 h-6" />,
-      href: "/admin/plans",
-      color: "from-amber-500/20 to-amber-600/20",
-      borderColor: "border-amber-500/30"
-    },
-    {
-      id: 6,
-      title: language === 'ar' ? "إدارة النقاط" : "Manage Points",
-      description: language === 'ar' ? "إدارة نقاط المستخدمين" : "Manage user points",
-      icon: <Coins className="w-6 h-6" />,
-      href: "/admin/points",
-      color: "from-orange-500/20 to-orange-600/20",
-      borderColor: "border-orange-500/30"
-    },
-    {
-      id: 7,
-      title: language === 'ar' ? "رفع الأدوات" : "Upload Tools",
-      description: language === 'ar' ? "إضافة أدوات جديدة للمكتبة" : "Add new tools to the library",
-      icon: <Upload className="w-6 h-6" />,
-      href: "/admin/upload-tool",
-      color: "from-cyan-500/20 to-cyan-600/20",
-      borderColor: "border-cyan-500/30"
-    },
-    {
-      id: 8,
-      title: "🎰 " + (language === 'ar' ? "الروليت العام" : "Public Roulette"),
-      description: language === 'ar' ? "إدارة لعبة الروليت" : "Manage roulette game",
-      icon: <Gamepad2 className="w-6 h-6" />,
-      href: "/admin/roulette",
-      color: "from-red-500/20 to-red-600/20",
-      borderColor: "border-red-500/30"
-    },
-    {
-      id: 9,
-      title: language === 'ar' ? "إدارة الأشخاص" : "Manage Users",
-      description: language === 'ar' ? "إدارة المستخدمين والصلاحيات" : "Manage users and permissions",
-      icon: <UserCog className="w-6 h-6" />,
-      href: "/admin/users",
-      color: "from-indigo-500/20 to-indigo-600/20",
-      borderColor: "border-indigo-500/30"
-    },
-    {
-      id: 98,
-      title: "📚 " + (language === 'ar' ? "محتوى التعلم" : "Learning Content"),
-      description: language === 'ar' ? "المسارات والوحدات والدروس والاختبارات" : "Tracks, units, lessons and exams",
-      icon: <Gift className="w-6 h-6" />,
-      href: "/admin/learn",
-      color: "from-violet-500/20 to-violet-600/20",
-      borderColor: "border-violet-500/30"
-    },
-    {
-      id: 99,
-      title: "🏆 " + (language === 'ar' ? "حدث الأسبوع" : "Weekly Event"),
-      description: language === 'ar' ? "نشر الحدث ومراجعة المشاركات" : "Publish the event and review entries",
-      icon: <Gift className="w-6 h-6" />,
-      href: "/admin/weekly-event",
-      color: "from-amber-500/20 to-amber-600/20",
-      borderColor: "border-amber-500/30"
-    },
-    {
-      id: 10,
-      title: "🎫 " + (language === 'ar' ? "أكواد الشحن" : "Recharge Codes"),
-      description: language === 'ar' ? "إنشاء وإدارة أكواد الشحن" : "Create and manage recharge codes",
-      icon: <Gift className="w-6 h-6" />,
-      href: "/admin/recharge-codes",
-      color: "from-pink-500/20 to-pink-600/20",
-      borderColor: "border-pink-500/30"
-    },
-    {
-      id: 11,
-      title: language === 'ar' ? "إعدادات البوت" : "Bot Settings",
-      description: language === 'ar' ? "تعديل كلمات ممنوعة وتحذيرات" : "Edit blocked words and warnings",
-      icon: <Bot className="w-6 h-6" />,
-      href: "/admin/bot",
-      color: "from-teal-500/20 to-teal-600/20",
-      borderColor: "border-teal-500/30"
-    },
-    {
-      id: 12,
-      title: language === 'ar' ? "الإحصائيات المتقدمة" : "Advanced Stats",
-      description: language === 'ar' ? "عرض تقارير مفصلة" : "View detailed reports",
-      icon: <BarChart3 className="w-6 h-6" />,
-      href: "/admin/stats",
-      color: "from-sky-500/20 to-sky-600/20",
-      borderColor: "border-sky-500/30"
-    },
-    {
-      id: 13,
-      title: language === 'ar' ? "المصادقة الثنائية (2FA)" : "Two-Factor Authentication",
-      description: language === 'ar' ? "تفعيل حماية إضافية للحساب" : "Enable extra account protection",
-      icon: <Lock className="w-6 h-6" />,
-      href: "/admin/2fa",
-      color: "from-violet-500/20 to-violet-600/20",
-      borderColor: "border-violet-500/30"
-    },
-    {
-      id: 14,
-      title: language === 'ar' ? "التقارير والإحصائيات" : "Reports & Statistics",
-      description: language === 'ar' ? "تصدير تقارير CSV/PDF" : "Export CSV/PDF reports",
-      icon: <FileText className="w-6 h-6" />,
-      href: "/admin/reports",
-      color: "from-rose-500/20 to-rose-600/20",
-      borderColor: "border-rose-500/30"
-    },
-    {
-      id: 15,
-      title: language === 'ar' ? "إعدادات الموقع" : "Site Settings",
-      description: language === 'ar' ? "تعديل إعدادات الموقع العامة" : "Edit general site settings",
-      icon: <Settings className="w-6 h-6" />,
-      href: "/admin/settings",
-      color: "from-gray-500/20 to-gray-600/20",
-      borderColor: "border-gray-500/30"
-    },
-    {
-      id: 16,
-      title: language === 'ar' ? "قاعدة البيانات" : "Database",
-      description: language === 'ar' ? "إدارة قاعدة البيانات والنسخ الاحتياطي" : "Manage database and backups",
-      icon: <Database className="w-6 h-6" />,
-      href: "/admin/database",
-      color: "from-emerald-500/20 to-emerald-600/20",
-      borderColor: "border-emerald-500/30"
-    },
-    {
-      id: 17,
-      title: language === 'ar' ? "إدارة الصيانة" : "Maintenance",
-      description: language === 'ar' ? "تفعيل الصيانة، الجدولة، التقدم، والأقسام المتأثرة" : "Schedule and control maintenance mode",
-      icon: <Wrench className="w-6 h-6" />,
-      href: "/admin/maintenance",
-      color: "from-red-500/20 to-red-600/20",
-      borderColor: "border-red-500/30"
-    },
-    {
-      id: 18,
-      title: language === 'ar' ? "سجل نشاط الإدارة" : "Admin activity log",
-      description: language === 'ar' ? "من غيّر ماذا ومتى" : "Who changed what and when",
-      icon: <Shield className="w-6 h-6" />,
-      href: "/admin/audit",
-      color: "from-slate-500/20 to-slate-600/20",
-      borderColor: "border-slate-500/30"
-    },
-    {
-      id: 19,
-      title: language === 'ar' ? "التخصصات" : "Specializations",
-      description: language === 'ar' ? "نشر التخصصات وربطها بالمسارات" : "Publish specializations and attach tracks",
-      icon: <Shield className="w-6 h-6" />,
-      href: "/admin/specializations",
-      color: "from-violet-500/20 to-violet-600/20",
-      borderColor: "border-violet-500/30"
-    },
-    {
-      id: 20,
-      title: language === 'ar' ? "أداء التعلم" : "Learning performance",
-      description: language === 'ar' ? "المسجلون ونسب الإكمال وأصعب الدروس ونتائج الاختبارات" : "Enrolment, completion, hardest lessons and exam results",
-      icon: <Shield className="w-6 h-6" />,
-      href: "/admin/learning",
-      color: "from-emerald-500/20 to-emerald-600/20",
-      borderColor: "border-emerald-500/30"
-    }
-  ];
-
-  // real admin actions from the audit log (no placeholder entries)
-  const [feed, setFeed] = useState<{ id: number; who: string; method: string; path: string; at: string }[] | null>(null);
-  useEffect(() => { api<{ items: any[] }>("GET", "/api/admin/audit?limit=6").then((r) => setFeed(r.items)).catch(() => setFeed([])); }, []);
-  const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} دقيقة` : m < 1440 ? `منذ ${Math.round(m / 60)} ساعة` : `منذ ${Math.round(m / 1440)} يوم`; };
-
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      {/* رأس الصفحة */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-        <div>
-          <div className="flex items-center gap-2">
-            <Shield className="w-8 h-8 text-primary" />
-            <h1 className="text-3xl font-bold">{t.title}</h1>
-          </div>
-          <p className="text-muted-foreground mt-1">{t.subtitle}</p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="pw-title">
+      <form onSubmit={submit} className={`${box} w-full max-w-md space-y-3`}>
+        <h2 id="pw-title" className="text-lg font-bold">تغيير كلمة المرور</h2>
+        <input className={inp} type="password" autoComplete="current-password" placeholder="كلمة المرور الحالية" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <input className={inp} type="password" autoComplete="new-password" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" value={next} onChange={(e) => setNext(e.target.value)} />
+        <input className={inp} type="password" autoComplete="new-password" placeholder="أعد كتابة كلمة المرور الجديدة" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        {err && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-2 text-sm text-red-300">{err}</p>}
+        <div className="flex gap-2 pt-1">
+          <button type="button" className={`${btn2} flex-1`} onClick={onClose}>إلغاء</button>
+          <button type="submit" className={`${btn} flex-1`} disabled={busy}>{busy ? "جارٍ الحفظ…" : "حفظ"}</button>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          <button 
-            onClick={() => setShowPasswordModal(true)}
-            className="px-4 py-2 bg-amber-500/20 text-amber-400 rounded-xl text-sm hover:bg-amber-500/30 transition flex items-center gap-2"
-          >
-            <Key className="w-4 h-4" />
-            {t.changePassword}
-          </button>
-
-          <div className="relative">
-            <button
-              onClick={() => setIsLanguageOpen(!isLanguageOpen)}
-              className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
-            >
-              <Globe className="w-4 h-4" />
-              {language === 'ar' ? '🇸🇦 عربي' : '🇬🇧 English'}
-              <ChevronDown className="w-3 h-3" />
-            </button>
-            {isLanguageOpen && (
-              <div className="absolute top-full left-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
-                <button
-                  onClick={() => { setLanguage('ar'); setIsLanguageOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${language === 'ar' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  🇸🇦 العربية
-                </button>
-                <button
-                  onClick={() => { setLanguage('en'); setIsLanguageOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${language === 'en' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  🇬🇧 English
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="relative">
-            <button
-              onClick={() => setIsThemeOpen(!isThemeOpen)}
-              className="px-4 py-2 bg-secondary/20 text-muted-foreground rounded-xl text-sm hover:bg-secondary/30 transition flex items-center gap-2"
-            >
-              {theme === 'dark' ? <Moon className="w-4 h-4" /> : theme === 'light' ? <Sun className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
-              {theme === 'dark' ? t.dark : theme === 'light' ? t.light : t.system}
-              <ChevronDown className="w-3 h-3" />
-            </button>
-            {isThemeOpen && (
-              <div className="absolute top-full left-0 mt-2 bg-card border border-border rounded-xl shadow-2xl min-w-[150px] overflow-hidden z-50">
-                <button
-                  onClick={() => { chooseTheme('light'); setIsThemeOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'light' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  <Sun className="w-4 h-4" /> {t.light}
-                </button>
-                <button
-                  onClick={() => { chooseTheme('dark'); setIsThemeOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'dark' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  <Moon className="w-4 h-4" /> {t.dark}
-                </button>
-                <button
-                  onClick={() => { chooseTheme('system'); setIsThemeOpen(false); }}
-                  className={`w-full px-4 py-2 text-right hover:bg-secondary/30 transition flex items-center gap-2 ${theme === 'system' ? 'bg-primary/20 text-primary' : 'text-foreground'}`}
-                >
-                  <Laptop className="w-4 h-4" /> {t.system}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <button className="px-4 py-2 bg-primary/20 text-primary rounded-xl text-sm hover:bg-primary/30 transition flex items-center gap-2">
-            <Bell className="w-4 h-4" />
-            {t.notifications}
-          </button>
-
-          <button 
-            onClick={handleLogout}
-            className="px-4 py-2 bg-red-500/20 text-red-400 rounded-xl text-sm hover:bg-red-500/30 transition flex items-center gap-2"
-          >
-            <LogOut className="w-4 h-4" />
-            {t.logout}
-          </button>
-        </div>
-      </div>
-
-      {/* بطاقات الإحصائيات */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
-        <StatCard 
-          icon={<Users className="w-5 h-5 text-blue-400" />}
-          value={stats.totalUsers}
-          label={t.users}
-          color="from-blue-500/20 to-blue-600/20"
-        />
-        <StatCard 
-          icon={<Wrench className="w-5 h-5 text-green-400" />}
-          value={stats.totalTools}
-          label={t.tools}
-          color="from-green-500/20 to-green-600/20"
-        />
-        <StatCard 
-          icon={<FolderOpen className="w-5 h-5 text-yellow-400" />}
-          value={stats.totalCategories}
-          label={t.categories}
-          color="from-yellow-500/20 to-yellow-600/20"
-        />
-        <StatCard 
-          icon={<Ticket className="w-5 h-5 text-orange-400" />}
-          value={stats.totalTickets}
-          label={t.tickets}
-          color="from-orange-500/20 to-orange-600/20"
-        />
-        <StatCard 
-          icon={<MessageCircle className="w-5 h-5 text-purple-400" />}
-          value={stats.totalChats}
-          label={t.messages}
-          color="from-purple-500/20 to-purple-600/20"
-        />
-        <StatCard 
-          icon={<Landmark className="w-5 h-5 text-amber-400" />}
-          value={stats.treasury.toLocaleString()}
-          label={t.treasury}
-          color="from-amber-500/20 to-amber-600/20"
-        />
-      </div>
-
-      {/* بطاقات إضافية */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div className="bg-card border border-border rounded-xl p-4 text-center hover:border-primary/30 transition">
-          <p className="text-2xl font-bold text-red-400">{stats.openTickets}</p>
-          <p className="text-xs text-muted-foreground">{t.openTickets}</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center hover:border-primary/30 transition">
-          <p className="text-2xl font-bold text-amber-400">{stats.totalWarnings}</p>
-          <p className="text-xs text-muted-foreground">{t.warnings}</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center hover:border-primary/30 transition">
-          <p className="text-2xl font-bold text-purple-400">{stats.proSubscribers}</p>
-          <p className="text-xs text-muted-foreground">{t.proSubscribers}</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center hover:border-primary/30 transition">
-          <p className="text-2xl font-bold text-amber-400">{stats.totalPoints.toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground">{t.totalPoints}</p>
-        </div>
-      </div>
-
-      {/* ====== خزنة الموقع ====== */}
-      <div className="bg-gradient-to-r from-amber-500/10 to-amber-600/10 border border-amber-500/30 rounded-xl p-4 mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-amber-500/20 rounded-xl">
-              <Landmark className="w-8 h-8 text-amber-400" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-amber-400">{t.treasury}</h3>
-              <p className="text-sm text-muted-foreground">{t.treasuryDesc}</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-3xl font-bold text-amber-400">{treasury.toLocaleString()}</p>
-            <p className="text-xs text-muted-foreground">نقطة</p>
-          </div>
-        </div>
-
-        {treasuryError && (
-          <div className="mt-3 bg-red-500/10 border border-red-500/30 text-red-400 p-2 rounded-lg text-sm">
-            {treasuryError}
-          </div>
-        )}
-
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* إضافة رصيد */}
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <input
-                type="number"
-                value={addTreasuryAmount}
-                onChange={(e) => setAddTreasuryAmount(e.target.value)}
-                placeholder={language === 'ar' ? 'المبلغ...' : 'Amount...'}
-                className="min-w-0 flex-1 px-3 py-1.5 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary text-sm"
-                min="1"
-              />
-              <button
-                onClick={handleAddToTreasury}
-                disabled={isTreasuryLoading || !addTreasuryAmount}
-                className="px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg text-sm hover:bg-green-500/30 transition disabled:opacity-50 whitespace-nowrap"
-              >
-                {isTreasuryLoading ? (language === 'ar' ? 'جاري...' : 'Loading...') : t.addBalance}
-              </button>
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              {language === 'ar' ? `⚠️ سيتم خصم المبلغ من رصيدك (${user?.points || 0} نقطة متاحة)` : `⚠️ Amount will be deducted from your balance (${user?.points || 0} points available)`}
-            </p>
-          </div>
-
-          {/* سحب رصيد */}
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <input
-                type="number"
-                value={withdrawTreasuryAmount}
-                onChange={(e) => setWithdrawTreasuryAmount(e.target.value)}
-                placeholder={language === 'ar' ? 'المبلغ...' : 'Amount...'}
-                className="min-w-0 flex-1 px-3 py-1.5 bg-background border border-border rounded-lg text-white outline-none focus:ring-2 focus:ring-primary text-sm"
-                min="1"
-                max={treasury}
-              />
-              <button
-                onClick={handleWithdrawFromTreasury}
-                disabled={isTreasuryLoading || !withdrawTreasuryAmount || parseInt(withdrawTreasuryAmount) > treasury}
-                className="px-3 py-1.5 bg-blue-500/20 text-blue-400 rounded-lg text-sm hover:bg-blue-500/30 transition disabled:opacity-50 whitespace-nowrap"
-              >
-                {isTreasuryLoading ? (language === 'ar' ? 'جاري...' : 'Loading...') : t.withdraw}
-              </button>
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              {language === 'ar' ? `💰 المتاح في الخزنة: ${treasury} نقطة` : `💰 Treasury balance: ${treasury} points`}
-            </p>
-          </div>
-        </div>
-
-      </div>
-
-      {/* بطاقات الإدارة */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
-        {adminCards.map((card) => (
-          <Link
-            key={card.id}
-            href={card.href}
-            className={`bg-gradient-to-br ${card.color} border ${card.borderColor} rounded-xl p-4 hover:scale-[1.02] transition-all cursor-pointer group`}
-          >
-            <div className="flex items-start gap-3">
-              <div className="p-2 bg-background/30 rounded-lg">
-                {card.icon}
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-sm text-white">{card.title}</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">{card.description}</p>
-              </div>
-              <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-white transition opacity-0 group-hover:opacity-100" />
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* سجل النشاط الحقيقي */}
-      <div className="bg-card border border-border rounded-xl p-6">
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <Activity className="w-5 h-5 text-primary" />
-            {t.recentActivity}
-          </h2>
-          <Link href="/admin/audit" className="text-sm text-muted-foreground hover:text-white transition">
-            {t.showAll}
-          </Link>
-        </div>
-
-        <div className="space-y-3">
-          {feed === null && <p className="text-sm text-muted-foreground text-center py-4">جارٍ التحميل...</p>}
-          {feed && feed.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">لا توجد عمليات إدارية مسجلة بعد.</p>}
-          {(feed || []).map((activity) => (
-            <div key={activity.id} className="flex items-center justify-between gap-3 p-3 bg-secondary/10 rounded-lg">
-              <div className="flex items-center gap-3 min-w-0">
-                <Activity className="w-4 h-4 text-primary shrink-0" />
-                <span className="text-sm truncate"><b>{activity.who}</b> · {VERB[activity.method] || activity.method} {label(activity.path)}</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Clock className="w-3 h-3 text-muted-foreground" />
-                <span className="text-xs text-muted-foreground">{ago(activity.at)}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-border">
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">{t.lastUpdate}</p>
-            <p className="text-sm font-bold">{new Date().toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">👥 {t.users}</p>
-            <p className="text-sm font-bold">{stats.totalUsers}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">🛠️ {t.tools}</p>
-            <p className="text-sm font-bold">{stats.totalTools}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">💰 {language === 'ar' ? 'الخزنة' : 'Treasury'}</p>
-            <p className="text-sm font-bold text-amber-400">{treasury.toLocaleString()}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* مودال تغيير كلمة المرور */}
-      {showPasswordModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-2xl p-6 max-w-md w-full">
-            <div className="flex justify-between items-start mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Key className="w-6 h-6 text-amber-400" />
-                🔑 {t.changePassword}
-              </h2>
-              <button
-                onClick={() => {
-                  setShowPasswordModal(false);
-                  setNewPassword("");
-                  setConfirmPassword("");
-                  setPasswordError("");
-                }}
-                className="text-muted-foreground hover:text-white transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm text-muted-foreground block mb-1">
-                  {language === 'ar' ? 'كلمة المرور الحالية' : 'Current password'}
-                </label>
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl text-white outline-none"
-                />
-              </div>
-              <div>
-                <label className="text-sm text-muted-foreground block mb-1">
-                  {t.newPassword}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary pr-10"
-                    placeholder={language === 'ar' ? 'أدخل كلمة المرور الجديدة' : 'Enter new password'}
-                    minLength={8}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">{t.passwordMinLength}</p>
-              </div>
-
-              <div>
-                <label className="text-sm text-muted-foreground block mb-1">
-                  {t.confirmPassword}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-background border border-border rounded-xl text-white outline-none focus:ring-2 focus:ring-primary pr-10"
-                    placeholder={language === 'ar' ? 'أعد كتابة كلمة المرور' : 'Re-enter password'}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {passwordError && (
-                <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-xl text-sm">
-                  {passwordError}
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={() => {
-                    setShowPasswordModal(false);
-                    setNewPassword("");
-                    setConfirmPassword("");
-                    setPasswordError("");
-                  }}
-                  className="flex-1 py-2.5 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
-                >
-                  {t.cancel}
-                </button>
-                <button
-                  onClick={handleChangePassword}
-                  disabled={passwordLoading}
-                  className="flex-1 py-2.5 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {passwordLoading ? (language === 'ar' ? 'جاري...' : 'Loading...') : t.savePassword}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </form>
     </div>
   );
 }
 
-// ======== مكون StatCard ========
-function StatCard({ icon, value, label, color }: any) {
+export default function AdminDashboardPage() {
+  const { user, isLoading, logout } = useAuth();
+  const [, setLocation] = useLocation();
+  const isAdmin = user?.role === "admin";
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const [reports, setReports] = useState<number | undefined>(undefined);
+  const [feed, setFeed] = useState<Activity[] | null>(null);
+  const [treasury, setTreasury] = useState<number | undefined>(undefined);
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [query, setQuery] = useState("");
+  const [showPw, setShowPw] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && !isAdmin) setLocation("/");
+  }, [isAdmin, isLoading, setLocation]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const fail = (e: unknown) => setMsg(errorMessage(e));
+    api<Stats>("GET", "/api/admin/stats").then(setStats).catch(fail);
+    api<{ users: AdminUser[] }>("GET", "/api/admin/users").then((r) => setUsers(r.users)).catch(fail);
+    api<{ items: unknown[] }>("GET", "/api/admin/chat/reports").then((r) => setReports(r.items.length)).catch(fail);
+    api<{ balance: number }>("GET", "/api/admin/treasury").then((r) => setTreasury(r.balance)).catch(fail);
+    api<{ items: Activity[] }>("GET", "/api/admin/audit?limit=8").then((r) => setFeed(r.items)).catch(() => setFeed([]));
+  }, [isAdmin]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!users || !q) return [];
+    return users.filter((u) => [u.username, u.displayName, u.email, String(u.id)].some((v) => (v || "").toLowerCase().includes(q))).slice(0, 8);
+  }, [users, query]);
+
+  const roleCounts = useMemo(() => Object.entries(stats?.roles || {}).sort((a, b) => b[1] - a[1]), [stats]);
+
+  // The server checks the balance and direction again; the client check only saves a round trip.
+  const moveTreasury = async (direction: 1 | -1) => {
+    const n = Math.floor(Number(amount));
+    if (!Number.isFinite(n) || n <= 0) return setMsg("أدخل مبلغاً صحيحاً أكبر من صفر");
+    if (direction === 1 && user && (user.points ?? 0) < n) return setMsg(`رصيدك لا يكفي. المتاح ${user.points ?? 0} نقطة`);
+    if (direction === -1 && treasury !== undefined && n > treasury) return setMsg(`رصيد الخزنة ${treasury} نقطة فقط`);
+    setBusy(true);
+    try {
+      const r = await api<{ balance: number }>("POST", "/api/admin/treasury", { delta: direction * n });
+      setTreasury(r.balance);
+      setAmount("");
+      setMsg(direction === 1 ? `أُضيف ${n} نقطة إلى الخزنة من رصيدك` : `سُحب ${n} نقطة من الخزنة إلى رصيدك`);
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (isLoading || !isAdmin) return null;
+
   return (
-    <div className={`bg-gradient-to-br ${color} border border-border rounded-xl p-4 text-center hover:scale-[1.02] transition`}>
-      <div className="flex justify-center mb-1">{icon}</div>
-      <p className="text-2xl font-bold">{value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
-    </div>
+    <AdminShell
+      title="لوحة الإدارة"
+      subtitle="حالة المنصة والأعضاء والخزنة في مكان واحد. كل شاشة تفصيلية متاحة من القائمة أعلاه."
+      msg={msg}
+      actions={<>
+        <button className={btn2} onClick={() => setShowPw(true)}>تغيير كلمة المرور</button>
+        <button className={danger} onClick={() => { logout(); setLocation("/"); }}>تسجيل الخروج</button>
+      </>}
+    >
+      <section aria-label="مؤشرات الأعضاء والنقاط" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="الأعضاء" value={stats?.users} hint={stats ? `+${stats.newLast7} خلال 7 أيام` : undefined} href="/admin/users" />
+        <Kpi label="مشتركو PRO" value={stats?.proUsers} href="/admin/plans" />
+        <Kpi label="إجمالي النقاط" value={stats?.totalPoints} href="/admin/points" />
+        <Kpi label="رصيد الخزنة" value={treasury} tone="amber" hint="من الهدايا والمسابقات" />
+      </section>
+
+      <section aria-label="ما يحتاج متابعة" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="تذاكر الدعم المفتوحة" value={stats?.openTickets} href="/admin/tickets" tone="rose" />
+        <Kpi label="بلاغات الدردشة المفتوحة" value={reports} href="/admin/chat" tone="rose" />
+        <Kpi label="أعضاء محظورون" value={stats?.bannedUsers} href="/admin/users" tone="rose" />
+        <Kpi label="الأدوات / الأقسام" value={stats ? `${stats.tools} / ${stats.categories}` : undefined} href="/admin/tools" />
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className={`${box} space-y-3 lg:col-span-2`} aria-labelledby="search-title">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="search-title" className="font-bold">بحث عن عضو</h2>
+            <Link href="/admin/users" className="text-sm text-cyan-300 hover:underline">كل الأعضاء</Link>
+          </div>
+          <input className={inp} type="search" placeholder="اسم المستخدم أو الاسم أو البريد أو الرقم" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث عن عضو" />
+          {!users && <p className="text-sm text-muted-foreground">جارٍ تحميل الأعضاء…</p>}
+          {users && query.trim() && matches.length === 0 && <p className="text-sm text-muted-foreground">لا يوجد عضو يطابق البحث.</p>}
+          {matches.length > 0 && (
+            <ul className="divide-y divide-border">
+              {matches.map((u) => (
+                <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{u.displayName || u.username} <span className="font-normal text-muted-foreground">@{u.username}</span></div>
+                    <div className="truncate text-xs text-muted-foreground">#{u.id} · {u.email || "بدون بريد"} · {u.points?.toLocaleString("ar") ?? 0} نقطة · انضم {new Date(u.createdAt).toLocaleDateString("ar")}</div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{ROLE_LABEL[u.role] || u.role}</span>
+                    {u.banned && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs text-red-300">محظور</span>}
+                    <Link href="/admin/users" className="rounded-lg border border-border px-2.5 py-1 text-xs hover:border-primary/40">فتح</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className={`${box} space-y-3`} aria-labelledby="roles-title">
+          <h2 id="roles-title" className="font-bold">توزيع الرتب</h2>
+          {roleCounts.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد بيانات بعد.</p> : (
+            <ul className="space-y-2 text-sm">
+              {roleCounts.map(([role, n]) => (
+                <li key={role} className="flex items-center justify-between rounded-xl bg-secondary/40 px-3 py-2">
+                  <span>{ROLE_LABEL[role] || role}</span>
+                  <span className="font-bold tabular-nums">{n.toLocaleString("ar")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">الرتب تُغيَّر من شاشة الأعضاء، ويقتصر ذلك على الأدمن.</p>
+        </section>
+      </div>
+
+      <section className={`${box} space-y-3`} aria-labelledby="treasury-title">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="treasury-title" className="font-bold">خزنة الموقع</h2>
+            <p className="text-xs text-muted-foreground">الرسوم المستقطعة من الهدايا والمسابقات. النقل بين حسابك والخزنة يتم على الخادم.</p>
+          </div>
+          <div className="text-left">
+            <div className="text-3xl font-black tabular-nums text-amber-300">{treasury === undefined ? "…" : treasury.toLocaleString("ar")}</div>
+            <div className="text-xs text-muted-foreground">نقطة في الخزنة · رصيدك {(user?.points ?? 0).toLocaleString("ar")}</div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input className={`${inp} max-w-[200px]`} type="number" min={1} inputMode="numeric" placeholder="المبلغ" aria-label="مبلغ النقل" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <button className={btn} disabled={busy || !amount} onClick={() => moveTreasury(1)}>إضافة من رصيدك</button>
+          <button className={btn2} disabled={busy || !amount} onClick={() => moveTreasury(-1)}>سحب إلى رصيدك</button>
+        </div>
+      </section>
+
+      <section className={`${box} space-y-3`} aria-labelledby="activity-title">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="activity-title" className="font-bold">آخر العمليات الإدارية</h2>
+          <Link href="/admin/audit" className="text-sm text-cyan-300 hover:underline">سجل التدقيق كاملاً</Link>
+        </div>
+        {feed === null && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
+        {feed && feed.length === 0 && <p className="text-sm text-muted-foreground">لا توجد عمليات إدارية مسجلة بعد.</p>}
+        {feed && feed.length > 0 && (
+          <ul className="divide-y divide-border text-sm">
+            {feed.map((a) => (
+              <li key={a.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 truncate"><b>{a.who}</b> · {VERB[a.method] || a.method} {label(a.path)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{ago(a.at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {showPw && <PasswordDialog onClose={() => setShowPw(false)} onDone={setMsg} />}
+    </AdminShell>
   );
 }
