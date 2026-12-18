@@ -9,17 +9,32 @@ export const btn = "rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text
 export const btn2 = "rounded-xl border border-border bg-background/70 px-4 py-2.5 text-sm font-medium transition hover:border-primary/40 hover:bg-secondary/50 disabled:opacity-50";
 export const danger = "rounded-xl border border-red-500/40 px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10";
 
+// Every admin screen, grouped by area. Visibility per rank is decided by canOpenAdminPath.
 const nav = [
   { href: "/admin", label: "الرئيسية" },
   { href: "/admin/users", label: "المستخدمون" },
+  { href: "/admin/points", label: "النقاط" },
+  { href: "/admin/plans", label: "الباقات" },
+  { href: "/admin/recharge-codes", label: "أكواد الشحن" },
   { href: "/admin/learning", label: "التعلّم" },
+  { href: "/admin/learn", label: "إدارة الدروس" },
   { href: "/admin/specializations", label: "المسارات" },
-  { href: "/admin/upload-tool", label: "الأدوات" },
+  { href: "/admin/tools", label: "الأدوات" },
+  { href: "/admin/upload-tool", label: "رفع أداة" },
+  { href: "/admin/categories", label: "التصنيفات" },
+  { href: "/admin/submissions", label: "التسليمات" },
+  { href: "/admin/weekly-event", label: "الفعالية الأسبوعية" },
+  { href: "/admin/roulette", label: "العجلة" },
   { href: "/admin/tickets", label: "الدعم" },
   { href: "/admin/chat", label: "المجتمع" },
   { href: "/admin/reports", label: "التقارير" },
+  { href: "/admin/bot", label: "البوت" },
+  { href: "/admin/stats", label: "الإحصاءات" },
+  { href: "/admin/security", label: "الأمن" },
   { href: "/admin/audit", label: "سجل التدقيق" },
   { href: "/admin/database", label: "قاعدة البيانات" },
+  { href: "/admin/maintenance", label: "الصيانة" },
+  { href: "/admin/2fa", label: "التحقق الثنائي" },
   { href: "/admin/settings", label: "الإعدادات" },
 ];
 
