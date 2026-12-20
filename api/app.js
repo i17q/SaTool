@@ -38,7 +38,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
 const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
 // Keys the client may never write through the generic store: identity and balance live on the server.
-const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last)/;
+const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last|ent:)/;
 const MAX_VALUE = 256 * 1024;
 const MAX_KEYS = 500;
 
@@ -652,7 +652,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     satool_ticket_replies: { ownerField: 'userId', read: 'audience', add: 'ticket', change: 'owner', max: 10000 },
     satool_user_tools:     { ownerField: 'userId', read: 'all',      add: 'self',   change: 'owner', max: 2000 },
     event_submissions:     { ownerField: 'userId', read: 'owner',    add: 'self',   change: 'admin', max: 3000 },
-    help_requests:         { ownerField: 'userId', read: 'all',      add: 'self',   change: 'owner', max: 2000 },
+    help_requests:         { ownerField: 'userId', read: 'owner',    add: 'self',   change: 'owner', max: 2000 },
   };
   const sharedAdds = new Map();
   const visibleItems = async (key, user) => {

@@ -136,6 +136,8 @@ export function mountAuthExtras(app, { db, wrap, issue, publicUser, jwtSecret, f
     let { rows } = await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [prof.email]);
     let user = rows[0];
     if (user && user.banned) return fail(res, 'banned');
+    // an unverified local account must not receive a provider login for the same address (account takeover)
+    if (user && Number(user.email_verified) === 0) return fail(res, 'email_not_verified');
     if (user && user.role === 'admin') return fail(res, 'admin_use_password');
     if (user) { const f2 = (await db.query('SELECT enabled FROM user_2fa WHERE user_id = $1', [user.id])).rows[0]; if (f2 && f2.enabled) return fail(res, 'use_password_2fa'); }
     if (!user) {

@@ -18,10 +18,10 @@ const CODE_RULES = [
   ['code.todo-debug', 'informational', /\b(print\(|console\.log\()/, 'مخرجات تصحيح قد تكشف معلومات داخلية'],
 ];
 const VULN_RULES = [
-  ['vuln.sqli', 'high', /(SELECT|INSERT|UPDATE|DELETE)[^\n]*(\+|%s|\.format\(|f["'])/i, 'استعلام SQL مبني بدمج نصوص (احتمال حقن SQL)'],
-  ['vuln.shell-true', 'critical', /subprocess\.\w+\([^)]*shell\s*=\s*True/, 'تشغيل أوامر النظام مع shell=True (حقن أوامر)'],
+  ['vuln.sqli', 'high', /\b(SELECT|INSERT|UPDATE|DELETE)\b[^\n]{0,400}?(\+|%s|\.format\(|f["'])/i, 'استعلام SQL مبني بدمج نصوص (احتمال حقن SQL)'],
+  ['vuln.shell-true', 'critical', /subprocess\.\w+\([^)\n]{0,400}?shell\s*=\s*True/, 'تشغيل أوامر النظام مع shell=True (حقن أوامر)'],
   ['vuln.os-system', 'high', /\bos\.system\s*\(/, 'استدعاء os.system بمدخلات قد تكون خارجية'],
-  ['vuln.yaml-load', 'high', /\byaml\.load\s*\((?![^)]*Loader)/, 'yaml.load بدون SafeLoader'],
+  ['vuln.yaml-load', 'high', /\byaml\.load\s*\((?![^)\n]{0,400}Loader)/, 'yaml.load بدون SafeLoader'],
   ['vuln.tls-verify-off', 'high', /verify\s*=\s*False/, 'تعطيل التحقق من شهادة TLS'],
   ['vuln.weak-hash', 'medium', /hashlib\.(md5|sha1)\s*\(/, 'خوارزمية تجزئة ضعيفة (MD5/SHA1)'],
 ];

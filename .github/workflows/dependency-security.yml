@@ -66,7 +66,7 @@ jobs:
           git add package-lock.json api/package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "fix: update vulnerable dependencies"
-            git push origin main
+            git push origin HEAD:refs/heads/automated/dependency-updates --force-with-lease
           else
             echo "No dependency lockfile changes were needed."
           fi
