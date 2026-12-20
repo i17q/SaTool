@@ -93,7 +93,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
   const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
-  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: '7d' });
+  // Staff tokens last 12 hours; members keep 7 days. A stolen admin token is useful for less time.
+  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'moderator'].includes(u.role) ? '12h' : '7d' });
   // every sign-in is a listed session the owner can end; tokens issued before sessions existed carry no sid and keep working until they expire
   const issue = async (u, req) => {
     const sid = randomBytes(16).toString('hex'), now = new Date().toISOString();
@@ -120,6 +121,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     req.sid = payload.sid || null;
     if (rows[0].banned) return res.status(403).json({ error: 'banned' });
     req.user = rows[0];
+    if (rows[0].role === 'admin' && process.env.ADMIN_REQUIRE_2FA === '1') {
+      const f = (await db.query('SELECT enabled FROM user_2fa WHERE user_id = $1', [rows[0].id])).rows[0];
+      req.user = { ...rows[0], twoFactorOn: Boolean(f && f.enabled) };
+    }
     next();
   });
   // who is calling, without answering or failing: used by the maintenance guard
