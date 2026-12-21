@@ -62,6 +62,8 @@ test('vulnerability regexes stay fast on very long lines', () => {
 });
 
 test('the vulnerability rules still detect real findings', () => {
-  const res = vulnerabilityEngine('x.py', 'cur.execute("SELECT * FROM t WHERE id=" + uid)');
-  assert.ok(JSON.stringify(res).includes('vuln.sqli') || JSON.stringify(res).toLowerCase().includes('sqli'), JSON.stringify(res).slice(0, 300));
+  const ids = (res) => res.findings.map((f) => f.rule);
+  assert.ok(ids(vulnerabilityEngine('x.py', 'cur.execute("SELECT * FROM t WHERE id=" + uid)')).includes('vuln.sqli'));
+  assert.ok(ids(vulnerabilityEngine('x.py', 'subprocess.run(cmd, shell=True)')).includes('vuln.shell-true'));
+  assert.ok(ids(vulnerabilityEngine('x.py', 'yaml.load(data)')).includes('vuln.yaml-load'));
 });
