@@ -239,7 +239,7 @@ function CertDetails({ cert, onBack }: any) {
           <div className="mb-6">
             {cert.videoUrl ? (
               <div className="aspect-video">
-                <iframe className="w-full h-full rounded-xl" src={cert.videoUrl} title={cert.name} allowFullScreen></iframe>
+                <iframe className="w-full h-full rounded-xl" src={cert.videoUrl} title={cert.name} allowFullScreen sandbox="allow-scripts allow-presentation allow-popups allow-popups-to-escape-sandbox"></iframe>
               </div>
             ) : (
               <div className="rounded-xl bg-secondary/40 p-5 text-center text-muted-foreground">

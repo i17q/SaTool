@@ -32,7 +32,7 @@ export default function CourseVideo({ courseId, title }: { courseId: number; tit
   if (!url) return <div className="aspect-video mb-6 rounded-xl border border-white/10 flex items-center justify-center text-white/60 text-sm">جارٍ تحميل الفيديو...</div>;
   return (
     <div className="aspect-video mb-6">
-      <iframe className="w-full h-full rounded-xl" src={url} title={title} allowFullScreen></iframe>
+      <iframe className="w-full h-full rounded-xl" src={url} title={title} allowFullScreen sandbox="allow-scripts allow-presentation allow-popups allow-popups-to-escape-sandbox"></iframe>
     </div>
   );
 }
