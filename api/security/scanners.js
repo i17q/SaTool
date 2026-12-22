@@ -45,6 +45,13 @@ function runRules(rules, name, text, engine) {
 export function fileEngine(name, buf) {
   const ok = checkFile(name, buf);
   if (!ok) return { engine: 'file', status: 'failed', summary: 'نوع الملف أو محتواه غير مقبول', findings: [{ engine: 'file', rule: 'file.invalid', severity: 'high', file: name, line: null, message: 'الملف لا يطابق نوعه المعلن أو حجمه صفر' }] };
+  // Archives are accepted as uploads, but this scanner deliberately does not unpack them.
+  // Never label an archive as safe when its contents have not been inspected: fail closed so
+  // publishing and purchase gates reject it until archive inspection is implemented.
+  if (['zip', 'rar', '7z'].includes(ok.ext)) return {
+    engine: 'file', status: 'failed', summary: 'محتويات الأرشيف غير مفحوصة؛ يلزم فحص الملفات داخله',
+    findings: [{ engine: 'file', rule: 'file.archive-uninspected', severity: 'high', file: name, line: null, message: 'لا يمكن اعتماد الأرشيف كآمن قبل فحص محتوياته' }],
+  };
   const tag = buf.subarray(0, 8192).toString('latin1');
   const suspicious = /MZ\x90\x00|\x7fELF|<script/i.test(tag) && !ok.ext.match(/^(zip|rar|7z)$/);
   const findings = suspicious ? [{ engine: 'file', rule: 'file.signature', severity: 'high', file: name, line: null, message: 'توقيع ملف تنفيذي أو سكربت داخل ملف نصي' }] : [];
