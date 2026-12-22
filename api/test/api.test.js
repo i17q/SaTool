@@ -177,6 +177,8 @@ test('avatar delivery respects private and members profile visibility', async ()
   await call('PATCH', '/api/profile/settings', { privacy: 'members' }, owner.body.token);
   assert.equal((await image(null)).status, 404);
   assert.equal((await image(viewer.body.token)).status, 200);
+  await call('PATCH', '/api/profile/settings', { privacy: 'public' }, owner.body.token);
+  assert.equal((await image(null)).status, 200);
 });
 
 test('public config never exposes the legacy weekly event secret', async () => {
