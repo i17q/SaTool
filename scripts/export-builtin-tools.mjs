@@ -20,13 +20,21 @@ await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node
 const mod = await import(out + '?v=' + Date.now());
 rmSync(dir, { recursive: true, force: true });
 
+// Paid tools keep their code on the server only: the frontend source is emptied for them, and their code
+// lives in api/content/paid-tools/<slug>.py. Free tools keep their code in the frontend source as before.
+const codeOf = (t) => {
+  const paid = (Number(t.pointsCost) || 0) > 0 || !!t.isPremium;
+  if (!paid) return String(t.code || '');
+  if (!t.slug) throw new Error(`paid built-in tool ${t.id} has no slug`);
+  return readFileSync(join(root, 'api/content/paid-tools', `${t.slug}.py`), 'utf8');
+};
 const tools = [...mod.defaultTools, ...mod.catalogTools].map((t) => ({
   key: `builtin:${t.slug || t.id}`,
   id: t.id,
   name: t.name,
   pointsCost: Math.max(0, Math.floor(Number(t.pointsCost) || 0)),
   isPremium: !!t.isPremium || (Number(t.pointsCost) || 0) > 0,
-  code: String(t.code || ''),
+  code: codeOf(t),
 }));
 const keys = tools.map((t) => t.key);
 if (new Set(keys).size !== keys.length) throw new Error('duplicate built-in tool keys');

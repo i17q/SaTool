@@ -150,45 +150,8 @@ def times_pwned(password):
 if __name__ == "__main__":
     n = times_pwned(input("كلمة المرور: "))
     print("ظهرت", n, "مرة في تسريبات" if n else "لم تظهر في تسريبات معروفة")`],
-[110, "file-integrity-monitor", "مراقب سلامة الملفات", "File Integrity Monitor", "سجّل بصمات ملفاتك واكتشف أي تعديل لاحق", "Record file fingerprints and detect later changes", "defense", 25, String.raw`import hashlib, json, os, sys
-
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-def snapshot(folder):
-    return {os.path.join(r, f): sha256(os.path.join(r, f)) for r, _, fs in os.walk(folder) for f in fs}
-
-if __name__ == "__main__":
-    folder, db = sys.argv[1], "baseline.json"
-    now = snapshot(folder)
-    if not os.path.exists(db):
-        json.dump(now, open(db, "w")); print("تم حفظ البصمات الأساسية")
-    else:
-        old = json.load(open(db))
-        for p in now:
-            if p not in old: print("جديد:", p)
-            elif old[p] != now[p]: print("تغيّر:", p)
-        for p in old:
-            if p not in now: print("محذوف:", p)`],
-[111, "auth-log-analyzer", "محلل سجلات الدخول", "Auth Log Analyzer", "اكتشف العناوين التي فشلت في تسجيل الدخول مرات كثيرة عبر SSH", "Find IPs with many failed SSH logins", "defense", 25, String.raw`import re, collections, sys
-
-PATTERN = re.compile(r"Failed password .* from (\d+\.\d+\.\d+\.\d+)")
-
-def top_failures(path, limit=10):
-    counts = collections.Counter()
-    for line in open(path, errors="ignore"):
-        m = PATTERN.search(line)
-        if m:
-            counts[m.group(1)] += 1
-    return counts.most_common(limit)
-
-if __name__ == "__main__":
-    for ip, n in top_failures(sys.argv[1] if len(sys.argv) > 1 else "/var/log/auth.log"):
-        print(ip, n)`],
+[110, "file-integrity-monitor", "مراقب سلامة الملفات", "File Integrity Monitor", "سجّل بصمات ملفاتك واكتشف أي تعديل لاحق", "Record file fingerprints and detect later changes", "defense", 25, ""],
+[111, "auth-log-analyzer", "محلل سجلات الدخول", "Auth Log Analyzer", "اكتشف العناوين التي فشلت في تسجيل الدخول مرات كثيرة عبر SSH", "Find IPs with many failed SSH logins", "defense", 25, ""],
 [112, "phishing-url-heuristics", "كاشف الروابط المشبوهة", "Suspicious URL Checker", "قيّم الرابط بحثاً عن علامات التصيّد الشائعة", "Score a URL for common phishing signs", "defense", 0, String.raw`from urllib.parse import urlparse
 import re
 
@@ -235,16 +198,7 @@ def decode(token):
 if __name__ == "__main__":
     header, payload = decode(input("JWT: ").strip())
     print(json.dumps(header, indent=2)); print(json.dumps(payload, indent=2))`],
-[116, "fernet-encryptor", "تشفير النصوص Fernet", "Text Encryptor (Fernet)", "شفّر وفك تشفير النصوص بمفتاح متماثل", "Encrypt and decrypt text with a symmetric key", "crypto", 25, String.raw`from cryptography.fernet import Fernet
-
-key = Fernet.generate_key()
-f = Fernet(key)
-
-if __name__ == "__main__":
-    token = f.encrypt(input("النص: ").encode())
-    print("المفتاح:", key.decode())
-    print("المشفّر:", token.decode())
-    print("بعد فك التشفير:", f.decrypt(token).decode())`],
+[116, "fernet-encryptor", "تشفير النصوص Fernet", "Text Encryptor (Fernet)", "شفّر وفك تشفير النصوص بمفتاح متماثل", "Encrypt and decrypt text with a symmetric key", "crypto", 25, ""],
 [117, "hash-type-identifier", "معرّف نوع الهاش", "Hash Type Identifier", "خمّن نوع الهاش من طوله وشكله", "Guess a hash type from its length and format", "forensics", 0, String.raw`import re
 
 TYPES = {32: "MD5 / NTLM", 40: "SHA-1", 56: "SHA-224", 64: "SHA-256", 96: "SHA-384", 128: "SHA-512"}

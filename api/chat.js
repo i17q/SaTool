@@ -299,7 +299,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
   };
 
   app.patch('/api/chat/messages/:id', auth, wrap(async (req, res) => {
-    const m = await loadOwn(req, res, true); if (!m) return;
+    const m = await loadOwn(req, res, req.user.role === 'admin'); if (!m) return;
     if (m.kind && m.kind !== 'text') return res.status(400).json({ error: 'invalid_request' });
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
     if (!content || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });

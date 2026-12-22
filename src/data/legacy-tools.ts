@@ -103,24 +103,7 @@ export const defaultTools: any[] = [
     isPremium: true,
     slug: "port-scanner",
     pointsCost: 50,
-    code: `import socket
-
-# This learning example checks localhost only, never a remote host.
-HOST = "127.0.0.1"
-
-def check_local_ports(start_port=1, end_port=1024):
-    if not (1 <= start_port <= end_port <= 1024):
-        raise ValueError("Use a port range between 1 and 1024.")
-    open_ports = []
-    for port in range(start_port, end_port + 1):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.settimeout(0.25)
-            if sock.connect_ex((HOST, port)) == 0:
-                open_ports.append(port)
-    return open_ports
-
-if __name__ == "__main__":
-    print("Open localhost ports:", check_local_ports())` 
+    code: "" 
   },
   { 
     id: 8, 
@@ -135,6 +118,6 @@ if __name__ == "__main__":
     isPremium: true, 
     slug: "file-encryptor", 
     pointsCost: 75, 
-    code: `from Crypto.Cipher import AES\nimport base64\n\ndef encrypt_file(data, key):\n    cipher = AES.new(key.encode(), AES.MODE_EAX)\n    ciphertext, tag = cipher.encrypt_and_digest(data.encode())\n    return base64.b64encode(cipher.nonce + ciphertext).decode()` 
+    code: "" 
   },
 ];

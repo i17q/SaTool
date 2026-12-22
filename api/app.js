@@ -11,7 +11,7 @@ import { mountStats } from './stats.js';
 import { makeNotifier, mountNotifications } from './notifications.js';
 import { mountEvents } from './events.js';
 import { mountLearn } from './learn.js';
-import { mountEconomy } from './economy.js';
+import { mountEconomy, PLANS } from './economy.js';
 import { mountMissions } from './missions.js';
 import { mountTeams } from './teams.js';
 import { mountAi } from './ai.js';
@@ -920,12 +920,19 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/recharge/redeem', auth, wrap(async (req, res) => {
     const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
     if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return res.status(400).json({ error: 'invalid_code' });
+    const now = new Date().toISOString();
+    // a code naming an unknown or free plan is refused before it is consumed
+    const pre = (await db.query('SELECT plan FROM recharge_codes WHERE code = $1 AND used_by IS NULL AND expires_at > $2', [code, now])).rows[0];
+    if (!pre) return res.status(400).json({ error: 'invalid_code' });
+    if (pre.plan && (!PLANS[pre.plan] || pre.plan === 'free')) return res.status(400).json({ error: 'invalid_code' });
     const { rows } = await db.query(
       'UPDATE recharge_codes SET used_by = $1, used_at = $2 WHERE code = $3 AND used_by IS NULL AND expires_at > $4 RETURNING points, plan',
-      [req.user.id, new Date().toISOString(), code, new Date().toISOString()]);
+      [req.user.id, now, code, now]);
     if (!rows[0]) return res.status(400).json({ error: 'invalid_code' });
     const points = rows[0].points > 0 ? await credit(req.user.id, rows[0].points, `code ${code}`) : req.user.points;
-    res.json({ points, added: rows[0].points, plan: rows[0].plan || null });
+    let expiresAt = null;
+    if (rows[0].plan) expiresAt = await app.locals.economy.grantPlan(req.user.id, rows[0].plan);
+    res.json({ points, added: rows[0].points, plan: rows[0].plan || null, expiresAt });
   }));
   app.get('/api/admin/codes', auth, adminOnly, wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT * FROM recharge_codes ORDER BY created_at DESC LIMIT 1000');

@@ -4,7 +4,7 @@ services:
     name: SaTool
     repo: https://github.com/i17q/SaTool
     branch: main
-    buildCommand: yarn install; yarn build
+    buildCommand: npm ci && npm run build
     staticPublishPath: dist
     autoDeploy: true
     routes:
@@ -24,6 +24,10 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(), microphone=(), geolocation=()
+      # Report-only first: inline HTML previews (srcdoc) inherit the page policy, so enforcing is a later step.
+      - path: /*
+        name: Content-Security-Policy-Report-Only
+        value: "default-src 'self'; script-src 'self' 'sha256-lH7ZWmtJfMGKVF0t4vQccytvzZG7qrypxDXmC4vDc/s=' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://satool-api.onrender.com https://satool.onrender.com https://cdn.jsdelivr.net https://unpkg.com; frame-src 'self' blob: https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable

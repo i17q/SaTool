@@ -147,13 +147,14 @@ test('moderator mutes members and trainers, never other staff', async () => {
   assert.equal((await mute(adminId)).status, 400); // admins can never be muted
 });
 
-test('chat: members delete only their own messages; moderators delete and edit any public message', async () => {
+test('chat: members delete and edit only their own messages; moderators delete any public message but not edit others\' messages', async () => {
   const post = await call('POST', '/api/chat/general', { content: 'hello from member1' }, tokens.user);
   assert.equal(post.status, 201, JSON.stringify(post.body));
   const msgId = post.body.message?.id ?? post.body.id ?? (await db.query("SELECT id FROM chat_messages WHERE content = 'hello from member1'")).rows[0].id;
   assert.equal((await call('DELETE', `/api/chat/messages/${msgId}`, undefined, tokens.member2)).status, 403);
   assert.equal((await call('PATCH', `/api/chat/messages/${msgId}`, { content: 'edited by member2' }, tokens.user)).status, 200);
-  assert.equal((await call('PATCH', `/api/chat/messages/${msgId}`, { content: 'edited by mod' }, tokens.mod)).status, 200);
+  // moderators may delete any message but edit only their own (decision Dec 2026)
+  assert.equal((await call('PATCH', `/api/chat/messages/${msgId}`, { content: 'edited by mod' }, tokens.mod)).status, 403);
   assert.equal((await call('DELETE', `/api/chat/messages/${msgId}`, undefined, tokens.mod)).status, 200);
 });
 

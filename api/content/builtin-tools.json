@@ -1,7 +1,7 @@
 {
   "sources": {
-    "src/data/legacy-tools.ts": "310ad61518647d5aac0048ccd8f27f79cb2d284016f6229a807013317f9e44a0",
-    "src/data/tools-catalog.ts": "326c0d99ba7f3292bd85e17293140e9b4f6cef42b5c25684c48594fa362a311e"
+    "src/data/legacy-tools.ts": "5a8ef2da7c2a42258cf3baf705f6dd8afba5a77df0a977414405172d79b6fd5d",
+    "src/data/tools-catalog.ts": "70af83fd7eaf6985636e2174ac4f0b2ad4c8f3660c80907cccacd6140769fbde"
   },
   "tools": [
     {

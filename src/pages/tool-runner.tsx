@@ -70,6 +70,12 @@ const staticTools: Record<string, any> = {
   }
 };
 
+// Paid built-in tools carry no code in the bundle; the server returns it only to owners.
+const fetchBuiltinCode = (slug: string, setTool: (fn: any) => void) =>
+  api<{ code: string }>("GET", `/api/builtin/code/${encodeURIComponent(`builtin:${slug}`)}`)
+    .then((c) => setTool((x: any) => (x && x.slug === slug ? { ...x, code: c.code } : x)))
+    .catch(() => { /* not owned or offline: the code stays hidden */ });
+
 export default function ToolRunner() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug || "";
@@ -141,7 +147,11 @@ export default function ToolRunner() {
     if (foundTool && user && !foundTool.community && foundTool.slug) {
       const key = `builtin:${foundTool.slug}`;
       api<{ purchases: { tool_id: string }[] }>("GET", "/api/tools/purchases")
-        .then((r) => setHasPurchased(r.purchases.some((p) => p.tool_id === key)))
+        .then((r) => {
+          const owned = r.purchases.some((p) => p.tool_id === key);
+          setHasPurchased(owned);
+          if (owned && !foundTool.code) fetchBuiltinCode(foundTool.slug, setTool);
+        })
         .catch(() => setHasPurchased(false));
     }
   }, [slug, user]);
@@ -229,6 +239,7 @@ export default function ToolRunner() {
             setGateOpen(false);
             setHasPurchased(true); refreshUser?.();
             if (tool.community) { try { const c = await api<{ code: string }>("GET", `/api/tools/code/${tool.id}`); setTool((x: any) => ({ ...x, code: c.code })); } catch { /* shown on reload */ } }
+            if (!tool.community && tool.slug) fetchBuiltinCode(tool.slug, setTool);
             alert(r.points !== undefined && Number(tool.pointsCost) > 0 ? `✅ تم الشراء. رصيدك الآن ${r.points} نقطة.` : "✅ أُضيفت الأداة إلى مكتبتك.");
           }}
         />

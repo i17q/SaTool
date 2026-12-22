@@ -127,6 +127,18 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
   // so price and code come from the server, never from the browser.
   const BUILTIN = JSON.parse(readFileSync(new URL('./content/builtin-tools.json', import.meta.url), 'utf8')).tools;
   const builtinByKey = new Map(BUILTIN.map((t) => [t.key, t]));
+  // Paid built-in tools: the code is returned only to users who own the tool (admins may inspect any tool).
+  app.get('/api/builtin/code/:key', auth, wrap(async (req, res) => {
+    const key = String(req.params.key || '');
+    const tool = builtinByKey.get(key);
+    if (!tool) return res.status(404).json({ error: 'not_found' });
+    const paid = (Number(tool.pointsCost) || 0) > 0 || !!tool.isPremium;
+    if (paid && req.user.role !== 'admin') {
+      const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
+      if (!owned) return res.status(403).json({ error: 'not_purchased' });
+    }
+    res.json({ code: String(tool.code || '') });
+  }));
   app.post('/api/builtin/purchase/scan', auth, wrap(async (req, res) => {
     const key = String(req.body?.key || '');
     const tool = builtinByKey.get(key);
@@ -216,6 +228,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
   }));
 
   return {
+    grantPlan,
     planOf,
     publishAllowed,
     // free and basic users may publish one community tool every 3 days; pro and above are unlimited

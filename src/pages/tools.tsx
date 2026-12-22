@@ -82,6 +82,15 @@ export default function ToolsPage() {
       .catch(() => setOwnedKeys(new Set()));
   };
 
+  // paid built-in tools come without code; the server returns it once the tool is owned
+  useEffect(() => {
+    if (!selectedTool || selectedTool.code || !selectedTool.serverKey || !isOwned(selectedTool)) return;
+    const slug = selectedTool.slug;
+    api<{ code: string }>("GET", `/api/builtin/code/${encodeURIComponent(selectedTool.serverKey)}`)
+      .then((c) => setSelectedTool((x: any) => (x && x.slug === slug ? { ...x, code: c.code } : x)))
+      .catch(() => { /* stays hidden */ });
+  }, [selectedTool, ownedKeys]);
+
   const purchaseTool = async (tool: any) => {
     if (!user) {
       alert(language === 'ar' ? 'يجب تسجيل الدخول أولاً' : 'Please login first');
