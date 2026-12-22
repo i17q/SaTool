@@ -194,7 +194,7 @@ export default function ProfilePage() {
     } catch (e) { flash(false, errorMessage(e)); }
   };
   const verifyChangedEmail = async () => {
-    if (!pendingEmail || !/^\\d{6}$/.test(emailCode.trim())) return flash(false, "أدخل رمز التحقق المكوّن من 6 أرقام");
+    if (!pendingEmail || !/^\d{6}$/.test(emailCode.trim())) return flash(false, "أدخل رمز التحقق المكوّن من 6 أرقام");
     const ok = await verifyEmail(pendingEmail, emailCode.trim());
     if (!ok) return flash(false, "الرمز غير صحيح أو منتهي الصلاحية");
     setPendingEmail("");
@@ -409,7 +409,7 @@ export default function ProfilePage() {
             <label className="block text-sm"><span className="block mb-1.5">الاسم الظاهر</span><span className="flex gap-2"><input className={input} value={form.displayName} maxLength={60} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /><button onClick={saveName} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
             <label className="block text-sm"><span className="block mb-1.5">نبذة قصيرة</span><span className="flex gap-2"><input className={input} value={form.bio} maxLength={160} placeholder="اكتب سطراً عن نفسك" onChange={(e) => setForm({ ...form, bio: e.target.value })} /><button onClick={saveBio} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
             <label className="block text-sm"><span className="block mb-1.5">البريد الإلكتروني</span><span className="flex gap-2"><input className={input} type="email" dir="ltr" inputMode="email" value={form.email} placeholder="name@example.com" onChange={(e) => setForm({ ...form, email: e.target.value })} /><button onClick={saveEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span><span className="block text-xs text-muted-foreground mt-1">تغيير البريد يتطلب كلمة المرور الحالية وتأكيد ملكية البريد الجديد؛ أدخل كلمة المرور في حقل «الحالية» أدناه.</span></label>
-            {pendingEmail && <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2"><p className="text-sm">أدخل رمز التحقق المرسل إلى <bdi dir="ltr">{pendingEmail}</bdi>.</p><div className="flex gap-2"><input className={input} inputMode="numeric" maxLength={6} value={emailCode} onChange={(e) => setEmailCode(e.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="000000" /><button onClick={verifyChangedEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">تأكيد البريد</button></div></div>}
+            {pendingEmail && <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2"><p className="text-sm">أدخل رمز التحقق المرسل إلى <bdi dir="ltr">{pendingEmail}</bdi>.</p><div className="flex gap-2"><input className={input} inputMode="numeric" maxLength={6} value={emailCode} onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" /><button onClick={verifyChangedEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">تأكيد البريد</button></div></div>}
             {user.avatarV ? <button onClick={removeAvatar} disabled={avBusy} className="text-sm text-red-400">إزالة الصورة الشخصية</button> : null}
           </div>
           <div className={`${card} p-5`}>
