@@ -20,6 +20,9 @@ export function mountAuthExtras(app, { db, wrap, issue, publicUser, jwtSecret, f
 
   // ---- password reset by email ----
   const forgotHits = new Map();
+  // Per-account cooldown complements the per-IP throttle, preventing distributed email bombing
+  // and repeated invalidation of a victim's newest reset link.
+  const forgotAccountHits = new Map();
   app.post('/api/auth/forgot', wrap(async (req, res) => {
     if (!mailOn) return res.status(503).json({ error: 'mail_unavailable' });
     const now = Date.now();
@@ -30,6 +33,15 @@ export function mountAuthExtras(app, { db, wrap, issue, publicUser, jwtSecret, f
     if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'invalid_email' });
     const { rows } = await db.query('SELECT id, username FROM users WHERE LOWER(email) = $1', [email]);
     if (rows[0]) {
+      const previous = (await db.query('SELECT expires_at FROM password_resets WHERE user_id = $1 ORDER BY expires_at DESC LIMIT 1', [rows[0].id])).rows[0];
+      const previousIssuedAt = previous ? new Date(previous.expires_at).getTime() - 3_600_000 : 0;
+      const accountLast = forgotAccountHits.get(rows[0].id) || 0;
+      const dbCooldown = Number.isFinite(previousIssuedAt) && previousIssuedAt > 0 && now - previousIssuedAt < 5 * 60_000;
+      if (dbCooldown || now - accountLast < 5 * 60_000) return res.json({ ok: true });
+      forgotAccountHits.set(rows[0].id, now);
+      if (forgotAccountHits.size > 5000) {
+        for (const [id, at] of forgotAccountHits) if (now - at > 60 * 60_000) forgotAccountHits.delete(id);
+      }
       const token = randomBytes(32).toString('hex');
       await db.query('DELETE FROM password_resets WHERE user_id = $1', [rows[0].id]);
       await db.query('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1,$2,$3)',
