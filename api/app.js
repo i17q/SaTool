@@ -814,7 +814,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.get('/api/config', wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT item_id, data FROM shared_items WHERE key = $1', ['config']);
     const out = {};
-    for (const r of rows) out[r.item_id] = safeJson(r.data, null);
+    for (const r of rows) {
+      // This legacy key is intentionally excluded from exports; never expose it through the public config API.
+      if (r.item_id === 'weekly_event_secret') continue;
+      out[r.item_id] = safeJson(r.data, null);
+    }
     // priced admin tools: the code is served only through /api/builtin/code/upload:<id> to owners
     if (Array.isArray(out.satool_uploaded_tools)) {
       out.satool_uploaded_tools = out.satool_uploaded_tools.map((t) => (Number(t?.price) > 0 ? { ...t, code: undefined } : t));
