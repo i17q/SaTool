@@ -129,6 +129,40 @@ test('public directory hides emails; password change works', async () => {
   assert.equal((await call('POST', '/api/auth/login', { username: 'alice', email: `${'alice'}@t.example`, password: 'newlongpass1' })).status, 200);
 });
 
+test('email change sends a verification code and revokes the previous session', async () => {
+  const created = await call('POST', '/api/auth/register', { username: 'emailchange', email: 'old-email@t.example', password: 'longpassword1' });
+  assert.equal(created.status, 201);
+  let emailHtml = '';
+  const app = createApp({
+    db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4,
+    authEnv: { BREVO_API_KEY: 'test-key', MAIL_FROM: 'noreply@t.example' },
+    fetchImpl: async (_url, options) => {
+      emailHtml = JSON.parse(options.body).htmlContent;
+      return { ok: true, json: async () => ({}) };
+    },
+  });
+  const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  const request = async (method, path, body, token) => {
+    const r = await fetch(b + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  };
+  try {
+    const changed = await request('PATCH', '/api/auth/profile', { email: 'new-email@t.example', currentPassword: 'longpassword1' }, created.body.token);
+    assert.equal(changed.status, 200);
+    assert.equal(changed.body.emailVerificationRequired, true);
+    assert.equal((await request('GET', '/api/auth/me', null, created.body.token)).status, 401);
+    const code = emailHtml.match(/letter-spacing:6px">(\\d{6})<\\/p>/)?.[1];
+    assert.ok(code, 'verification code should be sent');
+    const verified = await request('POST', '/api/auth/verify-email', { email: 'new-email@t.example', code });
+    assert.equal(verified.status, 200);
+    assert.equal(verified.body.user.email, 'new-email@t.example');
+    assert.equal(verified.body.user.emailVerified, true);
+  } finally {
+    await new Promise((resolve) => srv.close(resolve));
+  }
+});
+
 test('public config never exposes the legacy weekly event secret', async () => {
   await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', ['config', 'weekly_event_secret', 0, 0, JSON.stringify('test-secret')]);
   const r = await call('GET', '/api/config');
