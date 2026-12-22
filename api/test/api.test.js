@@ -491,6 +491,26 @@ test('stats: public counters carry tool opens, admin overview is server-computed
   } finally { srv.close(); }
 });
 
+test('registration fails closed when configured verification mail is unavailable', async () => {
+  const app = createApp({
+    db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000,
+    authEnv: { BREVO_API_KEY: 'test-key', MAIL_FROM: 'noreply@t.example' },
+    fetchImpl: async () => ({ ok: false, status: 503 }),
+  });
+  const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  try {
+    const response = await fetch(`http://127.0.0.1:${srv.address().port}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'mailfailuser', email: 'mailfailuser@t.example', password: 'password123' }),
+    });
+    assert.equal(response.status, 503);
+    const user = (await db.query('SELECT email_verified FROM users WHERE username_lower = $1', ['mailfailuser'])).rows[0];
+    assert.equal(user.email_verified, 0);
+  } finally {
+    await new Promise((resolve) => srv.close(resolve));
+  }
+});
+
 test('profile: email changes require reauthentication and verification mail', async () => {
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
   const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
