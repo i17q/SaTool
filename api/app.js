@@ -338,27 +338,42 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   app.patch('/api/auth/profile', auth, wrap(async (req, res) => {
-    const { displayName, email } = req.body || {};
+    const { displayName, email, currentPassword } = req.body || {};
     const out = {};
     if (displayName !== undefined) {
       if (typeof displayName !== 'string' || !displayName.trim()) return res.status(400).json({ error: 'invalid_name' });
       out.displayName = displayName.trim().slice(0, 60);
     }
+    let emailChanged = false;
     if (email !== undefined) {
       if (typeof email !== 'string') return res.status(400).json({ error: 'invalid_email' });
       const e = email.trim().toLowerCase();
       if (!e) return res.status(400).json({ error: 'email_required' });
-      if (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return res.status(400).json({ error: 'invalid_email' });
+      if (e.length > 120 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(e)) return res.status(400).json({ error: 'invalid_email' });
       if (DISPOSABLE.has(e.split('@')[1])) return res.status(400).json({ error: 'disposable_email' });
-      if (e) {
-        const taken = (await db.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [e, req.user.id])).rows[0];
-        if (taken) return res.status(409).json({ error: 'email_taken' });
+      const taken = (await db.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [e, req.user.id])).rows[0];
+      if (taken) return res.status(409).json({ error: 'email_taken' });
+      emailChanged = e !== String(req.user.email || '').toLowerCase();
+      if (emailChanged) {
+        if (typeof currentPassword !== 'string' || !(await bcrypt.compare(currentPassword.slice(0, 128), req.user.password_hash))) return res.status(401).json({ error: 'invalid_credentials' });
+        if (!mailer.on) return res.status(503).json({ error: 'email_verification_unavailable' });
       }
       out.email = e;
     }
     if (!Object.keys(out).length) return res.status(400).json({ error: 'invalid_request' });
     if (out.displayName !== undefined) await db.query('UPDATE users SET display_name = $1 WHERE id = $2', [out.displayName, req.user.id]);
-    if (out.email !== undefined) await db.query('UPDATE users SET email = $1 WHERE id = $2', [out.email || null, req.user.id]);
+    if (emailChanged) {
+      await db.query('UPDATE users SET email = $1, email_verified = 0 WHERE id = $2', [out.email, req.user.id]);
+      const status = await sendCode({ ...req.user, email: out.email, email_verified: 0 });
+      if (status !== 'sent') {
+        await db.query('DELETE FROM email_codes WHERE user_id = $1', [req.user.id]);
+        await db.query('UPDATE users SET email = $1, email_verified = $2 WHERE id = $3', [req.user.email || null, req.user.email_verified ?? 1, req.user.id]);
+        return res.status(503).json({ error: 'email_verification_unavailable' });
+      }
+      // Require a fresh verified sign-in after changing the recovery address.
+      await db.query('DELETE FROM user_sessions WHERE user_id = $1', [req.user.id]);
+      return res.json({ ok: true, email: out.email, emailVerificationRequired: true });
+    }
     res.json({ ok: true, ...out });
   }));
 
