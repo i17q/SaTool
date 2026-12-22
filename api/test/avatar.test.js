@@ -20,6 +20,7 @@ const mk = async () => {
   await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
+  srv.unref(); // a failing assertion must not keep the whole test run alive
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
   const boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body.token;
@@ -31,7 +32,7 @@ const mk = async () => {
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 test('profile picture: validated by content, shown publicly, removable', async () => {
-  const { call, reg, close } = await mk();
+  const { call, reg, close, db } = await mk();
   const a = await reg('pic_user');
   assert.equal((await call('GET', `/api/avatar/${a.user.id}`)).status, 404);
   assert.equal((await call('PUT', '/api/auth/avatar', { data: PNG })).status, 401);
@@ -41,6 +42,11 @@ test('profile picture: validated by content, shown publicly, removable', async (
   const ok = await call('PUT', '/api/auth/avatar', { data: PNG }, a.token);
   assert.equal(ok.status, 200); assert.ok(ok.body.avatarV > 0);
   assert.equal((await call('GET', '/api/auth/me', null, a.token)).body.user.avatarV, ok.body.avatarV);
+  // default visibility is 'members': an anonymous visitor gets nothing, the owner gets the image
+  assert.equal((await call('GET', `/api/avatar/${a.user.id}`)).status, 404);
+  assert.equal((await call('GET', `/api/avatar/${a.user.id}`, null, a.token)).status, 200);
+  // once the owner makes the profile public, anonymous visitors may see it
+  await db.query("UPDATE users SET privacy = 'public' WHERE id = $1", [a.user.id]);
   assert.equal((await call('GET', `/api/avatar/${a.user.id}`)).status, 200); // no token needed: an <img> cannot send one
   assert.equal((await call('DELETE', '/api/auth/avatar', null, a.token)).status, 200);
   assert.equal((await call('GET', `/api/avatar/${a.user.id}`)).status, 404);

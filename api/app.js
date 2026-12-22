@@ -160,15 +160,17 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   const sha = (x) => createHash('sha256').update(x).digest('hex');
   const regByIp = new Map();
 
-  // six-digit code by email; fresh code replaces the old one, at most one per minute
-  async function sendCode(user) {
+  // six-digit code by email; fresh code replaces the old one, at most one per minute.
+  // pendingEmail: a new address being verified for an email change. The account keeps its
+  // current address until the code is confirmed at /api/auth/verify-email.
+  async function sendCode(user, pendingEmail = null) {
     const row = (await db.query('SELECT sent_at FROM email_codes WHERE user_id = $1', [user.id])).rows[0];
     if (row && Date.now() - new Date(row.sent_at).getTime() < 60_000) return 'wait';
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await db.query('DELETE FROM email_codes WHERE user_id = $1', [user.id]);
-    await db.query('INSERT INTO email_codes (user_id, code_hash, expires_at, sent_at) VALUES ($1,$2,$3,$4)', [user.id, sha(`${user.id}:${code}`), new Date(Date.now() + 15 * 60_000).toISOString(), new Date().toISOString()]);
+    await db.query('INSERT INTO email_codes (user_id, code_hash, expires_at, sent_at, pending_email) VALUES ($1,$2,$3,$4,$5)', [user.id, sha(`${user.id}:${code}`), new Date(Date.now() + 15 * 60_000).toISOString(), new Date().toISOString(), pendingEmail]);
     const ok = await mailer.send({
-      to: user.email, subject: `رمز التحقق ${code} - SaTool`,
+      to: pendingEmail || user.email, subject: `رمز التحقق ${code} - SaTool`,
       html: `<div dir="rtl" style="font-family:Arial,sans-serif"><p>مرحباً ${String(user.display_name || user.username).replace(/[<>&]/g, '')}،</p><p>رمز تأكيد بريدك الإلكتروني في SaTool:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p><p>الرمز صالح لمدة 15 دقيقة. إذا لم تنشئ حساباً فتجاهل هذه الرسالة.</p></div>`,
     });
     return ok ? 'sent' : 'failed';
@@ -226,17 +228,29 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     vh.push(t0); verifyHits.set(req.ip, vh);
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
-    const u = email ? (await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [email])).rows[0] : null;
-    const c = u ? (await db.query('SELECT * FROM email_codes WHERE user_id = $1', [u.id])).rows[0] : null;
-    if (!u || !c || new Date(c.expires_at).getTime() < Date.now()) return res.status(400).json({ error: 'invalid_code' });
+    // a pending email change is confirmed by its new address; registration by the account's address
+    const pendingRow = email ? (await db.query('SELECT u.*, c.code_hash, c.expires_at, c.attempts, c.pending_email FROM email_codes c JOIN users u ON u.id = c.user_id WHERE c.pending_email = $1', [email])).rows[0] : null;
+    const u = pendingRow || (email ? (await db.query('SELECT * FROM users WHERE LOWER(email) = $1 AND email_verified = 0', [email])).rows[0] : null);
+    const c = pendingRow ? pendingRow : (u ? (await db.query('SELECT * FROM email_codes WHERE user_id = $1', [u.id])).rows[0] : null);
+    if (!u || !c || c.pending_email && c.pending_email !== email || new Date(c.expires_at).getTime() < Date.now()) return res.status(400).json({ error: 'invalid_code' });
     if (c.attempts >= 5) return res.status(429).json({ error: 'too_many_attempts' });
     if (!/^\d{6}$/.test(code) || sha(`${u.id}:${code}`) !== c.code_hash) {
       await db.query('UPDATE email_codes SET attempts = attempts + 1 WHERE user_id = $1', [u.id]);
       return res.status(400).json({ error: 'invalid_code' });
     }
+    if (u.banned) return res.status(403).json({ error: 'banned' });
+    if (c.pending_email) {
+      // the address may have been taken since the code was sent
+      const taken = (await db.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [c.pending_email, u.id])).rows[0];
+      if (taken) { await db.query('DELETE FROM email_codes WHERE user_id = $1', [u.id]); return res.status(409).json({ error: 'email_taken' }); }
+      await db.query('UPDATE users SET email = $1, email_verified = 1 WHERE id = $2', [c.pending_email, u.id]);
+      await db.query('DELETE FROM user_sessions WHERE user_id = $1', [u.id]);
+      await db.query('DELETE FROM email_codes WHERE user_id = $1', [u.id]);
+      const fresh = (await db.query('SELECT * FROM users WHERE id = $1', [u.id])).rows[0];
+      return res.json({ token: await issue(fresh, req), user: publicUser({ ...fresh, email_verified: 1 }) });
+    }
     await db.query('UPDATE users SET email_verified = 1 WHERE id = $1', [u.id]);
     await db.query('DELETE FROM email_codes WHERE user_id = $1', [u.id]);
-    if (u.banned) return res.status(403).json({ error: 'banned' });
     res.json({ token: await issue(u, req), user: publicUser({ ...u, email_verified: 1 }) });
   }));
 
@@ -373,14 +387,15 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!Object.keys(out).length) return res.status(400).json({ error: 'invalid_request' });
     if (out.displayName !== undefined) await db.query('UPDATE users SET display_name = $1 WHERE id = $2', [out.displayName, req.user.id]);
     if (emailChanged) {
-      await db.query('UPDATE users SET email = $1, email_verified = 0 WHERE id = $2', [out.email, req.user.id]);
-      const status = await sendCode({ ...req.user, email: out.email, email_verified: 0 });
+      // The new address is NOT adopted here: it is stored as pending and becomes the account
+      // address only after its code is confirmed at /api/auth/verify-email.
+      const status = await sendCode(req.user, out.email);
+      if (status === 'wait') return res.status(429).json({ error: 'wait_before_resend' });
       if (status !== 'sent') {
         await db.query('DELETE FROM email_codes WHERE user_id = $1', [req.user.id]);
-        await db.query('UPDATE users SET email = $1, email_verified = $2 WHERE id = $3', [req.user.email || null, req.user.email_verified ?? 1, req.user.id]);
         return res.status(503).json({ error: 'email_verification_unavailable' });
       }
-      // Require a fresh verified sign-in after changing the recovery address.
+      // Sessions are revoked now so an old session cannot act while the change is pending.
       await db.query('DELETE FROM user_sessions WHERE user_id = $1', [req.user.id]);
       return res.json({ ok: true, email: out.email, emailVerificationRequired: true });
     }

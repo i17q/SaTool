@@ -74,11 +74,14 @@ export function mountAuthExtras(app, { db, wrap, issue, publicUser, jwtSecret, f
     const { token, password } = req.body || {};
     if (typeof token !== 'string' || token.length < 20) return res.status(400).json({ error: 'invalid_token' });
     if (typeof password !== 'string' || password.length < 8 || password.length > 128) return res.status(400).json({ error: 'weak_password' });
-    const { rows } = await db.query('SELECT user_id, expires_at FROM password_resets WHERE token_hash = $1', [sha(token)]);
-    if (!rows[0] || new Date(rows[0].expires_at).getTime() < Date.now()) return res.status(400).json({ error: 'invalid_token' });
+    // Claim the token atomically: two concurrent requests with the same token cannot both succeed.
+    const claimed = (await db.query('DELETE FROM password_resets WHERE token_hash = $1 RETURNING user_id, expires_at', [sha(token)])).rows[0];
+    if (!claimed || new Date(claimed.expires_at).getTime() < Date.now()) return res.status(400).json({ error: 'invalid_token' });
     const hash = await bcrypt.hash(password, bcryptRounds);
-    await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, rows[0].user_id]);
-    await db.query('DELETE FROM password_resets WHERE user_id = $1', [rows[0].user_id]);
+    await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, claimed.user_id]);
+    // every other reset link for this account and every open session is closed
+    await db.query('DELETE FROM password_resets WHERE user_id = $1', [claimed.user_id]);
+    await db.query('DELETE FROM user_sessions WHERE user_id = $1', [claimed.user_id]);
     res.json({ ok: true });
   }));
 

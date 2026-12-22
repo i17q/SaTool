@@ -330,7 +330,8 @@ export const SCHEMA = [
      code_hash TEXT NOT NULL,
      expires_at TIMESTAMPTZ NOT NULL,
      attempts INTEGER NOT NULL DEFAULT 0,
-     sent_at TIMESTAMPTZ NOT NULL DEFAULT now()
+     sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     pending_email TEXT
    )`,
   `CREATE TABLE IF NOT EXISTS user_avatars (
      user_id INTEGER PRIMARY KEY,
@@ -552,6 +553,8 @@ export const MIGRATIONS = [
   `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS output_tokens INTEGER`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy TEXT NOT NULL DEFAULT 'members'`,
+  // existing databases: a pending email change lives beside the code until it is verified
+  `ALTER TABLE email_codes ADD COLUMN IF NOT EXISTS pending_email TEXT`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS show_activity INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE spec_settings ADD COLUMN IF NOT EXISTS maintenance INTEGER`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1`,
