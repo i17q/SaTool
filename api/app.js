@@ -319,10 +319,18 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // public on purpose: an <img> tag cannot send the sign-in token
   app.get('/api/avatar/:id', wrap(async (req, res) => {
     const id = Number(req.params.id);
-    const r = Number.isInteger(id) ? (await db.query('SELECT mime, data FROM user_avatars WHERE user_id = $1', [id])).rows[0] : null;
-    if (!r) { res.setHeader('Cache-Control', 'public, max-age=60'); return res.status(404).json({ error: 'not_found' }); }
+    const owner = Number.isInteger(id) ? (await db.query('SELECT privacy FROM users WHERE id = $1', [id])).rows[0] : null;
+    if (!owner) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'not_found' }); }
+    const viewer = await identify(req);
+    const mine = viewer?.id === id, admin = viewer?.role === 'admin';
+    if (!mine && !admin && (owner.privacy === 'private' || (owner.privacy !== 'public' && !viewer))) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(404).json({ error: 'not_found' });
+    }
+    const r = (await db.query('SELECT mime, data FROM user_avatars WHERE user_id = $1', [id])).rows[0];
+    if (!r) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'not_found' }); }
     res.setHeader('Content-Type', r.mime);
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cache-Control', owner.privacy === 'public' ? 'public, max-age=300' : 'private, no-store');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.send(Buffer.from(r.data, 'base64'));
   }));
