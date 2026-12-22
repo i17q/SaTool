@@ -130,7 +130,7 @@ test('public directory hides emails; password change works', async () => {
 });
 
 test('public config never exposes the legacy weekly event secret', async () => {
-  await db.query("INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ('config', 'weekly_event_secret', 0, 0, '\\"test-secret\\"') ON CONFLICT DO NOTHING");
+  await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', ['config', 'weekly_event_secret', 0, 0, JSON.stringify('test-secret')]);
   const r = await call('GET', '/api/config');
   assert.equal(r.status, 200);
   assert.equal(r.body.config.weekly_event_secret, undefined);
