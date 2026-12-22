@@ -349,7 +349,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (typeof email !== 'string') return res.status(400).json({ error: 'invalid_email' });
       const e = email.trim().toLowerCase();
       if (!e) return res.status(400).json({ error: 'email_required' });
-      if (e.length > 120 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(e)) return res.status(400).json({ error: 'invalid_email' });
+      if (e.length > 120 || !/^[^\s@]+@[^\s@]+\\.[^\s@]{2,}$/.test(e)) return res.status(400).json({ error: 'invalid_email' });
       if (DISPOSABLE.has(e.split('@')[1])) return res.status(400).json({ error: 'disposable_email' });
       const taken = (await db.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [e, req.user.id])).rows[0];
       if (taken) return res.status(409).json({ error: 'email_taken' });
