@@ -800,20 +800,29 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const { rows } = await db.query('SELECT item_id, data FROM shared_items WHERE key = $1', ['config']);
     const out = {};
     for (const r of rows) out[r.item_id] = safeJson(r.data, null);
+    // priced admin tools: the code is served only through /api/builtin/code/upload:<id> to owners
+    if (Array.isArray(out.satool_uploaded_tools)) {
+      out.satool_uploaded_tools = out.satool_uploaded_tools.map((t) => (Number(t?.price) > 0 ? { ...t, code: undefined } : t));
+    }
     res.json({ config: out });
   }));
   // the weekly event is run by staff; every other config key stays admin-only
   app.put('/api/admin/config/:name', auth, (req, res, next) => (req.params.name === 'weekly_event' ? staffModerate : adminOnly)(req, res, next), wrap(async (req, res) => {
     pconfig.invalidate();
     const name = req.params.name;
-    const value = req.body && req.body.value;
+    let value = req.body && req.body.value;
     if (!CONFIG_KEYS.includes(name)) return res.status(404).json({ error: 'unknown_key' });
     if (!value || typeof value !== 'object') return res.status(400).json({ error: 'invalid_request' });
     if (name === 'weekly_event') { const problems = weeklyEventProblems(value); if (problems.length) return res.status(422).json({ error: 'invalid_event', problems }); }
-    const data = JSON.stringify(value);
-    if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
     const ex = (await db.query('SELECT seq, data FROM shared_items WHERE key = $1 AND item_id = $2', ['config', name])).rows[0];
     const before = ex ? safeJson(ex.data, null) : null;
+    // a browser that pulled the stripped config sends priced tools without code: keep the stored code for them
+    if (name === 'satool_uploaded_tools' && Array.isArray(value) && Array.isArray(before)) {
+      const kept = new Map(before.map((t) => [String(t?.id), t?.code]));
+      value = value.map((t) => (Number(t?.price) > 0 && !t?.code && kept.get(String(t?.id)) ? { ...t, code: kept.get(String(t.id)) } : t));
+    }
+    const data = JSON.stringify(value);
+    if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
     // moderators run the weekly event, but its points are an economy setting: only admins may change them
     if (name === 'weekly_event' && req.user.role !== 'admin') {
       const pts = (v) => ['rewardPoints', 'participationPoints', 'submissionPoints'].map((k) => Number(v?.[k] ?? 0)).join(',');

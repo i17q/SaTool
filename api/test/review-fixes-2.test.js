@@ -82,3 +82,40 @@ test('paid built-in tool code is returned only to owners; free tools stay open',
   assert.equal(free.status, 200);
   assert.ok(free.body.code.length > 0);
 });
+
+test('admin-uploaded priced tools: code and price come from the server only', async () => {
+  const cfg = [
+    { id: 'u1', name: 'Paid upload', price: 30, code: 'print("UPLOAD-SECRET")' },
+    { id: 'f1', name: 'Free upload', price: 0, code: 'print("free")' },
+  ];
+  assert.equal((await call('PUT', '/api/admin/config/satool_uploaded_tools', { value: cfg }, tok.admin)).status, 200);
+
+  // public config: priced code stripped, free code kept, price kept
+  const pub = (await call('GET', '/api/config', null, null)).body.config.satool_uploaded_tools;
+  const paid = pub.find((t) => t.id === 'u1');
+  assert.equal(paid.price, 30);
+  assert.equal(paid.code, undefined);
+  assert.equal(pub.find((t) => t.id === 'f1').code, 'print("free")');
+  assert.ok(!JSON.stringify(pub).includes('UPLOAD-SECRET'));
+
+  // code endpoint: not owned -> 403; owned -> code
+  assert.equal((await call('GET', '/api/builtin/code/upload:u1', null, tok.member2)).status, 403);
+  // an admin browser that pulled the stripped config re-saves it without code: stored code must survive
+  const stripped = pub.map((t) => ({ ...t }));
+  assert.equal((await call('PUT', '/api/admin/config/satool_uploaded_tools', { value: stripped }, tok.admin)).status, 200);
+  assert.equal((await call('GET', '/api/builtin/code/upload:u1', null, tok.member2)).status, 403);
+
+  // purchase: scan first, server sets the price (client-supplied price is ignored), then code opens
+  await db.query('UPDATE users SET points = 100 WHERE id = $1', [ids.member2]);
+  const scan = await call('POST', '/api/builtin/purchase/scan', { key: 'upload:u1', price: 0 }, tok.member2);
+  assert.equal(scan.status, 201, JSON.stringify(scan.body));
+  const buy = await call('POST', '/api/builtin/purchase', { key: 'upload:u1', price: 0, scanJobId: scan.body.scanJobId }, tok.member2);
+  assert.equal(buy.status, 200, JSON.stringify(buy.body));
+  assert.equal(buy.body.points, 70);
+  const owned = await call('GET', '/api/builtin/code/upload:u1', null, tok.member2);
+  assert.equal(owned.status, 200);
+  assert.ok(owned.body.code.includes('UPLOAD-SECRET'));
+  // a purchase cannot be replayed without a fresh scan
+  const replay = await call('POST', '/api/builtin/purchase', { key: 'upload:u1', scanJobId: scan.body.scanJobId }, tok.member1);
+  assert.notEqual(replay.status, 200);
+});

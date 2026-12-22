@@ -127,10 +127,21 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
   // so price and code come from the server, never from the browser.
   const BUILTIN = JSON.parse(readFileSync(new URL('./content/builtin-tools.json', import.meta.url), 'utf8')).tools;
   const builtinByKey = new Map(BUILTIN.map((t) => [t.key, t]));
+  const uploadedPrice = (t) => Math.max(0, Math.floor(Number(t?.price ?? t?.pointsCost ?? 0)) || 0);
+  // admin-uploaded tools live in the site config; their key is upload:<id>
+  async function resolveTool(key) {
+    if (builtinByKey.has(key)) return builtinByKey.get(key);
+    if (!key.startsWith('upload:')) return null;
+    const row = (await db.query("SELECT data FROM shared_items WHERE key = 'config' AND item_id = 'satool_uploaded_tools'")).rows[0];
+    const list = Array.isArray(safeJson(row?.data, [])) ? safeJson(row?.data, []) : [];
+    const t = list.find((x) => `upload:${String(x?.id)}` === key);
+    if (!t) return null;
+    return { key, name: String(t.name || t.title || key), pointsCost: uploadedPrice(t), code: String(t.code || ''), isPremium: false };
+  }
   // Paid built-in tools: the code is returned only to users who own the tool (admins may inspect any tool).
   app.get('/api/builtin/code/:key', auth, wrap(async (req, res) => {
     const key = String(req.params.key || '');
-    const tool = builtinByKey.get(key);
+    const tool = await resolveTool(key);
     if (!tool) return res.status(404).json({ error: 'not_found' });
     const paid = (Number(tool.pointsCost) || 0) > 0 || !!tool.isPremium;
     if (paid && req.user.role !== 'admin') {
@@ -141,17 +152,17 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
   }));
   app.post('/api/builtin/purchase/scan', auth, wrap(async (req, res) => {
     const key = String(req.body?.key || '');
-    const tool = builtinByKey.get(key);
+    const tool = await resolveTool(key);
     if (!tool) return res.status(404).json({ error: 'not_found' });
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
     if (owned) return res.json({ already: true });
-    const r = await runScan(db, { ownerId: req.user.id, name: `${key.replace('builtin:', '')}.py`, buf: Buffer.from(tool.code, 'utf8'), toolId: key, source: 'purchase' });
+    const r = await runScan(db, { ownerId: req.user.id, name: `${key.replace(/^(builtin|upload):/, '')}.py`, buf: Buffer.from(tool.code, 'utf8'), toolId: key, source: 'purchase' });
     const findings = (await db.query('SELECT engine, rule, severity, file, line, message FROM security_findings WHERE job_id = $1 ORDER BY id', [r.id])).rows;
     res.status(201).json({ scanJobId: r.id, verdict: r.verdict, allowed: r.verdict === 'passed' || r.verdict === 'warning', fileSha256: r.fileSha256, engines: r.engines, findings, price: tool.pointsCost });
   }));
   app.post('/api/builtin/purchase', auth, wrap(async (req, res) => {
     const key = String(req.body?.key || '');
-    const tool = builtinByKey.get(key);
+    const tool = await resolveTool(key);
     if (!tool) return res.status(404).json({ error: 'not_found' });
     const result = await serialPurchase(`${req.user.id}:${key}`, async () => {
       const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
@@ -174,7 +185,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
         await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [price]); // first-party tools: the whole price goes to the treasury
       }
       await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-        [req.user.id, key, String(tool.name).slice(0, 120), price, 'builtin', new Date().toISOString()]);
+        [req.user.id, key, String(tool.name).slice(0, 120), price, key.startsWith('upload:') ? 'upload' : 'builtin', new Date().toISOString()]);
       return { status: 200, body: { ok: true, points, verdict: gate.verdict, scanJobId } };
     });
     res.status(result.status).json(result.body);

@@ -71,9 +71,9 @@ const staticTools: Record<string, any> = {
 };
 
 // Paid built-in tools carry no code in the bundle; the server returns it only to owners.
-const fetchBuiltinCode = (slug: string, setTool: (fn: any) => void) =>
-  api<{ code: string }>("GET", `/api/builtin/code/${encodeURIComponent(`builtin:${slug}`)}`)
-    .then((c) => setTool((x: any) => (x && x.slug === slug ? { ...x, code: c.code } : x)))
+const fetchToolCode = (serverKey: string, setTool: (fn: any) => void) =>
+  api<{ code: string }>("GET", `/api/builtin/code/${encodeURIComponent(serverKey)}`)
+    .then((c) => setTool((x: any) => (x && (x.serverKey || (x.slug && `builtin:${x.slug}`)) === serverKey ? { ...x, code: c.code } : x)))
     .catch(() => { /* not owned or offline: the code stays hidden */ });
 
 export default function ToolRunner() {
@@ -101,6 +101,11 @@ export default function ToolRunner() {
       if (foundTool) {
         const uses = parseInt(localStorage.getItem(`tool_uses_${foundTool.id}`) || "0");
         foundTool.uses = uses;
+        if (Number(foundTool.price) > 0) {
+          foundTool.serverKey = `upload:${foundTool.id}`;
+          foundTool.pointsCost = Number(foundTool.price);
+          foundTool.isPremium = true;
+        }
       }
     }
     
@@ -144,13 +149,13 @@ export default function ToolRunner() {
     }
     
     // Built-in tools: ownership is the server's tool_purchases list (the browser cannot grant it)
-    if (foundTool && user && !foundTool.community && foundTool.slug) {
-      const key = `builtin:${foundTool.slug}`;
+    if (foundTool && user && !foundTool.community && (foundTool.slug || foundTool.serverKey)) {
+      const key = foundTool.serverKey || `builtin:${foundTool.slug}`;
       api<{ purchases: { tool_id: string }[] }>("GET", "/api/tools/purchases")
         .then((r) => {
           const owned = r.purchases.some((p) => p.tool_id === key);
           setHasPurchased(owned);
-          if (owned && !foundTool.code) fetchBuiltinCode(foundTool.slug, setTool);
+          if (owned && (!foundTool.code || foundTool.serverKey)) fetchToolCode(key, setTool); // server-gated tools always take their code from the server
         })
         .catch(() => setHasPurchased(false));
     }
@@ -162,7 +167,7 @@ export default function ToolRunner() {
       return;
     }
     // community and built-in tools: scan first, then the server charges and records ownership (see PurchaseScanDialog)
-    if (tool.community || tool.slug) { setGateOpen(true); return; }
+    if (tool.community || tool.slug || tool.serverKey) { setGateOpen(true); return; }
     
     if (user.points < tool.pointsCost) {
       alert(`❌ رصيدك غير كافٍ. تحتاج ${tool.pointsCost} نقطة`);
@@ -224,22 +229,24 @@ export default function ToolRunner() {
   }
 
   const isOwnTool = !!user && (tool.userId === user.id || user.role === "admin"); // owners and admins are exempt from purchase
-  const isPurchasable = (tool.community || tool.slug) ? !hasPurchased && !isOwnTool : tool.isPremium && !hasPurchased;
-  const canViewCode = (tool.community || tool.slug) ? (hasPurchased || isOwnTool) : (!tool.isPremium || hasPurchased);
+  const gated = !!(tool.community || tool.slug || tool.serverKey);
+  const serverKey: string | undefined = tool.serverKey || (tool.slug ? `builtin:${tool.slug}` : undefined);
+  const isPurchasable = gated ? !hasPurchased && !isOwnTool : tool.isPremium && !hasPurchased;
+  const canViewCode = gated ? (hasPurchased || isOwnTool) : (!tool.isPremium || hasPurchased);
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
-      {gateOpen && (tool.community || tool.slug) && (
+      {gateOpen && gated && (
         <PurchaseScanDialog
           kind={tool.community ? "community" : "builtin"}
-          toolId={tool.community ? String(tool.id) : `builtin:${tool.slug}`}
+          toolId={tool.community ? String(tool.id) : String(serverKey)}
           toolName={tool.name} price={Number(tool.pointsCost) || 0}
           onClose={() => setGateOpen(false)}
           onDone={async (r) => {
             setGateOpen(false);
             setHasPurchased(true); refreshUser?.();
             if (tool.community) { try { const c = await api<{ code: string }>("GET", `/api/tools/code/${tool.id}`); setTool((x: any) => ({ ...x, code: c.code })); } catch { /* shown on reload */ } }
-            if (!tool.community && tool.slug) fetchBuiltinCode(tool.slug, setTool);
+            if (!tool.community && serverKey) fetchToolCode(serverKey, setTool);
             alert(r.points !== undefined && Number(tool.pointsCost) > 0 ? `✅ تم الشراء. رصيدك الآن ${r.points} نقطة.` : "✅ أُضيفت الأداة إلى مكتبتك.");
           }}
         />

@@ -35,8 +35,9 @@ const normCat = (c: string) => OLD_CAT[c] || c;
 
 const getAllTools = () => {
   const stored = localStorage.getItem("satool_uploaded_tools");
-  const uploadedTools = stored ? parseOr<any>(stored, []) : [];
-  // serverKey marks tools whose purchase is enforced on the server (keys match api/content/builtin-tools.json)
+  const uploadedTools = (stored ? parseOr<any>(stored, []) : []).map((t: any) =>
+    Number(t.price) > 0 ? { ...t, pointsCost: Number(t.price), serverKey: `upload:${t.id}` } : t);
+  // serverKey marks tools whose purchase is enforced on the server (built-in: api/content/builtin-tools.json; priced uploads: upload:<id>)
   const withKey = (t: any) => ({ ...t, serverKey: t.slug ? `builtin:${t.slug}` : undefined });
   const legacy = defaultTools.map((t: any) => {
     const cat = LEGACY_CATEGORY[t.id];
