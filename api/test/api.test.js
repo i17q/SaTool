@@ -445,7 +445,7 @@ test('profile: email changes require reauthentication and verification mail', as
     assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com', currentPassword: 'wrong-password' }, a.data.token)).status, 401);
     assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com', currentPassword: 'password123' }, a.data.token)).status, 503); // fail closed when verification mail is unavailable
     assert.equal((await call('GET', '/api/auth/me', null, a.data.token)).data.user.email, 'profa@t.example');
-    const dup = await call('PATCH', '/api/auth/profile', { email: 'prof@example.com', currentPassword: 'password123' }, c.data.token);
+    const dup = await call('PATCH', '/api/auth/profile', { email: 'profa@t.example', currentPassword: 'password123' }, c.data.token);
     assert.equal(dup.status, 409);
     assert.equal(dup.data.error, 'email_taken');
     assert.equal((await call('PATCH', '/api/auth/profile', { email: '' }, a.data.token)).data.error, 'email_required'); // an account cannot drop its email
