@@ -1,6 +1,7 @@
 import { staffModerate } from './roles.js';
 import { verdictGate, toolContent, runScan, SCAN_FRESH_MS, sha256 } from './security/engine.js';
 import { readFileSync } from 'node:fs';
+import { mountInvoices, issueInvoice } from './invoices.js';
 // Plans (time-limited), point packs, community-tool purchases with the 90/5/5 fee split, and the publish limit.
 export const PLANS = {
   free:  { rank: 0, days: 0,  points: 0,     usd: 0 },
@@ -118,8 +119,10 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
       if (boss) await credit(boss.id, admin, `tool fee ${toolId}`, req.user.id); else treasury += admin;
       await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [treasury]);
     }
+    const createdAt = new Date().toISOString();
     await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-      [req.user.id, toolId, String(tool.name || tool.title || toolId).slice(0, 120), price, 'community', new Date().toISOString()]);
+      [req.user.id, toolId, String(tool.name || tool.title || toolId).slice(0, 120), price, 'community', createdAt]);
+    if (price > 0) await issueInvoice(db, { userId: req.user.id, toolId, toolName: tool.name || tool.title || toolId, toolType: 'uploaded', price, createdAt });
     res.json({ ok: true, points, split: { author, admin, treasury }, verdict: gate.verdict, scanJobId });
   }
 
@@ -187,8 +190,10 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
         if (points === undefined) return { status: 400, body: { error: 'insufficient_points' } };
         await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [price]); // first-party tools: the whole price goes to the treasury
       }
+      const createdAt = new Date().toISOString();
       await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-        [req.user.id, key, String(tool.name).slice(0, 120), price, key.startsWith('upload:') ? 'upload' : 'builtin', new Date().toISOString()]);
+        [req.user.id, key, String(tool.name).slice(0, 120), price, key.startsWith('upload:') ? 'upload' : 'builtin', createdAt]);
+      if (price > 0) await issueInvoice(db, { userId: req.user.id, toolId: key, toolName: tool.name, toolType: key.startsWith('upload:') ? 'uploaded' : 'builtin', price, createdAt });
       return { status: 200, body: { ok: true, points, verdict: gate.verdict, scanJobId } };
     });
     res.status(result.status).json(result.body);
@@ -313,6 +318,8 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     if (days !== undefined) { expiresAt = new Date(Date.now() + days * DAY).toISOString(); await db.query('UPDATE user_plans SET expires_at = $1 WHERE user_id = $2', [expiresAt, id]); }
     res.json({ plan, expiresAt });
   }));
+
+  mountInvoices(app, { db, auth, adminOnly, wrap });
 
   return {
     grantPlan,

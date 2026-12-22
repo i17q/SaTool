@@ -314,12 +314,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/investigations', '/challenges'] },
     { title: language === 'ar' ? 'مركز الأدوات' : 'Tools Hub', links: ['/tools', '/community-tools', '/my-tools', '/file-creator'] },
     { title: language === 'ar' ? 'المنافسات والمهام' : 'Events & Tasks', links: ['/tasks', '/contests', '/roulette'] },
-    { title: language === 'ar' ? 'الحساب والخطط' : 'Account & Plans', links: ['/plans', '/recharge', '/points', '/profile'] },
+    { title: language === 'ar' ? 'الحساب والخطط' : 'Account & Plans', links: ['/plans', '/recharge', '/points', '/my-invoices', '/profile'] },
     { title: language === 'ar' ? 'المجتمع' : 'Community', links: ['/chat'] },
     { title: language === 'ar' ? 'المساعدة' : 'Help', links: ['/ai-bot', '/support'] },
   ].map(group => ({ ...group, items: group.links.map(href => navLinks.find(link => link.href === href) || (
     href === '/certificates' ? { href, icon: Award, label: language === 'ar' ? 'شهاداتي' : 'My Certificates' } :
     href === '/my-tools' ? { href, icon: Wrench, label: language === 'ar' ? 'أدواتي' : 'My Tools' } :
+    href === '/my-invoices' ? { href, icon: Wrench, label: language === 'ar' ? 'فواتيري' : 'My Invoices' } :
     href === '/points' ? { href, icon: Coins, label: t.points } :
     href === '/profile' ? { href, icon: UserIcon, label: t.profile } :
     href === '/labs' ? { href, icon: Target, label: language === 'ar' ? 'المختبرات' : 'Labs' } :
@@ -339,6 +340,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     ['/admin/points', language === 'ar' ? 'النقاط' : 'Points'],
     ['/admin/recharge-codes', language === 'ar' ? 'أكواد الشحن' : 'Recharge codes'],
     ['/admin/tool-restores', language === 'ar' ? 'استعادة الشراء' : 'Restore purchases'],
+    ['/admin/invoices', language === 'ar' ? 'الفواتير' : 'Invoices'],
     ['/admin/bot', language === 'ar' ? 'إعدادات المساعد' : 'Assistant settings'],
     ['/admin/stats', language === 'ar' ? 'الإحصائيات' : 'Statistics'],
     ['/admin/2fa', language === 'ar' ? 'التحقق الثنائي' : 'Two-factor auth'],

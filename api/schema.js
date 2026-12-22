@@ -525,6 +525,25 @@ export const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'active'
    )`,
    `CREATE INDEX IF NOT EXISTS lab_sessions_user_idx ON lab_sessions (user_id, ended_at)`,
+  // tool purchase invoices: snapshots of the price and name taken at purchase time
+  `CREATE TABLE IF NOT EXISTS tool_invoices (
+     id SERIAL PRIMARY KEY,
+     invoice_number TEXT NOT NULL UNIQUE,
+     purchase_ref TEXT NOT NULL UNIQUE,
+     user_id INTEGER NOT NULL,
+     tool_id TEXT NOT NULL,
+     tool_name_snapshot TEXT NOT NULL,
+     tool_type TEXT NOT NULL,
+     amount INTEGER NOT NULL,
+     currency TEXT NOT NULL DEFAULT 'POINTS',
+     payment_status TEXT NOT NULL DEFAULT 'paid',
+     paid_at TEXT NOT NULL,
+     issued_at TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS tool_invoices_user ON tool_invoices (user_id, issued_at)`,
+  `CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, n INTEGER NOT NULL)`,
+
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).

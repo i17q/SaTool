@@ -17,6 +17,7 @@ const nav = [
   { href: "/admin/plans", label: "الباقات" },
   { href: "/admin/recharge-codes", label: "أكواد الشحن" },
   { href: "/admin/tool-restores", label: "استعادة الشراء" },
+  { href: "/admin/invoices", label: "الفواتير" },
   { href: "/admin/learning", label: "التعلّم" },
   { href: "/admin/learn", label: "إدارة الدروس" },
   { href: "/admin/specializations", label: "المسارات" },

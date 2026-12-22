@@ -23,6 +23,9 @@ const TicketViewPage = lazy(() => import("@/pages/support/[id]"));
 const FileCreatorPage = lazy(() => import("@/pages/file-creator"));
 const PlansPage = lazy(() => import("@/pages/plans"));
 const MyToolsPage = lazy(() => import("@/pages/my-tools"));
+const MyInvoicesPage = lazy(() => import("@/pages/my-invoices"));
+const InvoiceViewPage = lazy(() => import("@/pages/invoice-view"));
+const AdminInvoicesPage = lazy(() => import("@/pages/admin/invoices"));
 const CommunityToolsPage = lazy(() => import("@/pages/community-tools"));
 const ProfilePage = lazy(() => import("@/pages/profile"));
 const RechargePageMain = lazy(() => import("@/pages/recharge"));
@@ -153,6 +156,8 @@ function App() {
               
               {/* الأدوات الشخصية والمجتمع */}
               <Route path="/my-tools" component={MyToolsPage} />
+              <Route path="/my-invoices" component={MyInvoicesPage} />
+              <Route path="/invoice/:number" component={InvoiceViewPage} />
               <Route path="/community-tools" component={CommunityToolsPage} />
               
               {/* الملف الشخصي والشحن */}
@@ -201,6 +206,7 @@ function App() {
               <Route path="/admin/users">{() => <AdminOnly><AdminUsersPage /></AdminOnly>}</Route>
               <Route path="/admin/recharge-codes">{() => <AdminOnly><AdminRechargeCodesPage /></AdminOnly>}</Route>
               <Route path="/admin/tool-restores">{() => <AdminOnly><AdminToolRestoresPage /></AdminOnly>}</Route>
+              <Route path="/admin/invoices">{() => <AdminOnly><AdminInvoicesPage /></AdminOnly>}</Route>
               <Route path="/admin/bot">{() => <AdminOnly><AdminBotSettings /></AdminOnly>}</Route>
               <Route path="/admin/stats">{() => <AdminOnly><AdminStatsPage /></AdminOnly>}</Route>
               <Route path="/admin/2fa">{() => <AdminOnly><Admin2FAPage /></AdminOnly>}</Route>
