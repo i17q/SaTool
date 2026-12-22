@@ -86,6 +86,7 @@ export const errorMessage = (e: unknown): string => {
     email_required: "البريد الإلكتروني مطلوب",
     disposable_email: "لا نقبل البريد المؤقت، استخدم بريداً حقيقياً",
     email_not_verified: "أكّد بريدك الإلكتروني أولاً",
+    email_verification_unavailable: "لا يمكن تغيير البريد حالياً لأن خدمة التحقق من البريد غير متاحة.",
     email_taken: "هذا البريد مستخدم في حساب آخر",
     invalid_token: "الرابط غير صالح أو منتهي، اطلب رابطاً جديداً",
     mail_unavailable: "خدمة البريد غير مفعلة حالياً، افتح تذكرة دعم",
