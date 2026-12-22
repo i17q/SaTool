@@ -565,4 +565,14 @@ export const MIGRATIONS = [
   `ALTER TABLE learn_tracks ADD COLUMN IF NOT EXISTS owner_id INTEGER`,
   // the old self-awarded certificates (client-side, no verification) were retired in favour of the verifiable ones
   `DELETE FROM user_kv WHERE key LIKE 'completed_certs_%' OR key LIKE 'cert_dates_%' OR key LIKE 'cert_points_%' OR key LIKE 'user_certificates_%'`,
+  // issued invoices are immutable: the database refuses every update and delete of a tool_invoices row
+  `DO $$ BEGIN
+     CREATE OR REPLACE FUNCTION tool_invoices_immutable() RETURNS trigger LANGUAGE plpgsql AS $f$
+     BEGIN RAISE EXCEPTION 'tool_invoices rows are immutable'; END
+     $f$;
+     DROP TRIGGER IF EXISTS tool_invoices_immutable ON tool_invoices;
+     CREATE TRIGGER tool_invoices_immutable BEFORE UPDATE OR DELETE ON tool_invoices
+       FOR EACH ROW EXECUTE FUNCTION tool_invoices_immutable();
+   EXCEPTION WHEN others THEN RAISE WARNING 'tool_invoices guard not installed: %', SQLERRM;
+   END $$`,
 ];

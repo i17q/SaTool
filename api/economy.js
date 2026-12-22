@@ -81,6 +81,20 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     locks.set(key, run.catch(() => {}));
     return run;
   };
+  // All-or-nothing purchase: the debit, seller and fee credits, the purchase row and the invoice share one transaction.
+  // A failure at any step rolls the charge back, so a retry cannot charge twice.
+  const runTx = (work) => (db.transaction ? db.transaction(work) : work(db));
+  const debitTx = async (tx, userId, amount, reason) => {
+    const r = await tx.query('UPDATE users SET points = points - $1 WHERE id = $2 AND points >= $1 RETURNING points', [amount, userId]);
+    if (!r.rows[0]) return undefined;
+    await tx.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [userId, -amount, String(reason).slice(0, 120), userId]);
+    return r.rows[0].points;
+  };
+  const creditTx = async (tx, userId, amount, reason, actorId) => {
+    const r = await tx.query('UPDATE users SET points = points + $1 WHERE id = $2 RETURNING points', [amount, userId]);
+    await tx.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [userId, amount, String(reason).slice(0, 120), actorId ?? userId]);
+    return r.rows[0]?.points;
+  };
   async function completePurchase(req, res, toolId) {
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', toolId])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
@@ -106,24 +120,30 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     const gate = verdictGate(job);
     if (!gate.ok) return res.status(409).json({ error: gate.error, verdict: gate.verdict || null, scanJobId });
 
-    let points = req.user.points; let author = 0; let admin = 0; let treasury = 0;
-    if (price > 0) {
-      points = await credit(req.user.id, -price, `tool ${toolId}`);
-      if (points === undefined) return res.status(400).json({ error: 'insufficient_points' });
-      author = Math.floor((price * AUTHOR_PERCENT) / 100);
-      admin = Math.floor(price * 0.05);
-      treasury = price - author - admin;
-      if (row.owner_id !== req.user.id) await credit(row.owner_id, author, `tool sale ${toolId}`, req.user.id);
-      else treasury += author; // buying your own tool: the author share is not paid out
-      const boss = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).rows[0];
-      if (boss) await credit(boss.id, admin, `tool fee ${toolId}`, req.user.id); else treasury += admin;
-      await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [treasury]);
-    }
     const createdAt = new Date().toISOString();
-    await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-      [req.user.id, toolId, String(tool.name || tool.title || toolId).slice(0, 120), price, 'community', createdAt]);
-    if (price > 0) await issueInvoice(db, { userId: req.user.id, toolId, toolName: tool.name || tool.title || toolId, toolType: 'uploaded', price, createdAt });
-    res.json({ ok: true, points, split: { author, admin, treasury }, verdict: gate.verdict, scanJobId });
+    const toolName = String(tool.name || tool.title || toolId).slice(0, 120);
+    const outcome = await runTx(async (tx) => {
+      let points = req.user.points; let author = 0; let admin = 0; let treasury = 0;
+      if (price > 0) {
+        points = await debitTx(tx, req.user.id, price, `tool ${toolId}`);
+        if (points === undefined) return { error: 'insufficient_points' };
+        author = Math.floor((price * AUTHOR_PERCENT) / 100);
+        admin = Math.floor(price * 0.05);
+        treasury = price - author - admin;
+        if (row.owner_id !== req.user.id) await creditTx(tx, row.owner_id, author, `tool sale ${toolId}`, req.user.id);
+        else treasury += author; // buying your own tool: the author share is not paid out
+        const boss = (await tx.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).rows[0];
+        if (boss) await creditTx(tx, boss.id, admin, `tool fee ${toolId}`, req.user.id); else treasury += admin;
+        await tx.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [treasury]);
+      }
+      await tx.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
+        [req.user.id, toolId, toolName, price, 'community', createdAt]);
+      if (price > 0) await issueInvoice(tx, { userId: req.user.id, toolId, toolName, toolType: 'uploaded', price, createdAt });
+      return { points, split: { author, admin, treasury } };
+    });
+    if (outcome.error) return res.status(400).json({ error: outcome.error });
+    const { points, split } = outcome;
+    res.json({ ok: true, points, split, verdict: gate.verdict, scanJobId });
   }
 
   // ---- Built-in tools on /tools: same gate as community tools. The catalog is read from the generated file,
@@ -184,16 +204,21 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
       const gate = verdictGate(job);
       if (!gate.ok) return { status: 409, body: { error: gate.error, verdict: gate.verdict || null, scanJobId } };
       const price = tool.pointsCost;
-      let points = req.user.points;
-      if (price > 0) {
-        points = await credit(req.user.id, -price, `builtin ${key}`);
-        if (points === undefined) return { status: 400, body: { error: 'insufficient_points' } };
-        await db.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [price]); // first-party tools: the whole price goes to the treasury
-      }
       const createdAt = new Date().toISOString();
-      await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-        [req.user.id, key, String(tool.name).slice(0, 120), price, key.startsWith('upload:') ? 'upload' : 'builtin', createdAt]);
-      if (price > 0) await issueInvoice(db, { userId: req.user.id, toolId: key, toolName: tool.name, toolType: key.startsWith('upload:') ? 'uploaded' : 'builtin', price, createdAt });
+      const outcome = await runTx(async (tx) => {
+        let points = req.user.points;
+        if (price > 0) {
+          points = await debitTx(tx, req.user.id, price, `builtin ${key}`);
+          if (points === undefined) return { error: 'insufficient_points' };
+          await tx.query('UPDATE treasury SET balance = balance + $1 WHERE id = 1', [price]); // first-party tools: the whole price goes to the treasury
+        }
+        await tx.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
+          [req.user.id, key, String(tool.name).slice(0, 120), price, key.startsWith('upload:') ? 'upload' : 'builtin', createdAt]);
+        if (price > 0) await issueInvoice(tx, { userId: req.user.id, toolId: key, toolName: tool.name, toolType: key.startsWith('upload:') ? 'uploaded' : 'builtin', price, createdAt });
+        return { points };
+      });
+      if (outcome.error) return { status: 400, body: { error: outcome.error } };
+      const points = outcome.points;
       return { status: 200, body: { ok: true, points, verdict: gate.verdict, scanJobId } };
     });
     res.status(result.status).json(result.body);

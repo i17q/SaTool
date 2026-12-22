@@ -11,7 +11,15 @@ function sqliteDb() {
   s.exec('PRAGMA foreign_keys = ON');
   const tr = (sql) => sql.replace(/\$(\d+)/g, '?$1').replace(/SERIAL PRIMARY KEY/g, 'INTEGER PRIMARY KEY AUTOINCREMENT')
     .replace(/GREATEST\(/g, 'MAX(').replace(/TIMESTAMPTZ NOT NULL DEFAULT now\(\)/g, 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
-  return { async query(sql, params = []) { const q = tr(sql); const st = s.prepare(q); if (/^\s*select/i.test(q) || /returning/i.test(q)) return { rows: st.all(...params) }; st.run(...params); return { rows: [] }; } };
+  const db = {
+    async query(sql, params = []) { const q = tr(sql); const st = s.prepare(q); if (/^\s*select/i.test(q) || /returning/i.test(q)) return { rows: st.all(...params) }; st.run(...params); return { rows: [] }; },
+    // same contract as the production pool: work runs in one transaction, rolled back on any throw
+    async transaction(work) {
+      await db.query('BEGIN');
+      try { const r = await work(db); await db.query('COMMIT'); return r; } catch (e) { await db.query('ROLLBACK'); throw e; }
+    },
+  };
+  return db;
 }
 
 const PASS = 'Passw0rd!long';
@@ -134,4 +142,24 @@ test('concurrent issuance gives unique numbers', async () => {
   const nums = await Promise.all([1, 2, 3, 4, 5].map((i) => issueInvoice(db, { userId: ids.buyer, toolId: `builtin:concurrent-${i}`, toolName: 'C', toolType: 'builtin', price: 5, createdAt: at })));
   assert.equal(new Set(nums).size, 5);
   assert.ok(nums.every((n) => /^SAT-2026-\d{6}$/.test(n)));
+});
+
+test('if the invoice write fails after the charge, nothing is charged and a retry charges exactly once', async () => {
+  await db.query("UPDATE shared_items SET data = $1 WHERE key = 'config' AND item_id = 'satool_uploaded_tools'",
+    [JSON.stringify([{ id: 'u1', name: 'Renamed', price: 99, code: 'print("paid")' }, { id: 'u2', name: 'FailMe', price: 20, code: 'print(2)' }])]);
+  await db.query('UPDATE users SET points = 100 WHERE id = $1', [ids.other]);
+  await db.query("CREATE TRIGGER fail_inv BEFORE INSERT ON tool_invoices WHEN NEW.tool_name_snapshot = 'FailMe' BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
+  const scan = await call('POST', '/api/builtin/purchase/scan', { key: 'upload:u2' }, tok.other);
+  assert.equal(scan.status, 201, JSON.stringify(scan.body));
+  const failed = await call('POST', '/api/builtin/purchase', { key: 'upload:u2', scanJobId: scan.body.scanJobId }, tok.other);
+  assert.equal(failed.status, 500);
+  assert.equal((await db.query('SELECT points FROM users WHERE id = $1', [ids.other])).rows[0].points, 100);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM tool_purchases WHERE user_id = $1 AND tool_id = 'upload:u2'", [ids.other])).rows[0].n, 0);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM points_log WHERE user_id = $1 AND reason = 'builtin upload:u2'", [ids.other])).rows[0].n, 0);
+  await db.query('DROP TRIGGER fail_inv');
+  const retry = await call('POST', '/api/builtin/purchase', { key: 'upload:u2', scanJobId: scan.body.scanJobId }, tok.other);
+  assert.equal(retry.status, 200, JSON.stringify(retry.body));
+  assert.equal((await db.query('SELECT points FROM users WHERE id = $1', [ids.other])).rows[0].points, 80);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM points_log WHERE user_id = $1 AND reason = 'builtin upload:u2'", [ids.other])).rows[0].n, 1);
+  assert.equal((await call('GET', '/api/invoices', null, tok.other)).body.invoices.filter((i) => i.toolId === 'upload:u2').length, 1);
 });
