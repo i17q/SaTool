@@ -428,7 +428,7 @@ test('stats: public counters carry tool opens, admin overview is server-computed
   } finally { srv.close(); }
 });
 
-test('profile: email can be changed (validated, unique) and points log lists movements', async () => {
+test('profile: email changes require reauthentication and verification mail', async () => {
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
   const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
   const b = `http://127.0.0.1:${srv.address().port}`;
@@ -441,9 +441,11 @@ test('profile: email can be changed (validated, unique) and points log lists mov
     const c = await call('POST', '/api/auth/register', { username: 'profc', email: `${'profc'}@t.example`, password: 'password123' });
     assert.equal((await call('PATCH', '/api/auth/profile', {}, a.data.token)).status, 400);
     assert.equal((await call('PATCH', '/api/auth/profile', { email: 'bad' }, a.data.token)).data.error, 'invalid_email');
-    assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com' }, a.data.token)).data.email, 'prof@example.com');
-    assert.equal((await call('GET', '/api/auth/me', null, a.data.token)).data.user.email, 'prof@example.com');
-    const dup = await call('PATCH', '/api/auth/profile', { email: 'prof@example.com' }, c.data.token);
+    assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com' }, a.data.token)).status, 401);
+    assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com', currentPassword: 'wrong-password' }, a.data.token)).status, 401);
+    assert.equal((await call('PATCH', '/api/auth/profile', { email: 'Prof@Example.com', currentPassword: 'password123' }, a.data.token)).status, 503); // fail closed when verification mail is unavailable
+    assert.equal((await call('GET', '/api/auth/me', null, a.data.token)).data.user.email, 'profa@t.example');
+    const dup = await call('PATCH', '/api/auth/profile', { email: 'prof@example.com', currentPassword: 'password123' }, c.data.token);
     assert.equal(dup.status, 409);
     assert.equal(dup.data.error, 'email_taken');
     assert.equal((await call('PATCH', '/api/auth/profile', { email: '' }, a.data.token)).data.error, 'email_required'); // an account cannot drop its email
