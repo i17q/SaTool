@@ -205,9 +205,11 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (mailer.on) {
         const r = await sendCode(rows[0]);
         if (r === 'sent') return res.status(201).json({ verify: true, email: mail });
-        // the mail service is failing: do not lock the new person out
-        console.error('verification email could not be sent; account activated without it');
-        await db.query('UPDATE users SET email_verified = 1 WHERE id = $1', [rows[0].id]);
+        // Fail closed: never activate an account when the configured verification mail could not be delivered.
+        // The unverified account can request another code after the mail provider recovers.
+        console.error('verification email could not be sent; account remains unverified');
+        await db.query('DELETE FROM email_codes WHERE user_id = $1', [rows[0].id]);
+        return res.status(503).json({ error: 'email_verification_unavailable' });
       }
       return res.status(201).json({ token: await issue(rows[0], req), user: publicUser(rows[0]) });
     } catch (e) {
