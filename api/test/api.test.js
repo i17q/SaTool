@@ -163,6 +163,22 @@ test('email change sends a verification code and revokes the previous session', 
   }
 });
 
+test('avatar delivery respects private and members profile visibility', async () => {
+  const owner = await call('POST', '/api/auth/register', { username: 'avatarowner', email: 'avatarowner@t.example', password: 'longpassword1' });
+  const viewer = await call('POST', '/api/auth/register', { username: 'avatarviewer', email: 'avatarviewer@t.example', password: 'longpassword1' });
+  const id = owner.body.user.id;
+  await db.query('INSERT INTO user_avatars (user_id, mime, data) VALUES ($1,$2,$3) ON CONFLICT (user_id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data', [id, 'image/png', Buffer.from('test-image').toString('base64')]);
+  const image = (token) => fetch(base + `/api/avatar/${id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  await call('PATCH', '/api/profile/settings', { privacy: 'private' }, owner.body.token);
+  assert.equal((await image(null)).status, 404);
+  assert.equal((await image(viewer.body.token)).status, 404);
+  assert.equal((await image(owner.body.token)).status, 200);
+  assert.equal((await image(boss.token)).status, 200);
+  await call('PATCH', '/api/profile/settings', { privacy: 'members' }, owner.body.token);
+  assert.equal((await image(null)).status, 404);
+  assert.equal((await image(viewer.body.token)).status, 200);
+});
+
 test('public config never exposes the legacy weekly event secret', async () => {
   await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', ['config', 'weekly_event_secret', 0, 0, JSON.stringify('test-secret')]);
   const r = await call('GET', '/api/config');
