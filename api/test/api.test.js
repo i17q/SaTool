@@ -152,7 +152,7 @@ test('email change sends a verification code and revokes the previous session', 
     assert.equal(changed.status, 200);
     assert.equal(changed.body.emailVerificationRequired, true);
     assert.equal((await request('GET', '/api/auth/me', null, created.body.token)).status, 401);
-    const code = emailHtml.match(/letter-spacing:6px">(\\d{6})<\\/p>/)?.[1];
+    const code = emailHtml.match(/letter-spacing:6px">(\d{6})<\/p>/)?.[1];
     assert.ok(code, 'verification code should be sent');
     const verified = await request('POST', '/api/auth/verify-email', { email: 'new-email@t.example', code });
     assert.equal(verified.status, 200);
