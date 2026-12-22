@@ -156,6 +156,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     if (!tool) return res.status(404).json({ error: 'not_found' });
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
     if (owned) return res.json({ already: true });
+    if (await restorePending(req.user.id, key)) return res.status(409).json({ error: 'restore_pending' });
     const r = await runScan(db, { ownerId: req.user.id, name: `${key.replace(/^(builtin|upload):/, '')}.py`, buf: Buffer.from(tool.code, 'utf8'), toolId: key, source: 'purchase' });
     const findings = (await db.query('SELECT engine, rule, severity, file, line, message FROM security_findings WHERE job_id = $1 ORDER BY id', [r.id])).rows;
     res.status(201).json({ scanJobId: r.id, verdict: r.verdict, allowed: r.verdict === 'passed' || r.verdict === 'warning', fileSha256: r.fileSha256, engines: r.engines, findings, price: tool.pointsCost });
@@ -167,6 +168,8 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     const result = await serialPurchase(`${req.user.id}:${key}`, async () => {
       const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
       if (owned) return { status: 200, body: { ok: true, already: true, points: req.user.points } };
+      // a documented earlier purchase is under admin review: no second charge while it is pending
+      if (await restorePending(req.user.id, key)) return { status: 409, body: { error: 'restore_pending' } };
       const scanJobId = Number(req.body?.scanJobId);
       if (!Number.isInteger(scanJobId) || scanJobId <= 0) return { status: 409, body: { error: 'scan_required' } };
       const job = (await db.query(
@@ -191,6 +194,77 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     res.status(result.status).json(result.body);
   }));
 
+  // ---- Restore requests. A buyer who paid before but has no server record asks here; nothing is granted automatically.
+  // The admin checks the evidence and grants or denies. A grant writes tool_purchases once (source 'restore', price 0).
+  const RESTORE_KEY = 'tool_restore';
+  const restoreItem = (userId, key) => `${userId}:${key}`;
+  async function getRestore(userId, key) {
+    const row = (await db.query('SELECT data FROM shared_items WHERE key = $1 AND item_id = $2', [RESTORE_KEY, restoreItem(userId, key)])).rows[0];
+    return row ? safeJson(row.data, null) : null;
+  }
+  async function putRestore(userId, key, rec) {
+    await db.query(
+      `INSERT INTO shared_items (key, item_id, owner_id, audience_id, data, updated_at) VALUES ($1,$2,$3,0,$4,$5)
+       ON CONFLICT (key, item_id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+      [RESTORE_KEY, restoreItem(userId, key), userId, JSON.stringify(rec), new Date().toISOString()]);
+  }
+  async function restorePending(userId, key) {
+    return (await getRestore(userId, key))?.status === 'pending';
+  }
+  const isPaidTool = (tool) => (Number(tool.pointsCost) || 0) > 0 || !!tool.isPremium;
+
+  app.post('/api/tools/restore-request', auth, wrap(async (req, res) => {
+    const key = String(req.body?.key || '');
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    const tool = await resolveTool(key);
+    if (!tool) return res.status(404).json({ error: 'not_found' });
+    if (!isPaidTool(tool)) return res.status(400).json({ error: 'not_paid' });
+    const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
+    if (owned) return res.status(409).json({ error: 'already_owned' });
+    const cur = await getRestore(req.user.id, key);
+    if (cur?.status === 'pending') return res.json({ status: 'pending' });
+    await putRestore(req.user.id, key, {
+      userId: req.user.id, username: req.user.username ?? null, key, toolName: String(tool.name).slice(0, 120),
+      status: 'pending', note, requestedAt: new Date().toISOString(),
+    });
+    res.status(201).json({ status: 'pending' });
+  }));
+
+  app.get('/api/admin/tool-restores', auth, adminOnly, wrap(async (_req, res) => {
+    const { rows } = await db.query('SELECT data FROM shared_items WHERE key = $1 ORDER BY updated_at DESC LIMIT 500', [RESTORE_KEY]);
+    res.json({ requests: rows.map((r) => safeJson(r.data, null)).filter(Boolean) });
+  }));
+
+  app.post('/api/admin/tool-restores/decide', auth, adminOnly, wrap(async (req, res) => {
+    const userId = Number(req.body?.userId);
+    const key = String(req.body?.key || '');
+    const decision = String(req.body?.decision || '');
+    const reason = String(req.body?.reason || '').trim().slice(0, 300);
+    if (!Number.isInteger(userId) || userId <= 0 || !key || !['grant', 'deny'].includes(decision)) return res.status(400).json({ error: 'invalid_request' });
+    const result = await serialPurchase(`${userId}:${key}`, async () => {
+      const cur = await getRestore(userId, key);
+      if (!cur) return { status: 404, body: { error: 'not_found' } };
+      const now = new Date().toISOString();
+      const decided = { ...cur, decidedBy: req.user.id, decidedAt: now, reason };
+      if (decision === 'deny') {
+        if (cur.status === 'granted') return { status: 409, body: { error: 'already_granted' } };
+        await putRestore(userId, key, { ...decided, status: 'denied' });
+        return { status: 200, body: { ok: true, status: 'denied' } };
+      }
+      if (cur.status === 'granted') return { status: 200, body: { ok: true, status: 'granted', already: true } };
+      const tool = await resolveTool(key);
+      if (!tool) return { status: 404, body: { error: 'not_found' } };
+      const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [userId, key])).rows[0];
+      if (!owned) {
+        await db.query('INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
+          [userId, key, String(tool.name).slice(0, 120), 0, 'restore', now]);
+      }
+      await putRestore(userId, key, { ...decided, status: 'granted' });
+      return { status: 200, body: { ok: true, status: 'granted' } };
+    });
+    res.status(result.status).json(result.body);
+  }));
+
   app.get('/api/tools/code/:id', auth, wrap(async (req, res) => {
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', req.params.id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
@@ -208,7 +282,9 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
   }));
   app.get('/api/tools/purchases', auth, wrap(async (req, res) => {
     const { rows } = await db.query('SELECT tool_id, tool_name, price, source, created_at FROM tool_purchases WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [req.user.id]);
-    res.json({ purchases: rows });
+    const mine = await db.query('SELECT data FROM shared_items WHERE key = $1 AND owner_id = $2', [RESTORE_KEY, req.user.id]);
+    const restores = mine.rows.map((r) => safeJson(r.data, null)).filter(Boolean).map((r) => ({ key: r.key, status: r.status }));
+    res.json({ purchases: rows, restores });
   }));
 
   const api_publishAllowed = (id) => publishAllowed(id);

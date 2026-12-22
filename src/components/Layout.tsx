@@ -338,6 +338,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     ['/admin/plans', language === 'ar' ? 'الخطط' : 'Plans'],
     ['/admin/points', language === 'ar' ? 'النقاط' : 'Points'],
     ['/admin/recharge-codes', language === 'ar' ? 'أكواد الشحن' : 'Recharge codes'],
+    ['/admin/tool-restores', language === 'ar' ? 'استعادة الشراء' : 'Restore purchases'],
     ['/admin/bot', language === 'ar' ? 'إعدادات المساعد' : 'Assistant settings'],
     ['/admin/stats', language === 'ar' ? 'الإحصائيات' : 'Statistics'],
     ['/admin/2fa', language === 'ar' ? 'التحقق الثنائي' : 'Two-factor auth'],

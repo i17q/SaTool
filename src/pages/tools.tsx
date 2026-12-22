@@ -59,6 +59,8 @@ export default function ToolsPage() {
   // Built-in tools are owned on the server (tool_purchases); the browser only mirrors that list.
   const [ownedKeys, setOwnedKeys] = useState<Set<string>>(new Set());
   const [gateTool, setGateTool] = useState<any>(null);
+  const [restoreStatus, setRestoreStatus] = useState<Record<string, string>>({});
+  const [restoreBusy, setRestoreBusy] = useState<string | null>(null);
   const isOwned = (t: any) => (t.serverKey ? ownedKeys.has(t.serverKey) : purchasedTools.includes(t.id));
   const [tools, setTools] = useState<any[]>([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -78,8 +80,11 @@ export default function ToolsPage() {
     if (!user) return;
     const purchased = localStorage.getItem(`satool_purchased_tools_${user.id}`);
     setPurchasedTools(purchased ? parseOr<any>(purchased, []) : []);
-    api<{ purchases: { tool_id: string }[] }>("GET", "/api/tools/purchases")
-      .then((r) => setOwnedKeys(new Set(r.purchases.map((p) => p.tool_id))))
+    api<{ purchases: { tool_id: string }[]; restores?: { key: string; status: string }[] }>("GET", "/api/tools/purchases")
+      .then((r) => {
+        setOwnedKeys(new Set(r.purchases.map((p) => p.tool_id)));
+        setRestoreStatus(Object.fromEntries((r.restores || []).map((x: { key: string; status: string }) => [x.key, x.status])));
+      })
       .catch(() => setOwnedKeys(new Set()));
   };
 
@@ -91,6 +96,22 @@ export default function ToolsPage() {
       .then((c) => setSelectedTool((x: any) => (x && x.slug === slug ? { ...x, code: c.code } : x)))
       .catch(() => { /* stays hidden */ });
   }, [selectedTool, ownedKeys]);
+
+  // Someone who paid earlier but has no server record asks the admin to restore the purchase. Nothing is granted here.
+  const requestRestore = async (tool: any, e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    if (!user || !tool.serverKey) return;
+    setRestoreBusy(tool.serverKey);
+    try {
+      const r = await api<{ status: string }>("POST", "/api/tools/restore-request", { key: tool.serverKey });
+      setRestoreStatus((s) => ({ ...s, [tool.serverKey]: r.status }));
+      alert(language === 'ar' ? 'أُرسل الطلب إلى الإدارة للمراجعة.' : 'Request sent to the admin for review.');
+    } catch (err) {
+      alert(errorMessage(err));
+    } finally {
+      setRestoreBusy(null);
+    }
+  };
 
   const purchaseTool = async (tool: any) => {
     if (!user) {
@@ -104,6 +125,10 @@ export default function ToolsPage() {
     }
     // Built-in tools: scan first, then the server charges and records ownership (see PurchaseScanDialog).
     if (tool.serverKey) {
+      if (restoreStatus[tool.serverKey] === 'pending') {
+        alert(language === 'ar' ? 'طلب استعادة الشراء السابق قيد مراجعة الإدارة. لن يُخصم منك شيء حتى ينتهي.' : 'Your restore request is under review. You will not be charged while it is pending.');
+        return;
+      }
       setGateTool(tool);
       return;
     }
@@ -371,6 +396,18 @@ export default function ToolsPage() {
                 </div>
                 
                 <div className="relative z-10">
+                  {!isPurchased && tool.serverKey && tool.pointsCost > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => requestRestore(tool, e)}
+                      disabled={restoreBusy === tool.serverKey || restoreStatus[tool.serverKey] === 'pending'}
+                      className="absolute top-3 right-4 z-20 text-[11px] text-muted-foreground hover:text-primary underline disabled:no-underline disabled:opacity-70"
+                    >
+                      {restoreStatus[tool.serverKey] === 'pending'
+                        ? (language === 'ar' ? 'طلب الاستعادة قيد المراجعة' : 'Restore pending')
+                        : (language === 'ar' ? 'اشتريتها سابقاً؟ اطلب الاستعادة' : 'Bought before? Request restore')}
+                    </button>
+                  )}
                   <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg shadow-primary/10">
                     {getIcon(tool.icon)}
                   </div>

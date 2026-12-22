@@ -76,6 +76,7 @@ const AdminUploadToolPage = lazy(() => import("@/pages/admin/upload-tool"));
 const AdminRouletteControlPage = lazy(() => import("@/pages/admin/roulette-control"));
 const AdminUsersPage = lazy(() => import("@/pages/admin/users"));
 const AdminRechargeCodesPage = lazy(() => import("@/pages/admin/recharge-codes"));
+const AdminToolRestoresPage = lazy(() => import("@/pages/admin/tool-restores"));
 const AdminBotSettings = lazy(() => import("@/pages/admin/bot"));
 const AdminStatsPage = lazy(() => import("@/pages/admin/stats"));
 const Admin2FAPage = lazy(() => import("@/pages/admin/2fa"));
@@ -199,6 +200,7 @@ function App() {
               <Route path="/admin/roulette">{() => <AdminOnly><AdminRouletteControlPage /></AdminOnly>}</Route>
               <Route path="/admin/users">{() => <AdminOnly><AdminUsersPage /></AdminOnly>}</Route>
               <Route path="/admin/recharge-codes">{() => <AdminOnly><AdminRechargeCodesPage /></AdminOnly>}</Route>
+              <Route path="/admin/tool-restores">{() => <AdminOnly><AdminToolRestoresPage /></AdminOnly>}</Route>
               <Route path="/admin/bot">{() => <AdminOnly><AdminBotSettings /></AdminOnly>}</Route>
               <Route path="/admin/stats">{() => <AdminOnly><AdminStatsPage /></AdminOnly>}</Route>
               <Route path="/admin/2fa">{() => <AdminOnly><Admin2FAPage /></AdminOnly>}</Route>
