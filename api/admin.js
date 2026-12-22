@@ -1,5 +1,6 @@
 // Admin-only server features: two-factor login, database overview/export, roulette and price settings, overview numbers.
 import { newSecret, verify, otpauth } from './totp.js';
+import { sealSecret, openSecret } from './secret-box.js';
 import { PLANS } from './economy.js';
 import { staffModerate } from './roles.js';
 import { DEFAULT_PRIZES } from './pconfig.js';
@@ -30,13 +31,13 @@ export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
     if (cur?.enabled) return res.status(409).json({ error: 'already_enabled' });
     const secret = newSecret();
     await db.query('DELETE FROM user_2fa WHERE user_id = $1', [req.user.id]);
-    await db.query('INSERT INTO user_2fa (user_id, secret, enabled, last_step) VALUES ($1,$2,0,0)', [req.user.id, secret]);
+    await db.query('INSERT INTO user_2fa (user_id, secret, enabled, last_step) VALUES ($1,$2,0,0)', [req.user.id, sealSecret(secret)]);
     res.json({ secret, uri: otpauth(secret, req.user.username) });
   }));
   app.post('/api/auth/2fa/enable', auth, wrap(async (req, res) => {
     const r = (await db.query('SELECT secret, enabled, last_step FROM user_2fa WHERE user_id = $1', [req.user.id])).rows[0];
     if (!r || r.enabled) return res.status(409).json({ error: 'not_pending' });
-    const step = verify(r.secret, String(req.body?.code || '').trim(), r.last_step);
+    const step = verify(openSecret(r.secret), String(req.body?.code || '').trim(), r.last_step);
     if (!step) return res.status(400).json({ error: 'invalid_code' });
     const enabled = await db.query(
       'UPDATE user_2fa SET enabled = 1, last_step = $1 WHERE user_id = $2 AND enabled = 0 AND last_step < $1 RETURNING user_id',
@@ -47,7 +48,7 @@ export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
   app.post('/api/auth/2fa/disable', auth, wrap(async (req, res) => {
     const r = (await db.query('SELECT secret, enabled, last_step FROM user_2fa WHERE user_id = $1', [req.user.id])).rows[0];
     if (!r?.enabled) return res.status(409).json({ error: 'not_enabled' });
-    const step = verify(r.secret, String(req.body?.code || '').trim(), r.last_step);
+    const step = verify(openSecret(r.secret), String(req.body?.code || '').trim(), r.last_step);
     if (!step) return res.status(400).json({ error: 'invalid_code' });
     const removed = await db.query(
       'DELETE FROM user_2fa WHERE user_id = $1 AND enabled = 1 AND last_step < $2 RETURNING user_id',
