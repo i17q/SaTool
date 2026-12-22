@@ -129,6 +129,13 @@ test('public directory hides emails; password change works', async () => {
   assert.equal((await call('POST', '/api/auth/login', { username: 'alice', email: `${'alice'}@t.example`, password: 'newlongpass1' })).status, 200);
 });
 
+test('public config never exposes the legacy weekly event secret', async () => {
+  await db.query("INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ('config', 'weekly_event_secret', 0, 0, '\\"test-secret\\"') ON CONFLICT DO NOTHING");
+  const r = await call('GET', '/api/config');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.config.weekly_event_secret, undefined);
+});
+
 test('CORS only allows listed origins; ensureAdmin does not overwrite', async () => {
   const ok = await fetch(base + '/healthz', { headers: { Origin: 'https://ok.example' } });
   assert.equal(ok.headers.get('access-control-allow-origin'), 'https://ok.example');
