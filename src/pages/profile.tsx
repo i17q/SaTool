@@ -58,7 +58,7 @@ const reasonLabel = (r: string) => {
 };
 
 export default function ProfilePage() {
-  const { user, logout, refreshUser } = useAuth();
+  const { user, logout, refreshUser, verifyEmail } = useAuth();
   const [avBusy, setAvBusy] = useState(false);
   const [, setLocation] = useLocation();
   const [tab, setTab] = useState<Tab>("overview");
@@ -68,6 +68,8 @@ export default function ProfilePage() {
   const [tick, setTick] = useState(0);
   const [form, setForm] = useState({ displayName: "", bio: "", email: "" });
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [entry, setEntry] = useState<any>(null);
   const [plog, setPlog] = useState<{ delta: number; reason: string; at: string }[] | null>(null);
@@ -179,7 +181,27 @@ export default function ProfilePage() {
     finally { setAvBusy(false); }
   };
   const saveEmail = async () => {
-    try { await api("PATCH", "/api/auth/profile", { email: form.email.trim() }); await refreshUser(); flash(true, "تم حفظ البريد"); } catch (e) { flash(false, errorMessage(e)); }
+    try {
+      const r = await api<{ emailVerificationRequired?: boolean }>("PATCH", "/api/auth/profile", { email: form.email.trim(), currentPassword: pw.current });
+      if (r.emailVerificationRequired) {
+        setPendingEmail(form.email.trim().toLowerCase());
+        setEmailCode("");
+        flash(true, "أرسلنا رمز تحقق إلى البريد الجديد. أدخل الرمز لإكمال التغيير.");
+        return;
+      }
+      await refreshUser();
+      flash(true, "تم حفظ البريد");
+    } catch (e) { flash(false, errorMessage(e)); }
+  };
+  const verifyChangedEmail = async () => {
+    if (!pendingEmail || !/^\\d{6}$/.test(emailCode.trim())) return flash(false, "أدخل رمز التحقق المكوّن من 6 أرقام");
+    const ok = await verifyEmail(pendingEmail, emailCode.trim());
+    if (!ok) return flash(false, "الرمز غير صحيح أو منتهي الصلاحية");
+    setPendingEmail("");
+    setEmailCode("");
+    setPw({ current: "", next: "", confirm: "" });
+    await refreshUser();
+    flash(true, "تم تأكيد البريد وتحديث الجلسة");
   };
   const changePassword = async () => {
     if (pw.next.length < 8) return flash(false, "كلمة المرور الجديدة 8 أحرف على الأقل");
@@ -386,7 +408,8 @@ export default function ProfilePage() {
             <h2 className="font-bold">معلومات الحساب</h2>
             <label className="block text-sm"><span className="block mb-1.5">الاسم الظاهر</span><span className="flex gap-2"><input className={input} value={form.displayName} maxLength={60} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /><button onClick={saveName} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
             <label className="block text-sm"><span className="block mb-1.5">نبذة قصيرة</span><span className="flex gap-2"><input className={input} value={form.bio} maxLength={160} placeholder="اكتب سطراً عن نفسك" onChange={(e) => setForm({ ...form, bio: e.target.value })} /><button onClick={saveBio} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span></label>
-            <label className="block text-sm"><span className="block mb-1.5">البريد الإلكتروني</span><span className="flex gap-2"><input className={input} type="email" dir="ltr" inputMode="email" value={form.email} placeholder="name@example.com" onChange={(e) => setForm({ ...form, email: e.target.value })} /><button onClick={saveEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span><span className="block text-xs text-muted-foreground mt-1">لاستعادة كلمة المرور وتذكيرات المسابقات.</span></label>
+            <label className="block text-sm"><span className="block mb-1.5">البريد الإلكتروني</span><span className="flex gap-2"><input className={input} type="email" dir="ltr" inputMode="email" value={form.email} placeholder="name@example.com" onChange={(e) => setForm({ ...form, email: e.target.value })} /><button onClick={saveEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">حفظ</button></span><span className="block text-xs text-muted-foreground mt-1">تغيير البريد يتطلب كلمة المرور الحالية وتأكيد ملكية البريد الجديد؛ أدخل كلمة المرور في حقل «الحالية» أدناه.</span></label>
+            {pendingEmail && <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2"><p className="text-sm">أدخل رمز التحقق المرسل إلى <bdi dir="ltr">{pendingEmail}</bdi>.</p><div className="flex gap-2"><input className={input} inputMode="numeric" maxLength={6} value={emailCode} onChange={(e) => setEmailCode(e.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="000000" /><button onClick={verifyChangedEmail} className="px-4 rounded-lg bg-primary text-white text-sm shrink-0">تأكيد البريد</button></div></div>}
             {user.avatarV ? <button onClick={removeAvatar} disabled={avBusy} className="text-sm text-red-400">إزالة الصورة الشخصية</button> : null}
           </div>
           <div className={`${card} p-5`}>
