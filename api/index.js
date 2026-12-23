@@ -92,6 +92,7 @@ const scheduleDailyAdminReport = () => {
 };
 scheduleDailyAdminReport();
 
+
 const scheduleMonthlyStaffReports = () => {
   const now = new Date();
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -102,16 +103,7 @@ const scheduleMonthlyStaffReports = () => {
   const nextMonthStartDubai = Date.UTC(year, month, 1) - 4 * 60 * 60 * 1000;
   const target = nextMonthStartDubai + 10 * 60 * 1000;
   setTimeout(async () => {
-    if (Date.now() < target) { scheduleMonthlyStaffReports();
-// Catch up the last completed UAE month if the service was offline during the monthly boundary.
-setTimeout(async () => {
-  try {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit' }).formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
-    const previous = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, 1) - 86400000).toISOString().slice(0, 7);
-    const count = Number((await db.query('SELECT COUNT(*) AS n FROM staff_monthly_reports WHERE month_key = $1', [previous])).rows[0]?.n || 0);
-    if (!count) await generateMonthlyStaffReports(db, previous);
-  } catch (e) { console.error('monthly staff report catch-up', e.message); }
-}, 20_000); return; }
+    if (Date.now() < target) { scheduleMonthlyStaffReports(); return; }
     const key = `${year}-${String(month).padStart(2, '0')}`;
     try {
       const reports = await generateMonthlyStaffReports(db, key);
@@ -121,3 +113,13 @@ setTimeout(async () => {
   }, Math.min(2_000_000_000, Math.max(1000, target - Date.now())));
 };
 scheduleMonthlyStaffReports();
+
+// Catch up the last completed UAE month if the service was offline during the monthly boundary.
+setTimeout(async () => {
+  try {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit' }).formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+    const previous = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, 1) - 86400000).toISOString().slice(0, 7);
+    const count = Number((await db.query('SELECT COUNT(*) AS n FROM staff_monthly_reports WHERE month_key = $1', [previous])).rows[0]?.n || 0);
+    if (!count) await generateMonthlyStaffReports(db, previous);
+  } catch (e) { console.error('monthly staff report catch-up', e.message); }
+}, 20_000);
