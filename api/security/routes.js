@@ -17,7 +17,7 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
     const fileId = Number(req.body?.fileId);
     if (!Number.isInteger(fileId) || fileId <= 0) return res.status(400).json({ error: 'bad_file_id' });
     const f = (await db.query('SELECT id, owner_id, name, data FROM tool_files WHERE id = $1', [fileId])).rows[0];
-    if (!f || (f.owner_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+    if (!f || (f.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role))) return res.status(404).json({ error: 'not_found' });
     // The job belongs to the file's owner, so the publish gate finds it even when an admin starts the scan.
     const r = await runScan(db, { ownerId: f.owner_id, name: f.name, buf: Buffer.from(f.data), fileId: f.id, source: 'upload' });
     await audit(req.user.id, 'scan.start', r.id);
@@ -30,8 +30,8 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', toolId])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     const tool = safeParse(row.data);
-    if (tool.isPublic === false && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(404).json({ error: 'not_found' });
-    if (row.owner_id === req.user.id || req.user.role === 'admin') return res.json({ exempt: true });
+    if (tool.isPublic === false && row.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role)) return res.status(404).json({ error: 'not_found' });
+    if (row.owner_id === req.user.id || ['admin', 'super_admin'].includes(req.user.role)) return res.json({ exempt: true });
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, toolId])).rows[0];
     if (owned) return res.json({ already: true });
     const c = await toolContent(db, tool, row.owner_id);
@@ -49,7 +49,7 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
 
   app.get('/api/security/scans/:id', auth, wrap(async (req, res) => {
     const job = (await db.query('SELECT j.*, t.source AS source, t.tool_id AS tool_id FROM scan_jobs j LEFT JOIN tool_scans t ON t.job_id = j.id WHERE j.id = $1', [Number(req.params.id)])).rows[0];
-    if (!job || (job.owner_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+    if (!job || (job.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role))) return res.status(404).json({ error: 'not_found' });
     const engines = (await db.query('SELECT engine, status, summary, duration_ms FROM scan_results WHERE job_id = $1', [job.id])).rows;
     const findings = (await db.query('SELECT engine, rule, severity, file, line, message FROM security_findings WHERE job_id = $1 ORDER BY id', [job.id])).rows;
     res.json({ id: Number(job.id), fileName: job.file_name, status: job.status, verdict: job.verdict, source: job.source || 'upload', toolId: job.tool_id || null, fileSha256: job.file_sha256 || null, finishedAt: job.finished_at, engines, findings });
@@ -58,7 +58,7 @@ export function mountSecurityLab(app, { db, auth, adminOnly, wrap, env, fetchImp
   // AI explanation of real findings for the job owner.
   app.post('/api/security/scans/:id/explain', auth, wrap(async (req, res) => {
     const job = (await db.query('SELECT id, owner_id FROM scan_jobs WHERE id = $1', [Number(req.params.id)])).rows[0];
-    if (!job || (job.owner_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+    if (!job || (job.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role))) return res.status(404).json({ error: 'not_found' });
     const findings = (await db.query('SELECT engine, rule, severity, file, line, message FROM security_findings WHERE job_id = $1', [job.id])).rows;
     let r;
     try {
