@@ -545,6 +545,49 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS tool_invoices_user ON tool_invoices (user_id, issued_at)`,
   `CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, n INTEGER NOT NULL)`,
 
+  `CREATE TABLE IF NOT EXISTS staff_tasks (
+    id BIGSERIAL PRIMARY KEY,
+    assigned_to INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','blocked','done','cancelled')),
+    priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high','urgent')),
+    due_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at TIMESTAMPTZ
+  )`,
+  `CREATE INDEX IF NOT EXISTS staff_tasks_assignee_status ON staff_tasks (assigned_to, status, due_at)`,
+  `CREATE TABLE IF NOT EXISTS staff_activity (
+    id BIGSERIAL PRIMARY KEY,
+    actor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    area TEXT NOT NULL DEFAULT 'admin',
+    details JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS staff_activity_actor_date ON staff_activity (actor_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS staff_warnings (
+    id BIGSERIAL PRIMARY KEY,
+    staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issued_by INTEGER NOT NULL REFERENCES users(id),
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','appealed','resolved')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    resolved_at TIMESTAMPTZ,
+    resolution TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS staff_warnings_staff_status ON staff_warnings (staff_id, status)`,
+  `CREATE TABLE IF NOT EXISTS staff_monthly_reports (
+    id BIGSERIAL PRIMARY KEY,
+    staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    month_key TEXT NOT NULL,
+    summary JSONB NOT NULL DEFAULT '{}',
+    generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (staff_id, month_key)
+  )`,
+
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
