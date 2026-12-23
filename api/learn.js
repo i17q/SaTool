@@ -1,7 +1,7 @@
 // Learning map: tracks -> units -> lessons, stored in the database and managed by admins.
 // Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
 import { randomInt, randomBytes } from 'node:crypto';
-import { staffTrain, staffModerate } from './roles.js';
+import { staffTrain, staffModerate, staffPerformance } from './roles.js';
 import { mountSpecs } from './specs.js';
 import { CERT_QUESTION_BANKS } from './certification-exams.js';
 
@@ -181,7 +181,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   };
   // after a failed attempt the learner waits; exams are also capped per day
   const attemptGate = async (req, scope, cooldown, daily) => {
-    if (req.user.role === 'admin') return null;
+    if (['admin', 'super_admin'].includes(req.user.role)) return null;
     const last = (await db.query('SELECT at, passed FROM learn_attempts WHERE user_id = $1 AND scope = $2 ORDER BY at DESC LIMIT 1', [req.user.id, scope])).rows[0];
     if (last && !last.passed && cooldown > 0) {
       const wait = Math.ceil((Date.parse(last.at) + cooldown * 1000 - Date.now()) / 1000);
@@ -663,7 +663,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       return { id: l.id, title: safeJson(l.data, {}).title || l.id, started: p.started, done: p.done };
     }) })) });
   }));
-  app.get('/api/admin/learn/stats', auth, staffModerate, wrap(async (_req, res) => {
+  app.get('/api/admin/learn/stats', auth, staffPerformance, wrap(async (_req, res) => {
     const n = async (sql) => Number((await db.query(sql)).rows[0].n || 0);
     const perLesson = (await db.query('SELECT lesson_id, COUNT(*) AS done FROM learn_progress GROUP BY lesson_id ORDER BY done DESC LIMIT 50')).rows.map((r) => ({ lessonId: r.lesson_id, done: Number(r.done) }));
     const attempts = await n('SELECT COUNT(*) AS n FROM learn_attempts');
@@ -675,7 +675,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       certificates: await n('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL'), perLesson,
     });
   }));
-  app.get('/api/admin/learn/certificates', auth, staffModerate, wrap(async (_req, res) => {
+  app.get('/api/admin/learn/certificates', auth, staffPerformance, wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT e.cert_no, e.cert_data, e.passed_at, u.username, u.display_name FROM learn_exams e JOIN users u ON u.id = e.user_id WHERE e.cert_no IS NOT NULL ORDER BY e.passed_at DESC LIMIT 300');
     res.json({ certificates: rows.map((r) => { const d = safeJson(r.cert_data, {}); return { no: r.cert_no, user: r.display_name || r.username, username: r.username, title: d.title || d.trackTitle || d.track || '', score: d.score ?? null, at: r.passed_at }; }) });
   }));
@@ -765,11 +765,11 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       if (!t.title) return res.status(400).json({ error: 'title_required', message: 'عنوان المسار مطلوب' });
       const exists = await trackRow(trackId);
       results.push({ kind: 'track', id: trackId, action: exists ? (b.overwrite ? 'update' : 'skip_exists') : 'create' });
-      if (req.user.role === 'trainer' && exists && !canEditTrack(req.user, await trackOwnerRow(trackId))) return res.status(403).json({ error: 'not_owner' });
+      if (!canEditTrack(req.user, await trackOwnerRow(trackId))) return res.status(403).json({ error: 'not_owner' });
       if (!dry && (!exists || b.overwrite)) await db.query(`INSERT INTO learn_tracks (id, sort, published, data, owner_id) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`, [trackId, Number(b.track.sort) || 0, b.track.published ? 1 : 0, JSON.stringify(t), req.user.role === 'trainer' ? req.user.id : null]);
     }
     if (!ID_RE.test(trackId) || (!dry && !(await trackRow(trackId)))) return res.status(400).json({ error: 'track_required', message: 'حدد مساراً موجوداً أو أرفق بيانات المسار' });
-    if (req.user.role === 'trainer' && !canEditTrack(req.user, await trackOwnerRow(trackId))) return res.status(403).json({ error: 'not_owner' });
+    if (!canEditTrack(req.user, await trackOwnerRow(trackId))) return res.status(403).json({ error: 'not_owner' });
     for (const raw of lessons) {
       const id = String(raw?.id || '');
       if (!ID_RE.test(id)) { results.push({ kind: 'lesson', id, action: 'invalid_id' }); continue; }
