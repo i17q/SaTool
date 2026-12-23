@@ -276,7 +276,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
 
   app.get('/api/learn/tracks/:id', auth, wrap(async (req, res) => {
     const row = (await db.query('SELECT id, published, data FROM learn_tracks WHERE id = $1', [req.params.id])).rows[0];
-    if (!row || (!row.published && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+    if (!row || (!row.published && !['admin', 'super_admin'].includes(req.user.role))) return res.status(404).json({ error: 'not_found' });
     const track = { ...safeJson(row.data, {}), id: row.id };
     const { units } = await outline(track);
     const prog = await progressOf(req.user.id);
@@ -294,14 +294,14 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
 
   app.get('/api/learn/lessons/:id', auth, wrap(async (req, res) => {
     const row = (await db.query('SELECT id, track_id, published, data FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
-    if (!row || (!row.published && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+    if (!row || (!row.published && !['admin', 'super_admin'].includes(req.user.role))) return res.status(404).json({ error: 'not_found' });
     const lesson = { ...safeJson(row.data, {}), id: row.id };
     const trow = (await db.query('SELECT id, data FROM learn_tracks WHERE id = $1', [row.track_id])).rows[0];
     const track = { ...safeJson(trow?.data, {}), id: row.track_id };
     const { units } = await outline(track);
     const prog = await progressOf(req.user.id);
     const g = gate(units, prog, track.id);
-    if (req.user.role !== 'admin' && !g.open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
+    if (!['admin', 'super_admin'].includes(req.user.role) && !g.open.has(lesson.id)) return res.status(403).json({ error: 'locked' });
     await db.query(`INSERT INTO learn_progress (user_id, lesson_id, started_at) VALUES ($1,$2,$3) ON CONFLICT (user_id, lesson_id) DO NOTHING`, [req.user.id, lesson.id, new Date().toISOString()]);
     const hasPremium = await premiumAccess(req.user.id);
     const flat = units.flatMap((u) => u.lessons.map((l) => l.id));
