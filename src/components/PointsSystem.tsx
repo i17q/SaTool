@@ -67,7 +67,7 @@ export default function PointsSystem() {
       name: u.displayName || u.username,
       points: u.points || 0,
       level: Math.floor((u.points || 0) / 100) + 1,
-      avatar: u.role === 'admin' ? '👑' : '👤'
+      avatar: ['admin', 'super_admin'].includes(u.role) ? '👑' : '👤'
     })).sort((a: any, b: any) => b.points - a.points).slice(0, 10);
     setLeaderboard(leaderboardData);
   };
