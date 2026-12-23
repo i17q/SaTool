@@ -18,19 +18,21 @@ export async function generateMonthlyStaffReports(db, monthKey) {
   const staff = (await db.query("SELECT id, role, display_name, username FROM users WHERE role IN ('moderator','supervisor','trainer') ORDER BY id")).rows;
   const generated = [];
   for (const person of staff) {
-    const [activity, tasks, warnings] = await Promise.all([
+    const [activity, tasks, warnings, byArea] = await Promise.all([
       db.query('SELECT COUNT(*) AS total, COUNT(DISTINCT area) AS areas FROM staff_activity WHERE actor_id = $1 AND action <> 'assistant_used' AND created_at >= $2 AND created_at < $3', [person.id, range.start, range.end]),
       db.query("SELECT COUNT(*) AS assigned, COUNT(*) FILTER (WHERE status = 'done') AS completed, COUNT(*) FILTER (WHERE status IN ('open','in_progress','blocked')) AS pending FROM staff_tasks WHERE assigned_to = $1 AND created_at < $3 AND (created_at >= $2 OR updated_at >= $2)", [person.id, range.start, range.end]),
       db.query("SELECT COUNT(*) AS total FROM staff_warnings WHERE staff_id = $1 AND created_at >= $2 AND created_at < $3", [person.id, range.start, range.end]),
+      db.query("SELECT area, COUNT(*) AS actions FROM staff_activity WHERE actor_id=$1 AND action <> 'assistant_used' AND created_at >= $2 AND created_at < $3 GROUP BY area ORDER BY actions DESC", [person.id, range.start, range.end]),
     ]);
     const summary = {
       month: monthKey, role: person.role, roleLabel: roleLabel(person.role),
       activityActions: Number(activity.rows[0]?.total || 0),
       areasTouched: Number(activity.rows[0]?.areas || 0),
+      areaBreakdown: Object.fromEntries(byArea.rows.map((r) => [r.area, Number(r.actions) || 0])),
       tasksAssigned: Number(tasks.rows[0]?.assigned || 0),
       tasksCompleted: Number(tasks.rows[0]?.completed || 0),
       tasksPending: Number(tasks.rows[0]?.pending || 0),
-      warningsIssued: Number(warnings.rows[0]?.total || 0),
+      warningsReceived: Number(warnings.rows[0]?.total || 0),
       inactivityFlag: Number(activity.rows[0]?.total || 0) === 0 && Number(tasks.rows[0]?.completed || 0) === 0,
       generatedAt: new Date().toISOString(),
     };
