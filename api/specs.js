@@ -1,4 +1,4 @@
-import { staffModerate } from './roles.js';
+import { staffModerate, staffPerformance } from './roles.js';
 // Specializations: a fixed catalog (content/specializations.js) plus admin-controlled availability and per-user plans.
 // One mandatory core (Python) and at most MAX_OPTIONAL chosen extras. A specialization is selectable only while it is
 // published AND has at least one published track with lessons, so nothing unfinished is ever offered.
@@ -214,7 +214,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     res.json({ categories: CATEGORIES.filter((c) => c.id !== 'core'), specs: list.map((s) => ({ ready: ready[s.id], id: s.id, ar: s.ar, en: s.en, icon: s.icon, cat: s.cat, custom: Boolean(s.custom), level: s.level, hours: s.hours, desc: s.desc, goals: s.goals, skills: s.skills, prereqs: s.prereqs, ...sum[s.id], learners: n[s.id] || 0 })), tracks: (await loadTracks(true)).map((t) => ({ id: t.id, title: t.title, published: t.published })) });
   }));
   // Learning performance for admins: aggregates only, no learner names or per-person data.
-  app.get('/api/admin/learn/performance', auth, staffModerate, wrap(async (_req, res) => {
+  app.get('/api/admin/learn/performance', auth, staffPerformance, wrap(async (_req, res) => {
     const sum = await summarize(null, true);
     const tracks = new Map((await loadTracks(true)).map((t) => [t.id, t]));
     const bag = (rows, k) => new Map(rows.map((r) => [r[k], r]));
