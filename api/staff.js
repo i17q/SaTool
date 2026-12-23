@@ -60,7 +60,7 @@ export function mountStaff(app, { db, auth, wrap, assistant, notify }) {
   );
 
   // Capture successful writes to existing admin tools as contribution records. Never store request bodies.
-  app.use('/api/admin', auth, (req, res, next) => {
+  app.use('/api/admin', (req, res, next) => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) || !req.user || (!isStaff(req.user.role) && !isTop(req.user.role))) return next();
     res.on('finish', () => {
       if (res.statusCode < 400) {
