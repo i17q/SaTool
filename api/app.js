@@ -485,6 +485,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         if (n <= 1) return res.status(400).json({ error: 'last_admin' });
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
+      if (['moderator', 'supervisor', 'trainer'].includes(role) && role !== target.role) {
+        await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'active',$2,'تم تعيين الموظف أو إعادة تكليفه') ON CONFLICT (staff_id) DO UPDATE SET status='active', updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [id, req.user.id]);
+      }
       if (role !== target.role) {
         const label = { super_admin: 'الإدارة العليا', admin: 'الإدارة', moderator: 'مودريتر', supervisor: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
