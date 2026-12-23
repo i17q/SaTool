@@ -14,7 +14,7 @@ export interface TrackCard { id: string; title: string; description: string; ico
 export interface LessonProgress { best: number; done: boolean; seconds: number; lab: boolean; at?: string | null }
 export interface ExamProgress { best: number; passed: boolean; attempts: number; at?: string | null; certNo?: string | null }
 export interface TrackDetail {
-  track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number };
+  track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number; theme?: string };
   units: { id: string; title: string; state: { lessonsDone: boolean; examOpen: boolean; examPassed: boolean }; exam: ExamProgress | null;
     lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; hasExercises?: boolean; labPremium?: boolean; labLocked?: boolean; contentPremium?: boolean; contentLocked?: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
   final: { open: boolean; best?: number; passed?: boolean; attempts?: number; certNo?: string | null; at?: string | null };
@@ -29,7 +29,7 @@ export interface Question { id: string; type: "mcq" | "tf" | "order"; q: string;
 export interface LabStep { type: string; q: string; options: string[]; answer: number; why: string }
 export interface PublicLabStep { id: string; q: string; options: { i: number; t: string }[] }
 export interface Lesson {
-  id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[];
+  id: string; trackId: string; title: string; minutes: number; level: Level; intro: string; goals: string[]; prereqs: string[]; resources?: { title: string; url: string; description?: string; kind: string }[];
   sections: Section[]; terms: { term: string; def: string }[]; summary: string[]; cards: { front: string; back: string }[];
   activity?: Activity; contentLocked?: boolean; labLocked?: boolean; requiredPlan?: string | null; lab?: { title: string; scenario: string; steps: PublicLabStep[] };
   exercises?: { kind?: "py" | "web"; title: string; task: string; starter: string; expected?: string; hint: string; hints?: string[]; solution?: string; hasSolution?: boolean; tries?: number; done?: boolean; checks?: { sel: string; msg: string; count?: number; text?: string; css?: Record<string, string>; attr?: Record<string, string>; click?: string }[] }[];
