@@ -50,7 +50,7 @@ export async function generateMonthlyStaffReports(db, monthKey) {
   return generated;
 }
 
-export function mountStaff(app, { db, auth, wrap, assistant }) {
+export function mountStaff(app, { db, auth, wrap, assistant, notify }) {
   const topOnly = (req, res, next) => isTop(req.user?.role) ? next() : res.status(403).json({ error: 'forbidden' });
   const supervisorOrTop = (req, res, next) => (isTop(req.user?.role) || req.user?.role === 'supervisor') ? next() : res.status(403).json({ error: 'forbidden' });
   const staffOnly = (req, res, next) => isTop(req.user?.role) || isStaff(req.user?.role) ? next() : res.status(403).json({ error: 'forbidden' });
@@ -109,6 +109,7 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
       'INSERT INTO staff_tasks (assigned_to, created_by, title, description, priority, due_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
       [id, req.user.id, title.trim(), description.trim(), priority, due?.toISOString() || null])).rows[0];
     await log(req.user.id, 'task_created', 'staff_tasks', { taskId: row.id, assignedTo: id });
+    await notify?.toUser(id, { kind: 'info', title: 'مهمة جديدة', body: row.title, link: '/admin/workspace', actorId: req.user.id });
     res.status(201).json({ task: row });
   }));
 
@@ -170,6 +171,7 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
     if (count >= 3) return res.status(409).json({ error: 'warning_limit_reached', requiresReview: true });
     const warning = (await db.query('INSERT INTO staff_warnings (staff_id, issued_by, reason) VALUES ($1,$2,$3) RETURNING *', [staffId, req.user.id, reason])).rows[0];
     await log(req.user.id, 'warning_issued', 'staff_warnings', { staffId, warningId: warning.id, warningNumber: count + 1 });
+    await notify?.toUser(staffId, { kind: 'warning', title: 'إنذار إداري', body: reason, link: '/admin/workspace', actorId: req.user.id });
     if (count + 1 === 3) await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'review',$2,'وصل الموظف إلى ثلاثة إنذارات؛ يلزم مراجعة إدارية') ON CONFLICT (staff_id) DO UPDATE SET status=CASE WHEN staff_status.status='dismissed' THEN 'dismissed' ELSE 'review' END, updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [staffId, req.user.id]);
     res.status(201).json({ warning, warningNumber: count + 1, requiresReview: count + 1 === 3 });
   }));
@@ -191,6 +193,7 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
     const row = (await db.query("UPDATE staff_warnings SET status='resolved', resolution=$1, resolved_at=CURRENT_TIMESTAMP WHERE id=$2 AND status IN ('active','appealed') RETURNING staff_id", [resolution, id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     await log(req.user.id, 'warning_resolved', 'staff_warnings', { warningId: id, staffId: row.staff_id });
+    await notify?.toUser(row.staff_id, { kind: 'info', title: 'تمت مراجعة الإنذار', body: resolution, link: '/admin/workspace', actorId: req.user.id });
     res.json({ ok: true });
   }));
 
@@ -211,9 +214,11 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
       await db.query("UPDATE users SET role='user' WHERE id=$1", [staffId]);
       await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'dismissed',$2,$3) ON CONFLICT (staff_id) DO UPDATE SET status='dismissed', updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [staffId, req.user.id, reason]);
       await log(req.user.id, 'staff_dismissed', 'staff_governance', { staffId, reason });
+      await notify?.toUser(staffId, { kind: 'warning', title: 'إنهاء التكليف الإداري', body: reason, link: '/profile', actorId: req.user.id });
     } else {
       await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'active',$2,$3) ON CONFLICT (staff_id) DO UPDATE SET status='active', updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [staffId, req.user.id, reason]);
       await log(req.user.id, 'staff_retained', 'staff_governance', { staffId, reason });
+      await notify?.toUser(staffId, { kind: 'info', title: 'تم اعتماد استمرارك', body: reason, link: '/admin/workspace', actorId: req.user.id });
     }
     res.json({ ok: true, decision });
   }));
