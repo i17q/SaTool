@@ -36,7 +36,7 @@ export async function generateMonthlyStaffReports(db, monthKey) {
     };
     const saved = await db.query(
       `INSERT INTO staff_monthly_reports (staff_id, month_key, summary)
-       VALUES ($1,$2,$3::jsonb)
+       VALUES ($1,$2,$3)
        ON CONFLICT (staff_id, month_key) DO UPDATE SET summary = EXCLUDED.summary, generated_at = CURRENT_TIMESTAMP
        RETURNING id, staff_id, month_key, summary, generated_at`,
       [person.id, monthKey, JSON.stringify(summary)]);
@@ -50,7 +50,7 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
   const supervisorOrTop = (req, res, next) => (isTop(req.user?.role) || req.user?.role === 'supervisor') ? next() : res.status(403).json({ error: 'forbidden' });
   const staffOnly = (req, res, next) => isTop(req.user?.role) || isStaff(req.user?.role) ? next() : res.status(403).json({ error: 'forbidden' });
   const log = (actorId, action, area, details = {}) => db.query(
-    'INSERT INTO staff_activity (actor_id, action, area, details) VALUES ($1,$2,$3,$4::jsonb)',
+    'INSERT INTO staff_activity (actor_id, action, area, details) VALUES ($1,$2,$3,$4)',
     [actorId, String(action).slice(0, 80), String(area).slice(0, 60), JSON.stringify(details).slice(0, 3000)]
   );
 
