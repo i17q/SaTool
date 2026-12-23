@@ -92,6 +92,13 @@ export function cleanLesson(l, trackId) {
     }).filter(Boolean).slice(0, 10);
     return { ...base, starter: typeof x?.starter === 'string' ? x.starter.slice(0, 6000) : '', expected: '', checks };
   }).filter((x) => x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected)).slice(0, 20);
+  const resources = (Array.isArray(l.resources) ? l.resources : []).map((r) => {
+    try {
+      const u = new URL(String(r?.url || ''));
+      if (u.protocol !== 'https:' || !str(r?.title, 160)) return null;
+      return { title: str(r.title, 160), url: u.href.slice(0, 500), description: str(r.description, 500), kind: ['practice','reference','video'].includes(r.kind) ? r.kind : 'reference' };
+    } catch { return null; }
+  }).filter(Boolean).slice(0, 10);
   return {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['specialist', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(l.level) ? l.level : 'beginner',
@@ -100,7 +107,7 @@ export function cleanLesson(l, trackId) {
     sections, terms: (Array.isArray(l.terms) ? l.terms : []).map((t) => ({ term: str(t?.term, 80), def: str(t?.def, 400) })).filter((t) => t.term && t.def).slice(0, 20),
     summary: strList(l.summary, 400, 10),
     cards: (Array.isArray(l.cards) ? l.cards : []).map((c) => ({ front: str(c?.front, 200), back: str(c?.back, 400) })).filter((c) => c.front && c.back).slice(0, 20),
-    activity, lab, exercises, quiz,
+    activity, lab, exercises, quiz, resources,
   };
 }
 
