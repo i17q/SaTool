@@ -578,6 +578,13 @@ export const SCHEMA = [
     resolution TEXT NOT NULL DEFAULT ''
   )`,
   `CREATE INDEX IF NOT EXISTS staff_warnings_staff_status ON staff_warnings (staff_id, status)`,
+  `CREATE TABLE IF NOT EXISTS staff_status (
+    staff_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','review','dismissed')),
+    updated_by INTEGER REFERENCES users(id),
+    reason TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
   `CREATE TABLE IF NOT EXISTS staff_monthly_reports (
     id SERIAL PRIMARY KEY,
     staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
