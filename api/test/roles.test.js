@@ -95,8 +95,8 @@ const MATRIX = [
   ['GET', '/api/admin/learn/performance', ['admin', 'moderator']],
   ['GET', '/api/admin/learn/stats', ['admin', 'moderator', 'supervisor']],
   ['GET', '/api/admin/learn/certificates', ['admin', 'moderator', 'supervisor']],
-  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'moderator', 'trainer']],
-  ['POST', '/api/admin/learn/import', ['admin', 'moderator', 'trainer']],
+  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'trainer']],
+  ['POST', '/api/admin/learn/import', ['admin', 'trainer']],
   ['GET', '/api/admin/learn/specs', ['admin', 'moderator']],
   ['PUT', '/api/admin/learn/specs/x-none', ['admin', 'moderator']],
 ];
@@ -184,7 +184,7 @@ test('chat: members delete and edit only their own messages; moderators delete a
   assert.equal((await call('DELETE', `/api/chat/messages/${msgId}`, undefined, tokens.mod)).status, 200);
 });
 
-test('learn: trainer edits only owned tracks; moderator edits any track; only admin assigns owners', async () => {
+test('learn: trainer edits only owned tracks; moderator is read-only; only admin assigns owners', async () => {
   const mkTrack = (id, body, token) => call('PUT', `/api/admin/learn/tracks/${id}`, { track: { title: id, sort: 1, published: false, ...body } }, token);
   assert.equal((await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin)).status, 200);
   assert.equal((await mkTrack('tr-b', { ownerId: null }, tokens.admin)).status, 200);
@@ -204,10 +204,10 @@ test('learn: trainer edits only owned tracks; moderator edits any track; only ad
   const perf = (await call('GET', '/api/admin/learn/my-performance', undefined, tokens.trainer)).body;
   assert.deepEqual(perf.tracks.map((t) => t.id), ['tr-a']);
   assert.ok(perf.tracks[0].lessons.every((l) => !('name' in l) && !('username' in l)));
-  // moderator edits any track, but cannot take over ownership
-  assert.equal((await mkTrack('tr-b', { title: 'by mod', ownerId: ids.trainer1 }, tokens.mod)).status, 200);
+  // moderator can review learning metrics but cannot edit roadmap content
+  assert.equal((await mkTrack('tr-b', { title: 'by mod' }, tokens.mod)).status, 403);
   const row = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-b'")).rows[0];
-  assert.equal(row.owner_id, null, 'only admin may assign an owner');
+  assert.equal(row.owner_id, null, 'only trainer owners or top admins may edit this track');
   assert.equal((await mkTrack('tr-a', { title: 'keep', ownerId: null }, tokens.admin)).status, 200);
   const row2 = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-a'")).rows[0];
   assert.equal(row2.owner_id, null, 'admin may reassign and clear owners');
