@@ -57,8 +57,8 @@ function ModeratorHome({ role }: { role: string }) {
   const shortcuts = useMemo(() => STAFF_SHORTCUTS.filter((s) => canOpenAdminPath(role, s.href)), [role]);
 
   return (
-    <AdminShell title="لوحة المشرف" subtitle="ما يحتاج متابعتك الآن: بلاغات الدردشة، والتذاكر المفتوحة، وأحدث الأعضاء." msg={msg}>
-      <section aria-label="مؤشرات المشرف" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <AdminShell title="لوحة المودريتر" subtitle="ما يحتاج متابعتك الآن: بلاغات الدردشة، والتذاكر المفتوحة، وأحدث الأعضاء." msg={msg}>
+      <section aria-label="مؤشرات المودريتر" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="بلاغات مفتوحة" value={reports?.length} hint="بانتظار قرارك في الدردشة" href="/admin/chat" />
         <Kpi label="تذاكر دعم مفتوحة" value={stats?.openTickets} href={canOpenAdminPath(role, "/admin/tickets") ? "/admin/tickets" : undefined} />
         <Kpi label="الأعضاء" value={stats?.users} hint={stats ? `+${stats.newLast7} خلال 7 أيام` : undefined} />
