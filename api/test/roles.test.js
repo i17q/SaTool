@@ -40,7 +40,7 @@ before(async () => {
     tokens[name] = (await call('POST', '/api/auth/login', { username: name, password: PASS })).body.token;
     ids[name] = reg.body.user?.id ?? (await db.query('SELECT id FROM users WHERE username_lower = $1', [name])).rows[0].id;
   }
-  tokens.mod = tokens.mod1; tokens.trainer = tokens.trainer1; tokens.user = tokens.member1;
+  tokens.mod = tokens.mod1; tokens.supervisor = tokens.supervisor1; tokens.trainer = tokens.trainer1; tokens.user = tokens.member1;
 
 });
 
@@ -110,6 +110,32 @@ test('route matrix: each rank reaches only its own routes, everything else is 40
       else assert.equal(r.status, 403, `${rank} must be refused ${method} ${path} (got ${r.status})`);
     }
   }
+});
+
+
+test('staff workspaces enforce task ownership, supervisor warnings and role assistant access', async () => {
+  const trainerId = ids.trainer1;
+  const supervisor = tokens.supervisor;
+  const created = await call('POST', '/api/staff/tasks', { assignedTo: trainerId, title: 'Build lesson board', description: 'Create and validate a learning unit', priority: 'high' }, supervisor);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const taskId = created.body.task.id;
+  const mine = await call('GET', '/api/staff/tasks', undefined, tokens.trainer);
+  assert.ok(mine.body.tasks.some((t) => t.id === taskId));
+  assert.equal((await call('PATCH', `/api/staff/tasks/${taskId}`, { status: 'done' }, tokens.trainer)).status, 200);
+  assert.equal((await call('GET', '/api/staff/me', undefined, tokens.trainer)).status, 200);
+  assert.equal((await call('GET', '/api/staff/directory', undefined, tokens.mod)).status, 403);
+  assert.equal((await call('POST', '/api/staff/tasks', { assignedTo: trainerId, title: 'Nope' }, tokens.mod)).status, 403);
+  assert.equal((await call('POST', '/api/staff/assistant', { question: 'كيف أبدأ؟' }, tokens.trainer)).status, 200);
+  for (let n = 0; n < 3; n++) {
+    const warning = await call('POST', '/api/staff/warnings', { staffId: trainerId, reason: `سبب موثق ${n + 1}` }, supervisor);
+    assert.equal(warning.status, 201, JSON.stringify(warning.body));
+    assert.equal(warning.body.warningNumber, n + 1);
+    assert.equal(warning.body.requiresReview, n === 2);
+  }
+  const fourth = await call('POST', '/api/staff/warnings', { staffId: trainerId, reason: 'الإنذار الرابع' }, supervisor);
+  assert.equal(fourth.status, 409);
+  assert.equal(fourth.body.requiresReview, true);
+  assert.equal((await call('GET', '/api/staff/me', undefined, tokens.user)).status, 403);
 });
 
 test('anonymous requests to admin routes are refused before any gate', async () => {
