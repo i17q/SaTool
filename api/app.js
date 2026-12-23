@@ -146,7 +146,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   const ent = makeEntitlements({ db, pconfig, getPlanOf: () => app.locals.economy.planOf });
   const aiMeter = makeAiMeter({ db, pconfig });
   app.locals.entitlements = ent;
-  mountStaff(app, { db, auth, wrap, assistant: (input) => runStaffAssistant({ ...input, fetchImpl, env: authEnv, geminiKey, meter: aiMeter }) });
+  mountStaff(app, { db, auth, wrap, assistant: (input) => runStaffAssistant({ ...input, fetchImpl, env: authEnv, geminiKey, meter: aiMeter }), notify });
   mountEntitlements(app, { auth, adminOnly, wrap, ent });
   mountFeatures(app, { pconfig, identify, wrap });
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
