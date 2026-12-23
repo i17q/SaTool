@@ -89,7 +89,7 @@ export function mountProfile(app, { db, auth, wrap, safeJson, identify }) {
     const viewer = await identify(req);
     const u = (await db.query('SELECT * FROM users WHERE username_lower = $1', [String(req.params.username).toLowerCase()])).rows[0];
     if (!u || u.banned) return res.status(404).json({ error: 'not_found' });
-    const mine = viewer?.id === u.id, admin = viewer?.role === 'admin';
+    const mine = viewer?.id === u.id, admin = ['admin', 'super_admin'].includes(viewer?.role);
     if (!mine && !admin && (u.privacy === 'private' || (u.privacy !== 'public' && !viewer))) return res.status(u.privacy === 'private' ? 403 : 401).json({ error: u.privacy === 'private' ? 'profile_private' : 'unauthorized' });
     const full = await build(u, { activity: mine || admin || u.show_activity !== 0 });
     res.json({ ...full, privacy: u.privacy, isMe: mine });
