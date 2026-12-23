@@ -14,7 +14,7 @@ export function mountAudit(app, { db, auth, adminOnly, wrap }) {
   app.use('/api/admin', (req, res, next) => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
     res.on('finish', () => {
-      if (res.statusCode >= 400 || !req.user || req.user.role !== 'admin') return;
+      if (res.statusCode >= 400 || !req.user || !['admin', 'super_admin'].includes(req.user.role)) return;
       const detail = JSON.stringify(clean(req.body || {})).slice(0, 400);
       db.query('INSERT INTO admin_audit (actor_id, method, path, status, detail) VALUES ($1,$2,$3,$4,$5)',
         [req.user.id, req.method, req.originalUrl.split("?")[0].slice(0, 200), res.statusCode, detail])
