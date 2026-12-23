@@ -119,3 +119,9 @@ html.light .sat-admin-nav-link.is-active { color:#0e7490; background:#e0f7fb; }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
+
+/* Override legacy purple/blue atmospheric shell with the approved cyan identity. */
+html.dark body { background: radial-gradient(900px 480px at 100% -10%,rgba(34,211,238,.13),transparent 60%),radial-gradient(800px 520px at -10% 0%,rgba(14,116,144,.12),transparent 60%),#070d18; background-attachment:fixed; }
+html.light body { background:#f5f8fc; }
+html.dark .sat-admin-workspace .bg-card { background:rgba(13,23,38,.94); border-color:#1e2d44; }
+html.light .sat-admin-workspace .bg-card { background:#fff; border-color:#e4eaf2; }
