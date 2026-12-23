@@ -88,11 +88,11 @@ const MATRIX = [
   ['POST', '/api/admin/chat/warnings/reset', ['admin', 'moderator']],
   ['GET', '/api/admin/events/entries', ['admin', 'moderator']],
   ['POST', '/api/admin/support/ai-process-pending', ['admin', 'moderator']],
-  // learning: moderator and admin manage; trainer only reads their own tracks and runs the lesson checker
+  // learning: supervisors see aggregate performance; trainers edit only their own content
   ['GET', '/api/admin/learn', ['admin', 'moderator', 'supervisor', 'trainer']],
   ['GET', '/api/admin/learn/my-performance', ['admin', 'moderator', 'supervisor', 'trainer']],
   ['POST', '/api/admin/learn/lesson-check', ['admin', 'moderator', 'supervisor', 'trainer']],
-  ['GET', '/api/admin/learn/performance', ['admin', 'moderator']],
+  ['GET', '/api/admin/learn/performance', ['admin', 'moderator', 'supervisor']],
   ['GET', '/api/admin/learn/stats', ['admin', 'moderator', 'supervisor']],
   ['GET', '/api/admin/learn/certificates', ['admin', 'moderator', 'supervisor']],
   ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'trainer']],
