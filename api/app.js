@@ -491,6 +491,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (role !== target.role) {
         const label = { super_admin: 'الإدارة العليا', admin: 'الإدارة', moderator: 'مودريتر', supervisor: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
+        await db.query('INSERT INTO staff_activity (actor_id, action, area, details) VALUES ($1,$2,$3,$4)', [req.user.id, 'role_changed', 'staff_governance', JSON.stringify({ targetId: id, from: target.role, to: role })]);
       }
     }
     if (displayName !== undefined) {
