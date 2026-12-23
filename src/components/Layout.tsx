@@ -378,7 +378,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const OFF: Record<string, [string, string]> = { chat: ['chatEnabled', 'الدردشة'], tools: ['toolsEnabled', 'الأدوات'], 'community-tools': ['toolsEnabled', 'الأدوات'], games: ['gamesEnabled', 'الألعاب'], challenges: ['challengesEnabled', 'التحديات'] };
   const off = OFF[section];
   let featureOff = false;
-  if (off && user?.role !== 'admin') { try { featureOff = JSON.parse(localStorage.getItem('site_settings') || '{}')[off[0]] === false; } catch { featureOff = false; } }
+  if (off && !['admin', 'super_admin'].includes(user?.role || '')) { try { featureOff = JSON.parse(localStorage.getItem('site_settings') || '{}')[off[0]] === false; } catch { featureOff = false; } }
   if (featureOff && off) {
     return (
       <div dir="rtl" className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center">

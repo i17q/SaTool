@@ -23,7 +23,7 @@ export function makeNotifier(db) {
     broadcast: (p) => insert(null, p),
     toAdmins: async (p) => {
       try {
-        const { rows } = await db.query(`SELECT id FROM users WHERE role = 'admin'`);
+        const { rows } = await db.query(`SELECT id FROM users WHERE role IN ('admin','super_admin')`);
         for (const r of rows) if (r.id !== p.actorId) await insert(r.id, p);
       } catch (e) { console.error('notify admins failed', e.message); }
     },

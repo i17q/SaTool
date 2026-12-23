@@ -27,6 +27,7 @@ const ago = (iso: string) => {
 
 // Shortcuts the moderator may open. Filtered by canOpenAdminPath, so nothing here is a dead link.
 const STAFF_SHORTCUTS = [
+  { href: "/admin/workspace", title: "مساحة العمل", desc: "مهامك وتقاريرك ومساعد رتبتك" },
   { href: "/admin/chat", title: "الدردشة", desc: "مراجعة البلاغات، حذف الرسالة، كتم العضو" },
   { href: "/admin/tickets", title: "تذاكر الدعم", desc: "الرد على طلبات الأعضاء ومتابعتها" },
   { href: "/admin/users", title: "الأعضاء", desc: "البحث عن عضو وحالة حسابه" },
@@ -56,8 +57,8 @@ function ModeratorHome({ role }: { role: string }) {
   const shortcuts = useMemo(() => STAFF_SHORTCUTS.filter((s) => canOpenAdminPath(role, s.href)), [role]);
 
   return (
-    <AdminShell title="لوحة المشرف" subtitle="ما يحتاج متابعتك الآن: بلاغات الدردشة، والتذاكر المفتوحة، وأحدث الأعضاء." msg={msg}>
-      <section aria-label="مؤشرات المشرف" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <AdminShell title="لوحة المودريتر" subtitle="ما يحتاج متابعتك الآن: بلاغات الدردشة، والتذاكر المفتوحة، وأحدث الأعضاء." msg={msg}>
+      <section aria-label="مؤشرات المودريتر" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="بلاغات مفتوحة" value={reports?.length} hint="بانتظار قرارك في الدردشة" href="/admin/chat" />
         <Kpi label="تذاكر دعم مفتوحة" value={stats?.openTickets} href={canOpenAdminPath(role, "/admin/tickets") ? "/admin/tickets" : undefined} />
         <Kpi label="الأعضاء" value={stats?.users} hint={stats ? `+${stats.newLast7} خلال 7 أيام` : undefined} />
@@ -165,7 +166,7 @@ function TrainerHome() {
   }, [rows]);
 
   return (
-    <AdminShell title="لوحة المدرب" subtitle="دوراتك ومحتواها وتقدم المتعلمين فيها. أسماء المتعلمين لا تُعرض، والمحتوى للقراءة فقط." msg={msg}>
+    <AdminShell title="لوحة المدرب" subtitle="إدارة مساراتك ودروسك ومتابعة تقدم المتعلمين فيها. لا تظهر أسماء المتعلمين." msg={msg}>
       <section aria-label="ملخص المدرب" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="دوراتي (المسارات)" value={tracks?.length} />
         <Kpi label="الدروس المنشورة" value={totals ? `${totals.publishedCount} / ${totals.lessonCount}` : undefined} hint="منشور من أصل الإجمالي" />
@@ -178,7 +179,7 @@ function TrainerHome() {
           <h2 id="courses-title" className="font-bold">دوراتي ومحتواها</h2>
           <div className="flex gap-2">
             <Link href="/admin/learning" className={btn2}>تفاصيل الأداء</Link>
-            <Link href="/admin/learn" className={btn2}>عرض المحتوى</Link>
+            <Link href="/admin/learn" className={btn2}>محرر المسارات والدروس</Link>
           </div>
         </div>
 
@@ -226,7 +227,7 @@ function TrainerHome() {
           );
         })}
       </section>
-      <p className="text-xs text-muted-foreground">لتعديل المحتوى تواصل مع المشرف أو الأدمن. هذه الشاشة للمتابعة فقط.</p>
+      <p className="text-xs text-muted-foreground">يمكنك تعديل المسارات المملوكة لك من محرر المسارات والدروس. لا يمكنك تعديل مسارات مدربين آخرين أو إعدادات الإدارة.</p>
     </AdminShell>
   );
 }

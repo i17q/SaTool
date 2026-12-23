@@ -202,3 +202,14 @@ html.light .sat-admin-input { background:#fff; color:#17243b; border-color:#d4e1
   .sat-admin-page .grid { gap:9px; }
 }
 @media(prefers-reduced-motion:reduce) { .sat-admin-nav-link { transition:none; } }
+
+
+/* Roadmap visual presets configured by staff in the learning board editor. */
+.roadmap-theme-cyber .trk-map { filter: drop-shadow(0 0 18px rgba(34,211,238,.08)); }
+.roadmap-theme-cyber .trk-map > svg path { stroke:#22d3ee; }
+.roadmap-theme-blueprint .trk-map { background-image:linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px); background-size:24px 24px; border:1px solid rgba(56,189,248,.18); border-radius:22px; }
+.roadmap-theme-blueprint .trk-map > svg path { stroke:#60a5fa; stroke-dasharray:3 5; }
+.roadmap-theme-minimal .trk-map > svg path { stroke:currentColor; opacity:.35; stroke-dasharray:2 8; }
+.roadmap-theme-minimal .trk-map [class*="rounded-2xl"] { box-shadow:none; backdrop-filter:none; }
+.roadmap-theme-timeline .trk-map { border-inline-start:2px solid rgba(34,211,238,.35); }
+.roadmap-theme-timeline .trk-map > svg path { stroke:#38bdf8; stroke-width:4; }

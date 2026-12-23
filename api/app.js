@@ -14,7 +14,7 @@ import { mountLearn } from './learn.js';
 import { mountEconomy, PLANS } from './economy.js';
 import { mountMissions } from './missions.js';
 import { mountTeams } from './teams.js';
-import { mountAi } from './ai.js';
+import { mountAi, runStaffAssistant } from './ai.js';
 import { makeAiMeter } from './ai-meter.js';
 import { makeEntitlements, mountEntitlements } from './entitlements.js';
 import { mountCourses } from './course-catalog.js';
@@ -32,6 +32,7 @@ import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
 import { mountCasesLab } from './cases-lab.js';
+import { mountStaff } from './staff.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -94,7 +95,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
   const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
   // Staff tokens last 12 hours; members keep 7 days. A stolen admin token is useful for less time.
-  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'moderator'].includes(u.role) ? '12h' : '7d' });
+  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'super_admin', 'moderator', 'supervisor', 'trainer'].includes(u.role) ? '12h' : '7d' });
   // every sign-in is a listed session the owner can end; tokens issued before sessions existed carry no sid and keep working until they expire
   const issue = async (u, req) => {
     const sid = randomBytes(16).toString('hex'), now = new Date().toISOString();
@@ -121,7 +122,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     req.sid = payload.sid || null;
     if (rows[0].banned) return res.status(403).json({ error: 'banned' });
     req.user = rows[0];
-    if (rows[0].role === 'admin' && process.env.ADMIN_REQUIRE_2FA === '1') {
+    if (['admin', 'super_admin'].includes(rows[0].role) && process.env.ADMIN_REQUIRE_2FA === '1') {
       const f = (await db.query('SELECT enabled FROM user_2fa WHERE user_id = $1', [rows[0].id])).rows[0];
       req.user = { ...rows[0], twoFactorOn: Boolean(f && f.enabled) };
     }
@@ -145,6 +146,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   const ent = makeEntitlements({ db, pconfig, getPlanOf: () => app.locals.economy.planOf });
   const aiMeter = makeAiMeter({ db, pconfig });
   app.locals.entitlements = ent;
+  mountStaff(app, { db, auth, wrap, assistant: (input) => runStaffAssistant({ ...input, fetchImpl, env: authEnv, geminiKey, meter: aiMeter }), notify });
   mountEntitlements(app, { auth, adminOnly, wrap, ent });
   mountFeatures(app, { pconfig, identify, wrap });
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
@@ -338,7 +340,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const owner = Number.isInteger(id) ? (await db.query('SELECT privacy FROM users WHERE id = $1', [id])).rows[0] : null;
     if (!owner) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'not_found' }); }
     const viewer = await identify(req);
-    const mine = viewer?.id === id, admin = viewer?.role === 'admin';
+    const mine = viewer?.id === id, admin = ['admin', 'super_admin'].includes(viewer?.role);
     if (!mine && !admin && (owner.privacy === 'private' || (owner.privacy !== 'public' && !viewer))) {
       res.setHeader('Cache-Control', 'no-store');
       return res.status(404).json({ error: 'not_found' });
@@ -460,7 +462,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.get('/api/admin/users', auth, staffModerate, wrap(async (req, res) => {
     const { rows } = await db.query('SELECT * FROM users ORDER BY id LIMIT 5000');
     // moderators see the list without emails or points
-    const moderator = req.user.role !== 'admin';
+    const moderator = !['admin', 'super_admin'].includes(req.user.role);
     res.json({ users: rows.map((r) => { const u = publicUser(r); return moderator ? { ...u, email: undefined, points: undefined } : u; }) });
   }));
 
@@ -471,21 +473,25 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!target) return res.status(404).json({ error: 'not_found' });
     const { role, displayName, points, banned } = req.body || {};
     // moderators manage members; role changes and anything touching an admin account are admin-only
-    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined || (points !== undefined && id === req.user.id))) return res.status(403).json({ error: 'admin_only' });
+    if (!['admin', 'super_admin'].includes(req.user.role) && (['admin', 'super_admin'].includes(target.role) || role !== undefined || (points !== undefined && id === req.user.id))) return res.status(403).json({ error: 'admin_only' });
     if (banned !== undefined) {
-      if (typeof banned !== 'boolean' || id === req.user.id || target.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
+      if (typeof banned !== 'boolean' || id === req.user.id || ['admin', 'super_admin'].includes(target.role)) return res.status(400).json({ error: 'invalid_request' });
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
     }
     if (role !== undefined) {
-      if (!['user', 'moderator', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
-      if (target.role === 'admin' && role !== 'admin') {
-        const n = Number((await db.query(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`)).rows[0].n);
+      if (!['user', 'moderator', 'supervisor', 'trainer', 'admin', 'super_admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
+      if (['admin', 'super_admin'].includes(target.role) && !['admin', 'super_admin'].includes(role)) {
+        const n = Number((await db.query(`SELECT COUNT(*) AS n FROM users WHERE role IN ('admin','super_admin')`)).rows[0].n);
         if (n <= 1) return res.status(400).json({ error: 'last_admin' });
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
+      if (['moderator', 'supervisor', 'trainer'].includes(role) && role !== target.role) {
+        await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'active',$2,'تم تعيين الموظف أو إعادة تكليفه') ON CONFLICT (staff_id) DO UPDATE SET status='active', updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [id, req.user.id]);
+      }
       if (role !== target.role) {
-        const label = { admin: 'الإدارة', moderator: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
+        const label = { super_admin: 'الإدارة العليا', admin: 'الإدارة', moderator: 'مودريتر', supervisor: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
+        await db.query('INSERT INTO staff_activity (actor_id, action, area, details) VALUES ($1,$2,$3,$4)', [req.user.id, 'role_changed', 'staff_governance', JSON.stringify({ targetId: id, from: target.role, to: role })]);
       }
     }
     if (displayName !== undefined) {
@@ -506,9 +512,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const { delta, reason } = req.body || {};
     if (!Number.isInteger(id) || !isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_request' });
     const tgt = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
-    if (tgt && tgt.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
+    if (tgt && ['admin', 'super_admin'].includes(tgt.role) && !['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'admin_only' });
     // staff cannot grant or deduct points on their own account (no self-funding)
-    if (req.user.role !== 'admin' && id === req.user.id) return res.status(403).json({ error: 'admin_only' });
+    if (!['admin', 'super_admin'].includes(req.user.role) && id === req.user.id) return res.status(403).json({ error: 'admin_only' });
     const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, id]);
     if (!rows[0]) return res.status(400).json({ error: 'invalid_request' });
     await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [id, delta, String(reason || 'admin').slice(0, 120), req.user.id]);
@@ -520,7 +526,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id === req.user.id) return res.status(400).json({ error: 'invalid_id' });
     const victim = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
-    if (victim && victim.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
+    if (victim && (victim.id === req.user.id || ['admin', 'super_admin'].includes(victim.role))) return res.status(403).json({ error: 'admin_only' });
     await db.query('DELETE FROM users WHERE id = $1', [id]);
     res.json({ ok: true });
   }));
@@ -699,12 +705,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const cfg = SHARED[key];
     let sql = 'SELECT data FROM shared_items WHERE key = $1';
     const params = [key];
-    if (user.role !== 'admin' && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
-    if (user.role !== 'admin' && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
+    if (!['admin', 'super_admin'].includes(user.role) && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
+    if (!['admin', 'super_admin'].includes(user.role) && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
     sql += ` ORDER BY seq DESC LIMIT ${cfg.max}`;
     const { rows } = await db.query(sql, params);
     let items = rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
-    if (key === 'satool_user_tools' && user.role !== 'admin') {
+    if (key === 'satool_user_tools' && !['admin', 'super_admin'].includes(user.role)) {
       items = items.filter((t) => t.isPublic !== false || t.userId === user.id); // private tools are visible to their owner only
       // paid tools keep their code private until bought
       const bought = new Set((await db.query('SELECT tool_id FROM tool_purchases WHERE user_id = $1', [user.id])).rows.map((r) => r.tool_id));
@@ -742,7 +748,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.delete('/api/admin/tickets/:id', auth, staffModerate, wrap(async (req, res) => {
     const primaryAdmin = String(authEnv.ADMIN_USERNAME || '').trim().toLowerCase();
     // moderators may delete; an admin deletes only from the primary admin account (unchanged)
-    if (req.user.role === 'admin' && (!primaryAdmin || String(req.user.username || '').toLowerCase() !== primaryAdmin)) {
+    if (['admin', 'super_admin'].includes(req.user.role) && (!primaryAdmin || String(req.user.username || '').toLowerCase() !== primaryAdmin)) {
       return res.status(403).json({ error: 'primary_admin_only' });
     }
     const ticketId = String(req.params.id || '');
@@ -759,7 +765,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const key = req.params.key;
     const cfg = SHARED[key];
     const me = req.user;
-    const isAdmin = me.role === 'admin' || me.role === 'moderator'; // staff can act on any ticket and feature tools
+    const isAdmin = ['admin', 'super_admin', 'moderator'].includes(me.role); // staff can act on any ticket and feature tools
     const { add = [], update = [], remove = [] } = req.body || {};
     if (![add, update, remove].every(Array.isArray) || add.length + update.length + remove.length > 200) return res.status(400).json({ error: 'invalid_request' });
     const w = sharedAdds.get(me.id);
@@ -868,7 +874,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const data = JSON.stringify(value);
     if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
     // moderators run the weekly event, but its points are an economy setting: only admins may change them
-    if (name === 'weekly_event' && req.user.role !== 'admin') {
+    if (name === 'weekly_event' && !['admin', 'super_admin'].includes(req.user.role)) {
       const pts = (v) => ['rewardPoints', 'participationPoints', 'submissionPoints'].map((k) => Number(v?.[k] ?? 0)).join(',');
       if (pts(value) !== pts(before)) return res.status(403).json({ error: 'admin_only' });
     }

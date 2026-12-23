@@ -33,14 +33,14 @@ before(async () => {
   };
   tokens.admin = (await call('POST', '/api/auth/login', { username: 'boss', email: 'boss@t.example', password: 'Sup3rSecret!pw' })).body.token;
   // one local test account per rank; roles are set directly in the local test database only
-  for (const [role, name] of [['moderator', 'mod1'], ['trainer', 'trainer1'], ['trainer', 'trainer2'], ['user', 'member1'], ['user', 'member2']]) {
+  for (const [role, name] of [['moderator', 'mod1'], ['supervisor', 'supervisor1'], ['trainer', 'trainer1'], ['trainer', 'trainer2'], ['user', 'member1'], ['user', 'member2']]) {
     const reg = await call('POST', '/api/auth/register', { username: name, email: `${name}@t.example`, password: PASS });
     assert.equal(reg.status, 201, JSON.stringify(reg.body));
     await db.query('UPDATE users SET role = $1 WHERE username_lower = $2', [role, name]);
     tokens[name] = (await call('POST', '/api/auth/login', { username: name, password: PASS })).body.token;
     ids[name] = reg.body.user?.id ?? (await db.query('SELECT id FROM users WHERE username_lower = $1', [name])).rows[0].id;
   }
-  tokens.mod = tokens.mod1; tokens.trainer = tokens.trainer1; tokens.user = tokens.member1;
+  tokens.mod = tokens.mod1; tokens.supervisor = tokens.supervisor1; tokens.trainer = tokens.trainer1; tokens.user = tokens.member1;
 
 });
 
@@ -53,7 +53,7 @@ test('requireRole fails closed and rejects unknown role names at load time', () 
   code = null; gate({ user: { role: 'deputy' } }, res, () => assert.fail('unknown role must not pass'));
   assert.equal(code, 403);
   assert.throws(() => requireRole('assistant'), /unknown role/);
-  assert.deepEqual([...ROLES], ['admin', 'moderator', 'trainer', 'user']);
+  assert.deepEqual([...ROLES], ['super_admin', 'admin', 'moderator', 'supervisor', 'trainer', 'user']);
   assert.equal(hasRole({ role: 'moderator' }, ['admin', 'moderator']), true);
   assert.equal(hasRole(null, ['admin']), false);
 });
@@ -88,28 +88,66 @@ const MATRIX = [
   ['POST', '/api/admin/chat/warnings/reset', ['admin', 'moderator']],
   ['GET', '/api/admin/events/entries', ['admin', 'moderator']],
   ['POST', '/api/admin/support/ai-process-pending', ['admin', 'moderator']],
-  // learning: moderator and admin manage; trainer only reads their own tracks and runs the lesson checker
-  ['GET', '/api/admin/learn', ['admin', 'moderator', 'trainer']],
-  ['GET', '/api/admin/learn/my-performance', ['admin', 'moderator', 'trainer']],
-  ['POST', '/api/admin/learn/lesson-check', ['admin', 'moderator', 'trainer']],
-  ['GET', '/api/admin/learn/performance', ['admin', 'moderator']],
-  ['GET', '/api/admin/learn/stats', ['admin', 'moderator']],
-  ['GET', '/api/admin/learn/certificates', ['admin', 'moderator']],
-  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'moderator']],
-  ['POST', '/api/admin/learn/import', ['admin', 'moderator']],
+  // learning: supervisors see aggregate performance; trainers edit only their own content
+  ['GET', '/api/admin/learn', ['admin', 'moderator', 'supervisor', 'trainer']],
+  ['GET', '/api/admin/learn/my-performance', ['admin', 'moderator', 'supervisor', 'trainer']],
+  ['POST', '/api/admin/learn/lesson-check', ['admin', 'moderator', 'supervisor', 'trainer']],
+  ['GET', '/api/admin/learn/performance', ['admin', 'moderator', 'supervisor']],
+  ['GET', '/api/admin/learn/stats', ['admin', 'moderator', 'supervisor']],
+  ['GET', '/api/admin/learn/certificates', ['admin', 'moderator', 'supervisor']],
+  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'trainer']],
+  ['POST', '/api/admin/learn/import', ['admin', 'trainer']],
   ['GET', '/api/admin/learn/specs', ['admin', 'moderator']],
   ['PUT', '/api/admin/learn/specs/x-none', ['admin', 'moderator']],
 ];
 
 test('route matrix: each rank reaches only its own routes, everything else is 403', async () => {
   for (const [method, path, allowed] of MATRIX) {
-    for (const who of ['admin', 'mod', 'trainer', 'user']) {
+    for (const who of ['admin', 'mod', 'supervisor', 'trainer', 'user']) {
       const rank = who === 'mod' ? 'moderator' : who;
       const r = await call(method, path, method === 'GET' ? undefined : {}, tokens[who]);
       if (allowed.includes(rank)) assert.notEqual(r.status, 403, `${rank} should reach ${method} ${path}`);
       else assert.equal(r.status, 403, `${rank} must be refused ${method} ${path} (got ${r.status})`);
     }
   }
+});
+
+
+test('staff workspaces enforce task ownership, supervisor warnings and role assistant access', async () => {
+  const trainerId = ids.trainer1;
+  const supervisor = tokens.supervisor;
+  const created = await call('POST', '/api/staff/tasks', { assignedTo: trainerId, title: 'Build lesson board', description: 'Create and validate a learning unit', priority: 'high' }, supervisor);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const taskId = created.body.task.id;
+  const mine = await call('GET', '/api/staff/tasks', undefined, tokens.trainer);
+  assert.ok(mine.body.tasks.some((t) => t.id === taskId));
+  assert.equal((await call('PATCH', `/api/staff/tasks/${taskId}`, { status: 'done' }, tokens.trainer)).status, 200);
+  assert.equal((await call('GET', '/api/staff/me', undefined, tokens.trainer)).status, 200);
+  assert.equal((await call('GET', '/api/staff/directory', undefined, tokens.mod)).status, 403);
+  assert.equal((await call('POST', '/api/staff/tasks', { assignedTo: trainerId, title: 'Nope' }, tokens.mod)).status, 403);
+  assert.equal((await call('POST', '/api/staff/assistant', { question: 'كيف أبدأ؟' }, tokens.trainer)).status, 200);
+  for (let n = 0; n < 3; n++) {
+    const warning = await call('POST', '/api/staff/warnings', { staffId: trainerId, reason: `سبب موثق ${n + 1}` }, supervisor);
+    assert.equal(warning.status, 201, JSON.stringify(warning.body));
+    assert.equal(warning.body.warningNumber, n + 1);
+    assert.equal(warning.body.requiresReview, n === 2);
+  }
+  const fourth = await call('POST', '/api/staff/warnings', { staffId: trainerId, reason: 'الإنذار الرابع' }, supervisor);
+  assert.equal(fourth.status, 409);
+  assert.equal(fourth.body.requiresReview, true);
+  assert.equal((await call('GET', '/api/staff/me', undefined, tokens.user)).status, 403);
+  const ownProfile = await call('GET', '/api/staff/me', undefined, tokens.trainer);
+  const firstWarningId = ownProfile.body.warnings[0].id;
+  assert.equal((await call('POST', '/api/staff/warnings/' + firstWarningId + '/appeal', {}, tokens.trainer)).status, 200);
+  const warningFeed = await call('GET', '/api/staff/warnings', undefined, supervisor);
+  assert.equal(warningFeed.status, 200);
+  assert.ok(warningFeed.body.warnings.some((w) => Number(w.id) === Number(firstWarningId) && w.status === 'appealed'));
+  assert.equal((await call('PATCH', '/api/staff/warnings/' + firstWarningId + '/resolve', { resolution: 'تمت المراجعة وإغلاق الاعتراض' }, supervisor)).status, 200);
+  const reviewList = await call('GET', '/api/staff/reviews', undefined, tokens.admin);
+  assert.equal(reviewList.status, 200);
+  assert.ok(reviewList.body.reviews.some((r) => Number(r.id) === Number(trainerId)));
+  assert.equal((await call('GET', '/api/staff/reviews', undefined, tokens.supervisor)).status, 403);
+  assert.equal((await call('POST', '/api/staff/employment/' + trainerId + '/decision', { decision: 'retain', reason: 'خطة تحسين شهرية ومتابعة أسبوعية' }, tokens.admin)).status, 200);
 });
 
 test('anonymous requests to admin routes are refused before any gate', async () => {
@@ -158,16 +196,16 @@ test('chat: members delete and edit only their own messages; moderators delete a
   assert.equal((await call('DELETE', `/api/chat/messages/${msgId}`, undefined, tokens.mod)).status, 200);
 });
 
-test('learn: trainer reads only own tracks and cannot write; moderator edits any track; only admin assigns owners', async () => {
+test('learn: trainer edits only owned tracks; moderator is read-only; only admin assigns owners', async () => {
   const mkTrack = (id, body, token) => call('PUT', `/api/admin/learn/tracks/${id}`, { track: { title: id, sort: 1, published: false, ...body } }, token);
   assert.equal((await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin)).status, 200);
   assert.equal((await mkTrack('tr-b', { ownerId: null }, tokens.admin)).status, 200);
   assert.equal((await mkTrack('tr-bad', { ownerId: ids.member1 }, tokens.admin)).status, 400); // owner must be a trainer
-  // trainers cannot write anything, even their own track
-  assert.equal((await mkTrack('tr-a', { title: 'mine' }, tokens.trainer)).status, 403);
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.trainer)).status, 403);
-  assert.equal((await call('DELETE', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer)).status, 403);
-  assert.equal((await call('DELETE', '/api/admin/learn/tracks/tr-a', undefined, tokens.trainer)).status, 403);
+  // trainers can create and edit only their own content; other trainers' tracks stay protected
+  assert.equal((await mkTrack('tr-a', { title: 'mine' }, tokens.trainer)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.trainer)).status, 200);
+  assert.equal((await call('DELETE', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer)).status, 200);
+  assert.equal((await call('DELETE', '/api/admin/learn/tracks/tr-b', undefined, tokens.trainer)).status, 403);
   // the list and export show only their own track
   const list = (await call('GET', '/api/admin/learn', undefined, tokens.trainer)).body;
   assert.deepEqual(list.tracks.map((t) => t.id), ['tr-a']);
@@ -178,10 +216,10 @@ test('learn: trainer reads only own tracks and cannot write; moderator edits any
   const perf = (await call('GET', '/api/admin/learn/my-performance', undefined, tokens.trainer)).body;
   assert.deepEqual(perf.tracks.map((t) => t.id), ['tr-a']);
   assert.ok(perf.tracks[0].lessons.every((l) => !('name' in l) && !('username' in l)));
-  // moderator edits any track, but cannot take over ownership
-  assert.equal((await mkTrack('tr-b', { title: 'by mod', ownerId: ids.trainer1 }, tokens.mod)).status, 200);
+  // moderator can review learning metrics but cannot edit roadmap content
+  assert.equal((await mkTrack('tr-b', { title: 'by mod' }, tokens.mod)).status, 403);
   const row = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-b'")).rows[0];
-  assert.equal(row.owner_id, null, 'only admin may assign an owner');
+  assert.equal(row.owner_id, null, 'only trainer owners or top admins may edit this track');
   assert.equal((await mkTrack('tr-a', { title: 'keep', ownerId: null }, tokens.admin)).status, 200);
   const row2 = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-a'")).rows[0];
   assert.equal(row2.owner_id, null, 'admin may reassign and clear owners');
@@ -235,5 +273,17 @@ test('lesson save rejects malformed bodies with 400, never 500', async () => {
     const r = await call('PUT', '/api/admin/learn/lessons/l-shape', body, tokens.admin);
     assert.equal(r.status, 400, JSON.stringify(body) + ' -> ' + r.status);
   }
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer2)).status, 403);
+});
+
+
+test('senior administrator has the same full platform access as admin', async () => {
+  const promote = await call('PATCH', '/api/admin/users/' + ids.member2, { role: 'super_admin' }, tokens.admin);
+  assert.equal(promote.status, 200, JSON.stringify(promote.body));
+  const data = await call('GET', '/api/admin/database', undefined, tokens.member2);
+  assert.equal(data.status, 200, JSON.stringify(data.body));
+  const users = await call('GET', '/api/admin/users', undefined, tokens.member2);
+  assert.equal(users.status, 200);
+  assert.ok(users.body.users.some((u) => u.id === ids.member1 && u.email));
+  assert.equal((await call('DELETE', '/api/admin/users/' + ids.member2, undefined, tokens.member2)).status, 400);
 });

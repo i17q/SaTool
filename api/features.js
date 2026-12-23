@@ -14,7 +14,7 @@ export function mountFeatures(app, { pconfig, identify, wrap }) {
     if (!area) return next();
     if ((await pconfig.site())[area.flag] !== false) return next();
     const u = await identify(req);
-    if (u && u.role === 'admin') return next();
+    if (u && ['admin', 'super_admin'].includes(u.role)) return next();
     return res.status(503).json({ error: 'feature_disabled' });
   }));
 }

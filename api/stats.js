@@ -55,7 +55,7 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
   // full admin overview, computed from the database (not from this browser)
   app.get('/api/admin/stats', auth, staffModerate, wrap(async (req, res) => {
     // Points totals, the treasury and points earned are financial: only the admin receives them.
-    const isAdmin = req.user?.role === 'admin';
+    const isAdmin = ['admin', 'super_admin'].includes(req.user?.role);
     const users = (await db.query('SELECT id, role, points, created_at FROM users LIMIT 20000')).rows;
     const totalPoints = users.reduce((s, u) => s + (u.points || 0), 0);
     const roles = {};

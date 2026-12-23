@@ -88,7 +88,7 @@ export default function TrackMap({ d, onCertificate }: { d: TrackDetail; onCerti
     : "";
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 roadmap-theme-${(t as any).theme || "cyber"}`}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="دروس مكتملة" value={`${done}/${all.length}`} />
         <Stat label="مختبرات مكتملة" value={`${labsDone}/${labs}`} />

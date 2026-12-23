@@ -106,7 +106,7 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
   const access = async (req, c) => {
     const viewer = await identify(req);
     if (!viewer) return { viewer: null, allowed: c.tier !== 'paid' };
-    if (viewer.role === 'admin') return { viewer, allowed: true };
+    if (['admin', 'super_admin'].includes(viewer.role)) return { viewer, allowed: true };
     const allowed = c.tier !== 'paid' || (await entitlements.state(viewer.id, 'bounty.paid_cases')).allowed;
     return { viewer, allowed };
   };

@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 
 type Q = { type: "mcq" | "tf" | "order"; q: string; options: string[]; answer?: number; why?: string };
 type Sec = { title: string; body: string[]; example?: string; note?: string; [k: string]: unknown };
-export interface LessonDoc { title: string; minutes: number; level: string; intro: string; goals: string[]; sections: Sec[]; terms: { term: string; def: string }[]; summary: string[]; quiz: Q[]; published?: boolean; [k: string]: unknown }
+export interface LessonDoc { title: string; minutes: number; level: string; intro: string; goals: string[]; sections: Sec[]; terms: { term: string; def: string }[]; summary: string[]; quiz: Q[]; resources?: { title: string; url: string; description?: string; kind: string }[]; published?: boolean; [k: string]: unknown }
 interface Check { problems: string[]; stats: { sections: number; chars: number; quiz: number; terms: number; exercises: number; hasLab: boolean } }
 
 const inp = "w-full rounded-lg border bg-background px-3 py-2 text-sm";
@@ -81,6 +81,16 @@ export default function LessonForm({ value, onChange }: { value: LessonDoc; onCh
             <input className={inp} placeholder="تفسير الإجابة الصحيحة (يظهر بعد الحل)" value={q.why || ""} onChange={(e) => setQ(i, { why: e.target.value })} />
           </div>))}
       </div>
+
+      <section className="rounded-xl border p-3 space-y-3">
+        <div className="flex items-center justify-between gap-2"><div><h3 className="font-bold text-sm">روابط التدريب والمراجع الخارجية</h3><p className="text-xs text-muted-foreground">أضف مختبراً عملياً أو موقعاً تعليمياً موثوقاً. تقبل روابط HTTPS فقط.</p></div><button type="button" className={small} onClick={() => set({ resources: [...(value.resources || []), { title: "", url: "", description: "", kind: "practice" }] })}>+ رابط</button></div>
+        {(value.resources || []).map((r, i) => <div key={i} className="grid gap-2 rounded-lg border bg-background/40 p-3 md:grid-cols-2">
+          <input className={inp} placeholder="اسم الموقع أو المختبر" value={r.title} onChange={(e) => set({ resources: (value.resources || []).map((x,k) => k===i ? { ...x, title: e.target.value } : x) })}/>
+          <input className={inp} dir="ltr" placeholder="https://example.com/lab" value={r.url} onChange={(e) => set({ resources: (value.resources || []).map((x,k) => k===i ? { ...x, url: e.target.value } : x) })}/>
+          <input className={inp} placeholder="وصف قصير (اختياري)" value={r.description || ""} onChange={(e) => set({ resources: (value.resources || []).map((x,k) => k===i ? { ...x, description: e.target.value } : x) })}/>
+          <div className="flex gap-2"><select className={inp} value={r.kind} onChange={(e) => set({ resources: (value.resources || []).map((x,k) => k===i ? { ...x, kind: e.target.value } : x) })}><option value="practice">تدريب عملي</option><option value="reference">مرجع</option><option value="video">فيديو تعليمي</option></select><button type="button" className={small} onClick={() => set({ resources: (value.resources || []).filter((_,k) => k!==i) })}>حذف</button></div>
+        </div>)}
+      </section>
 
       <div className={`rounded-xl border p-3 text-sm ${check && !check.problems.length ? "border-green-500/40 bg-green-500/10" : "bg-secondary/40"}`}>
         {!check ? "جارٍ الفحص..." : <>

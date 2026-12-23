@@ -55,6 +55,7 @@ export default function RoadmapLessonPage() {
     if (l.cards.length || l.activity) s.push("التفاعل");
     if (l.lab || l.labLocked) s.push("التطبيق");
     if (l.exercises?.length) s.push("التدريب");
+    if (l.resources?.length) s.push("المصادر والتدريب الخارجي");
     s.push("الاختبار");
     return s;
   }, [d]);
@@ -124,7 +125,17 @@ export default function RoadmapLessonPage() {
 
 
 
-                {name === "التهيئة" && (
+                {name === "المصادر والتدريب الخارجي" && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold">مصادر وتدريبات إضافية</h2>
+          <p className="text-sm text-muted-foreground">هذه روابط خارجية اختارها المدرب لدعم التطبيق العملي. تأكد من نطاق الموقع قبل إدخال أي بيانات.</p>
+          {(l.resources || []).map((r, i) => <a key={i} href={r.url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-card p-4 transition hover:border-primary/60">
+            <div className="min-w-0"><b className="block">{r.title}</b><p className="mt-1 text-sm text-muted-foreground">{r.description || (r.kind === "practice" ? "تدريب عملي خارجي" : r.kind === "video" ? "فيديو تعليمي" : "مرجع إضافي")}</p><span dir="ltr" className="mt-1 block truncate text-xs text-cyan-300">{r.url}</span></div><span className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary">فتح الموقع ↗</span>
+          </a>)}
+        </section>
+      )}
+
+      {name === "التهيئة" && (
         <div className="space-y-4">
           <p className="leading-8">{l.intro}</p>
           <div className="rounded-2xl border bg-card p-5"><h2 className="font-bold mb-2">ماذا ستتعلم؟</h2><ul className="list-disc pr-5 space-y-1 text-sm">{l.goals.map((g) => <li key={g}>{g}</li>)}</ul></div>

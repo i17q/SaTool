@@ -57,8 +57,8 @@ export function mountInvoices(app, { db, auth, adminOnly, wrap }) {
   // a buyer sees only their own invoice; an admin may open any invoice
   app.get('/api/invoices/:number', auth, wrap(async (req, res) => {
     const r = (await db.query(`${SELECT_INVOICE} WHERE i.invoice_number = $1`, [String(req.params.number)])).rows[0];
-    if (!r || (r.user_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
-    res.json({ invoice: req.user.role === 'admin' ? shapeForAdmin(r) : shapeForBuyer(r) });
+    if (!r || (r.user_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role))) return res.status(404).json({ error: 'not_found' });
+    res.json({ invoice: ['admin', 'super_admin'].includes(req.user.role) ? shapeForAdmin(r) : shapeForBuyer(r) });
   }));
 
   // admin list with search and filters; filtering runs on the server-side result set (limited to 2000 rows)

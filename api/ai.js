@@ -5,8 +5,8 @@ import { PLANS, PACKS, AUTHOR_PERCENT, FREE_PUBLISH_DAYS } from './economy.js';
 import { MISSIONS } from './missions.js';
 import { requireRole } from './roles.js';
 import { estimateTokens } from './ai-meter.js';
-const adminGate = requireRole('admin');
-const staffGate = requireRole('admin', 'moderator');
+const adminGate = requireRole('admin', 'super_admin');
+const staffGate = requireRole('admin', 'super_admin', 'moderator');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
@@ -61,6 +61,27 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   const data = await r.json();
   onUsage?.(data.usageMetadata ? { prompt_tokens: data.usageMetadata.promptTokenCount, completion_tokens: data.usageMetadata.candidatesTokenCount } : null, p.model);
   return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+}
+
+export async function runStaffAssistant({ role, question, fetchImpl = globalThis.fetch, env = process.env, geminiKey, meter }) {
+  const personas = {
+    moderator: 'You are the SaTool Moderator Assistant. Help with community moderation, reports, support tickets, respectful enforcement, evidence documentation, and escalation. Never advise bypassing permissions or acting on staff accounts.',
+    supervisor: 'You are the SaTool Supervisor Assistant. Help with staff task assignment, quality review, monthly contribution reports, fair performance evaluation, and documented warnings. Do not recommend dismissal based on activity counts alone; require context, evidence, and a chance to respond.',
+    trainer: 'You are the SaTool Trainer Assistant. Help design Arabic cybersecurity and programming lessons, course units, roadmaps, lesson sequencing, visual learning-board layouts, practical labs, quizzes, and safe external learning resources. Keep content beginner-friendly and defensive/educational.',
+    admin: 'You are the SaTool Administration Assistant. Help with platform operations, staff oversight, learning content governance, and secure administration.',
+    super_admin: 'You are the SaTool Senior Administration Assistant. Help with full platform governance, security, staff oversight, and operational planning.',
+  };
+  const system = `You are an internal assistant for SaTool. Answer in Arabic unless asked otherwise. Be precise, actionable, and concise. Role: ${role}. ${personas[role] || personas.admin} Only describe capabilities that are actually available; if an action requires a dashboard or permission, say so. Never claim to have executed an action.`;
+  const provider = pickProvider(env, geminiKey);
+  if (!provider) return 'مساعد الرتبة جاهز بالإرشادات الأساسية، لكن مزود الذكاء الاصطناعي غير مهيأ حالياً. يمكنك متابعة المهام والأدوات المتاحة في لوحة رتبتك.';
+  const turns = [{ role: 'user', content: String(question).slice(0, 1000) }];
+  if (!meter) return callProvider(provider, fetchImpl, system, turns);
+  const chars = system.length + turns[0].content.length;
+  return meter.run({ purpose: 'staff_assistant', model: provider.model, estimate: estimateTokens(chars, 1000), fn: async () => {
+    let usage = null;
+    const value = await callProvider(provider, fetchImpl, system, turns, (u) => { usage = u; });
+    return { value, usage };
+  } }).then((r) => r?.value ?? r);
 }
 
 export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements }) {
@@ -125,7 +146,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const ticketId = String(req.params.id || '');
     if (!/^\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId])).rows[0];
-    if (!row || (!['admin', 'moderator'].includes(req.user.role) && row.owner_id !== req.user.id)) return res.status(404).json({ error: 'ticket_not_found' });
+    if (!row || (!['admin', 'super_admin', 'moderator'].includes(req.user.role) && row.owner_id !== req.user.id)) return res.status(404).json({ error: 'ticket_not_found' });
     const ticket = readJson(row.data);
     if (!ticket || ticket.status === 'closed') return res.status(409).json({ error: 'ticket_closed' });
     if (ticket.aiEscalated) return res.json({ escalated: true, skipped: true });
@@ -327,7 +348,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         };
         console.error('daily admin report AI failed', e.message);
       }
-      const admin = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1")).rows[0];
+      const admin = (await db.query("SELECT id FROM users WHERE role IN ('admin','super_admin') ORDER BY id ASC LIMIT 1")).rows[0];
       if (!admin) return { error: 'admin_not_found', date: dateKey };
       const record = {
         id: dateKey, date: label, periodStart: start.toISOString(), periodEnd: end.toISOString(), timezone: 'Asia/Dubai', generatedAt: new Date().toISOString(),

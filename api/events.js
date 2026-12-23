@@ -101,7 +101,7 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     const id = Number(req.params.id);
     const { status, score, bonus } = req.body || {};
     // bonus points are an economy decision: moderators can approve or reject, not award points
-    if (bonus !== undefined && bonus !== null && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only_field' });
+    if (bonus !== undefined && bonus !== null && !['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'admin_only_field' });
     if (!Number.isInteger(id) || !['approved', 'rejected', 'pending'].includes(status)) return res.status(400).json({ error: 'invalid_request' });
     const row = (await db.query('SELECT * FROM event_entries WHERE id = $1', [id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
