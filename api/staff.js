@@ -143,7 +143,7 @@ export function mountStaff(app, { db, auth, wrap, assistant, notify }) {
     res.json({ staff: rows });
   }));
 
-  app.get('/api/staff/reports/:month?', auth, staffOnly, wrap(async (req, res) => {
+  const getStaffReport = wrap(async (req, res) => {
     const month = req.params.month || currentMonthKey();
     if (!monthRange(month)) return res.status(400).json({ error: 'invalid_month' });
     const staffId = (isTop(req.user.role) || req.user.role === 'supervisor') && req.query.staffId ? Number(req.query.staffId) : req.user.id;
@@ -151,7 +151,9 @@ export function mountStaff(app, { db, auth, wrap, assistant, notify }) {
     const row = (await db.query('SELECT staff_id, month_key, summary, generated_at FROM staff_monthly_reports WHERE staff_id=$1 AND month_key=$2', [staffId, month])).rows[0];
     if (!row) return res.json({ report: null });
     res.json({ report: row });
-  }));
+  });
+  app.get('/api/staff/reports', auth, staffOnly, getStaffReport);
+  app.get('/api/staff/reports/:month', auth, staffOnly, getStaffReport);
 
   app.get('/api/staff/warnings', auth, staffOnly, wrap(async (req, res) => {
     const all = isTop(req.user.role) || req.user.role === 'supervisor';
