@@ -6,7 +6,7 @@ import { MISSIONS } from './missions.js';
 import { requireRole } from './roles.js';
 import { estimateTokens } from './ai-meter.js';
 const adminGate = requireRole('admin', 'super_admin');
-const staffGate = requireRole('admin', 'moderator');
+const staffGate = requireRole('admin', 'super_admin', 'moderator');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
@@ -348,7 +348,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         };
         console.error('daily admin report AI failed', e.message);
       }
-      const admin = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1")).rows[0];
+      const admin = (await db.query("SELECT id FROM users WHERE role IN ('admin','super_admin') ORDER BY id ASC LIMIT 1")).rows[0];
       if (!admin) return { error: 'admin_not_found', date: dateKey };
       const record = {
         id: dateKey, date: label, periodStart: start.toISOString(), periodEnd: end.toISOString(), timezone: 'Asia/Dubai', generatedAt: new Date().toISOString(),
