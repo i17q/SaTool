@@ -522,7 +522,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id === req.user.id) return res.status(400).json({ error: 'invalid_id' });
     const victim = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
-    if (victim && victim.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
+    if (victim && ['admin', 'super_admin'].includes(victim.role) && !['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'admin_only' });
     await db.query('DELETE FROM users WHERE id = $1', [id]);
     res.json({ ok: true });
   }));
@@ -701,12 +701,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const cfg = SHARED[key];
     let sql = 'SELECT data FROM shared_items WHERE key = $1';
     const params = [key];
-    if (user.role !== 'admin' && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
-    if (user.role !== 'admin' && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
+    if (!['admin', 'super_admin'].includes(user.role) && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
+    if (!['admin', 'super_admin'].includes(user.role) && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
     sql += ` ORDER BY seq DESC LIMIT ${cfg.max}`;
     const { rows } = await db.query(sql, params);
     let items = rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
-    if (key === 'satool_user_tools' && user.role !== 'admin') {
+    if (key === 'satool_user_tools' && !['admin', 'super_admin'].includes(user.role)) {
       items = items.filter((t) => t.isPublic !== false || t.userId === user.id); // private tools are visible to their owner only
       // paid tools keep their code private until bought
       const bought = new Set((await db.query('SELECT tool_id FROM tool_purchases WHERE user_id = $1', [user.id])).rows.map((r) => r.tool_id));
@@ -744,7 +744,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.delete('/api/admin/tickets/:id', auth, staffModerate, wrap(async (req, res) => {
     const primaryAdmin = String(authEnv.ADMIN_USERNAME || '').trim().toLowerCase();
     // moderators may delete; an admin deletes only from the primary admin account (unchanged)
-    if (req.user.role === 'admin' && (!primaryAdmin || String(req.user.username || '').toLowerCase() !== primaryAdmin)) {
+    if (['admin', 'super_admin'].includes(req.user.role) && (!primaryAdmin || String(req.user.username || '').toLowerCase() !== primaryAdmin)) {
       return res.status(403).json({ error: 'primary_admin_only' });
     }
     const ticketId = String(req.params.id || '');
@@ -870,7 +870,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const data = JSON.stringify(value);
     if (data.length > 400_000) return res.status(413).json({ error: 'too_large' });
     // moderators run the weekly event, but its points are an economy setting: only admins may change them
-    if (name === 'weekly_event' && req.user.role !== 'admin') {
+    if (name === 'weekly_event' && !['admin', 'super_admin'].includes(req.user.role)) {
       const pts = (v) => ['rewardPoints', 'participationPoints', 'submissionPoints'].map((k) => Number(v?.[k] ?? 0)).join(',');
       if (pts(value) !== pts(before)) return res.status(403).json({ error: 'admin_only' });
     }
