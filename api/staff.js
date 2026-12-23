@@ -34,6 +34,7 @@ export async function generateMonthlyStaffReports(db, monthKey) {
       inactivityFlag: Number(activity.rows[0]?.total || 0) === 0 && Number(tasks.rows[0]?.completed || 0) === 0,
       generatedAt: new Date().toISOString(),
     };
+    if (summary.inactivityFlag) await db.query("INSERT INTO staff_status (staff_id,status,reason) VALUES ($1,'review','لا توجد مساهمات مسجلة في التقرير الشهري') ON CONFLICT (staff_id) DO UPDATE SET status=CASE WHEN staff_status.status='dismissed' THEN 'dismissed' ELSE 'review' END, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [person.id]);
     const saved = await db.query(
       `INSERT INTO staff_monthly_reports (staff_id, month_key, summary)
        VALUES ($1,$2,$3)
@@ -75,8 +76,9 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
       db.query('SELECT month_key AS month, summary, generated_at AS \"generatedAt\" FROM staff_monthly_reports WHERE staff_id = $1 ORDER BY month_key DESC LIMIT 1', [req.user.id]),
     ]);
     const activeWarnings = Number((await db.query("SELECT COUNT(*) AS n FROM staff_warnings WHERE staff_id = $1 AND status IN ('active','appealed')", [req.user.id])).rows[0]?.n || 0);
+    const employment = (await db.query("SELECT status, reason FROM staff_status WHERE staff_id=$1", [req.user.id])).rows[0] || { status: 'active', reason: '' };
     res.json({
-      role: req.user.role, roleLabel: roleLabel(req.user.role), month,
+      role: req.user.role, roleLabel: roleLabel(req.user.role), month, employment,
       tasks: { pending: Number(tasks.rows[0]?.pending || 0), completed: Number(tasks.rows[0]?.completed || 0) },
       warnings: warnings.rows, activeWarnings, warningLimit: 3,
       monthlyReport: report.rows[0] || null,
@@ -156,6 +158,7 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
     if (count >= 3) return res.status(409).json({ error: 'warning_limit_reached', requiresReview: true });
     const warning = (await db.query('INSERT INTO staff_warnings (staff_id, issued_by, reason) VALUES ($1,$2,$3) RETURNING *', [staffId, req.user.id, reason])).rows[0];
     await log(req.user.id, 'warning_issued', 'staff_warnings', { staffId, warningId: warning.id, warningNumber: count + 1 });
+    if (count + 1 === 3) await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'review',$2,'وصل الموظف إلى ثلاثة إنذارات؛ يلزم مراجعة إدارية') ON CONFLICT (staff_id) DO UPDATE SET status=CASE WHEN staff_status.status='dismissed' THEN 'dismissed' ELSE 'review' END, updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [staffId, req.user.id]);
     res.status(201).json({ warning, warningNumber: count + 1, requiresReview: count + 1 === 3 });
   }));
 
@@ -177,6 +180,30 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
     if (!row) return res.status(404).json({ error: 'not_found' });
     await log(req.user.id, 'warning_resolved', 'staff_warnings', { warningId: id, staffId: row.staff_id });
     res.json({ ok: true });
+  }));
+
+
+  app.get('/api/staff/reviews', auth, topOnly, wrap(async (_req, res) => {
+    const rows = (await db.query("SELECT u.id, u.username, u.display_name, u.role, s.status, s.reason, s.updated_at, (SELECT COUNT(*) FROM staff_warnings w WHERE w.staff_id=u.id AND w.status IN ('active','appealed')) AS active_warnings FROM users u LEFT JOIN staff_status s ON s.staff_id=u.id WHERE u.role IN ('moderator','supervisor','trainer') AND (s.status='review' OR EXISTS (SELECT 1 FROM staff_warnings w WHERE w.staff_id=u.id AND w.status IN ('active','appealed') GROUP BY w.staff_id HAVING COUNT(*) >= 3)) ORDER BY s.updated_at NULLS LAST, u.id")).rows;
+    res.json({ reviews: rows });
+  }));
+
+  app.post('/api/staff/employment/:staffId/decision', auth, topOnly, wrap(async (req, res) => {
+    const staffId = Number(req.params.staffId);
+    const decision = req.body?.decision;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 1200) : '';
+    if (!Number.isInteger(staffId) || !['retain','dismiss'].includes(decision) || !reason) return res.status(400).json({ error: 'invalid_request' });
+    const target = (await db.query("SELECT id, role FROM users WHERE id=$1", [staffId])).rows[0];
+    if (!target || !isStaff(target.role) || isTop(target.role)) return res.status(404).json({ error: 'not_found' });
+    if (decision === 'dismiss') {
+      await db.query("UPDATE users SET role='user' WHERE id=$1", [staffId]);
+      await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'dismissed',$2,$3) ON CONFLICT (staff_id) DO UPDATE SET status='dismissed', updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [staffId, req.user.id, reason]);
+      await log(req.user.id, 'staff_dismissed', 'staff_governance', { staffId, reason });
+    } else {
+      await db.query("INSERT INTO staff_status (staff_id,status,updated_by,reason) VALUES ($1,'active',$2,$3) ON CONFLICT (staff_id) DO UPDATE SET status='active', updated_by=EXCLUDED.updated_by, reason=EXCLUDED.reason, updated_at=CURRENT_TIMESTAMP", [staffId, req.user.id, reason]);
+      await log(req.user.id, 'staff_retained', 'staff_governance', { staffId, reason });
+    }
+    res.json({ ok: true, decision });
   }));
 
   app.post('/api/staff/assistant', auth, staffOnly, wrap(async (req, res) => {
