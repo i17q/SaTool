@@ -522,7 +522,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id === req.user.id) return res.status(400).json({ error: 'invalid_id' });
     const victim = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
-    if (victim && ['admin', 'super_admin'].includes(victim.role) && !['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'admin_only' });
+    if (victim && (victim.id === req.user.id || ['admin', 'super_admin'].includes(victim.role))) return res.status(403).json({ error: 'admin_only' });
     await db.query('DELETE FROM users WHERE id = $1', [id]);
     res.json({ ok: true });
   }));
