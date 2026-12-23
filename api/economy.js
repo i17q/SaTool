@@ -99,7 +99,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', toolId])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     const tool = safeJson(row.data, {});
-    if (tool.isPublic === false && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(404).json({ error: 'not_found' });
+    if (tool.isPublic === false && row.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role)) return res.status(404).json({ error: 'not_found' });
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, toolId])).rows[0];
     if (owned) return res.json({ ok: true, already: true, points: req.user.points });
     if (row.owner_id === req.user.id) return res.status(409).json({ error: 'own_tool' });
@@ -167,7 +167,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     const tool = await resolveTool(key);
     if (!tool) return res.status(404).json({ error: 'not_found' });
     const paid = (Number(tool.pointsCost) || 0) > 0 || !!tool.isPremium;
-    if (paid && req.user.role !== 'admin') {
+    if (paid && !['admin', 'super_admin'].includes(req.user.role)) {
       const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, key])).rows[0];
       if (!owned) return res.status(403).json({ error: 'not_purchased' });
     }
@@ -299,10 +299,10 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_user_tools', req.params.id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     const tool = safeJson(row.data, {});
-    if (tool.isPublic === false && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(404).json({ error: 'not_found' });
+    if (tool.isPublic === false && row.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role)) return res.status(404).json({ error: 'not_found' });
     const price = Math.max(0, Math.floor(Number(tool.price ?? tool.pointsCost ?? tool.points ?? 0)) || 0);
     const owned = (await db.query('SELECT 1 AS x FROM tool_purchases WHERE user_id = $1 AND tool_id = $2', [req.user.id, req.params.id])).rows[0];
-    if (!owned && row.owner_id !== req.user.id && req.user.role !== 'admin') return res.status(403).json({ error: 'not_purchased' });
+    if (!owned && row.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'not_purchased' });
     res.json({ code: String(tool.code || '') });
   }));
   app.get('/api/economy/publish-status', auth, wrap(async (req, res) => {
@@ -337,7 +337,7 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     if (!Number.isInteger(id) || !PLANS[plan] || (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650))) return res.status(400).json({ error: 'invalid_request' });
     const target = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
     if (!target) return res.status(404).json({ error: 'not_found' });
-    if (target.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'admin_only' });
+    if (['admin', 'super_admin'].includes(target.role) && !['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'admin_only' });
     if (plan === 'free') { await db.query('DELETE FROM user_plans WHERE user_id = $1', [id]); return res.json({ plan: 'free', expiresAt: null }); }
     let expiresAt = await grantPlan(id, plan);
     if (days !== undefined) { expiresAt = new Date(Date.now() + days * DAY).toISOString(); await db.query('UPDATE user_plans SET expires_at = $1 WHERE user_id = $2', [expiresAt, id]); }
