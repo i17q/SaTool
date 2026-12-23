@@ -35,6 +35,7 @@ export default function AdminLearnPage() {
   const [impRes, setImpRes] = useState<any>(null);
   const [newId, setNewId] = useState<string | null>(null);
   const [dragUnit, setDragUnit] = useState<number | null>(null);
+  const [dragLesson, setDragLesson] = useState<{ unit: number; lesson: number } | null>(null);
   const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [certs, setCerts] = useState<Cert[] | null>(null);
@@ -45,6 +46,13 @@ export default function AdminLearnPage() {
   const canViewStats = ["admin", "super_admin", "moderator", "supervisor"].includes(user?.role || "");
   const unitRows = unitsText.split("\n").map((line, index) => { const p = line.split("|").map((x) => x.trim()); return { index, line, id: p[0] || "", title: p[1] || "وحدة جديدة", lessons: (p[2] || "").split(",").map((x) => x.trim()).filter(Boolean) }; }).filter((u) => u.line.trim());
   const moveUnit = (from: number, to: number) => { const rows = unitsText.split("\n").filter((line) => line.trim()); if (to < 0 || to >= rows.length) return; const [moved] = rows.splice(from, 1); rows.splice(to, 0, moved); setUnitsText(rows.join("\n")); };
+  const moveLesson = (fromUnit: number, fromIndex: number, toUnit: number, toIndex: number) => {
+    const rows = unitsText.split("\n").filter((line) => line.trim()).map((line) => { const p = line.split("|").map((x) => x.trim()); return { id: p[0] || "", title: p[1] || "وحدة", lessons: (p[2] || "").split(",").map((x) => x.trim()).filter(Boolean) }; });
+    if (!rows[fromUnit] || !rows[toUnit] || !rows[fromUnit].lessons[fromIndex]) return;
+    const [lessonId] = rows[fromUnit].lessons.splice(fromIndex, 1);
+    rows[toUnit].lessons.splice(Math.max(0, Math.min(toIndex, rows[toUnit].lessons.length)), 0, lessonId);
+    setUnitsText(rows.map((u) => `${u.id} | ${u.title} | ${u.lessons.join(",")}`).join("\n"));
+  };
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
   useEffect(() => { load(); if (canViewStats) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, canViewStats]);
@@ -142,11 +150,15 @@ export default function AdminLearnPage() {
               <textarea className={inp} rows={2} placeholder="المهارات (سطر لكل مهارة)" value={t.skills.join("\n")} onChange={(e) => set("skills", e.target.value.split("\n"))} />
               <input className={inp} placeholder="المتطلبات السابقة" value={t.requirements} onChange={(e) => set("requirements", e.target.value)} />
               <div className="space-y-3 rounded-2xl border border-cyan-300/20 bg-background/40 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">لوحة بناء المسار</h3><p className="text-xs text-muted-foreground">اسحب بطاقات الوحدات لتغيير ترتيبها، أو استخدم الأسهم. ترتيب البطاقات هو ترتيب ظهورها للمتعلمين.</p></div><button hidden={!canEdit} type="button" onClick={() => setUnitsText([unitsText.trim(), `unit-${unitRows.length + 1} | وحدة جديدة | `].filter(Boolean).join("\n"))} className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/30 px-3 py-2 text-xs text-cyan-300"><Plus size={14}/> إضافة وحدة</button></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">لوحة بناء المسار</h3><p className="text-xs text-muted-foreground">اسحب الوحدات والبطاقات لتغيير ترتيبها أو نقل الدروس بين الوحدات. استخدم الأسهم أيضاً على الأجهزة اللمسية.</p></div><button hidden={!canEdit} type="button" onClick={() => setUnitsText([unitsText.trim(), `unit-${unitRows.length + 1} | وحدة جديدة | `].filter(Boolean).join("\n"))} className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/30 px-3 py-2 text-xs text-cyan-300"><Plus size={14}/> إضافة وحدة</button></div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {unitRows.map((u, i) => <div key={`${u.id}-${i}`} draggable={canEdit} onDragStart={() => setDragUnit(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (dragUnit !== null) moveUnit(dragUnit, i); setDragUnit(null); }} onDragEnd={() => setDragUnit(null)} className={`rounded-xl border p-3 transition ${dragUnit === i ? "border-cyan-300 bg-cyan-300/10 opacity-60" : "border-border bg-card"}`}>
+                  {unitRows.map((u, i) => <div key={`${u.id}-${i}`} draggable={canEdit} onDragStart={() => { if (dragLesson === null) setDragUnit(i); }} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (dragLesson) moveLesson(dragLesson.unit, dragLesson.lesson, i, u.lessons.length); else if (dragUnit !== null) moveUnit(dragUnit, i); setDragUnit(null); setDragLesson(null); }} onDragEnd={() => { setDragUnit(null); setDragLesson(null); }} className={`rounded-xl border p-3 transition ${dragUnit === i ? "border-cyan-300 bg-cyan-300/10 opacity-60" : "border-border bg-card"}`}>
                     <div className="flex items-center gap-2"><GripVertical size={16} className="shrink-0 text-cyan-300"/><span className="min-w-0 flex-1 truncate text-sm font-bold">{u.title}</span><span className="text-[10px] text-muted-foreground">{i + 1}</span></div>
                     <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{u.lessons.length} درس · <code dir="ltr">{u.id}</code></span><div className="flex gap-1"><button type="button" disabled={!canEdit || i === 0} onClick={() => moveUnit(i, i - 1)} className="rounded border p-1.5 disabled:opacity-30" aria-label="نقل الوحدة للأعلى"><ArrowUp size={13}/></button><button type="button" disabled={!canEdit || i === unitRows.length - 1} onClick={() => moveUnit(i, i + 1)} className="rounded border p-1.5 disabled:opacity-30" aria-label="نقل الوحدة للأسفل"><ArrowDown size={13}/></button></div></div>
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-border/60 pt-3">
+                      {u.lessons.map((lessonId, li) => <button key={lessonId + li} type="button" draggable={canEdit} onClick={() => { setLid(lessonId); openLessonQuiet(lessonId); }} onDragStart={(e) => { e.stopPropagation(); setDragUnit(null); setDragLesson({ unit: i, lesson: li }); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); if (dragLesson) moveLesson(dragLesson.unit, dragLesson.lesson, i, li); setDragLesson(null); setDragUnit(null); }} className={`rounded-lg border px-2 py-1 text-[11px] transition ${dragLesson?.unit === i && dragLesson.lesson === li ? "border-cyan-300 bg-cyan-300/10" : "border-border/70 bg-background/50 hover:border-cyan-300/50"}`}><GripVertical size={11} className="inline ml-1 text-cyan-300"/><code dir="ltr">{lessonId}</code></button>)}
+                      {!u.lessons.length && <span className="text-[11px] text-muted-foreground">اسحب درساً إلى هنا لإضافته لهذه الوحدة.</span>}
+                    </div>
                   </div>)}
                   {!unitRows.length && <div className="rounded-xl border border-dashed border-cyan-300/30 p-5 text-center text-sm text-muted-foreground sm:col-span-2">ابدأ بإضافة أول وحدة إلى لوحة المسار.</div>}
                 </div>
