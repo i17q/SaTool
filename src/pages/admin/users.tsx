@@ -5,14 +5,14 @@ import AdminShell, { box, inp, btn2, danger } from "@/components/admin/AdminShel
 
 interface U { id: number; username: string; displayName: string; email: string; role: string; points: number; banned: boolean; createdAt: string }
 interface P { userId: number; plan: string; expiresAt: string | null }
-const ROLES: Record<string, string> = { user: "عضو", trainer: "مدرب", moderator: "مشرف", admin: "إدارة" };
+const ROLES: Record<string, string> = { user: "عضو", moderator: "مودريتر", supervisor: "مشرف", trainer: "مدرب", admin: "إدارة", super_admin: "الإدارة العليا" };
 const PLAN: Record<string, string> = { free: "مجانية", basic: "أساسية", pro: "احترافية", elite: "نخبة" };
 const PAGE = 25;
 
 export default function AdminUsers() {
   const { user: me } = useAuth();
-  const isAdmin = me?.role === "admin";
-  const isStaff = me?.role === "admin" || me?.role === "moderator";
+  const isAdmin = me?.role === "admin" || me?.role === "super_admin";
+  const isStaff = isAdmin || me?.role === "moderator";
   const [users, setUsers] = useState<U[] | null>(null);
   const [plans, setPlans] = useState<Record<number, P>>({});
   const [q, setQ] = useState("");
