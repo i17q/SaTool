@@ -7,6 +7,7 @@ import { Activity, AlertTriangle, Bot, CalendarCheck, ClipboardList, Plus, Shiel
 type Task = { id: number; assigned_to: number; title: string; description: string; status: string; priority: string; due_at: string | null; assignee_name?: string; assignee_username?: string };
 type Staff = { id: number; username: string; display_name: string; role: string };
 type Review = { id: number; username: string; display_name: string; role: string; status: string; reason: string; active_warnings: number };
+type TeamReport = { staff_id: number; month_key: string; summary: Record<string, any> } | null;
 type Me = { role: string; roleLabel: string; month: string; employment: { status: string; reason: string }; tasks: { pending: number; completed: number }; warnings: { id: number; reason: string; status: string; createdAt: string }[]; activeWarnings: number; warningLimit: number; monthlyReport: { month: string; summary: Record<string, unknown>; generatedAt: string } | null };
 
 const roleNames: Record<string,string> = { moderator: "مودريتر", supervisor: "مشرف", trainer: "مدرب", admin: "إدارة", super_admin: "الإدارة العليا" };
@@ -22,6 +23,8 @@ export default function StaffWorkspacePage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [directory, setDirectory] = useState<Staff[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [reportStaffId, setReportStaffId] = useState("");
+  const [teamReport, setTeamReport] = useState<TeamReport>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
@@ -88,6 +91,12 @@ export default function StaffWorkspacePage() {
     if (!reason?.trim()) return;
     setBusy(true);
     try { await api("POST", "/api/staff/employment/" + staffId + "/decision", { decision, reason }); await load(); setMsg(decision === "dismiss" ? "تم إنهاء التكليف وإرجاع الحساب إلى رتبة مستخدم." : "تم اعتماد استمرار الموظف."); }
+    catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const loadTeamReport = async () => {
+    if (!reportStaffId || !me?.month) return;
+    setBusy(true);
+    try { const r = await api<{ report: TeamReport }>("GET", "/api/staff/reports/" + me.month + "?staffId=" + reportStaffId); setTeamReport(r.report); }
     catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
   const generateReport = async () => {
@@ -164,6 +173,17 @@ export default function StaffWorkspacePage() {
         </div> : <p className="text-sm text-muted-foreground">سيظهر تقريرك بعد إنشاء التقرير الشهري الأول.</p>}
       </section>
 
+      {manager && <section className={box}>
+        <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-bold">تقارير الفريق</h2><span className="text-xs text-muted-foreground">عرض تقرير أي موظف تحت إشرافك</span></div>
+        <div className="flex flex-wrap gap-2"><select className={inp + " min-w-[220px] flex-1"} value={reportStaffId} onChange={(e) => { setReportStaffId(e.target.value); setTeamReport(null); }}><option value="">اختر الموظف</option>{directory.map((s) => <option key={s.id} value={s.id}>{s.display_name || s.username} · {roleNames[s.role] || s.role}</option>)}</select><button disabled={busy || !reportStaffId} onClick={loadTeamReport} className={btn2}>عرض التقرير</button></div>
+        {teamReport && <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className="rounded-xl bg-background/50 p-3"><span className="text-xs text-muted-foreground">إجراءات</span><b className="mt-1 block text-2xl text-cyan-300">{String(teamReport.summary.activityActions ?? 0)}</b></div>
+          <div className="rounded-xl bg-background/50 p-3"><span className="text-xs text-muted-foreground">مهام مكتملة</span><b className="mt-1 block text-2xl text-cyan-300">{String(teamReport.summary.tasksCompleted ?? 0)}</b></div>
+          <div className="rounded-xl bg-background/50 p-3"><span className="text-xs text-muted-foreground">الإنذارات المستلمة</span><b className="mt-1 block text-2xl text-amber-300">{String(teamReport.summary.warningsReceived ?? 0)}</b></div>
+          <div className="sm:col-span-3 rounded-xl border border-border/70 p-3"><b className="text-xs">تفصيل مناطق العمل</b><div className="mt-2 flex flex-wrap gap-2">{Object.entries((teamReport.summary.areaBreakdown || {}) as Record<string,number>).map(([area,n]) => <span key={area} className="rounded-lg bg-cyan-300/10 px-2 py-1 text-xs text-cyan-200">{area}: {n}</span>)}</div></div>
+          {teamReport.summary.inactivityFlag && <p className="sm:col-span-3 text-xs text-amber-300">لا توجد مساهمات موثقة لهذا الشهر؛ يلزم مراجعة السياق والمهام المسندة قبل اتخاذ قرار.</p>}
+        </div>}
+      </section>}
       {top && <section className={box}>
         <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-bold">مراجعات الأداء والإنذارات</h2><span className="text-xs text-amber-300">{reviews.length} حالة تحتاج مراجعة</span></div>
         {!reviews.length && <p className="text-sm text-muted-foreground">لا توجد حالات معلقة حالياً.</p>}
