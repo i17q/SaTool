@@ -11,7 +11,7 @@ const monthRange = (key) => {
   const end = new Date(Date.UTC(y, m, 1) - uaeOffset).toISOString();
   return { start, end };
 };
-const currentMonthKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit' }).format(new Date());
+const currentMonthKey = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit' }).formatToParts(new Date()).filter((x) => x.type !== 'literal').map((x) => [x.type, x.value])); return `${p.year}-${p.month}`; };
 const roleLabel = (role) => ({ moderator: 'مودريتر', supervisor: 'مشرف', trainer: 'مدرب', admin: 'إداري', super_admin: 'إدارة عليا' }[role] || 'موظف');
 
 export async function generateMonthlyStaffReports(db, monthKey) {
