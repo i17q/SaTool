@@ -32,11 +32,11 @@ export function mountToolFiles(app, { db, auth, wrap, safeJson, entitlements }) 
     if (!f) return res.status(400).json({ error: 'invalid_tool_file' });
     const w = uploads.get(req.user.id) || [];
     const recent = w.filter((t) => Date.now() - t < 3600_000);
-    if (recent.length >= 15 && req.user.role !== 'admin') return res.status(429).json({ error: 'rate_limited' });
+    if (recent.length >= 15 && !['admin', 'super_admin'].includes(req.user.role)) return res.status(429).json({ error: 'rate_limited' });
     uploads.set(req.user.id, [...recent, Date.now()]);
     const used = Number((await db.query('SELECT COALESCE(SUM(size), 0) AS n FROM tool_files WHERE owner_id = $1', [req.user.id])).rows[0].n);
     const quotaBytes = entitlements ? (await entitlements.limitOf(req.user.id, 'uploads.tool_storage_mb')) * 1024 * 1024 : USER_QUOTA;
-    if (req.user.role !== 'admin' && used + buf.length > quotaBytes) return res.status(413).json({ error: 'file_quota' });
+    if (!['admin', 'super_admin'].includes(req.user.role) && used + buf.length > quotaBytes) return res.status(413).json({ error: 'file_quota' });
     const ins = await db.query('INSERT INTO tool_files (owner_id, name, mime, size, data, created_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [req.user.id, name, f.mime, buf.length, buf, new Date().toISOString()]);
     res.status(201).json({ id: Number(ins.rows[0].id), name, size: buf.length });
   }));
@@ -49,7 +49,7 @@ export function mountToolFiles(app, { db, auth, wrap, safeJson, entitlements }) 
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid_request' });
     const f = (await db.query('SELECT id, owner_id, name, mime, size, data FROM tool_files WHERE id = $1', [id])).rows[0];
     if (!f) return res.status(404).json({ error: 'not_found' });
-    if (f.owner_id !== req.user.id && req.user.role !== 'admin') {
+    if (f.owner_id !== req.user.id && !['admin', 'super_admin'].includes(req.user.role)) {
       // only a tool published by the file's own owner can expose it
       const cands = (await db.query('SELECT item_id, owner_id, data FROM shared_items WHERE key = $1 AND owner_id = $4 AND (data LIKE $2 OR data LIKE $3) ORDER BY item_id', ['satool_user_tools', `%"fileId":${id},%`, `%"fileId":${id}}%`, f.owner_id])).rows;
       const t = cands.find((r) => safeJson(r.data, {}).isPublic !== false) || cands[0];
@@ -69,7 +69,7 @@ export function mountToolFiles(app, { db, auth, wrap, safeJson, entitlements }) 
   app.delete('/api/tools/files/:id', auth, wrap(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid_request' });
-    await db.query('DELETE FROM tool_files WHERE id = $1 AND (owner_id = $2 OR $3 = 1)', [id, req.user.id, req.user.role === 'admin' ? 1 : 0]);
+    await db.query('DELETE FROM tool_files WHERE id = $1 AND (owner_id = $2 OR $3 = 1)', [id, req.user.id, ['admin', 'super_admin'].includes(req.user.role) ? 1 : 0]);
     res.json({ ok: true });
   }));
 }
