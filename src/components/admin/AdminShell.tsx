@@ -17,6 +17,7 @@ export const danger = "sat-admin-button rounded-xl border border-red-500/40 px-3
 
 const nav = [
   { href: "/admin", label: "لوحة التحكم", icon: Gauge, group: "الرئيسية" },
+  { href: "/admin/workspace", label: "مساحة عمل الرتبة", icon: ClipboardList, group: "مساحة الموظف" },
   { href: "/admin/users", label: "المستخدمون", icon: Users, group: "إدارة المنصة" },
   { href: "/admin/points", label: "النقاط والخزنة", icon: Coins, group: "إدارة المنصة" },
   { href: "/admin/plans", label: "الاشتراكات والباقات", icon: CreditCard, group: "إدارة المنصة" },
@@ -56,7 +57,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
 
   const visibleNav = nav.filter((item) => canOpenAdminPath(user.role, item.href));
   const groups = [...new Set(visibleNav.map((item) => item.group))];
-  const roleLabel = user.role === "admin" ? "مدير النظام" : user.role === "moderator" ? "مشرف" : "مدرب";
+  const roleLabel = ({ super_admin: "الإدارة العليا", admin: "مدير النظام", moderator: "مودريتر", supervisor: "مشرف", trainer: "مدرب" } as Record<string, string>)[user.role] || "عضو";
   const initial = (user.displayName || user.username || "S").slice(0, 1).toUpperCase();
 
   return (
@@ -105,7 +106,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
           })}
         </div>
         {msg && <div role="status" className="sat-admin-message">{msg}</div>}
-        <main className="sat-admin-page"><fieldset disabled={user.role === "trainer"} className="contents">{children}</fieldset></main>
+        <main className="sat-admin-page">{children}</main>
       </div>
     </div>
   );
