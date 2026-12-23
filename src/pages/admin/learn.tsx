@@ -13,7 +13,7 @@ const LESSON_TEMPLATE = (trackId: string) => ({
   terms: [{ term: "", def: "" }], summary: ["", ""], cards: [{ front: "", back: "" }],
   activity: { type: "match", title: "", pairs: [{ left: "", right: "" }, { left: "", right: "" }, { left: "", right: "" }] },
   quiz: [{ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" }, { type: "tf", q: "", options: ["صح", "خطأ"], answer: 0, why: "" }, { type: "order", q: "", options: ["الخطوة الأولى", "الثانية", "الثالثة"], why: "" }, { type: "mcq", q: "", options: ["", ""], answer: 0, why: "" }],
-  published: false,
+  published: false, resources: [],
 });
 interface Stats { learners: number; lessonsCompleted: number; attempts: number; passRate: number; certificates: number; perLesson: { lessonId: string; done: number }[] }
 interface Cert { no: string; user: string; username: string; title: string; score: number | null; at: string }
