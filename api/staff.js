@@ -152,12 +152,20 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
     res.json({ report: row });
   }));
 
+  app.get('/api/staff/warnings', auth, staffOnly, wrap(async (req, res) => {
+    const all = isTop(req.user.role) || req.user.role === 'supervisor';
+    const rows = all
+      ? (await db.query("SELECT w.id, w.staff_id, w.issued_by, w.reason, w.status, w.created_at, u.username, u.display_name, u.role, issuer.username AS issuer_username FROM staff_warnings w JOIN users u ON u.id=w.staff_id JOIN users issuer ON issuer.id=w.issued_by WHERE w.status IN ('active','appealed') ORDER BY w.created_at DESC LIMIT 300")).rows
+      : (await db.query("SELECT id, staff_id, issued_by, reason, status, created_at FROM staff_warnings WHERE staff_id=$1 ORDER BY created_at DESC LIMIT 100", [req.user.id])).rows;
+    res.json({ warnings: rows });
+  }));
+
   app.post('/api/staff/warnings', auth, supervisorOrTop, wrap(async (req, res) => {
     const staffId = Number(req.body?.staffId);
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 1200) : '';
     if (!Number.isInteger(staffId) || !reason) return res.status(400).json({ error: 'invalid_request' });
     const target = (await db.query('SELECT id, role FROM users WHERE id=$1', [staffId])).rows[0];
-    if (!target || !isStaff(target.role) || isTop(target.role)) return res.status(400).json({ error: 'invalid_staff' });
+    if (!target || !isStaff(target.role) || isTop(target.role) || (req.user.role === 'supervisor' && target.role === 'supervisor')) return res.status(400).json({ error: 'invalid_staff' });
     const count = Number((await db.query("SELECT COUNT(*) AS n FROM staff_warnings WHERE staff_id=$1 AND status IN ('active','appealed')", [staffId])).rows[0]?.n || 0);
     if (count >= 3) return res.status(409).json({ error: 'warning_limit_reached', requiresReview: true });
     const warning = (await db.query('INSERT INTO staff_warnings (staff_id, issued_by, reason) VALUES ($1,$2,$3) RETURNING *', [staffId, req.user.id, reason])).rows[0];
