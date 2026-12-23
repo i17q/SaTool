@@ -46,7 +46,7 @@ export default function StaffWorkspacePage() {
       }
       if (top) { const r = await api<{ reviews: Review[] }>("GET", "/api/staff/reviews"); setReviews(r.reviews); }
     } catch (e) { setMsg(errorMessage(e)); }
-  }, [manager]);
+  }, [manager, top]);
 
   useEffect(() => { load(); }, [load]);
   const completed = useMemo(() => tasks.filter((t) => t.status === "done").length, [tasks]);
@@ -155,7 +155,7 @@ export default function StaffWorkspacePage() {
       </section>}
 
       <section className={box}>
-        <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-bold">التقرير الشهري</h2>{top && <button disabled={busy} onClick={generateReport} className={btn2}>إنشاء تقارير الشهر</button>}</div>
+        <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-bold">التقرير الشهري · {me?.monthlyReport?.month || me?.month || ""}</h2>{top && <button disabled={busy} onClick={generateReport} className={btn2}>إنشاء تقارير الشهر</button>}</div>
         {me?.monthlyReport ? <div className="grid gap-2 sm:grid-cols-3">
           <div className="rounded-xl bg-background/50 p-3"><span className="text-xs text-muted-foreground">إجراءات مسجلة</span><b className="mt-1 block text-2xl text-cyan-300">{String(me.monthlyReport.summary.activityActions ?? 0)}</b></div>
           <div className="rounded-xl bg-background/50 p-3"><span className="text-xs text-muted-foreground">مهام مكتملة</span><b className="mt-1 block text-2xl text-cyan-300">{String(me.monthlyReport.summary.tasksCompleted ?? 0)}</b></div>
