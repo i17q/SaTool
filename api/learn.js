@@ -95,7 +95,7 @@ export function cleanLesson(l, trackId) {
   const resources = (Array.isArray(l.resources) ? l.resources : []).map((r) => {
     try {
       const u = new URL(String(r?.url || ''));
-      if (u.protocol !== 'https:' || !str(r?.title, 160)) return null;
+      if (u.protocol !== 'https:' || u.username || u.password || !str(r?.title, 160)) return null;
       return { title: str(r.title, 160), url: u.href.slice(0, 500), description: str(r.description, 500), kind: ['practice','reference','video'].includes(r.kind) ? r.kind : 'reference' };
     } catch { return null; }
   }).filter(Boolean).slice(0, 10);
