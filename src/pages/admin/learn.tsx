@@ -4,7 +4,7 @@ import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
 import { useAuth } from "@/lib/auth";
 import { GripVertical, ArrowUp, ArrowDown, Plus } from "lucide-react";
 
-interface TrackRow { id: string; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
+interface TrackRow { id: string; title: string; description: string; icon: string; level: string; category: string; theme: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
 interface LessonRow { id: string; trackId: string; published: boolean }
 
 const LESSON_TEMPLATE = (trackId: string) => ({
@@ -51,7 +51,7 @@ export default function AdminLearnPage() {
   const revoke = async (no: string) => { if (!confirm(`إلغاء الشهادة ${no}؟ لن يعمل رمز QR الخاص بها بعدها.`)) return; await api("DELETE", `/api/admin/learn/certificates/${no}`); loadCerts(); };
 
   const pick = (x: TrackRow) => { setT(x); setUnitsText(x.units.map((u) => `${u.id} | ${u.title} | ${u.lessons.join(",")}`).join("\n")); setLid(""); setJson(""); setMsg(""); };
-  const newTrack = () => pick({ id: "", title: "", description: "", icon: "📘", level: "beginner", category: "basics", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
+  const newTrack = () => pick({ id: "", title: "", description: "", icon: "📘", level: "beginner", category: "basics", theme: "cyber", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
   const saveTrack = async () => {
     if (!t) return;
     if (!/^[a-z0-9][a-z0-9_-]{1,60}$/.test(t.id)) { setMsg("معرّف المسار مطلوب: حروف إنجليزية صغيرة وأرقام وشرطة (مثل web-security)"); return; }
@@ -131,6 +131,7 @@ export default function AdminLearnPage() {
                 <input className={inp} placeholder="المعرّف (إنجليزي) مثل web-security" value={t.id} disabled={tracks.some((x) => x.id === t.id)} onChange={(e) => set("id", e.target.value.toLowerCase())} />
                 <input className={inp} placeholder="العنوان" value={t.title} onChange={(e) => set("title", e.target.value)} />
                 <input className={inp} placeholder="أيقونة (إيموجي)" value={t.icon} onChange={(e) => set("icon", e.target.value)} />
+                <select className={inp} value={t.theme || "cyber"} onChange={(e) => set("theme", e.target.value)}><option value="cyber">Cyber مضيء</option><option value="blueprint">Blueprint هندسي</option><option value="minimal">Minimal بسيط</option><option value="timeline">Timeline زمني</option></select>
                 <select className={inp} value={t.level} onChange={(e) => set("level", e.target.value)}><option value="beginner">مبتدئ</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option><option value="expert">خبير</option><option value="specialist">متخصص</option><option value="master">احترافي</option></select>
                 <input className={inp} type="number" placeholder="نقاط الإكمال" value={t.points} onChange={(e) => set("points", Number(e.target.value))} />
                 <input className={inp} type="number" placeholder="الترتيب" value={t.sort} onChange={(e) => set("sort", Number(e.target.value))} />
