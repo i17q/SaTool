@@ -112,7 +112,7 @@ export function mountSpecs(app, { db, auth, adminOnly, wrap, safeJson, identify,
     else if ((m = /^\/exams\/(?:final:([^:/]+)|unit:([^:/]+):)/i.exec(decodeURIComponent(req.path)))) track = m[1] || m[2];
     if (!track || !(await closedTracks()).has(track)) return next();
     const u = await (async () => { try { return req.headers.authorization ? await identify(req) : null; } catch { return null; } })();
-    if (u && u.role === 'admin') return next();
+    if (u && ['admin', 'super_admin'].includes(u.role)) return next();
     return res.status(503).json({ error: 'spec_maintenance' });
   }));
   const planOf = async (userId) => { const m = await specMap(); return (await db.query('SELECT spec_id FROM user_specs WHERE user_id = $1 ORDER BY added_at', [userId])).rows.map((r) => r.spec_id).filter((id) => m.has(id) && id !== CORE_ID); };
