@@ -18,6 +18,6 @@ export const adminOnly = requireRole('super_admin', 'admin');
 export const staffModerate = requireRole('super_admin', 'admin', 'moderator');
 export const staffSupervise = requireRole('super_admin', 'admin', 'supervisor');
 export const staffTrain = requireRole('super_admin', 'admin', 'moderator', 'supervisor', 'trainer');
-export const staffContent = requireRole('super_admin', 'admin', 'moderator', 'trainer');
+export const staffContent = requireRole('super_admin', 'admin', 'trainer');
 export const staffAny = requireRole('super_admin', 'admin', 'moderator', 'supervisor', 'trainer');
 export const staffPerformance = requireRole('super_admin', 'admin', 'moderator', 'supervisor');
