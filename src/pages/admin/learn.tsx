@@ -38,7 +38,7 @@ export default function AdminLearnPage() {
   const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [certs, setCerts] = useState<Cert[] | null>(null);
-  // trainers manage their own tracks and lessons; these controls are admin-only (the server refuses them too)
+  // Trainers edit only their own tracks and lessons; top admins manage the entire learning catalogue.
   const { user } = useAuth();
   const canEdit = ["admin", "super_admin", "trainer"].includes(user?.role || "");
   const canManage = ["admin", "super_admin"].includes(user?.role || "");
