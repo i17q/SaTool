@@ -347,7 +347,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const trow = (await db.query('SELECT data FROM learn_tracks WHERE id = $1', [row.track_id])).rows[0];
     const { units } = await outline({ ...safeJson(trow?.data, {}), id: row.track_id });
     const prog = await progressOf(user.id);
-    if (user.role !== 'admin' && !gate(units, prog, row.track_id).open.has(lesson.id)) return { error: 403 };
+    if (!['admin', 'super_admin'].includes(user.role) && !gate(units, prog, row.track_id).open.has(lesson.id)) return { error: 403 };
     return { lesson, item, scope: `ex:${lesson.id}:${n}` };
   };
   const exerciseTries = async (userId, scope) => {
