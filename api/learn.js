@@ -125,7 +125,7 @@ export function cleanTrack(t) {
   return {
     id: t.id, title: str(t.title, 160), description: str(t.description, 2000), icon: str(t.icon, 8) || '📘',
     level: ['specialist', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(t.level) ? t.level : 'beginner',
-    category: str(t.category, 40) || 'general', goals: strList(t.goals, 240, 10), skills: strList(t.skills, 80, 15),
+    category: str(t.category, 40) || 'general', theme: ['cyber','blueprint','minimal','timeline'].includes(t.theme) ? t.theme : 'cyber', goals: strList(t.goals, 240, 10), skills: strList(t.skills, 80, 15),
     requirements: str(t.requirements, 400), points: Math.min(Math.max(Number(t.points) || 100, 0), 1000), units,
   };
 }
