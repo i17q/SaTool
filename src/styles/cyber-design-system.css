@@ -1,0 +1,146 @@
+/* SaTool Cyber Design System — approved visual direction */
+:root {
+  --sat-accent: #06b6d4;
+  --sat-accent-strong: #0891b2;
+  --sat-accent-soft: rgba(6,182,212,.12);
+  --sat-radius-card: 20px;
+  --sat-shadow-card: 0 16px 42px rgba(15,23,42,.08);
+}
+html.dark {
+  --sat-accent: #22d3ee;
+  --sat-accent-strong: #06b6d4;
+  --sat-accent-soft: rgba(34,211,238,.12);
+  --sat-shadow-card: 0 18px 46px rgba(0,0,0,.22);
+}
+body {
+  background-color: #f4f8fc;
+}
+html.dark body {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(8,145,178,.12), transparent 34%),
+    radial-gradient(ellipse at 100% 16%, rgba(37,99,235,.10), transparent 30%),
+    #061224;
+}
+.sat-header {
+  background: rgba(248,251,255,.94);
+  border-bottom: 1px solid rgba(8,145,178,.18);
+  box-shadow: 0 10px 34px rgba(15,23,42,.06);
+  backdrop-filter: blur(20px);
+}
+html.dark .sat-header {
+  background: rgba(4,14,29,.92);
+  border-bottom-color: rgba(34,211,238,.18);
+  box-shadow: 0 12px 40px rgba(0,0,0,.26);
+}
+.sat-logo {
+  background: linear-gradient(145deg,#22d3ee,#0891b2 58%,#2563eb);
+  box-shadow: 0 8px 26px rgba(6,182,212,.26);
+}
+.sat-brand-name { color: #0e7490; }
+html.dark .sat-brand-name { color: #67e8f9; }
+.sat-cta {
+  background: linear-gradient(115deg,#06b6d4,#0284c7 65%,#2563eb);
+  border: 1px solid rgba(103,232,249,.28);
+  box-shadow: 0 10px 26px rgba(8,145,178,.22);
+}
+.sat-search:focus, main input:focus, main select:focus, main textarea:focus {
+  border-color: #06b6d4 !important;
+  box-shadow: 0 0 0 4px rgba(6,182,212,.14) !important;
+}
+.sat-dashboard-rail {
+  border: 1px solid rgba(8,145,178,.20);
+  border-radius: 22px;
+  background: linear-gradient(160deg,#fff,#f1f8fc);
+  box-shadow: 0 18px 48px rgba(15,23,42,.07);
+}
+html.dark .sat-dashboard-rail {
+  border-color: rgba(34,211,238,.18);
+  background: linear-gradient(155deg,rgba(8,28,48,.98),rgba(5,16,32,.98));
+  box-shadow: 0 20px 55px rgba(0,0,0,.24);
+}
+.sat-rail-group h3 {
+  color: #0e7490;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+html.dark .sat-rail-group h3 { color: #67e8f9; }
+.sat-rail-link {
+  border: 1px solid transparent;
+  border-radius: 13px;
+  transition: background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;
+}
+.sat-rail-link:hover {
+  background: rgba(6,182,212,.08);
+  border-color: rgba(6,182,212,.16);
+  color: #0e7490;
+}
+.sat-rail-link.active {
+  color: #075985;
+  background: linear-gradient(110deg,rgba(6,182,212,.17),rgba(37,99,235,.08));
+  border-color: rgba(6,182,212,.28);
+  box-shadow: inset 3px 0 0 #06b6d4;
+}
+html[dir="rtl"] .sat-rail-link.active { box-shadow: inset -3px 0 0 #06b6d4; }
+html.dark .sat-rail-link { color: #cbd5e1; }
+html.dark .sat-rail-link:hover,
+html.dark .sat-rail-link.active {
+  color: #a5f3fc;
+  background: linear-gradient(110deg,rgba(8,145,178,.20),rgba(37,99,235,.12));
+  border-color: rgba(34,211,238,.22);
+}
+.sat-dashboard-content .satool-glass,
+.satool-dashboard .satool-glass {
+  border: 1px solid rgba(8,145,178,.20) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--sat-shadow-card) !important;
+  backdrop-filter: blur(16px);
+}
+html.dark .sat-dashboard-content .satool-glass,
+html.dark .satool-dashboard .satool-glass {
+  background: linear-gradient(145deg,rgba(11,31,53,.92),rgba(7,20,38,.92)) !important;
+  border-color: rgba(34,211,238,.18) !important;
+}
+html.light .satool-dashboard {
+  background: radial-gradient(ellipse at 18% 0%,rgba(6,182,212,.08),transparent 36%),#f4f8fc !important;
+}
+html.light .satool-dashboard .satool-glass {
+  background: linear-gradient(145deg,#fff,#f7fbff) !important;
+  border-color: #d5e4ef !important;
+}
+html.dark .satool-dashboard {
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(8,145,178,.12),transparent 34%),
+    radial-gradient(ellipse at 100% 18%,rgba(37,99,235,.10),transparent 30%),
+    #061224 !important;
+}
+.sat-dashboard-content button,
+.sat-dashboard-content a,
+.sat-rail-link { -webkit-tap-highlight-color: transparent; }
+.sat-dashboard-content :is(button,a):focus-visible,
+.sat-rail-link:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 3px;
+}
+main [class*="rounded-2xl"][class*="border"],
+main [class*="rounded-xl"][class*="border"],
+main [class*="rounded-3xl"][class*="border"] {
+  border-color: rgba(8,145,178,.18);
+}
+html.dark main [class*="rounded-2xl"][class*="border"],
+html.dark main [class*="rounded-xl"][class*="border"],
+html.dark main [class*="rounded-3xl"][class*="border"] {
+  border-color: rgba(34,211,238,.14);
+}
+main button, main a { transition-duration: .18s; }
+@media (max-width: 1023px) {
+  .sat-dashboard-rail { display: none !important; }
+}
+@media (max-width: 767px) {
+  .sat-header .container { padding-top: 8px; padding-bottom: 8px; }
+  .sat-dashboard-content { font-size: 14px; }
+  .sat-dashboard-content .satool-glass,
+  .satool-dashboard .satool-glass { border-radius: 16px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
