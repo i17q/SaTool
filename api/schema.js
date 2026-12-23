@@ -545,6 +545,40 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS tool_invoices_user ON tool_invoices (user_id, issued_at)`,
   `CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, n INTEGER NOT NULL)`,
 
+
+];
+
+// Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
+export const MIGRATIONS = [
+  `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS input_tokens INTEGER`,
+  `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS output_tokens INTEGER`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy TEXT NOT NULL DEFAULT 'members'`,
+  // existing databases: a pending email change lives beside the code until it is verified
+  `ALTER TABLE email_codes ADD COLUMN IF NOT EXISTS pending_email TEXT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS show_activity INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE spec_settings ADD COLUMN IF NOT EXISTS maintenance INTEGER`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_v BIGINT NOT NULL DEFAULT 0`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS pinned INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attach_id INTEGER`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'text'`,
+  `ALTER TABLE event_entries ADD COLUMN IF NOT EXISTS file_data TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0`,
+  // trainer ownership: NULL means no trainer owns the track (only admin manages it)
+  `ALTER TABLE learn_tracks ADD COLUMN IF NOT EXISTS owner_id INTEGER`,
+  // the old self-awarded certificates (client-side, no verification) were retired in favour of the verifiable ones
+  `DELETE FROM user_kv WHERE key LIKE 'completed_certs_%' OR key LIKE 'cert_dates_%' OR key LIKE 'cert_points_%' OR key LIKE 'user_certificates_%'`,
+  // issued invoices are immutable: the database refuses every update and delete of a tool_invoices row
+  `DO $$ BEGIN
+     CREATE OR REPLACE FUNCTION tool_invoices_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $f$
+     BEGIN RAISE EXCEPTION 'tool_invoices rows are immutable'; END
+     $f$;
+     DROP TRIGGER IF EXISTS tool_invoices_immutable ON tool_invoices;
+     CREATE TRIGGER tool_invoices_immutable BEFORE UPDATE OR DELETE ON tool_invoices
+       FOR EACH ROW EXECUTE FUNCTION tool_invoices_immutable();
+   EXCEPTION WHEN others THEN RAISE WARNING 'tool_invoices guard not installed: %', SQLERRM;
+   END $$`,,
   `CREATE TABLE IF NOT EXISTS staff_tasks (
     id BIGSERIAL PRIMARY KEY,
     assigned_to INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -588,37 +622,4 @@ export const SCHEMA = [
     UNIQUE (staff_id, month_key)
   )`,
 
-];
-
-// Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
-export const MIGRATIONS = [
-  `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS input_tokens INTEGER`,
-  `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS output_tokens INTEGER`,
-  `ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
-  `ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy TEXT NOT NULL DEFAULT 'members'`,
-  // existing databases: a pending email change lives beside the code until it is verified
-  `ALTER TABLE email_codes ADD COLUMN IF NOT EXISTS pending_email TEXT`,
-  `ALTER TABLE users ADD COLUMN IF NOT EXISTS show_activity INTEGER NOT NULL DEFAULT 1`,
-  `ALTER TABLE spec_settings ADD COLUMN IF NOT EXISTS maintenance INTEGER`,
-  `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1`,
-  `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_v BIGINT NOT NULL DEFAULT 0`,
-  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS pinned INTEGER NOT NULL DEFAULT 0`,
-  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attach_id INTEGER`,
-  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'text'`,
-  `ALTER TABLE event_entries ADD COLUMN IF NOT EXISTS file_data TEXT NOT NULL DEFAULT ''`,
-  `ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0`,
-  // trainer ownership: NULL means no trainer owns the track (only admin manages it)
-  `ALTER TABLE learn_tracks ADD COLUMN IF NOT EXISTS owner_id INTEGER`,
-  // the old self-awarded certificates (client-side, no verification) were retired in favour of the verifiable ones
-  `DELETE FROM user_kv WHERE key LIKE 'completed_certs_%' OR key LIKE 'cert_dates_%' OR key LIKE 'cert_points_%' OR key LIKE 'user_certificates_%'`,
-  // issued invoices are immutable: the database refuses every update and delete of a tool_invoices row
-  `DO $$ BEGIN
-     CREATE OR REPLACE FUNCTION tool_invoices_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $f$
-     BEGIN RAISE EXCEPTION 'tool_invoices rows are immutable'; END
-     $f$;
-     DROP TRIGGER IF EXISTS tool_invoices_immutable ON tool_invoices;
-     CREATE TRIGGER tool_invoices_immutable BEFORE UPDATE OR DELETE ON tool_invoices
-       FOR EACH ROW EXECUTE FUNCTION tool_invoices_immutable();
-   EXCEPTION WHEN others THEN RAISE WARNING 'tool_invoices guard not installed: %', SQLERRM;
-   END $$`,
 ];
