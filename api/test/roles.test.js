@@ -136,6 +136,11 @@ test('staff workspaces enforce task ownership, supervisor warnings and role assi
   assert.equal(fourth.status, 409);
   assert.equal(fourth.body.requiresReview, true);
   assert.equal((await call('GET', '/api/staff/me', undefined, tokens.user)).status, 403);
+  const reviewList = await call('GET', '/api/staff/reviews', undefined, tokens.admin);
+  assert.equal(reviewList.status, 200);
+  assert.ok(reviewList.body.reviews.some((r) => Number(r.id) === Number(trainerId)));
+  assert.equal((await call('GET', '/api/staff/reviews', undefined, tokens.supervisor)).status, 403);
+  assert.equal((await call('POST', '/api/staff/employment/' + trainerId + '/decision', { decision: 'retain', reason: 'خطة تحسين شهرية ومتابعة أسبوعية' }, tokens.admin)).status, 200);
 });
 
 test('anonymous requests to admin routes are refused before any gate', async () => {
@@ -262,4 +267,16 @@ test('lesson save rejects malformed bodies with 400, never 500', async () => {
     assert.equal(r.status, 400, JSON.stringify(body) + ' -> ' + r.status);
   }
   assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer)).status, 403);
+});
+
+
+test('senior administrator has the same full platform access as admin', async () => {
+  const promote = await call('PATCH', '/api/admin/users/' + ids.member2, { role: 'super_admin' }, tokens.admin);
+  assert.equal(promote.status, 200, JSON.stringify(promote.body));
+  const data = await call('GET', '/api/admin/database', undefined, tokens.member2);
+  assert.equal(data.status, 200, JSON.stringify(data.body));
+  const users = await call('GET', '/api/admin/users', undefined, tokens.member2);
+  assert.equal(users.status, 200);
+  assert.ok(users.body.users.some((u) => u.id === ids.member1 && u.email));
+  assert.equal((await call('DELETE', '/api/admin/users/' + ids.member2, undefined, tokens.member2)).status, 403);
 });
