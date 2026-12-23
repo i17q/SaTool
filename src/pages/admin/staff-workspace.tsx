@@ -8,6 +8,7 @@ type Task = { id: number; assigned_to: number; title: string; description: strin
 type Staff = { id: number; username: string; display_name: string; role: string };
 type Review = { id: number; username: string; display_name: string; role: string; status: string; reason: string; active_warnings: number };
 type TeamReport = { staff_id: number; month_key: string; summary: Record<string, any> } | null;
+type TeamWarning = { id: number; staff_id: number; username: string; display_name: string; role: string; reason: string; status: string; issuer_username: string };
 type Me = { role: string; roleLabel: string; month: string; employment: { status: string; reason: string }; tasks: { pending: number; completed: number }; warnings: { id: number; reason: string; status: string; createdAt: string }[]; activeWarnings: number; warningLimit: number; monthlyReport: { month: string; summary: Record<string, unknown>; generatedAt: string } | null };
 
 const roleNames: Record<string,string> = { moderator: "مودريتر", supervisor: "مشرف", trainer: "مدرب", admin: "إدارة", super_admin: "الإدارة العليا" };
@@ -25,6 +26,7 @@ export default function StaffWorkspacePage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reportStaffId, setReportStaffId] = useState("");
   const [teamReport, setTeamReport] = useState<TeamReport>(null);
+  const [teamWarnings, setTeamWarnings] = useState<TeamWarning[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
@@ -44,8 +46,11 @@ export default function StaffWorkspacePage() {
       ]);
       setMe(profile); setTasks(taskData.tasks);
       if (manager) {
-        const d = await api<{ staff: Staff[] }>("GET", "/api/staff/directory");
-        setDirectory(d.staff);
+        const [d, w] = await Promise.all([
+          api<{ staff: Staff[] }>("GET", "/api/staff/directory"),
+          api<{ warnings: TeamWarning[] }>("GET", "/api/staff/warnings"),
+        ]);
+        setDirectory(d.staff); setTeamWarnings(w.warnings);
       }
       if (top) { const r = await api<{ reviews: Review[] }>("GET", "/api/staff/reviews"); setReviews(r.reviews); }
     } catch (e) { setMsg(errorMessage(e)); }
@@ -86,6 +91,13 @@ export default function StaffWorkspacePage() {
     catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
 
+  const resolveWarning = async (warningId: number) => {
+    const resolution = window.prompt("اكتب قرار معالجة الإنذار وسبب إغلاقه:");
+    if (!resolution?.trim()) return;
+    setBusy(true);
+    try { await api("PATCH", "/api/staff/warnings/" + warningId + "/resolve", { resolution }); await load(); setMsg("تمت معالجة الإنذار وتوثيق القرار."); }
+    catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
+  };
   const decideReview = async (staffId: number, decision: "retain" | "dismiss") => {
     const reason = window.prompt(decision === "dismiss" ? "اكتب سبب قرار إنهاء التكليف مع ملخص المراجعة:" : "اكتب سبب إبقاء الموظف وخطة التحسين:");
     if (!reason?.trim()) return;
@@ -141,6 +153,15 @@ export default function StaffWorkspacePage() {
         </section>
       </div>
 
+      {manager && <section className={box}>
+        <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-bold">إنذارات الفريق ومراجعتها</h2><span className="text-xs text-muted-foreground">{teamWarnings.length} إنذارات مفتوحة أو معترض عليها</span></div>
+        {!teamWarnings.length && <p className="text-sm text-muted-foreground">لا توجد إنذارات تحتاج معالجة.</p>}
+        <div className="space-y-2">{teamWarnings.map((w) => <article key={w.id} className="rounded-xl border border-border/70 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><b>{w.display_name || w.username}</b><span className="text-xs text-muted-foreground">{roleNames[w.role] || w.role} · {w.status === "appealed" ? "معترض عليه" : "نشط"} · بواسطة {w.issuer_username}</span></div>
+          <p className="mt-2 text-sm leading-6">{w.reason}</p>
+          <div className="mt-2"><button disabled={busy} onClick={() => resolveWarning(w.id)} className={btn2}>مراجعة وإغلاق الإنذار</button></div>
+        </article>)}</div>
+      </section>}
       {manager && <section className={box}>
         <div className="mb-4 flex items-center gap-2"><Plus className="text-cyan-300"/><h2 className="font-bold">إسناد مهمة لموظف</h2></div>
         {!directory.length && <p className="text-xs text-muted-foreground">لا يوجد موظفون مضافون بعد.</p>}
