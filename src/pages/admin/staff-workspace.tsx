@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AdminShell, { box, btn, btn2, inp } from "@/components/admin/AdminShell";
@@ -6,7 +6,8 @@ import { Activity, AlertTriangle, Bot, CalendarCheck, ClipboardList, Plus, Shiel
 
 type Task = { id: number; assigned_to: number; title: string; description: string; status: string; priority: string; due_at: string | null; assignee_name?: string; assignee_username?: string };
 type Staff = { id: number; username: string; display_name: string; role: string };
-type Me = { role: string; roleLabel: string; month: string; tasks: { pending: number; completed: number }; warnings: { id: number; reason: string; status: string; createdAt: string }[]; activeWarnings: number; warningLimit: number; monthlyReport: { month: string; summary: Record<string, unknown>; generatedAt: string } | null };
+type Review = { id: number; username: string; display_name: string; role: string; status: string; reason: string; active_warnings: number };
+type Me = { role: string; roleLabel: string; month: string; employment: { status: string; reason: string }; tasks: { pending: number; completed: number }; warnings: { id: number; reason: string; status: string; createdAt: string }[]; activeWarnings: number; warningLimit: number; monthlyReport: { month: string; summary: Record<string, unknown>; generatedAt: string } | null };
 
 const roleNames: Record<string,string> = { moderator: "مودريتر", supervisor: "مشرف", trainer: "مدرب", admin: "إدارة", super_admin: "الإدارة العليا" };
 const statusNames: Record<string,string> = { open: "مفتوحة", in_progress: "قيد التنفيذ", blocked: "متوقفة", done: "مكتملة", cancelled: "ملغاة" };
@@ -20,6 +21,7 @@ export default function StaffWorkspacePage() {
   const [me, setMe] = useState<Me | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [directory, setDirectory] = useState<Staff[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
@@ -42,6 +44,7 @@ export default function StaffWorkspacePage() {
         const d = await api<{ staff: Staff[] }>("GET", "/api/staff/directory");
         setDirectory(d.staff);
       }
+      if (top) { const r = await api<{ reviews: Review[] }>("GET", "/api/staff/reviews"); setReviews(r.reviews); }
     } catch (e) { setMsg(errorMessage(e)); }
   }, [manager]);
 
@@ -54,7 +57,7 @@ export default function StaffWorkspacePage() {
     catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
 
-  const createTask = async (e: React.FormEvent) => {
+  const createTask = async (e: FormEvent) => {
     e.preventDefault(); if (!assignee || !title.trim()) return;
     setBusy(true); setMsg("");
     try {
@@ -63,7 +66,7 @@ export default function StaffWorkspacePage() {
     } catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
 
-  const issueWarning = async (e: React.FormEvent) => {
+  const issueWarning = async (e: FormEvent) => {
     e.preventDefault(); if (!warningTarget || !warningReason.trim()) return;
     setBusy(true); setMsg("");
     try {
@@ -73,13 +76,20 @@ export default function StaffWorkspacePage() {
     } catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
 
-  const askAssistant = async (e: React.FormEvent) => {
+  const askAssistant = async (e: FormEvent) => {
     e.preventDefault(); if (!question.trim()) return;
     setBusy(true); setAnswer("");
     try { const r = await api<{ answer: string }>("POST", "/api/staff/assistant", { question }); setAnswer(r.answer); }
     catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
 
+  const decideReview = async (staffId: number, decision: "retain" | "dismiss") => {
+    const reason = window.prompt(decision === "dismiss" ? "اكتب سبب قرار إنهاء التكليف مع ملخص المراجعة:" : "اكتب سبب إبقاء الموظف وخطة التحسين:");
+    if (!reason?.trim()) return;
+    setBusy(true);
+    try { await api("POST", "/api/staff/employment/" + staffId + "/decision", { decision, reason }); await load(); setMsg(decision === "dismiss" ? "تم إنهاء التكليف وإرجاع الحساب إلى رتبة مستخدم." : "تم اعتماد استمرار الموظف."); }
+    catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
+  };
   const generateReport = async () => {
     if (!me) return;
     setBusy(true);
@@ -95,7 +105,7 @@ export default function StaffWorkspacePage() {
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className={box}><div className="flex items-center gap-2 text-xs text-muted-foreground"><ClipboardList size={16}/> مهام معلقة</div><strong className="mt-2 block text-3xl font-black text-cyan-300">{me?.tasks.pending ?? "—"}</strong></div>
         <div className={box}><div className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarCheck size={16}/> مهام مكتملة</div><strong className="mt-2 block text-3xl font-black text-cyan-300">{me?.tasks.completed ?? completed}</strong></div>
-        <div className={box}><div className="flex items-center gap-2 text-xs text-muted-foreground"><AlertTriangle size={16}/> الإنذارات النشطة</div><strong className="mt-2 block text-3xl font-black text-amber-300">{me?.activeWarnings ?? "—"} / 3</strong></div>
+        <div className={box}><div className="flex items-center gap-2 text-xs text-muted-foreground"><AlertTriangle size={16}/> الإنذارات النشطة</div><strong className="mt-2 block text-3xl font-black text-amber-300">{me?.activeWarnings ?? "—"} / 3</strong><span className="mt-1 block text-[11px] text-muted-foreground">{me?.employment?.status === "review" ? "تحت المراجعة" : me?.employment?.status === "dismissed" ? "منتهية" : "الحالة: نشط"}</span></div>
         <div className={box}><div className="flex items-center gap-2 text-xs text-muted-foreground"><Activity size={16}/> الشهر الحالي</div><strong className="mt-2 block text-xl font-black text-cyan-300">{me?.month ?? "—"}</strong></div>
       </section>
 
@@ -154,6 +164,15 @@ export default function StaffWorkspacePage() {
         </div> : <p className="text-sm text-muted-foreground">سيظهر تقريرك بعد إنشاء التقرير الشهري الأول.</p>}
       </section>
 
+      {top && <section className={box}>
+        <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-bold">مراجعات الأداء والإنذارات</h2><span className="text-xs text-amber-300">{reviews.length} حالة تحتاج مراجعة</span></div>
+        {!reviews.length && <p className="text-sm text-muted-foreground">لا توجد حالات معلقة حالياً.</p>}
+        <div className="space-y-3">{reviews.map((r) => <article key={r.id} className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><b>{r.display_name || r.username}</b><span className="text-xs text-muted-foreground">{roleNames[r.role] || r.role} · {r.active_warnings} إنذارات نشطة</span></div>
+          <p className="mt-2 text-xs leading-6 text-muted-foreground">{r.reason || "تحتاج مراجعة بسبب انخفاض المساهمات أو بلوغ حد الإنذارات."}</p>
+          <div className="mt-3 flex flex-wrap gap-2"><button disabled={busy} onClick={() => decideReview(r.id,"retain")} className={btn2}>إبقاء مع خطة تحسين</button><button disabled={busy} onClick={() => decideReview(r.id,"dismiss")} className="rounded-xl border border-red-400/40 px-4 py-2 text-sm text-red-300">إنهاء التكليف</button></div>
+        </article>)}</div>
+      </section>}
       <section className={box}>
         <h2 className="mb-3 font-bold">سجل الإنذارات</h2>
         {!me?.warnings.length && <p className="text-sm text-muted-foreground">لا توجد إنذارات مسجلة.</p>}
