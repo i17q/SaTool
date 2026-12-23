@@ -4,7 +4,7 @@ const STAFF = new Set(["admin", "super_admin", "moderator", "supervisor", "train
 const under = (path: string, p: string) => path === p || path.startsWith(`${p}/`);
 
 const MODERATOR_PATHS = ["/admin/chat", "/admin/tickets", "/admin/users", "/admin/submissions", "/admin/workspace"];
-const SUPERVISOR_PATHS = ["/admin/workspace", "/admin/learning", "/admin/reports"];
+const SUPERVISOR_PATHS = ["/admin/workspace", "/admin/learning"];
 const TRAINER_PATHS = ["/admin/workspace", "/admin/learn", "/admin/learning"];
 
 export function canOpenAdminPath(role: string | undefined, path: string): boolean {
