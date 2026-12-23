@@ -544,8 +544,6 @@ export const SCHEMA = [
    )`,
   `CREATE INDEX IF NOT EXISTS tool_invoices_user ON tool_invoices (user_id, issued_at)`,
   `CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, n INTEGER NOT NULL)`,
-
-,
   `CREATE TABLE IF NOT EXISTS staff_tasks (
     id SERIAL PRIMARY KEY,
     assigned_to INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -621,6 +619,6 @@ export const MIGRATIONS = [
      CREATE TRIGGER tool_invoices_immutable BEFORE UPDATE OR DELETE ON tool_invoices
        FOR EACH ROW EXECUTE FUNCTION tool_invoices_immutable();
    EXCEPTION WHEN others THEN RAISE WARNING 'tool_invoices guard not installed: %', SQLERRM;
-   END $$`,,
+   END $`,
 
 ];
