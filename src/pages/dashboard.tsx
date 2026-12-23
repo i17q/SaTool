@@ -115,7 +115,7 @@ export default function Dashboard() {
   const linkBase = "inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
   return (
-    <div dir={isAr ? "rtl" : "ltr"} className="min-h-screen bg-background text-foreground">
+    <div dir={isAr ? "rtl" : "ltr"} className="sat-member-dashboard min-h-screen bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:px-8">
 
         <main className="min-w-0 flex-1 space-y-6 pb-10">
@@ -177,6 +177,34 @@ export default function Dashboard() {
                   <Link href="/roadmap" className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">{t("متابعة الخطة", "Continue the plan")}{isAr ? <ChevronLeft className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}</Link>
                 </div>
               </div>
+            </div>
+          </section>
+
+          <section className="sat-streak-challenge grid gap-4 lg:grid-cols-[1.2fr_1fr]" aria-label={t("السلسلة والتحدي اليومي", "Streak and daily challenge")}>
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold">{t("سلسلتك التعليمية", "Your learning streak")}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("واصل التعلّم يومياً وحافظ على تقدمك.", "Keep learning daily and maintain your progress.")}</p>
+                </div>
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Flame className="h-6 w-6" aria-hidden="true"/></span>
+              </div>
+              <div className="mt-5 flex items-end gap-2">
+                <strong className="text-4xl font-black tabular-nums text-cyan-300">{streak.toLocaleString(isAr ? "ar-AE" : "en")}</strong>
+                <span className="pb-1 text-sm text-muted-foreground">{t("أيام متتالية", "consecutive days")}</span>
+              </div>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-cyan-400" style={{ width: `${Math.min(100, (streak / 7) * 100)}%` }}/></div>
+              <p className="mt-2 text-xs text-muted-foreground">{t("هدف الاستمرارية: 7 أيام", "Consistency goal: 7 days")}</p>
+            </div>
+            <div className="rounded-2xl border border-cyan-300/20 bg-card p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold">{t("تحدي اليوم", "Today's challenge")}</p>
+                  <p className="mt-1 text-xs leading-6 text-muted-foreground">{t("اختبر مهاراتك في تحديات الأمن السيبراني وواصل تطوير مستواك.", "Test your skills in cybersecurity challenges and keep progressing.")}</p>
+                </div>
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Target className="h-6 w-6" aria-hidden="true"/></span>
+              </div>
+              <Link href="/challenges" className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cyan-300/50 px-5 text-sm font-bold text-cyan-300 transition hover:bg-cyan-300/10">{t("استكشف التحديات", "Explore challenges")}<ChevronLeft className="h-4 w-4" aria-hidden="true"/></Link>
             </div>
           </section>
 
