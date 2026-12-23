@@ -68,6 +68,7 @@ const CasesLabSite = lazy(() => import("@/pages/cases-lab/site"));
 // استيرادات صفحات المشرف (Admin)
 const AdminDashboardPage = lazy(() => import("@/pages/admin/index"));
 const StaffHomePage = lazy(() => import("@/pages/admin/staff-home"));
+const StaffWorkspacePage = lazy(() => import("@/pages/admin/staff-workspace"));
 const AdminToolsPage = lazy(() => import("@/pages/admin/tools"));
 const AdminSecurityPage = lazy(() => import("@/pages/admin/security"));
 const AdminCategoriesPage = lazy(() => import("@/pages/admin/categories"));
@@ -102,7 +103,7 @@ const AdminWeeklyEventPage = lazy(() => import("@/pages/admin/weekly-event"));
 // admin gets the full dashboard; moderators and trainers get their own home screen
 function AdminHome() {
   const { user } = useAuth();
-  return user?.role === "admin" ? <AdminDashboardPage /> : <StaffHomePage />;
+  return user?.role === "admin" || user?.role === "super_admin" ? <AdminDashboardPage /> : user?.role === "supervisor" ? <StaffWorkspacePage /> : <StaffHomePage />;
 }
 
 // admin sees every admin screen; moderators and trainers only the screens for their rank
@@ -194,6 +195,7 @@ function App() {
               
               {/* ========== لوحة التحكم (Admin) ========== */}
               <Route path="/admin">{() => <AdminOnly><AdminHome /></AdminOnly>}</Route>
+              <Route path="/admin/workspace">{() => <AdminOnly><StaffWorkspacePage /></AdminOnly>}</Route>
               <Route path="/admin/tools">{() => <AdminOnly><AdminToolsPage /></AdminOnly>}</Route>
               <Route path="/admin/security">{() => <AdminOnly><AdminSecurityPage /></AdminOnly>}</Route>
               <Route path="/admin/categories">{() => <AdminOnly><AdminCategoriesPage /></AdminOnly>}</Route>
