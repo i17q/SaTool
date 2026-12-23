@@ -5,7 +5,7 @@ import { PLANS, PACKS, AUTHOR_PERCENT, FREE_PUBLISH_DAYS } from './economy.js';
 import { MISSIONS } from './missions.js';
 import { requireRole } from './roles.js';
 import { estimateTokens } from './ai-meter.js';
-const adminGate = requireRole('admin');
+const adminGate = requireRole('admin', 'super_admin');
 const staffGate = requireRole('admin', 'moderator');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
