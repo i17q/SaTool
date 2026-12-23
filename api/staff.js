@@ -45,7 +45,7 @@ export async function generateMonthlyStaffReports(db, monthKey) {
   return generated;
 }
 
-export function mountStaff(app, { db, auth, wrap }) {
+export function mountStaff(app, { db, auth, wrap, assistant }) {
   const topOnly = (req, res, next) => isTop(req.user?.role) ? next() : res.status(403).json({ error: 'forbidden' });
   const supervisorOrTop = (req, res, next) => (isTop(req.user?.role) || req.user?.role === 'supervisor') ? next() : res.status(403).json({ error: 'forbidden' });
   const staffOnly = (req, res, next) => isTop(req.user?.role) || isStaff(req.user?.role) ? next() : res.status(403).json({ error: 'forbidden' });
@@ -182,14 +182,14 @@ export function mountStaff(app, { db, auth, wrap }) {
   app.post('/api/staff/assistant', auth, staffOnly, wrap(async (req, res) => {
     const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 1000) : '';
     if (!question) return res.status(400).json({ error: 'question_required' });
-    const guides = {
-      moderator: 'مساعد المودريتر: ابدأ بمراجعة البلاغات والتذاكر. وثّق سبب كل إجراء، ولا تتخذ قراراً خارج صلاحياتك. استخدم لوحة المجتمع والدعم، وصعّد الحالات الحساسة للمشرف.',
-      supervisor: 'مساعد المشرف: راجع مهام الفريق وتقاريره الشهرية وجودة التنفيذ. وزّع المهام بوضوح، وراجع الإنذارات والأدلة قبل أي توصية إدارية.',
-      trainer: 'مساعد المدرب: اعمل على المسارات المخصصة لك فقط. رتّب الوحدات والدروس، أضف شرحاً وتطبيقاً واختباراً، احفظ كمسودة، ثم اطلب مراجعة النشر.',
+    const fallback = {
+      moderator: 'ابدأ بمراجعة البلاغات والتذاكر. وثّق سبب كل إجراء، ولا تتخذ قراراً خارج صلاحياتك. صعّد الحالات الحساسة للمشرف.',
+      supervisor: 'راجع مهام الفريق وجودة التنفيذ والتقارير. وثّق معايير الإنجاز وامنح الموظف فرصة للرد قبل التوصية بأي إجراء.',
+      trainer: 'اعمل على المسارات المخصصة لك فقط. رتّب الوحدات والدروس، وأضف شرحاً وتطبيقاً واختباراً، ثم احفظ المحتوى واطلب مراجعته.',
     };
-    const guide = guides[req.user.role] || 'مساعد الإدارة: راجع مؤشرات العمل والسجلات قبل اتخاذ أي إجراء.';
+    const answer = assistant ? await assistant({ role: req.user.role, question }) : (fallback[req.user.role] || 'راجع أدوات الإدارة وسجل كل إجراء.');
     await log(req.user.id, 'assistant_used', 'staff_assistant', { questionLength: question.length });
-    res.json({ role: req.user.role, assistant: roleLabel(req.user.role), answer: `${guide}\n\nسؤالك: ${question}\n\nخطوة مقترحة: حوّل طلبك إلى مهمة محددة، وحدد الصفحة ذات الصلة، ثم وثّق النتيجة في سجل العمل.` });
+    res.json({ role: req.user.role, assistant: roleLabel(req.user.role), answer });
   }));
 
   app.post('/api/staff/reports/generate/:month', auth, topOnly, wrap(async (req, res) => {
