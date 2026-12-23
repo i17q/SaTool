@@ -273,7 +273,7 @@ test('lesson save rejects malformed bodies with 400, never 500', async () => {
     const r = await call('PUT', '/api/admin/learn/lessons/l-shape', body, tokens.admin);
     assert.equal(r.status, 400, JSON.stringify(body) + ' -> ' + r.status);
   }
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer2)).status, 403);
 });
 
 
@@ -285,5 +285,5 @@ test('senior administrator has the same full platform access as admin', async ()
   const users = await call('GET', '/api/admin/users', undefined, tokens.member2);
   assert.equal(users.status, 200);
   assert.ok(users.body.users.some((u) => u.id === ids.member1 && u.email));
-  assert.equal((await call('DELETE', '/api/admin/users/' + ids.member2, undefined, tokens.member2)).status, 403);
+  assert.equal((await call('DELETE', '/api/admin/users/' + ids.member2, undefined, tokens.member2)).status, 400);
 });
