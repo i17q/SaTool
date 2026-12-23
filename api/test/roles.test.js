@@ -136,6 +136,13 @@ test('staff workspaces enforce task ownership, supervisor warnings and role assi
   assert.equal(fourth.status, 409);
   assert.equal(fourth.body.requiresReview, true);
   assert.equal((await call('GET', '/api/staff/me', undefined, tokens.user)).status, 403);
+  const ownProfile = await call('GET', '/api/staff/me', undefined, tokens.trainer);
+  const firstWarningId = ownProfile.body.warnings[0].id;
+  assert.equal((await call('POST', '/api/staff/warnings/' + firstWarningId + '/appeal', {}, tokens.trainer)).status, 200);
+  const warningFeed = await call('GET', '/api/staff/warnings', undefined, supervisor);
+  assert.equal(warningFeed.status, 200);
+  assert.ok(warningFeed.body.warnings.some((w) => Number(w.id) === Number(firstWarningId) && w.status === 'appealed'));
+  assert.equal((await call('PATCH', '/api/staff/warnings/' + firstWarningId + '/resolve', { resolution: 'تمت المراجعة وإغلاق الاعتراض' }, supervisor)).status, 200);
   const reviewList = await call('GET', '/api/staff/reviews', undefined, tokens.admin);
   assert.equal(reviewList.status, 200);
   assert.ok(reviewList.body.reviews.some((r) => Number(r.id) === Number(trainerId)));
