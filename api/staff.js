@@ -6,10 +6,12 @@ const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 const monthRange = (key) => {
   if (!monthPattern.test(key)) return null;
   const [y, m] = key.split('-').map(Number);
-  const start = new Date(Date.UTC(y, m - 1, 1)).toISOString();
-  const end = new Date(Date.UTC(y, m, 1)).toISOString();
+  const uaeOffset = 4 * 60 * 60 * 1000;
+  const start = new Date(Date.UTC(y, m - 1, 1) - uaeOffset).toISOString();
+  const end = new Date(Date.UTC(y, m, 1) - uaeOffset).toISOString();
   return { start, end };
 };
+const currentMonthKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit' }).format(new Date());
 const roleLabel = (role) => ({ moderator: 'مودريتر', supervisor: 'مشرف', trainer: 'مدرب', admin: 'إداري', super_admin: 'إدارة عليا' }[role] || 'موظف');
 
 export async function generateMonthlyStaffReports(db, monthKey) {
@@ -71,7 +73,7 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
   });
 
   app.get('/api/staff/me', auth, staffOnly, wrap(async (req, res) => {
-    const month = new Date().toISOString().slice(0, 7);
+    const month = currentMonthKey();
     const [tasks, warnings, report] = await Promise.all([
       db.query("SELECT COUNT(*) FILTER (WHERE status IN ('open','in_progress','blocked')) AS pending, COUNT(*) FILTER (WHERE status = 'done') AS completed FROM staff_tasks WHERE assigned_to = $1", [req.user.id]),
       db.query("SELECT id, reason, status, created_at AS \"createdAt\" FROM staff_warnings WHERE staff_id = $1 ORDER BY created_at DESC LIMIT 10", [req.user.id]),
@@ -141,7 +143,7 @@ export function mountStaff(app, { db, auth, wrap, assistant }) {
   }));
 
   app.get('/api/staff/reports/:month?', auth, staffOnly, wrap(async (req, res) => {
-    const month = req.params.month || new Date().toISOString().slice(0, 7);
+    const month = req.params.month || currentMonthKey();
     if (!monthRange(month)) return res.status(400).json({ error: 'invalid_month' });
     const staffId = (isTop(req.user.role) || req.user.role === 'supervisor') && req.query.staffId ? Number(req.query.staffId) : req.user.id;
     if (!Number.isInteger(staffId)) return res.status(400).json({ error: 'invalid_staff' });
