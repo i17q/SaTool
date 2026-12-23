@@ -19,7 +19,7 @@ export async function generateMonthlyStaffReports(db, monthKey) {
   const generated = [];
   for (const person of staff) {
     const [activity, tasks, warnings] = await Promise.all([
-      db.query('SELECT COUNT(*) AS total, COUNT(DISTINCT area) AS areas FROM staff_activity WHERE actor_id = $1 AND created_at >= $2 AND created_at < $3', [person.id, range.start, range.end]),
+      db.query('SELECT COUNT(*) AS total, COUNT(DISTINCT area) AS areas FROM staff_activity WHERE actor_id = $1 AND action <> 'assistant_used' AND created_at >= $2 AND created_at < $3', [person.id, range.start, range.end]),
       db.query("SELECT COUNT(*) AS assigned, COUNT(*) FILTER (WHERE status = 'done') AS completed, COUNT(*) FILTER (WHERE status IN ('open','in_progress','blocked')) AS pending FROM staff_tasks WHERE assigned_to = $1 AND created_at < $3 AND (created_at >= $2 OR updated_at >= $2)", [person.id, range.start, range.end]),
       db.query("SELECT COUNT(*) AS total FROM staff_warnings WHERE staff_id = $1 AND created_at >= $2 AND created_at < $3", [person.id, range.start, range.end]),
     ]);
