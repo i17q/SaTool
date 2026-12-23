@@ -1,15 +1,9 @@
-// Single source of truth for who may call which admin route.
-// Four ranks only: admin, moderator, trainer, user. Anything else is treated as "user".
-// Every gate fails closed: a missing user, an unknown role or a role not on the list gets 403.
-export const ROLES = Object.freeze(['admin', 'moderator', 'trainer', 'user']);
-
+// Server-side role gates. Every route fails closed for unknown roles.
+export const ROLES = Object.freeze(['super_admin', 'admin', 'moderator', 'supervisor', 'trainer', 'user']);
 export const hasRole = (user, allowed) => Boolean(user && allowed.includes(user.role));
+const topAdmins = ['super_admin', 'admin'];
 
-// requireRole('admin') -> admin only; requireRole('admin', 'moderator') -> either.
-// ADMIN_REQUIRE_2FA=1 makes every admin route refuse an admin who has not turned on two-factor sign-in.
-// Off by default so an admin who has not enrolled yet is not locked out at deploy time.
-// The auth middleware sets req.user.twoFactorOn only when the flag is on.
-const needsTwoFactor = (user) => process.env.ADMIN_REQUIRE_2FA === '1' && user?.role === 'admin' && !user.twoFactorOn;
+const needsTwoFactor = (user) => process.env.ADMIN_REQUIRE_2FA === '1' && topAdmins.includes(user?.role) && !user.twoFactorOn;
 
 export function requireRole(...allowed) {
   for (const r of allowed) if (!ROLES.includes(r)) throw new Error(`requireRole: unknown role "${r}"`);
@@ -20,7 +14,8 @@ export function requireRole(...allowed) {
   };
 }
 
-export const adminOnly = requireRole('admin');
-export const staffModerate = requireRole('admin', 'moderator');
-// learning screens: moderators and admin manage, trainers read their own tracks
-export const staffTrain = requireRole('admin', 'moderator', 'trainer');
+export const adminOnly = requireRole('super_admin', 'admin');
+export const staffModerate = requireRole('super_admin', 'admin', 'moderator');
+export const staffSupervise = requireRole('super_admin', 'admin', 'supervisor');
+export const staffTrain = requireRole('super_admin', 'admin', 'moderator', 'trainer');
+export const staffAny = requireRole('super_admin', 'admin', 'moderator', 'supervisor', 'trainer');
