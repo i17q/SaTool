@@ -1,7 +1,7 @@
 // Learning map: tracks -> units -> lessons, stored in the database and managed by admins.
 // Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
 import { randomInt, randomBytes } from 'node:crypto';
-import { staffTrain, staffModerate, staffPerformance } from './roles.js';
+import { staffTrain, staffModerate, staffPerformance, staffContent } from './roles.js';
 import { mountSpecs } from './specs.js';
 import { CERT_QUESTION_BANKS } from './certification-exams.js';
 
@@ -690,7 +690,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (!canEditTrack(req.user, await trackOwnerRow(row.track_id))) return res.status(403).json({ error: 'not_owner' });
     res.json({ lesson: { ...safeJson(row.data, {}), id: row.id, published: Boolean(row.published) } });
   }));
-  app.put('/api/admin/learn/tracks/:id', auth, staffTrain, wrap(async (req, res) => {
+  app.put('/api/admin/learn/tracks/:id', auth, staffContent, wrap(async (req, res) => {
     const id = req.params.id;
     if (!ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id' });
     const cur = await trackOwnerRow(id);
@@ -712,13 +712,13 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       [id, sort, published, JSON.stringify(t), owner]);
     res.json({ ok: true, warnings: await trackWarnings(id, t.units) });
   }));
-  app.delete('/api/admin/learn/tracks/:id', auth, staffTrain, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/tracks/:id', auth, staffContent, wrap(async (req, res) => {
     if (!canEditTrack(req.user, await trackOwnerRow(req.params.id))) return res.status(403).json({ error: 'not_owner' });
     await db.query('DELETE FROM learn_lessons WHERE track_id = $1', [req.params.id]);
     await db.query('DELETE FROM learn_tracks WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   }));
-  app.put('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
+  app.put('/api/admin/learn/lessons/:id', auth, staffContent, wrap(async (req, res) => {
     const id = req.params.id;
     const body = req.body;
     if (!body || typeof body !== 'object' || !body.lesson || typeof body.lesson !== 'object' || Array.isArray(body.lesson)) return res.status(400).json({ error: 'invalid_request' });
@@ -754,7 +754,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({ ...lessonReport(l), lesson: l });
   }));
   // bulk import: { track?, lessons: [{id, ...}], publish, overwrite, dryRun }
-  app.post('/api/admin/learn/import', auth, staffTrain, wrap(async (req, res) => {
+  app.post('/api/admin/learn/import', auth, staffContent, wrap(async (req, res) => {
     const b = req.body || {}; const dry = b.dryRun !== false;
     const lessons = Array.isArray(b.lessons) ? b.lessons.slice(0, 60) : [];
     const results = [];
@@ -792,7 +792,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const ls = (await db.query('SELECT id, published, data FROM learn_lessons WHERE track_id = $1', [r.id])).rows;
     res.json({ track: { ...r.data, id: r.id, sort: r.sort, published: Boolean(r.published) }, lessons: ls.map((x) => ({ ...safeJson(x.data, {}), id: x.id, published: Boolean(x.published) })) });
   }));
-  app.delete('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/lessons/:id', auth, staffContent, wrap(async (req, res) => {
     const prev = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
     if (prev && !canEditTrack(req.user, await trackOwnerRow(prev.track_id))) return res.status(403).json({ error: 'not_owner' });
     if (prev) await detachLesson(prev.track_id, req.params.id);
