@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage, ApiError } from "@/lib/api";
 import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
 import { useAuth } from "@/lib/auth";
+import { GripVertical, ArrowUp, ArrowDown, Plus } from "lucide-react";
 
 interface TrackRow { id: string; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
 interface LessonRow { id: string; trackId: string; published: boolean }
@@ -33,6 +34,7 @@ export default function AdminLearnPage() {
   const [imp, setImp] = useState("");
   const [impRes, setImpRes] = useState<any>(null);
   const [newId, setNewId] = useState<string | null>(null);
+  const [dragUnit, setDragUnit] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [certs, setCerts] = useState<Cert[] | null>(null);
@@ -40,6 +42,8 @@ export default function AdminLearnPage() {
   const { user } = useAuth();
   const canEdit = ["admin", "super_admin", "moderator", "trainer"].includes(user?.role || "");
   const canManage = ["admin", "super_admin", "moderator"].includes(user?.role || "");
+  const unitRows = unitsText.split("\\n").map((line, index) => { const p = line.split("|").map((x) => x.trim()); return { index, line, id: p[0] || "", title: p[1] || "وحدة جديدة", lessons: (p[2] || "").split(",").map((x) => x.trim()).filter(Boolean) }; }).filter((u) => u.line.trim());
+  const moveUnit = (from: number, to: number) => { const rows = unitsText.split("\\n").filter((line) => line.trim()); if (to < 0 || to >= rows.length) return; const [moved] = rows.splice(from, 1); rows.splice(to, 0, moved); setUnitsText(rows.join("\\n")); };
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
   useEffect(() => { load(); if (canManage) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, canManage]);
@@ -116,7 +120,7 @@ export default function AdminLearnPage() {
       {msg && <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">{msg}</div>}
       <div className="grid lg:grid-cols-[260px_1fr] gap-4">
         <aside className={box}>
-          <button hidden={!canManage} onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
+          <button hidden={!canEdit} onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
           <ul className="space-y-1">{tracks.map((x) => <li key={x.id}><button onClick={() => pick(x)} className={`w-full text-start rounded-lg px-3 py-2 text-sm ${t?.id === x.id ? "bg-primary/15" : "hover:bg-accent"}`}>{x.icon} {x.title}{!x.published && <span className="text-xs text-amber-400"> (مخفي)</span>}</button></li>)}</ul>
         </aside>
         {t && (
@@ -135,8 +139,17 @@ export default function AdminLearnPage() {
               <textarea className={inp} rows={3} placeholder="أهداف المسار (سطر لكل هدف)" value={t.goals.join("\n")} onChange={(e) => set("goals", e.target.value.split("\n"))} />
               <textarea className={inp} rows={2} placeholder="المهارات (سطر لكل مهارة)" value={t.skills.join("\n")} onChange={(e) => set("skills", e.target.value.split("\n"))} />
               <input className={inp} placeholder="المتطلبات السابقة" value={t.requirements} onChange={(e) => set("requirements", e.target.value)} />
-              <div><div className="text-xs text-muted-foreground mb-1">الوحدات، سطر لكل وحدة بالشكل: معرّف الوحدة | العنوان | معرّفات الدروس مفصولة بفاصلة</div>
-                <textarea className={`${inp} font-mono`} dir="ltr" rows={4} value={unitsText} onChange={(e) => setUnitsText(e.target.value)} /></div>
+              <div className="space-y-3 rounded-2xl border border-cyan-300/20 bg-background/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">لوحة بناء المسار</h3><p className="text-xs text-muted-foreground">اسحب بطاقات الوحدات لتغيير ترتيبها، أو استخدم الأسهم. ترتيب البطاقات هو ترتيب ظهورها للمتعلمين.</p></div><button hidden={!canEdit} type="button" onClick={() => setUnitsText([unitsText.trim(), `unit-${unitRows.length + 1} | وحدة جديدة | `].filter(Boolean).join("\\n"))} className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/30 px-3 py-2 text-xs text-cyan-300"><Plus size={14}/> إضافة وحدة</button></div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {unitRows.map((u, i) => <div key={`${u.id}-${i}`} draggable={canEdit} onDragStart={() => setDragUnit(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (dragUnit !== null) moveUnit(dragUnit, i); setDragUnit(null); }} onDragEnd={() => setDragUnit(null)} className={`rounded-xl border p-3 transition ${dragUnit === i ? "border-cyan-300 bg-cyan-300/10 opacity-60" : "border-border bg-card"}`}>
+                    <div className="flex items-center gap-2"><GripVertical size={16} className="shrink-0 text-cyan-300"/><span className="min-w-0 flex-1 truncate text-sm font-bold">{u.title}</span><span className="text-[10px] text-muted-foreground">{i + 1}</span></div>
+                    <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{u.lessons.length} درس · <code dir="ltr">{u.id}</code></span><div className="flex gap-1"><button type="button" disabled={!canEdit || i === 0} onClick={() => moveUnit(i, i - 1)} className="rounded border p-1.5 disabled:opacity-30" aria-label="نقل الوحدة للأعلى"><ArrowUp size={13}/></button><button type="button" disabled={!canEdit || i === unitRows.length - 1} onClick={() => moveUnit(i, i + 1)} className="rounded border p-1.5 disabled:opacity-30" aria-label="نقل الوحدة للأسفل"><ArrowDown size={13}/></button></div></div>
+                  </div>)}
+                  {!unitRows.length && <div className="rounded-xl border border-dashed border-cyan-300/30 p-5 text-center text-sm text-muted-foreground sm:col-span-2">ابدأ بإضافة أول وحدة إلى لوحة المسار.</div>}
+                </div>
+                <details><summary className="cursor-pointer text-xs text-muted-foreground">تحرير متقدم لتركيب الوحدات والدروس</summary><textarea className={`${inp} mt-2 font-mono text-xs`} dir="ltr" rows={4} value={unitsText} onChange={(e) => setUnitsText(e.target.value)} placeholder="unit-1 | أساسيات الأمن | lesson-1,lesson-2"/></details>
+              </div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={t.published} onChange={(e) => set("published", e.target.checked)} />منشور للمتعلمين</label>
               <div className="flex gap-2"><button onClick={saveTrack} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ المسار</button>{tracks.some((x) => x.id === t.id) && <button hidden={!canManage} onClick={delTrack} className="px-5 py-2 rounded-lg border border-rose-500/50 text-rose-400 text-sm">حذف</button>}</div>
             </section>
