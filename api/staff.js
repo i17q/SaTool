@@ -172,7 +172,12 @@ export function mountStaff(app, { db, auth, wrap }) {
     const count = Number((await db.query('SELECT COUNT(*) AS n FROM staff_warnings WHERE staff_id = $1', [staffId])).rows[0]?.n) || 0;
     if (count >= 3) return res.status(409).json({ error: 'warning_limit_reached', warnings: count });
     const number = count + 1;
-    await db.query('INSERT INTO staff_warnings (staff_id, issued_by, reason, warning_number) VALUES ($1,$2,$3,$4)', [staffId, req.user.id, reason, number]);
+    try {
+      await db.query('INSERT INTO staff_warnings (staff_id, issued_by, reason, warning_number) VALUES ($1,$2,$3,$4)', [staffId, req.user.id, reason, number]);
+    } catch (e) {
+      if (e.code === '23505' || e.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({ error: 'warning_limit_reached', warnings: 3 });
+      throw e;
+    }
     if (number === 3) {
       await profile(db, staffId);
       await db.query("UPDATE staff_profiles SET status = 'review_required' WHERE user_id = $1", [staffId]);
