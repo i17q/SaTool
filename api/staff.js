@@ -62,7 +62,17 @@ export function mountStaff(app, { db, auth, wrap }) {
     }
     const staff = (await db.query("SELECT id FROM users WHERE role IN ('supervisor','moderator','trainer') ORDER BY id")).rows;
     const reports = [];
-    for (const row of staff) reports.push({ staffId: Number(row.id), report: await buildMonthlyReport(Number(row.id), key) });
+    for (const row of staff) {
+      const staffId = Number(row.id);
+      const report = await buildMonthlyReport(staffId, key);
+      await profile(db, staffId);
+      if (report.activityCount === 0 && report.completedTasks === 0) {
+        await db.query("UPDATE staff_profiles SET status = 'inactive_review' WHERE user_id = $1 AND status = 'active'", [staffId]);
+      } else {
+        await db.query("UPDATE staff_profiles SET status = 'active' WHERE user_id = $1 AND status = 'inactive_review'", [staffId]);
+      }
+      reports.push({ staffId, report });
+    }
     return { month: key, generated: reports.length };
   };
 
@@ -185,7 +195,7 @@ export function mountStaff(app, { db, auth, wrap }) {
 
   app.post('/api/staff/members/:id/status', auth, adminGate, wrap(async (req, res) => {
     const id = Number(req.params.id), status = req.body?.status;
-    if (!Number.isInteger(id) || id < 1 || !['active', 'suspended', 'dismissed'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
+    if (!Number.isInteger(id) || id < 1 || !['active', 'inactive_review', 'suspended', 'dismissed'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
     const target = (await db.query('SELECT id, role FROM users WHERE id = $1', [id])).rows[0];
     if (!target || target.role === 'admin' || !isStaff(target.role)) return res.status(400).json({ error: 'invalid_staff_member' });
     await profile(db, id);
