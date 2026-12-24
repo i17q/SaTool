@@ -101,7 +101,7 @@ export function mountMaintenance(app, { db, auth, adminOnly, wrap, identify, not
     if (EXEMPT.some((p) => path === p || path.startsWith(p + '/'))) return next();
     if (!affectedBy(v, path)) return next();
     const u = await identify(req);
-    if (u && u.role === 'admin') return next();
+    if (u && ['admin', 'supervisor'].includes(u.role)) return next();
     res.setHeader('Retry-After', '60');
     return res.status(503).json({ error: 'maintenance' });
   }));
@@ -110,7 +110,7 @@ export function mountMaintenance(app, { db, auth, adminOnly, wrap, identify, not
   app.get('/api/maintenance', wrap(async (req, res) => {
     const v = view(await load());
     const u = v.active ? await identify(req) : null;
-    res.json({ ...v, bypass: Boolean(u && u.role === 'admin') });
+    res.json({ ...v, bypass: Boolean(u && ['admin', 'supervisor'].includes(u.role)) });
   }));
 
   app.get('/api/admin/maintenance', auth, adminOnly, wrap(async (_req, res) => {

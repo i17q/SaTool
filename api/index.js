@@ -90,3 +90,34 @@ const scheduleDailyAdminReport = () => {
   }, delay);
 };
 scheduleDailyAdminReport();
+
+// Build the previous UAE calendar month's staff reports shortly after midnight on day one.
+let lastStaffReportMonth = '';
+const scheduleStaffMonthlyReports = () => {
+  const now = new Date();
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+  const year = Number(parts.year), month = Number(parts.month), day = Number(parts.day);
+  const currentMonth = String(parts.year) + '-' + String(parts.month);
+  const afterRunTime = Number(parts.hour) > 0 || Number(parts.minute) >= 10;
+  let target;
+  if (day === 1 && afterRunTime && lastStaffReportMonth !== currentMonth) target = now.getTime() + 1000;
+  else {
+    target = Date.UTC(year, month - 1, 1) - 4 * 60 * 60 * 1000 + 10 * 60 * 1000;
+    if (target <= now.getTime()) target = Date.UTC(year, month, 1) - 4 * 60 * 60 * 1000 + 10 * 60 * 1000;
+  }
+  setTimeout(async () => {
+    const runParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit'
+    }).formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+    const runMonth = String(runParts.year) + '-' + String(runParts.month);
+    if (lastStaffReportMonth !== runMonth) {
+      await app.locals.runStaffMonthlyReports?.().catch((e) => console.error('staff monthly reports', e.message));
+      lastStaffReportMonth = runMonth;
+    }
+    scheduleStaffMonthlyReports();
+  }, Math.max(1000, target - now.getTime()));
+};
+scheduleStaffMonthlyReports();

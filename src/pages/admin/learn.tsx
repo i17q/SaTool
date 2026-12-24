@@ -3,7 +3,7 @@ import { api, errorMessage, ApiError } from "@/lib/api";
 import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
 import { useAuth } from "@/lib/auth";
 
-interface TrackRow { id: string; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
+interface TrackRow { id: string; ownerId?: number | null; visual?: {layout:string;theme:string;accent:string}; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
 interface LessonRow { id: string; trackId: string; published: boolean }
 
 const LESSON_TEMPLATE = (trackId: string) => ({
@@ -18,6 +18,16 @@ interface Stats { learners: number; lessonsCompleted: number; attempts: number; 
 interface Cert { no: string; user: string; username: string; title: string; score: number | null; at: string }
 const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [] });
 const ID_OK = /^[a-z0-9][a-z0-9_-]{1,60}$/;
+
+function UnitBoard({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const [dragged, setDragged] = useState<number | null>(null);
+  const parse = () => value.split(String.fromCharCode(10)).map((line) => line.split("|").map((s) => s.trim())).filter((p) => p[0] && p[1]).map((p) => ({ id:p[0], title:p[1], lessons:(p[2]||"").split(",").map((s)=>s.trim()).filter(Boolean) }));
+  const units = parse();
+  const write = (next: {id:string;title:string;lessons:string[]}[]) => onChange(next.map((u)=>`${u.id} | ${u.title} | ${u.lessons.join(",")}`).join(String.fromCharCode(10)));
+  const edit = (index:number,key:"id"|"title"|"lessons",raw:string) => write(units.map((u,i)=>{ if(i!==index)return u; if(key==="lessons")return {...u,lessons:raw.split(",").map((s)=>s.trim()).filter(Boolean)}; if(key==="id")return {...u,id:raw}; return {...u,title:raw}; }));
+  const move = (from:number,to:number) => { if(to<0||to>=units.length)return; const next=[...units]; const [item]=next.splice(from,1); next.splice(to,0,item); write(next); };
+  return <div className="rounded-2xl border border-cyan-300/20 bg-background/40 p-3 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm">لوحة بناء الوحدات</b><p className="text-xs text-muted-foreground">اسحب الوحدات لتغيير ترتيبها، أو استخدم أزرار التحريك. أضف وحدات ودروساً من اللوحة.</p></div><button type="button" onClick={()=>write([...units,{id:"unit-"+Date.now(),title:"وحدة جديدة",lessons:[]}])} className="rounded-lg border border-primary/40 px-3 py-2 text-xs text-primary">+ إضافة وحدة</button></div>{units.length===0&&<div className="rounded-xl border border-dashed border-cyan-300/30 p-8 text-center text-sm text-muted-foreground">لوحتك فارغة. أضف أول وحدة وابدأ ترتيب الدروس.</div>}<div className="grid gap-2">{units.map((u,i)=><article key={u.id+"-"+i} draggable onDragStart={()=>setDragged(i)} onDragOver={(e)=>e.preventDefault()} onDrop={()=>{if(dragged!==null)move(dragged,i);setDragged(null);}} onDragEnd={()=>setDragged(null)} className={`rounded-xl border p-3 space-y-2 ${dragged===i?"border-primary bg-primary/10":"border-border bg-card"}`}><div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-cyan-300">الوحدة {i+1} · اسحب لإعادة الترتيب</span><div className="flex gap-1"><button type="button" disabled={i===0} onClick={()=>move(i,i-1)} className="rounded border px-2 py-1 text-xs disabled:opacity-30">↑</button><button type="button" disabled={i===units.length-1} onClick={()=>move(i,i+1)} className="rounded border px-2 py-1 text-xs disabled:opacity-30">↓</button><button type="button" onClick={()=>write(units.filter((_,j)=>j!==i))} className="rounded border border-rose-500/30 px-2 py-1 text-xs text-rose-400">حذف</button></div></div><div className="grid gap-2 sm:grid-cols-2"><input className={inp} value={u.id} placeholder="معرّف الوحدة" onChange={(e)=>edit(i,"id",e.target.value)}/><input className={inp} value={u.title} placeholder="عنوان الوحدة" onChange={(e)=>edit(i,"title",e.target.value)}/></div><input className={inp} value={u.lessons.join(", ")} placeholder="معرّفات الدروس مفصولة بفاصلة" onChange={(e)=>edit(i,"lessons",e.target.value)}/></article>)}</div></div>;
+}
 const box = "rounded-2xl border bg-card p-4";
 const inp = "w-full rounded-lg border bg-background px-3 py-2 text-sm";
 
@@ -36,18 +46,19 @@ export default function AdminLearnPage() {
   const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [certs, setCerts] = useState<Cert[] | null>(null);
+  const [staff, setStaff] = useState<{id:number;username:string;displayName:string;role:string}[]>([]);
   // trainers manage their own tracks and lessons; these controls are admin-only (the server refuses them too)
   const { user } = useAuth();
-  const canEdit = user?.role !== "trainer";
-  const canManage = user?.role === "admin" || user?.role === "moderator";
+  const canEdit = ["admin", "supervisor", "trainer"].includes(user?.role || "");
+  const canManage = user?.role === "admin" || user?.role === "supervisor";
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
-  useEffect(() => { load(); if (canManage) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, canManage]);
+  useEffect(() => { load(); if (canManage) { api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); api<{team:{id:number;username:string;displayName:string;role:string}[]}>("GET", "/api/staff/team").then((r) => setStaff(r.team)).catch(() => {}); } }, [load, canManage]);
   const loadCerts = () => api<{ certificates: Cert[] }>("GET", "/api/admin/learn/certificates").then((r) => setCerts(r.certificates)).catch((e) => setMsg(errorMessage(e)));
   const revoke = async (no: string) => { if (!confirm(`إلغاء الشهادة ${no}؟ لن يعمل رمز QR الخاص بها بعدها.`)) return; await api("DELETE", `/api/admin/learn/certificates/${no}`); loadCerts(); };
 
   const pick = (x: TrackRow) => { setT(x); setUnitsText(x.units.map((u) => `${u.id} | ${u.title} | ${u.lessons.join(",")}`).join("\n")); setLid(""); setJson(""); setMsg(""); };
-  const newTrack = () => pick({ id: "", title: "", description: "", icon: "📘", level: "beginner", category: "basics", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
+  const newTrack = () => pick({ id: "", ownerId: null, visual: {layout:"board",theme:"cyber",accent:"cyan"}, title: "", description: "", icon: "📘", level: "beginner", category: "basics", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
   const saveTrack = async () => {
     if (!t) return;
     if (!/^[a-z0-9][a-z0-9_-]{1,60}$/.test(t.id)) { setMsg("معرّف المسار مطلوب: حروف إنجليزية صغيرة وأرقام وشرطة (مثل web-security)"); return; }
@@ -116,7 +127,7 @@ export default function AdminLearnPage() {
       {msg && <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">{msg}</div>}
       <div className="grid lg:grid-cols-[260px_1fr] gap-4">
         <aside className={box}>
-          <button hidden={!canManage} onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
+          <button hidden={!canEdit} onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
           <ul className="space-y-1">{tracks.map((x) => <li key={x.id}><button onClick={() => pick(x)} className={`w-full text-start rounded-lg px-3 py-2 text-sm ${t?.id === x.id ? "bg-primary/15" : "hover:bg-accent"}`}>{x.icon} {x.title}{!x.published && <span className="text-xs text-amber-400"> (مخفي)</span>}</button></li>)}</ul>
         </aside>
         {t && (
@@ -130,13 +141,14 @@ export default function AdminLearnPage() {
                 <select className={inp} value={t.level} onChange={(e) => set("level", e.target.value)}><option value="beginner">مبتدئ</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option><option value="expert">خبير</option><option value="specialist">متخصص</option><option value="master">احترافي</option></select>
                 <input className={inp} type="number" placeholder="نقاط الإكمال" value={t.points} onChange={(e) => set("points", Number(e.target.value))} />
                 <input className={inp} type="number" placeholder="الترتيب" value={t.sort} onChange={(e) => set("sort", Number(e.target.value))} />
+                <select className={inp} value={t.visual?.layout || "board"} onChange={(e) => set("visual", {...(t.visual||{}),layout:e.target.value})}><option value="board">لوحة حرة</option><option value="grid">شبكة</option><option value="timeline">مسار زمني</option></select>\n                <select className={inp} value={t.visual?.theme || "cyber"} onChange={(e) => set("visual", {...(t.visual||{}),theme:e.target.value})}><option value="cyber">Cyber</option><option value="blueprint">Blueprint</option><option value="minimal">Minimal</option></select>\n                <select className={inp} value={t.visual?.accent || "cyan"} onChange={(e) => set("visual", {...(t.visual||{}),accent:e.target.value})}><option value="cyan">سماوي</option><option value="blue">أزرق</option><option value="violet">بنفسجي</option><option value="amber">ذهبي</option></select>\n                {canManage && <select className={inp} value={t.ownerId ?? ""} onChange={(e) => set("ownerId", e.target.value ? Number(e.target.value) : null)}><option value="">بدون مدرب مسؤول</option>{staff.filter((m) => m.role === "trainer").map((m) => <option key={m.id} value={m.id}>{m.displayName || m.username}</option>)}</select>}
               </div>
               <textarea className={inp} rows={2} placeholder="الوصف" value={t.description} onChange={(e) => set("description", e.target.value)} />
               <textarea className={inp} rows={3} placeholder="أهداف المسار (سطر لكل هدف)" value={t.goals.join("\n")} onChange={(e) => set("goals", e.target.value.split("\n"))} />
               <textarea className={inp} rows={2} placeholder="المهارات (سطر لكل مهارة)" value={t.skills.join("\n")} onChange={(e) => set("skills", e.target.value.split("\n"))} />
               <input className={inp} placeholder="المتطلبات السابقة" value={t.requirements} onChange={(e) => set("requirements", e.target.value)} />
               <div><div className="text-xs text-muted-foreground mb-1">الوحدات، سطر لكل وحدة بالشكل: معرّف الوحدة | العنوان | معرّفات الدروس مفصولة بفاصلة</div>
-                <textarea className={`${inp} font-mono`} dir="ltr" rows={4} value={unitsText} onChange={(e) => setUnitsText(e.target.value)} /></div>
+                <UnitBoard value={unitsText} onChange={setUnitsText} /></div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={t.published} onChange={(e) => set("published", e.target.checked)} />منشور للمتعلمين</label>
               <div className="flex gap-2"><button onClick={saveTrack} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ المسار</button>{tracks.some((x) => x.id === t.id) && <button hidden={!canManage} onClick={delTrack} className="px-5 py-2 rounded-lg border border-rose-500/50 text-rose-400 text-sm">حذف</button>}</div>
             </section>
@@ -157,9 +169,9 @@ export default function AdminLearnPage() {
                 <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm font-bold">استيراد دروس من JSON وتصدير المسار</summary>
                   <div className="space-y-2 mt-3">
                     <p className="text-xs text-muted-foreground">الصيغة: {"{ \"lessons\": [ { \"id\": \"my-lesson\", \"title\": \"...\", ... } ], \"publish\": true, \"overwrite\": false }"}. يمكن إضافة \"track\" لإنشاء مسار جديد. اضغط «فحص» أولاً: لا يُحفظ شيء حتى تضغط «استيراد».</p>
-                    <textarea hidden={!canManage} className={`${inp} font-mono text-xs`} dir="ltr" rows={8} value={imp} onChange={(e) => { setImp(e.target.value); setImpRes(null); }} />
-                    <div className="flex gap-2 flex-wrap"><button hidden={!canManage} onClick={() => runImport(true)} className="px-4 py-1.5 rounded-lg border text-sm">فحص</button>
-                      <button hidden={!canManage} onClick={() => runImport(false)} disabled={!impRes?.dryRun} className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-40">استيراد</button>
+                    <textarea hidden={!canEdit} className={`${inp} font-mono text-xs`} dir="ltr" rows={8} value={imp} onChange={(e) => { setImp(e.target.value); setImpRes(null); }} />
+                    <div className="flex gap-2 flex-wrap"><button hidden={!canEdit} onClick={() => runImport(true)} className="px-4 py-1.5 rounded-lg border text-sm">فحص</button>
+                      <button hidden={!canEdit} onClick={() => runImport(false)} disabled={!impRes?.dryRun} className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-40">استيراد</button>
                       <button onClick={exportTrack} className="px-4 py-1.5 rounded-lg border text-sm">تصدير المسار الحالي</button></div>
                     {impRes && <ul className="text-xs space-y-1">{impRes.results.map((r: any, i: number) => <li key={i} className="rounded border p-2"><code>{r.id}</code> — {({ create: "سيُنشأ", update: "سيُحدَّث", skip_exists: "موجود، يُتخطى (فعّل overwrite للتحديث)", skip_other_track: `معرّف مستخدم في مسار آخر (${r.track})`, invalid_id: "معرّف غير صالح", too_large: "حجم كبير" } as any)[r.action] || r.action}{r.problems?.length ? ` · ناقص للنشر: ${r.problems.join("، ")}` : r.problems ? " · جاهز للنشر" : ""}</li>)}</ul>}
                   </div></details>

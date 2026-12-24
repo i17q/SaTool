@@ -32,6 +32,7 @@ import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
 import { mountCasesLab } from './cases-lab.js';
+import { mountStaff } from './staff.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -94,7 +95,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
   const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
   // Staff tokens last 12 hours; members keep 7 days. A stolen admin token is useful for less time.
-  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'moderator'].includes(u.role) ? '12h' : '7d' });
+  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'supervisor', 'moderator'].includes(u.role) ? '12h' : '7d' });
   // every sign-in is a listed session the owner can end; tokens issued before sessions existed carry no sid and keep working until they expire
   const issue = async (u, req) => {
     const sid = randomBytes(16).toString('hex'), now = new Date().toISOString();
@@ -121,6 +122,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     req.sid = payload.sid || null;
     if (rows[0].banned) return res.status(403).json({ error: 'banned' });
     req.user = rows[0];
+    if (['supervisor', 'moderator', 'trainer'].includes(rows[0].role)) {
+      const staffProfile = (await db.query('SELECT status FROM staff_profiles WHERE user_id = $1', [rows[0].id])).rows[0];
+      req.user = { ...rows[0], staffStatus: staffProfile?.status || 'active' };
+    }
     if (rows[0].role === 'admin' && process.env.ADMIN_REQUIRE_2FA === '1') {
       const f = (await db.query('SELECT enabled FROM user_2fa WHERE user_id = $1', [rows[0].id])).rows[0];
       req.user = { ...rows[0], twoFactorOn: Boolean(f && f.enabled) };
@@ -138,6 +143,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     } catch { return null; }
   };
   mountAudit(app, { db, auth, adminOnly, wrap });
+  mountStaff(app, { db, auth, wrap });
   // registered before every route so that none of them can be reached around it
   const pconfig = makeConfig(db);
   const notify = makeNotifier(db);
@@ -477,14 +483,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
     }
     if (role !== undefined) {
-      if (!['user', 'moderator', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
+      if (!['user', 'moderator', 'supervisor', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
       if (target.role === 'admin' && role !== 'admin') {
         const n = Number((await db.query(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`)).rows[0].n);
         if (n <= 1) return res.status(400).json({ error: 'last_admin' });
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
       if (role !== target.role) {
-        const label = { admin: 'الإدارة', moderator: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
+        const label = { admin: 'الإدارة العليا', supervisor: 'مشرف', moderator: 'مودريتر', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
       }
     }
@@ -699,8 +705,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const cfg = SHARED[key];
     let sql = 'SELECT data FROM shared_items WHERE key = $1';
     const params = [key];
-    if (user.role !== 'admin' && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
-    if (user.role !== 'admin' && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
+    if (!['admin', 'supervisor'].includes(user.role) && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
+    if (!['admin', 'supervisor'].includes(user.role) && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
     sql += ` ORDER BY seq DESC LIMIT ${cfg.max}`;
     const { rows } = await db.query(sql, params);
     let items = rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
@@ -759,7 +765,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const key = req.params.key;
     const cfg = SHARED[key];
     const me = req.user;
-    const isAdmin = me.role === 'admin' || me.role === 'moderator'; // staff can act on any ticket and feature tools
+    const isAdmin = ['admin', 'supervisor', 'moderator'].includes(me.role); // staff can act on any ticket and feature tools
     const { add = [], update = [], remove = [] } = req.body || {};
     if (![add, update, remove].every(Array.isArray) || add.length + update.length + remove.length > 200) return res.status(400).json({ error: 'invalid_request' });
     const w = sharedAdds.get(me.id);

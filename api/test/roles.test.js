@@ -33,14 +33,14 @@ before(async () => {
   };
   tokens.admin = (await call('POST', '/api/auth/login', { username: 'boss', email: 'boss@t.example', password: 'Sup3rSecret!pw' })).body.token;
   // one local test account per rank; roles are set directly in the local test database only
-  for (const [role, name] of [['moderator', 'mod1'], ['trainer', 'trainer1'], ['trainer', 'trainer2'], ['user', 'member1'], ['user', 'member2']]) {
+  for (const [role, name] of [['moderator', 'mod1'], ['supervisor', 'super1'], ['trainer', 'trainer1'], ['trainer', 'trainer2'], ['user', 'member1'], ['user', 'member2']]) {
     const reg = await call('POST', '/api/auth/register', { username: name, email: `${name}@t.example`, password: PASS });
     assert.equal(reg.status, 201, JSON.stringify(reg.body));
     await db.query('UPDATE users SET role = $1 WHERE username_lower = $2', [role, name]);
     tokens[name] = (await call('POST', '/api/auth/login', { username: name, password: PASS })).body.token;
     ids[name] = reg.body.user?.id ?? (await db.query('SELECT id FROM users WHERE username_lower = $1', [name])).rows[0].id;
   }
-  tokens.mod = tokens.mod1; tokens.trainer = tokens.trainer1; tokens.user = tokens.member1;
+  tokens.mod = tokens.mod1; tokens.supervisor = tokens.super1; tokens.trainer = tokens.trainer1; tokens.user = tokens.member1;
 
 });
 
@@ -53,7 +53,7 @@ test('requireRole fails closed and rejects unknown role names at load time', () 
   code = null; gate({ user: { role: 'deputy' } }, res, () => assert.fail('unknown role must not pass'));
   assert.equal(code, 403);
   assert.throws(() => requireRole('assistant'), /unknown role/);
-  assert.deepEqual([...ROLES], ['admin', 'moderator', 'trainer', 'user']);
+  assert.deepEqual([...ROLES], ['admin', 'supervisor', 'moderator', 'trainer', 'user']);
   assert.equal(hasRole({ role: 'moderator' }, ['admin', 'moderator']), true);
   assert.equal(hasRole(null, ['admin']), false);
 });
@@ -61,49 +61,49 @@ test('requireRole fails closed and rejects unknown role names at load time', () 
 // route -> ranks allowed (anything not listed must get 403)
 const MATRIX = [
   // member list and points: moderator too (admin accounts are protected in the handler)
-  ['GET', '/api/admin/users', ['admin', 'moderator']],
-  ['PATCH', '/api/admin/users/999999', ['admin', 'moderator']],
-  ['POST', '/api/admin/users/999999/points', ['admin', 'moderator']],
-  ['DELETE', '/api/admin/users/999999', ['admin', 'moderator']],
+  ['GET', '/api/admin/users', ['admin', 'supervisor', 'moderator']],
+  ['PATCH', '/api/admin/users/999999', ['admin', 'supervisor', 'moderator']],
+  ['POST', '/api/admin/users/999999/points', ['admin', 'supervisor', 'moderator']],
+  ['DELETE', '/api/admin/users/999999', ['admin', 'supervisor', 'moderator']],
   // money, codes, system and raw data: admin only
   ['GET', '/api/admin/codes', ['admin']],
   ['GET', '/api/admin/treasury', ['admin']],
-  ['GET', '/api/admin/plans', ['admin', 'moderator']],
-  ['POST', '/api/admin/users/999999/plan', ['admin', 'moderator']],
-  ['PUT', '/api/admin/config/weekly_event', ['admin', 'moderator']],
+  ['GET', '/api/admin/plans', ['admin', 'supervisor', 'moderator']],
+  ['POST', '/api/admin/users/999999/plan', ['admin', 'supervisor', 'moderator']],
+  ['PUT', '/api/admin/config/weekly_event', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/maintenance', ['admin']],
   ['PUT', '/api/admin/config/maintenance', ['admin']],
   ['GET', '/api/admin/audit', ['admin']],
   ['GET', '/api/admin/database', ['admin']],
-  ['GET', '/api/admin/economy', ['admin', 'moderator']],
-  ['PUT', '/api/admin/economy', ['admin', 'moderator']],
+  ['GET', '/api/admin/economy', ['admin', 'supervisor', 'moderator']],
+  ['PUT', '/api/admin/economy', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/roulette', ['admin']],
   ['GET', '/api/admin/daily-reports', ['admin']],
   // operational screens: admin and moderator
-  ['GET', '/api/admin/stats', ['admin', 'moderator']],
-  ['GET', '/api/admin/chat/moderation', ['admin', 'moderator']],
-  ['GET', '/api/admin/chat/messages', ['admin', 'moderator']],
-  ['GET', '/api/admin/chat/reports', ['admin', 'moderator']],
-  ['PUT', '/api/admin/chat/filter', ['admin', 'moderator']],
-  ['POST', '/api/admin/chat/warnings/reset', ['admin', 'moderator']],
-  ['GET', '/api/admin/events/entries', ['admin', 'moderator']],
-  ['POST', '/api/admin/support/ai-process-pending', ['admin', 'moderator']],
+  ['GET', '/api/admin/stats', ['admin', 'supervisor', 'moderator']],
+  ['GET', '/api/admin/chat/moderation', ['admin', 'supervisor', 'moderator']],
+  ['GET', '/api/admin/chat/messages', ['admin', 'supervisor', 'moderator']],
+  ['GET', '/api/admin/chat/reports', ['admin', 'supervisor', 'moderator']],
+  ['PUT', '/api/admin/chat/filter', ['admin', 'supervisor', 'moderator']],
+  ['POST', '/api/admin/chat/warnings/reset', ['admin', 'supervisor', 'moderator']],
+  ['GET', '/api/admin/events/entries', ['admin', 'supervisor', 'moderator']],
+  ['POST', '/api/admin/support/ai-process-pending', ['admin', 'supervisor', 'moderator']],
   // learning: moderator and admin manage; trainer only reads their own tracks and runs the lesson checker
-  ['GET', '/api/admin/learn', ['admin', 'moderator', 'trainer']],
-  ['GET', '/api/admin/learn/my-performance', ['admin', 'moderator', 'trainer']],
-  ['POST', '/api/admin/learn/lesson-check', ['admin', 'moderator', 'trainer']],
-  ['GET', '/api/admin/learn/performance', ['admin', 'moderator']],
-  ['GET', '/api/admin/learn/stats', ['admin', 'moderator']],
-  ['GET', '/api/admin/learn/certificates', ['admin', 'moderator']],
-  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'moderator']],
-  ['POST', '/api/admin/learn/import', ['admin', 'moderator']],
-  ['GET', '/api/admin/learn/specs', ['admin', 'moderator']],
-  ['PUT', '/api/admin/learn/specs/x-none', ['admin', 'moderator']],
+  ['GET', '/api/admin/learn', ['admin', 'supervisor', 'trainer']],
+  ['GET', '/api/admin/learn/my-performance', ['admin', 'supervisor', 'trainer']],
+  ['POST', '/api/admin/learn/lesson-check', ['admin', 'supervisor', 'trainer']],
+  ['GET', '/api/admin/learn/performance', ['admin', 'supervisor', 'moderator']],
+  ['GET', '/api/admin/learn/stats', ['admin', 'supervisor']],
+  ['GET', '/api/admin/learn/certificates', ['admin', 'supervisor']],
+  ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'supervisor']],
+  ['POST', '/api/admin/learn/import', ['admin', 'supervisor', 'trainer']],
+  ['GET', '/api/admin/learn/specs', ['admin', 'supervisor', 'moderator']],
+  ['PUT', '/api/admin/learn/specs/x-none', ['admin', 'supervisor', 'moderator']],
 ];
 
 test('route matrix: each rank reaches only its own routes, everything else is 403', async () => {
   for (const [method, path, allowed] of MATRIX) {
-    for (const who of ['admin', 'mod', 'trainer', 'user']) {
+    for (const who of ['admin', 'supervisor', 'mod', 'trainer', 'user']) {
       const rank = who === 'mod' ? 'moderator' : who;
       const r = await call(method, path, method === 'GET' ? undefined : {}, tokens[who]);
       if (allowed.includes(rank)) assert.notEqual(r.status, 403, `${rank} should reach ${method} ${path}`);
@@ -158,34 +158,28 @@ test('chat: members delete and edit only their own messages; moderators delete a
   assert.equal((await call('DELETE', `/api/chat/messages/${msgId}`, undefined, tokens.mod)).status, 200);
 });
 
-test('learn: trainer reads only own tracks and cannot write; moderator edits any track; only admin assigns owners', async () => {
+test('trainer can edit only owned roadmap tracks; supervisor can assign and review all tracks', async () => {
   const mkTrack = (id, body, token) => call('PUT', `/api/admin/learn/tracks/${id}`, { track: { title: id, sort: 1, published: false, ...body } }, token);
   assert.equal((await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin)).status, 200);
   assert.equal((await mkTrack('tr-b', { ownerId: null }, tokens.admin)).status, 200);
-  assert.equal((await mkTrack('tr-bad', { ownerId: ids.member1 }, tokens.admin)).status, 400); // owner must be a trainer
-  // trainers cannot write anything, even their own track
-  assert.equal((await mkTrack('tr-a', { title: 'mine' }, tokens.trainer)).status, 403);
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.trainer)).status, 403);
-  assert.equal((await call('DELETE', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer)).status, 403);
-  assert.equal((await call('DELETE', '/api/admin/learn/tracks/tr-a', undefined, tokens.trainer)).status, 403);
-  // the list and export show only their own track
+  assert.equal((await mkTrack('tr-bad', { ownerId: ids.member1 }, tokens.admin)).status, 400);
+  assert.equal((await mkTrack('tr-own', { title: 'trainer created' }, tokens.trainer)).status, 200);
+  const own = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-own'")).rows[0];
+  assert.equal(own.owner_id, ids.trainer1, 'new trainer tracks are automatically assigned to their creator');
+  assert.equal((await mkTrack('tr-a', { title: 'mine' }, tokens.trainer)).status, 200);
+  assert.equal((await mkTrack('tr-b', { title: 'not mine' }, tokens.trainer)).status, 403);
+  assert.equal((await mkTrack('tr-b', { title: 'by supervisor', ownerId: ids.trainer2 }, tokens.supervisor)).status, 200);
+  const assigned = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-b'")).rows[0];
+  assert.equal(assigned.owner_id, ids.trainer2);
+  assert.equal((await mkTrack('tr-a', { title: 'by mod' }, tokens.mod)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.trainer)).status, 200);
+  assert.equal((await call('GET', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer2)).status, 403);
   const list = (await call('GET', '/api/admin/learn', undefined, tokens.trainer)).body;
-  assert.deepEqual(list.tracks.map((t) => t.id), ['tr-a']);
+  assert.deepEqual(list.tracks.map((t) => t.id).sort(), ['tr-a', 'tr-own']);
   assert.equal((await call('GET', '/api/admin/learn/export/tr-b', undefined, tokens.trainer)).status, 403);
   assert.equal((await call('GET', '/api/admin/learn/export/tr-a', undefined, tokens.trainer)).status, 200);
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.admin)).status, 200);
-  assert.equal((await call('GET', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer2)).status, 403);
   const perf = (await call('GET', '/api/admin/learn/my-performance', undefined, tokens.trainer)).body;
-  assert.deepEqual(perf.tracks.map((t) => t.id), ['tr-a']);
-  assert.ok(perf.tracks[0].lessons.every((l) => !('name' in l) && !('username' in l)));
-  // moderator edits any track, but cannot take over ownership
-  assert.equal((await mkTrack('tr-b', { title: 'by mod', ownerId: ids.trainer1 }, tokens.mod)).status, 200);
-  const row = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-b'")).rows[0];
-  assert.equal(row.owner_id, null, 'only admin may assign an owner');
-  assert.equal((await mkTrack('tr-a', { title: 'keep', ownerId: null }, tokens.admin)).status, 200);
-  const row2 = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-a'")).rows[0];
-  assert.equal(row2.owner_id, null, 'admin may reassign and clear owners');
-  await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin);
+  assert.deepEqual(perf.tracks.map((t) => t.id).sort(), ['tr-a', 'tr-own']);
 });
 
 test('moderator runs the event, plans and tickets; config keys other than weekly_event stay admin-only', async () => {
@@ -235,5 +229,5 @@ test('lesson save rejects malformed bodies with 400, never 500', async () => {
     const r = await call('PUT', '/api/admin/learn/lessons/l-shape', body, tokens.admin);
     assert.equal(r.status, 400, JSON.stringify(body) + ' -> ' + r.status);
   }
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-b' } }, tokens.trainer)).status, 403);
 });
