@@ -1,12 +1,12 @@
 # الذكاء الاصطناعي: الخدمات والقياس والسقف
 
-آخر تحديث: 2026-12-18.
+آخر تحديث: 2026-12-24.
 
 ## الخدمات
 
 | الخدمة | المسار | المفتاح في Render | الحد للمستخدم | اسم الخدمة في السجل |
 |---|---|---|---|---|
-| مساعد الموقع | POST /api/ai/ask | FREEMODEL_API_KEY (مع احتياط KEY2 وKEY3) | learning_room.ai_questions يومياً: 5 / 50 / 150 / 500 | assistant |
+| مساعد الموقع | POST /api/ai/ask | FREEMODEL_API_KEY (مع احتياط KEY2 وKEY3) | learning_room.ai_questions يومياً: 15 / 50 / 150 / 500 | assistant |
 | رد الدعم التلقائي | عند إنشاء التذكرة، و POST /api/support/tickets/:id/assistant | FREEMODEL_API_KEY3 | support.auto_replies شهرياً: 3 / 20 / 60 / 150 | support |
 | تصحيح خاتمة التحقيق | ضمن submit المهمة | FREEMODEL_API_KEY3 (مشترك مع الدعم) | bounty.attempts يومياً | bounty_grader |
 | شرح نتيجة الفحص الأمني | POST /api/security/scans/:id/explain | FREEMODEL_API_KEY4 | ai_tools.explanations يومياً | explain |

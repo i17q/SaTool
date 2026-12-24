@@ -17,7 +17,7 @@ export const FEATURES = [
   { id: 'labs.premium', section: 'labs', label: 'المختبرات المتقدمة', kind: 'bool', values: { free: false, basic: false, pro: false, elite: true } },
   { id: 'labs.runs', section: 'labs', label: 'تشغيل المختبرات (يومياً)', kind: 'limit', period: 'day', values: { free: 5, basic: 30, pro: 80, elite: 200 } },
   // Learning Room (AI assistant)
-  { id: 'learning_room.ai_questions', section: 'learning_room', label: 'أسئلة المساعد التعليمي (يومياً)', kind: 'limit', period: 'day', values: { free: 5, basic: 50, pro: 150, elite: 500 } },
+  { id: 'learning_room.ai_questions', section: 'learning_room', label: 'أسئلة المساعد التعليمي (يومياً)', kind: 'limit', period: 'day', values: { free: 15, basic: 50, pro: 150, elite: 500 } },
   // Assessments
   { id: 'assessments.attempts', section: 'assessments', label: 'محاولات الاختبارات والتقييمات (يومياً)', kind: 'limit', period: 'day', values: { free: 20, basic: 60, pro: 150, elite: 400 } },
   // Bounty Lab

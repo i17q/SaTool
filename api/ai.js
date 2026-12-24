@@ -114,8 +114,22 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
 
   async function tracks() {
     try {
-      const { rows } = await db.query('SELECT data FROM learn_tracks WHERE published = 1 ORDER BY sort LIMIT 20');
-      return rows.map((r) => { try { return JSON.parse(r.data).title; } catch { return null; } }).filter(Boolean);
+      const { rows } = await db.query('SELECT id, data FROM learn_tracks WHERE published = 1 ORDER BY sort LIMIT 20');
+      return rows.map((r) => {
+        try {
+          const track = JSON.parse(r.data);
+          const title = cleanFact(track?.title, 100);
+          if (!title) return null;
+          return {
+            id: String(r.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40),
+            title,
+            category: cleanFact(track?.category, 40),
+            level: cleanFact(track?.level, 24),
+            description: cleanFact(track?.description, 260),
+            goals: Array.isArray(track?.goals) ? track.goals.slice(0, 3).map((x) => cleanFact(x, 90)).filter(Boolean) : [],
+          };
+        } catch { return null; }
+      }).filter(Boolean);
     } catch { return []; }
   }
 
@@ -131,7 +145,10 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
           const lesson = JSON.parse(r.data);
           const title = cleanFact(lesson?.title, 100);
           const track = String(r.track_id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
-          return title ? track + ': ' + title : null;
+          if (!title) return null;
+          const goals = Array.isArray(lesson?.goals) ? lesson.goals.slice(0, 3).map((x) => cleanFact(x, 90)).filter(Boolean) : [];
+          const summary = Array.isArray(lesson?.summary) ? lesson.summary.slice(0, 3).map((x) => cleanFact(x, 110)).filter(Boolean) : [];
+          return { track, title, level: cleanFact(lesson?.level, 24), intro: cleanFact(lesson?.intro, 240), goals, summary };
         } catch { return null; }
       }).filter(Boolean);
     } catch { return []; }
@@ -167,7 +184,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const money = (n) => `$${n}`;
     return [
       'SaTool منصة عربية للأمن السيبراني والبرمجة. أقسامها:',
-      `- خريطة التعلم (/roadmap): ${t.length ? `المسارات المنشورة حالياً: ${t.join('، ')}.` : 'مسارات تعليمية.'} ${lessons.length ? `عناوين الدروس المنشورة: ${lessons.join('؛ ')}.` : 'الدروس المنشورة متاحة من خريطة التعلم.'} كل درس بست مراحل مع اختبار وتطبيق عملي، واختبار لكل وحدة واختبار نهائي يمنح شهادة بها رمز QR للتحقق (/verify/رقم الشهادة). الشهادات في خزنة خاصة بالمستخدم (/certificates).`,
+      `- خريطة التعلم (/roadmap): ${t.length ? JSON.stringify(t) : 'المسارات التعليمية المنشورة تظهر في الخريطة.'} ${lessons.length ? `بيانات الدروس المنشورة (عناوين وأهداف وملخصات): ${JSON.stringify(lessons)}` : 'تفاصيل الدروس تظهر بعد فتح المسار.'} كل درس يتضمن محتوى تعليمياً واختباراً وتطبيقاً عملياً بحسب الدرس، واختبارات الوحدات والاختبار النهائي تمنح شهادة قابلة للتحقق برمز QR (/certificates).`,
       `- الحالات التعليمية (/cases): ${cases.length ? JSON.stringify(cases) : 'تُعرض الحالات المنشورة في قسم الحالات. لا تكشف إجاباتها أو مفاتيح الحل.'}`,
       `- أدوات المجتمع (/community-tools): ${communityTools.length ? JSON.stringify(communityTools) : 'تُعرض الأدوات العامة المنشورة فقط؛ الأدوات الخاصة لا تظهر للمساعد.'}`,
       '- المهام (/tasks): مهمتان يومية (إحداهما سهلة) ومهمتان أسبوعيتان وثلاث شهرية، صعبة ومكافآتها نقاط، ويتحقق منها السيرفر.',

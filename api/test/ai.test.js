@@ -168,8 +168,8 @@ test('AI site knowledge refreshes published lessons, public cases and public too
     },
   });
   try {
-    await db.query('INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1, $2, $3, $4)', ['ai-test-track', 1, 1, JSON.stringify({ title: 'مسار الذكاء الاصطناعي' })]);
-    await db.query('INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1, $2, $3, $4)', ['ai-test-lesson', 'ai-test-track', 1, JSON.stringify({ title: 'مقدمة اختبارية في تعلم الآلة' })]);
+    await db.query('INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1, $2, $3, $4)', ['ai-test-track', 1, 1, JSON.stringify({ title: 'مسار الذكاء الاصطناعي', category: 'ذكاء اصطناعي', level: 'beginner', description: 'مسار تعليمي تجريبي', goals: ['فهم المفاهيم الأساسية'] })]);
+    await db.query('INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1, $2, $3, $4)', ['ai-test-lesson', 'ai-test-track', 1, JSON.stringify({ title: 'مقدمة اختبارية في تعلم الآلة', intro: 'شرح تمهيدي مختصر لمفاهيم تعلم الآلة واستخداماتها التعليمية.', goals: ['التعرف على المفاهيم'] , summary: ['تعلم الآلة يستخلص الأنماط من البيانات'] })]);
     await db.query("INSERT INTO bounty_cases (id, kind, level, difficulty, tier, status, title, summary) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
       ['ai-test-case', 'story', 'مبتدئ', 1, 'free', 'published', 'حالة اختبارية آمنة', 'ملخص عام فقط']);
     await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5)',
@@ -179,6 +179,9 @@ test('AI site knowledge refreshes published lessons, public cases and public too
     const response = await call('POST', '/api/ai/ask', { question: 'ما المحتوى المتاح؟' }, token);
     assert.equal(response.status, 200);
     assert.match(system, /مقدمة اختبارية في تعلم الآلة/);
+    assert.match(system, /مسار تعليمي تجريبي/);
+    assert.match(system, /شرح تمهيدي مختصر/);
+    assert.match(system, /تعلم الآلة يستخلص الأنماط/);
     assert.match(system, /حالة اختبارية آمنة/);
     assert.match(system, /أداة عامة اختبارية/);
     assert.doesNotMatch(system, /أداة خاصة سرية/);

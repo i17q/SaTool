@@ -182,7 +182,9 @@ test('trainer can edit only owned roadmap tracks; supervisor can assign and revi
   assert.equal((await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin)).status, 200);
   assert.equal((await mkTrack('tr-b', { ownerId: null }, tokens.admin)).status, 200);
   assert.equal((await mkTrack('tr-bad', { ownerId: ids.member1 }, tokens.admin)).status, 400);
-  assert.equal((await mkTrack('tr-own', { title: 'trainer created' }, tokens.trainer)).status, 200);
+  assert.equal((await mkTrack('tr-own', { title: 'trainer created', visual: { layout: 'timeline', theme: 'blueprint', accent: 'violet' }, units: [{ id: 'unit-own', title: 'وحدتي', lessons: [] }] }, tokens.trainer)).status, 200);
+  const ownDesign = (await db.query("SELECT data FROM learn_tracks WHERE id = 'tr-own'")).rows[0];
+  assert.deepEqual(JSON.parse(ownDesign.data).visual, { layout: 'timeline', theme: 'blueprint', accent: 'violet' }, 'trainer can save roadmap layout and visual theme');
   const own = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-own'")).rows[0];
   assert.equal(own.owner_id, ids.trainer1, 'new trainer tracks are automatically assigned to their creator');
   assert.equal((await mkTrack('tr-a', { title: 'mine' }, tokens.trainer)).status, 200);
@@ -191,6 +193,26 @@ test('trainer can edit only owned roadmap tracks; supervisor can assign and revi
   const assigned = (await db.query("SELECT owner_id FROM learn_tracks WHERE id = 'tr-b'")).rows[0];
   assert.equal(assigned.owner_id, ids.trainer2);
   assert.equal((await mkTrack('tr-a', { title: 'by mod' }, tokens.mod)).status, 403);
+  const trainerLesson = {
+    id: 'trainer-lesson', trackId: 'tr-own', title: 'درس من إعداد المدرب',
+    intro: 'هذا تمهيد تعليمي مكتمل يتجاوز الحد الأدنى المطلوب للنشر ويشرح موضوع الدرس للمتعلمين.',
+    goals: ['فهم الفكرة الأساسية', 'تطبيق المفهوم عملياً'],
+    sections: [
+      { title: 'مقدمة', body: ['هذا محتوى تعليمي مفصل للدرس. '.repeat(18)] },
+      { title: 'تطبيق', body: ['هذا محتوى إضافي يشرح خطوات التطبيق والأمثلة. '.repeat(18)] },
+    ],
+    summary: ['مراجعة المفاهيم', 'تطبيق عملي'],
+    quiz: [
+      { q: 'سؤال واحد؟', options: ['أ', 'ب'], answer: 0 },
+      { q: 'سؤال اثنان؟', options: ['أ', 'ب'], answer: 1 },
+      { q: 'سؤال ثلاثة؟', options: ['أ', 'ب'], answer: 0 },
+      { q: 'سؤال أربعة؟', options: ['أ', 'ب'], answer: 1 },
+    ],
+    published: true,
+  };
+  const publishedByTrainer = await call('PUT', '/api/admin/learn/lessons/trainer-lesson', { lesson: trainerLesson }, tokens.trainer);
+  assert.equal(publishedByTrainer.status, 200, JSON.stringify(publishedByTrainer.body));
+  assert.equal((await db.query("SELECT published FROM learn_lessons WHERE id = 'trainer-lesson'")).rows[0].published, 1, 'trainer can publish a complete lesson in their own track');
   assert.equal((await call('PUT', '/api/admin/learn/lessons/l-own', { lesson: { id: 'l-own', trackId: 'tr-a', title: 'x', published: false } }, tokens.trainer)).status, 200);
   assert.equal((await call('GET', '/api/admin/learn/lessons/l-own', undefined, tokens.trainer2)).status, 403);
   const list = (await call('GET', '/api/admin/learn', undefined, tokens.trainer)).body;
