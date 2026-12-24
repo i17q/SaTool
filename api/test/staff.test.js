@@ -27,7 +27,7 @@ before(async () => {
     return { status: r.status, body: await r.json().catch(() => null) };
   };
   tokens.admin = (await call('POST', '/api/auth/login', { username: 'boss', password: 'Sup3rSecret!pw' })).body.token;
-  for (const [role, name] of [['supervisor','lead1'],['moderator','mod1'],['trainer','trainer1'],['trainer','trainer2'],['user','member1']]) {
+  for (const [role, name] of [['supervisor','lead1'],['moderator','mod1'],['trainer','trainer1'],['trainer','trainer2'],['trainer','trainer3'],['user','member1']]) {
     const reg = await call('POST','/api/auth/register',{username:name,email:name+'@t.example',password:PASS});
     assert.equal(reg.status,201);
     await db.query('UPDATE users SET role = $1 WHERE username_lower = $2',[role,name]);
@@ -93,11 +93,16 @@ test('role assistant is available to each staff rank and not to members', async 
 
 
 test('one complete month with no recorded contribution ends the staff assignment', async () => {
+  await db.query("INSERT INTO staff_profiles (user_id,status,started_at) VALUES ($1,'active','2026-11-01T00:00:00.000Z') ON CONFLICT (user_id) DO UPDATE SET status='active', started_at='2026-11-01T00:00:00.000Z'", [ids.trainer2]);
   await application.locals.runStaffMonthlyReports('2026-12');
   const row = (await db.query('SELECT role FROM users WHERE id = $1', [ids.trainer2])).rows[0];
   const standing = (await db.query('SELECT status FROM staff_profiles WHERE user_id = $1', [ids.trainer2])).rows[0];
   assert.equal(row.role, 'user');
   assert.equal(standing.status, 'dismissed');
+  const newHire = (await db.query('SELECT role FROM users WHERE id = $1', [ids.trainer3])).rows[0];
+  const newStanding = (await db.query('SELECT status FROM staff_profiles WHERE user_id = $1', [ids.trainer3])).rows[0];
+  assert.equal(newHire.role, 'trainer');
+  assert.equal(newStanding.status, 'active');
   const report = await call('GET','/api/staff/overview',undefined,tokens.trainer2);
   assert.equal(report.status,401);
 });
