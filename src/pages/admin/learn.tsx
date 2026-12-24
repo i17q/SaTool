@@ -38,8 +38,8 @@ export default function AdminLearnPage() {
   const [certs, setCerts] = useState<Cert[] | null>(null);
   // trainers manage their own tracks and lessons; these controls are admin-only (the server refuses them too)
   const { user } = useAuth();
-  const canEdit = user?.role !== "trainer";
-  const canManage = user?.role === "admin" || user?.role === "moderator";
+  const canEdit = true; // the API limits trainers to tracks assigned to their account
+  const canManage = user?.role === "admin" || user?.role === "supervisor";
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
   useEffect(() => { load(); if (canManage) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, canManage]);
