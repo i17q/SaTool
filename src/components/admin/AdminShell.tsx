@@ -17,6 +17,7 @@ export const danger = "sat-admin-button rounded-xl border border-red-500/40 px-3
 
 const nav = [
   { href: "/admin", label: "لوحة التحكم", icon: Gauge, group: "الرئيسية" },
+  { href: "/admin/staff", label: "إدارة الفريق", icon: Users, group: "إدارة المنصة" },
   { href: "/admin/users", label: "المستخدمون", icon: Users, group: "إدارة المنصة" },
   { href: "/admin/points", label: "النقاط والخزنة", icon: Coins, group: "إدارة المنصة" },
   { href: "/admin/plans", label: "الاشتراكات والباقات", icon: CreditCard, group: "إدارة المنصة" },
