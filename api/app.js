@@ -32,6 +32,7 @@ import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
 import { mountCasesLab } from './cases-lab.js';
+import { mountStaff } from './staff.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -94,7 +95,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
   const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
   // Staff tokens last 12 hours; members keep 7 days. A stolen admin token is useful for less time.
-  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'moderator'].includes(u.role) ? '12h' : '7d' });
+  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'supervisor', 'moderator'].includes(u.role) ? '12h' : '7d' });
   // every sign-in is a listed session the owner can end; tokens issued before sessions existed carry no sid and keep working until they expire
   const issue = async (u, req) => {
     const sid = randomBytes(16).toString('hex'), now = new Date().toISOString();
@@ -138,6 +139,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     } catch { return null; }
   };
   mountAudit(app, { db, auth, adminOnly, wrap });
+  mountStaff(app, { db, auth, wrap });
   // registered before every route so that none of them can be reached around it
   const pconfig = makeConfig(db);
   const notify = makeNotifier(db);
