@@ -207,6 +207,8 @@ export function mountStaff(app, { db, auth, wrap }) {
     if (isStaff(role)) {
       await profile(db, id);
       await db.query("UPDATE staff_profiles SET status = 'active', started_at = CURRENT_TIMESTAMP WHERE user_id = $1", [id]);
+    } else if (isStaff(target.role)) {
+      await db.query("UPDATE staff_profiles SET status = 'dismissed' WHERE user_id = $1", [id]);
     }
     await db.query('DELETE FROM user_sessions WHERE user_id = $1', [id]);
     await db.query('INSERT INTO staff_activity (actor_id, action, target_type, target_id, summary) VALUES ($1,$2,$3,$4,$5)', [req.user.id, 'role_changed', 'user', String(id), `تغيير رتبة المستخدم إلى ${ROLE_LABEL[role] || 'مستخدم'}`]);
