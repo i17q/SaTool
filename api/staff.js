@@ -67,9 +67,13 @@ export function mountStaff(app, { db, auth, wrap }) {
       const report = await buildMonthlyReport(staffId, key);
       await profile(db, staffId);
       if (report.activityCount === 0 && report.completedTasks === 0) {
-        await db.query("UPDATE staff_profiles SET status = 'inactive_review' WHERE user_id = $1 AND status = 'active'", [staffId]);
+        // One complete month with no recorded work ends the staff assignment automatically.
+        // Keep the account and learning history; revoke staff privileges and active sessions only.
+        await db.query("UPDATE staff_profiles SET status = 'dismissed' WHERE user_id = $1", [staffId]);
+        await db.query("UPDATE users SET role = 'user' WHERE id = $1 AND role IN ('supervisor','moderator','trainer')", [staffId]);
+        await db.query('DELETE FROM user_sessions WHERE user_id = $1', [staffId]);
       } else {
-        await db.query("UPDATE staff_profiles SET status = 'active' WHERE user_id = $1 AND status = 'inactive_review'", [staffId]);
+        await db.query("UPDATE staff_profiles SET status = 'active' WHERE user_id = $1 AND status IN ('inactive_review','active')", [staffId]);
       }
       reports.push({ staffId, report });
     }
