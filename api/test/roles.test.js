@@ -183,7 +183,8 @@ test('trainer can edit only owned roadmap tracks; supervisor can assign and revi
 });
 
 test('moderator runs the event, plans and tickets; config keys other than weekly_event stay admin-only', async () => {
-  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-08T00:00:00.000Z', published: true, steps: [] } }, tokens.mod)).status, 200);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-08T00:00:00.000Z', published: true, steps: [] } }, tokens.mod)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-08T00:00:00.000Z', published: true, steps: [] } }, tokens.supervisor)).status, 200);
   assert.equal((await call('PUT', '/api/admin/config/maintenance', { value: { enabled: false } }, tokens.mod)).status, 403);
   assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { id: 'matrix-probe', title: 't', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-08T00:00:00.000Z', published: true, steps: [] } }, tokens.trainer)).status, 403);
   assert.equal((await call('DELETE', '/api/admin/tickets/999999', undefined, tokens.mod)).status, 404);
