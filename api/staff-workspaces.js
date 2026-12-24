@@ -60,17 +60,25 @@ export function mountStaffWorkspaces(app, { db, auth, wrap, adminOnly, superviso
     if (!isAdmin && targetId !== Number(req.user.id)) return res.status(403).json({ error: 'forbidden' });
     const target = (await db.query('SELECT id, username, display_name, role FROM users WHERE id = $1 AND role = ANY($2::text[])', [targetId, STAFF_ROLES])).rows[0];
     if (!target) return res.status(404).json({ error: 'staff_not_found' });
-    const [tasks, warnings, reports, metrics, staff] = await Promise.all([
+    const [tasks, warnings, reports, metrics, staff, allTasks] = await Promise.all([
       db.query('SELECT id,title,description,category,status,due_at,resource_url,evidence,created_at,updated_at FROM staff_tasks WHERE assigned_to = $1 ORDER BY CASE status WHEN \'open\' THEN 0 WHEN \'in_progress\' THEN 1 WHEN \'submitted\' THEN 2 ELSE 3 END, due_at NULLS LAST, id DESC LIMIT 100', [targetId]),
       db.query("SELECT id,reason,evidence,status,created_at FROM staff_warnings WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10", [targetId]),
       db.query('SELECT id,period,metrics,reflection,status,generated_at,submitted_at,review_note FROM staff_monthly_reports WHERE user_id = $1 ORDER BY period DESC LIMIT 6', [targetId]),
       metricsFor(targetId, period),
-      isAdmin ? db.query(`SELECT u.id,u.display_name,u.username,u.role,
+      ['admin','supervisor'].includes(req.user.role) ? db.query(`SELECT u.id,u.display_name,u.username,u.role,
           (SELECT COUNT(*) FROM staff_tasks t WHERE t.assigned_to=u.id AND t.status IN ('open','in_progress','revision')) AS pending_tasks,
           (SELECT COUNT(*) FROM staff_warnings w WHERE w.user_id=u.id AND w.status='active') AS active_warnings
-        FROM users u WHERE u.role = ANY($1::text[]) ORDER BY u.role,u.display_name LIMIT 300`, [STAFF_ROLES]) : Promise.resolve({ rows: [] }),
+        FROM users u WHERE u.role = ANY($1::text[]) AND u.role <> 'admin' ORDER BY u.role,u.display_name LIMIT 300`, [req.user.role === 'admin' ? STAFF_ROLES : ['moderator','trainer']]) : Promise.resolve({ rows: [] }),
+      ['admin','supervisor'].includes(req.user.role) ? db.query(`SELECT t.*,u.display_name,u.username,u.role FROM staff_tasks t JOIN users u ON u.id=t.assigned_to WHERE ($1='admin' OR t.assigned_by=$2) ORDER BY t.created_at DESC LIMIT 200`, [req.user.role,req.user.id]) : Promise.resolve({ rows: [] }),
     ]);
-    res.json({ staff: target, period, metrics, tasks: tasks.rows, warnings: warnings.rows, reports: reports.rows, staffDirectory: staff.rows });
+    res.json({ staff: target, period, metrics, tasks: tasks.rows, warnings: warnings.rows, reports: reports.rows, staffDirectory: staff.rows, managedTasks: allTasks.rows });
+  }));
+
+  app.get('/api/staff/warnings', auth, adminOnly, wrap(async (_req, res) => {
+    const rows = (await db.query(`SELECT w.*,u.username,u.display_name,u.role,issuer.username AS issuer_username
+      FROM staff_warnings w JOIN users u ON u.id=w.user_id LEFT JOIN users issuer ON issuer.id=w.issued_by
+      ORDER BY w.created_at DESC LIMIT 300`)).rows;
+    res.json({ warnings: rows });
   }));
 
   app.post('/api/staff/tasks', auth, supervisorGate, wrap(async (req, res) => {
