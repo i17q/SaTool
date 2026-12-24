@@ -107,8 +107,12 @@ test('admin endpoints are admin-only', async () => {
 test('admin can manage users; last admin is protected; role change applies immediately', async () => {
   const p = await call('PATCH', `/api/admin/users/${alice.user.id}`, { role: 'admin' }, boss.token);
   assert.equal(p.body.user.role, 'admin');
+  assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 401);
+  alice.token = (await call('POST', '/api/auth/login', { username: 'alice', password: 'longenough1' })).body.token;
   assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 200);
   assert.equal((await call('PATCH', `/api/admin/users/${alice.user.id}`, { role: 'user' }, boss.token)).status, 200);
+  assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 401);
+  alice.token = (await call('POST', '/api/auth/login', { username: 'alice', password: 'longenough1' })).body.token;
   assert.equal((await call('GET', '/api/admin/users', null, alice.token)).status, 403);
   assert.equal((await call('PATCH', `/api/admin/users/${boss.user.id}`, { role: 'user' }, boss.token)).status, 400);
   assert.equal((await call('POST', `/api/admin/users/${alice.user.id}/points`, { delta: 25, reason: 'gift' }, boss.token)).body.points, 75);
