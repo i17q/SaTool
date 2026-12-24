@@ -5,14 +5,14 @@ import AdminShell, { box, inp, btn2, danger } from "@/components/admin/AdminShel
 
 interface U { id: number; username: string; displayName: string; email: string; role: string; points: number; banned: boolean; createdAt: string }
 interface P { userId: number; plan: string; expiresAt: string | null }
-const ROLES: Record<string, string> = { user: "عضو", trainer: "مدرب", moderator: "مشرف", admin: "إدارة" };
+const ROLES: Record<string, string> = { user: "عضو", trainer: "مدرب", moderator: "مودريتر", supervisor: "مشرف", admin: "الإدارة العليا" };
 const PLAN: Record<string, string> = { free: "مجانية", basic: "أساسية", pro: "احترافية", elite: "نخبة" };
 const PAGE = 25;
 
 export default function AdminUsers() {
   const { user: me } = useAuth();
   const isAdmin = me?.role === "admin";
-  const isStaff = me?.role === "admin" || me?.role === "moderator";
+  const isStaff = isAdmin;
   const [users, setUsers] = useState<U[] | null>(null);
   const [plans, setPlans] = useState<Record<number, P>>({});
   const [q, setQ] = useState("");
@@ -69,7 +69,7 @@ export default function AdminUsers() {
                     <td className="p-3">{PLAN[p?.plan ?? "free"]}{p?.expiresAt && <div className="text-xs text-muted-foreground">حتى {new Date(p.expiresAt).toLocaleDateString("ar")}</div>}</td>
                     <td className="p-3 text-xs text-muted-foreground">{u.createdAt ? new Date(u.createdAt).toLocaleDateString("ar") : ""}</td>
                     <td className="p-3"><div className="flex flex-wrap justify-end gap-1.5">
-                      <button className={btn2} onClick={() => adjust(u)}>النقاط</button>
+                      {isAdmin && <button className={btn2} onClick={() => adjust(u)}>النقاط</button>}
                       {isStaff && u.role !== "admin" && <button className={btn2} onClick={() => grant(u)}>الاشتراك</button>}
                       {!self && u.role !== "admin" && <button className={btn2} onClick={() => act(() => api("PATCH", `/api/admin/users/${u.id}`, { banned: !u.banned }), u.banned ? "تم رفع الحظر" : "تم الحظر")}>{u.banned ? "رفع الحظر" : "حظر"}</button>}
                       {!self && (isAdmin || u.role !== "admin") && <button className={danger} onClick={() => confirm(`حذف ${u.displayName} نهائياً مع كل بياناته؟`) && act(() => api("DELETE", `/api/admin/users/${u.id}`), "تم الحذف")}>حذف</button>}
