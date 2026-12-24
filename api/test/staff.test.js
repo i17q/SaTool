@@ -108,3 +108,12 @@ test('one complete month with no recorded contribution ends the staff assignment
   const report = await call('GET','/api/staff/overview',undefined,tokens.trainer2);
   assert.equal(report.status,401);
 });
+
+test('demoted staff are retained in the leadership archive', async () => {
+  const changed = await call('POST','/api/staff/roles/'+ids.trainer3,{role:'user'},tokens.admin);
+  assert.equal(changed.status,200);
+  const standing = (await db.query('SELECT status FROM staff_profiles WHERE user_id = $1',[ids.trainer3])).rows[0];
+  assert.equal(standing.status,'dismissed');
+  const team = await call('GET','/api/staff/team',undefined,tokens.admin);
+  assert.ok(team.body.team.some(m=>m.id===ids.trainer3 && m.archived));
+});
