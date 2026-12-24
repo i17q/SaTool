@@ -37,7 +37,7 @@ export default function AdminPoints() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && (!user || !["admin", "moderator"].includes(user.role))) {
+    if (!isLoading && (!user || !["admin", "supervisor"].includes(user.role))) {
       setLocation("/");
     }
   }, [user, isLoading, setLocation]);
