@@ -6,7 +6,7 @@ const ADMIN_ONLY_PATHS = [
 ];
 const MODERATOR_PATHS = [
   "/admin", "/admin/chat", "/admin/tickets", "/admin/users", "/admin/submissions",
-  "/admin/weekly-event", "/admin/staff",
+  "/admin/staff",
 ];
 const TRAINER_PATHS = ["/admin", "/admin/learn", "/admin/staff"];
 const under = (path: string, p: string) => path === p || path.startsWith(`${p}/`);
