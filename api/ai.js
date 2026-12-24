@@ -7,6 +7,7 @@ import { requireRole } from './roles.js';
 import { estimateTokens } from './ai-meter.js';
 const adminGate = requireRole('admin');
 const staffGate = requireRole('admin', 'supervisor', 'moderator', 'trainer');
+const leadGate = requireRole('admin', 'supervisor');
 const supportStaffGate = requireRole('admin', 'supervisor', 'moderator');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
@@ -379,12 +380,12 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     }
   }
   app.locals.runDailyAdminReport = runDailyAdminReport;
-  app.get('/api/admin/daily-reports', auth, adminGate, wrap(async (req, res) => {
+  app.get('/api/admin/daily-reports', auth, leadGate, wrap(async (req, res) => {
     const limit = Math.max(1, Math.min(60, Number.parseInt(req.query.limit, 10) || 30));
     const { rows } = await db.query("SELECT data FROM shared_items WHERE key = 'satool_admin_daily_reports' ORDER BY item_id DESC LIMIT $1", [limit]);
     res.json({ reports: rows.map((r) => readJson(r.data)).filter(Boolean) });
   }));
-  app.post('/api/admin/daily-reports/run-now', auth, adminGate, wrap(async (req, res) => {
+  app.post('/api/admin/daily-reports/run-now', auth, leadGate, wrap(async (req, res) => {
     res.json(await runDailyAdminReport({ force: true }));
   }));
 
