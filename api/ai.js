@@ -6,7 +6,7 @@ import { MISSIONS } from './missions.js';
 import { requireRole } from './roles.js';
 import { estimateTokens } from './ai-meter.js';
 const adminGate = requireRole('admin');
-const staffGate = requireRole('admin', 'moderator');
+const staffGate = requireRole('admin', 'supervisor', 'moderator', 'trainer');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
@@ -75,6 +75,40 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     } });
   };
   const provider = () => pickProvider(env, geminiKey);
+  const staffAssistantUse = new Map();
+  app.post('/api/staff/assistant', auth, staffGate, wrap(async (req, res) => {
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 2000) : '';
+    if (!question) return res.status(400).json({ error: 'invalid_question' });
+    const now = Date.now();
+    const recent = (staffAssistantUse.get(req.user.id) || []).filter((t) => now - t < 60_000);
+    if (recent.length >= 12) return res.status(429).json({ error: 'rate_limited' });
+    recent.push(now); staffAssistantUse.set(req.user.id, recent);
+    const role = req.user.role;
+    const roles = {
+      admin: 'مساعد مدير النظام: ساعد في التخطيط الإداري، تحليل مؤشرات المنصة، الحوكمة، توزيع العمل، ومراجعة الأداء. لا تقترح كشف أسرار أو تجاوز صلاحيات.',
+      supervisor: 'مساعد المشرف: ركّز على جودة المحتوى، تنظيم خارطة التعلم، توزيع المهام على المودريتر والمدربين، مراجعة التقارير والإنذارات. لا تقترح تغيير رتب أو إعدادات مالية أو أمنية.',
+      moderator: 'مساعد المودريتر: ركّز على مراجعة البلاغات، سلامة المجتمع، إدارة التذاكر، تطبيق قواعد المنصة، وصياغة ردود مهنية. لا تقترح تعديل المحتوى التعليمي أو صلاحيات النظام.',
+      trainer: 'مساعد المدرب: ركّز على بناء الدروس والمسارات، جودة الشرح والاختبارات، ترتيب الوحدات، تصميم خارطة التعلم، المختبرات والتمارين والموارد الخارجية الآمنة. لا تقترح الوصول لبيانات المتعلمين الشخصية أو إعدادات الإدارة.',
+    };
+    const system = [
+      'أنت مساعد داخلي لفريق SaTool. أجب بالعربية الواضحة، بخطوات عملية قابلة للتنفيذ. لا تدّع تنفيذ أي إجراء ولا الوصول إلى قواعد البيانات أو أدوات خارجية.',
+      roles[role],
+      'التزم بصلاحيات الرتبة المحددة. إذا طلب الموظف إجراءً خارج صلاحياته فاشرح المسار الصحيح ووجّهه لطلب موافقة المشرف أو مدير النظام.',
+      'في اقتراح الروابط الخارجية، اقترح فقط مصادر تعليمية موثوقة وآمنة، وميّز بين رابط خارجي ومختبر داخلي. لا تطلب كلمات مرور أو مفاتيح API أو بيانات شخصية.',
+      'إذا كانت المهمة تتعلق بمحتوى تعليمي، اقترح هيكل الدرس والأهداف والتمرين والاختبار ومعايير النشر. إذا كانت إدارية، اقترح خطوات قابلة للتدقيق ومؤشرات جودة.',
+    ].join('\\n');
+    const p = provider();
+    if (!p) return res.json({ answer: 'المساعد المتصل بمزوّد الذكاء الاصطناعي غير مفعّل حالياً. استخدم قائمة العمل: حدّد الهدف، اكتب خطوات التنفيذ، أرفق معيار قبول واضحاً، ثم سجّل النتيجة في مهام الفريق.', provider: null });
+    try {
+      const answer = await metered('staff_assistant', p, system, [{ role: 'user', content: question }]);
+      res.json({ answer: answer || 'لم أستطع صياغة إجابة. أعد المحاولة.', provider: p.name, role });
+    } catch (e) {
+      if (e.code === 'ai_budget_reached') return res.status(503).json({ error: 'ai_budget_reached' });
+      console.error('staff assistant failed', e.message);
+      res.status(502).json({ error: 'ai_failed' });
+    }
+  }));
+
 
   async function tracks() {
     try {
