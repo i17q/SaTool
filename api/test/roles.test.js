@@ -163,6 +163,20 @@ test('chat: members delete and edit only their own messages; moderators delete a
   assert.equal((await call('DELETE', `/api/chat/messages/${msgId}`, undefined, tokens.mod)).status, 200);
 });
 
+test('moderators cannot manage community tools owned by other members; supervisors can', async () => {
+  const tool = { id: 'member-tool-guard', userId: ids.member1, name: 'عضو', price: 0, isPublic: true };
+  assert.equal((await call('POST','/api/shared/satool_user_tools/ops',{add:[tool]},tokens.user)).status,200);
+  await call('POST','/api/shared/satool_user_tools/ops',{update:[{...tool,name:'تعديل المودريتر'}]},tokens.mod);
+  let row = (await db.query("SELECT data FROM shared_items WHERE key = 'satool_user_tools' AND item_id = $1",[tool.id])).rows[0];
+  assert.equal(JSON.parse(row.data).name,'عضو');
+  await call('POST','/api/shared/satool_user_tools/ops',{remove:[tool.id]},tokens.mod);
+  row = (await db.query("SELECT data FROM shared_items WHERE key = 'satool_user_tools' AND item_id = $1",[tool.id])).rows[0];
+  assert.ok(row,'moderator must not delete another member tool');
+  await call('POST','/api/shared/satool_user_tools/ops',{update:[{...tool,name:'مراجعة المشرف'}]},tokens.supervisor);
+  row = (await db.query("SELECT data FROM shared_items WHERE key = 'satool_user_tools' AND item_id = $1",[tool.id])).rows[0];
+  assert.equal(JSON.parse(row.data).name,'مراجعة المشرف');
+});
+
 test('trainer can edit only owned roadmap tracks; supervisor can assign and review all tracks', async () => {
   const mkTrack = (id, body, token) => call('PUT', `/api/admin/learn/tracks/${id}`, { track: { title: id, sort: 1, published: false, ...body } }, token);
   assert.equal((await mkTrack('tr-a', { ownerId: ids.trainer1 }, tokens.admin)).status, 200);
