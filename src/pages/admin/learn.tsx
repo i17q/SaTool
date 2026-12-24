@@ -4,7 +4,7 @@ import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
 import { useAuth } from "@/lib/auth";
 
 interface TrackRow { id: string; ownerId?: number | null; visual?: {layout:string;theme:string;accent:string}; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
-interface LessonRow { id: string; trackId: string; published: boolean }
+interface LessonRow { id: string; trackId: string; published: boolean; title?: string }
 
 const LESSON_TEMPLATE = (trackId: string) => ({
   trackId, title: "", minutes: 15, level: "beginner", intro: "", goals: ["", ""], prereqs: [],
@@ -19,14 +19,56 @@ interface Cert { no: string; user: string; username: string; title: string; scor
 const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [] });
 const ID_OK = /^[a-z0-9][a-z0-9_-]{1,60}$/;
 
-function UnitBoard({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const [dragged, setDragged] = useState<number | null>(null);
+function UnitBoard({ value, onChange, lessons }: { value: string; onChange: (next: string) => void; lessons: {id:string;title?:string;published:boolean}[] }) {
+  const [draggedUnit, setDraggedUnit] = useState<number | null>(null);
+  const [draggedLesson, setDraggedLesson] = useState<string | null>(null);
   const parse = () => value.split(String.fromCharCode(10)).map((line) => line.split("|").map((s) => s.trim())).filter((p) => p[0] && p[1]).map((p) => ({ id:p[0], title:p[1], lessons:(p[2]||"").split(",").map((s)=>s.trim()).filter(Boolean) }));
   const units = parse();
   const write = (next: {id:string;title:string;lessons:string[]}[]) => onChange(next.map((u)=>`${u.id} | ${u.title} | ${u.lessons.join(",")}`).join(String.fromCharCode(10)));
-  const edit = (index:number,key:"id"|"title"|"lessons",raw:string) => write(units.map((u,i)=>{ if(i!==index)return u; if(key==="lessons")return {...u,lessons:raw.split(",").map((s)=>s.trim()).filter(Boolean)}; if(key==="id")return {...u,id:raw}; return {...u,title:raw}; }));
-  const move = (from:number,to:number) => { if(to<0||to>=units.length)return; const next=[...units]; const [item]=next.splice(from,1); next.splice(to,0,item); write(next); };
-  return <div className="rounded-2xl border border-cyan-300/20 bg-background/40 p-3 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm">لوحة بناء الوحدات</b><p className="text-xs text-muted-foreground">اسحب الوحدات لتغيير ترتيبها، أو استخدم أزرار التحريك. أضف وحدات ودروساً من اللوحة.</p></div><button type="button" onClick={()=>write([...units,{id:"unit-"+Date.now(),title:"وحدة جديدة",lessons:[]}])} className="rounded-lg border border-primary/40 px-3 py-2 text-xs text-primary">+ إضافة وحدة</button></div>{units.length===0&&<div className="rounded-xl border border-dashed border-cyan-300/30 p-8 text-center text-sm text-muted-foreground">لوحتك فارغة. أضف أول وحدة وابدأ ترتيب الدروس.</div>}<div className="grid gap-2">{units.map((u,i)=><article key={u.id+"-"+i} draggable onDragStart={()=>setDragged(i)} onDragOver={(e)=>e.preventDefault()} onDrop={()=>{if(dragged!==null)move(dragged,i);setDragged(null);}} onDragEnd={()=>setDragged(null)} className={`rounded-xl border p-3 space-y-2 ${dragged===i?"border-primary bg-primary/10":"border-border bg-card"}`}><div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-cyan-300">الوحدة {i+1} · اسحب لإعادة الترتيب</span><div className="flex gap-1"><button type="button" disabled={i===0} onClick={()=>move(i,i-1)} className="rounded border px-2 py-1 text-xs disabled:opacity-30">↑</button><button type="button" disabled={i===units.length-1} onClick={()=>move(i,i+1)} className="rounded border px-2 py-1 text-xs disabled:opacity-30">↓</button><button type="button" onClick={()=>write(units.filter((_,j)=>j!==i))} className="rounded border border-rose-500/30 px-2 py-1 text-xs text-rose-400">حذف</button></div></div><div className="grid gap-2 sm:grid-cols-2"><input className={inp} value={u.id} placeholder="معرّف الوحدة" onChange={(e)=>edit(i,"id",e.target.value)}/><input className={inp} value={u.title} placeholder="عنوان الوحدة" onChange={(e)=>edit(i,"title",e.target.value)}/></div><input className={inp} value={u.lessons.join(", ")} placeholder="معرّفات الدروس مفصولة بفاصلة" onChange={(e)=>edit(i,"lessons",e.target.value)}/></article>)}</div></div>;
+  const edit = (index:number,key:"id"|"title",raw:string) => write(units.map((u,i)=>i===index?{...u,[key]:raw}:u));
+  const move = (from:number,to:number) => { if(to<0||to>=units.length||from===to)return; const next=[...units]; const [item]=next.splice(from,1); next.splice(to,0,item); write(next); };
+  const attach = (unitIndex:number, lessonId:string) => {
+    if(!lessonId)return;
+    write(units.map((u,i)=>({...u,lessons:i===unitIndex?[...u.lessons.filter(x=>x!==lessonId),lessonId]:u.lessons.filter(x=>x!==lessonId)})));
+  };
+  const used = new Set(units.flatMap(u=>u.lessons));
+  const available = lessons.filter(l=>!used.has(l.id));
+  const label = (id:string) => lessons.find(l=>l.id===id)?.title || id;
+  return <div className="rounded-2xl border border-cyan-300/20 bg-background/40 p-3 space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div><b className="text-sm">لوحة بناء المسار</b><p className="text-xs text-muted-foreground">اسحب الوحدات لتغيير ترتيبها، واسحب الدروس بين الوحدات أو أضفها من القائمة. كل تغيير يُحفظ مع المسار.</p></div>
+      <button type="button" onClick={()=>write([...units,{id:"unit-"+Date.now(),title:"وحدة جديدة",lessons:[]}])} className="rounded-lg border border-primary/40 px-3 py-2 text-xs text-primary">+ إضافة وحدة</button>
+    </div>
+    {units.length===0&&<div className="rounded-xl border border-dashed border-cyan-300/30 p-10 text-center"><div className="text-3xl mb-2">▦</div><b className="text-sm">لوحتك فارغة</b><p className="text-xs text-muted-foreground mt-1">أضف أول وحدة، ثم اسحب الدروس إليها ورتّبها كما تريد.</p></div>}
+    <div className="grid gap-3 lg:grid-cols-2">
+      {units.map((u,i)=><article key={u.id+"-"+i} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(draggedLesson){attach(i,draggedLesson);setDraggedLesson(null);}else if(draggedUnit!==null){move(draggedUnit,i);setDraggedUnit(null);}}} className={`min-w-0 rounded-xl border p-3 space-y-3 ${draggedUnit===i?"border-primary bg-primary/10":"border-border bg-card"}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div draggable onDragStart={()=>setDraggedUnit(i)} onDragEnd={()=>setDraggedUnit(null)} className="min-w-0 flex-1 cursor-grab">
+            <span className="text-xs font-bold text-cyan-300">⠿ الوحدة {i+1}</span>
+            <input className="mt-2 w-full rounded-lg border bg-background px-3 py-2 text-sm" value={u.title} placeholder="اسم الوحدة" onChange={e=>edit(i,"title",e.target.value)}/>
+          </div>
+          <div className="flex gap-1">
+            <button type="button" disabled={i===0} onClick={()=>move(i,i-1)} className="rounded border px-2 py-1 text-xs disabled:opacity-30" aria-label="تحريك للأعلى">↑</button>
+            <button type="button" disabled={i===units.length-1} onClick={()=>move(i,i+1)} className="rounded border px-2 py-1 text-xs disabled:opacity-30" aria-label="تحريك للأسفل">↓</button>
+            <button type="button" onClick={()=>write(units.filter((_,j)=>j!==i))} className="rounded border border-rose-500/30 px-2 py-1 text-xs text-rose-400">حذف</button>
+          </div>
+        </div>
+        <div className="min-h-28 rounded-xl border border-dashed border-cyan-300/25 bg-background/45 p-2 space-y-2">
+          <div className="text-[11px] text-muted-foreground">الدروس داخل الوحدة · {u.lessons.length}</div>
+          {u.lessons.length===0&&<p className="py-5 text-center text-xs text-muted-foreground">اسحب درساً إلى هنا أو اختره من القائمة.</p>}
+          {u.lessons.map((id,n)=><div key={id} draggable onDragStart={e=>{e.stopPropagation();setDraggedLesson(id);}} onDragEnd={()=>setDraggedLesson(null)} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 cursor-grab">
+            <span className="text-cyan-300">⠿</span><span className="min-w-0 flex-1 truncate text-sm">{n+1}. {label(id)}</span><code className="hidden sm:block text-[10px] text-muted-foreground">{id}</code>
+            <button type="button" onClick={()=>write(units.map((x,j)=>j===i?{...x,lessons:x.lessons.filter(v=>v!==id)}:x))} className="text-xs text-rose-400" aria-label="إزالة الدرس">إزالة</button>
+          </div>)}
+        </div>
+        <select className="w-full rounded-lg border bg-background px-3 py-2 text-xs" value="" onChange={e=>attach(i,e.target.value)}>
+          <option value="">+ إضافة درس موجود إلى هذه الوحدة</option>
+          {available.map(l=><option key={l.id} value={l.id}>{l.title || l.id}{l.published?"":" · مسودة"}</option>)}
+        </select>
+      </article>)}
+    </div>
+    {lessons.length===0&&<p className="text-xs text-muted-foreground">أنشئ الدروس من قسم «الدروس» أسفل اللوحة، ثم ستظهر هنا لإضافتها إلى الوحدات.</p>}
+  </div>;
 }
 const box = "rounded-2xl border bg-card p-4";
 const inp = "w-full rounded-lg border bg-background px-3 py-2 text-sm";
@@ -151,7 +193,7 @@ export default function AdminLearnPage() {
               <textarea className={inp} rows={2} placeholder="المهارات (سطر لكل مهارة)" value={t.skills.join("\n")} onChange={(e) => set("skills", e.target.value.split("\n"))} />
               <input className={inp} placeholder="المتطلبات السابقة" value={t.requirements} onChange={(e) => set("requirements", e.target.value)} />
               <div><div className="text-xs text-muted-foreground mb-1">الوحدات، سطر لكل وحدة بالشكل: معرّف الوحدة | العنوان | معرّفات الدروس مفصولة بفاصلة</div>
-                <UnitBoard value={unitsText} onChange={setUnitsText} /></div>
+                <UnitBoard value={unitsText} onChange={setUnitsText} lessons={mine} /></div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={t.published} onChange={(e) => set("published", e.target.checked)} />منشور للمتعلمين</label>
               <div className="flex gap-2"><button onClick={saveTrack} className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm">حفظ المسار</button>{tracks.some((x) => x.id === t.id) && <button hidden={!canManage} onClick={delTrack} className="px-5 py-2 rounded-lg border border-rose-500/50 text-rose-400 text-sm">حذف</button>}</div>
             </section>
