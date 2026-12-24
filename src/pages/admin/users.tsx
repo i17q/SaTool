@@ -5,7 +5,7 @@ import AdminShell, { box, inp, btn2, danger } from "@/components/admin/AdminShel
 
 interface U { id: number; username: string; displayName: string; email: string; role: string; points: number; banned: boolean; createdAt: string }
 interface P { userId: number; plan: string; expiresAt: string | null }
-const ROLES: Record<string, string> = { user: "عضو", trainer: "مدرب", moderator: "مشرف", admin: "إدارة" };
+const ROLES: Record<string, string> = { user: "عضو", trainer: "مدرب", moderator: "مودريتر", supervisor: "مشرف", admin: "إدارة عليا" };
 const PLAN: Record<string, string> = { free: "مجانية", basic: "أساسية", pro: "احترافية", elite: "نخبة" };
 const PAGE = 25;
 
