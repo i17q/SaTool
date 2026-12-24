@@ -75,8 +75,8 @@ const MATRIX = [
   ['PUT', '/api/admin/config/maintenance', ['admin']],
   ['GET', '/api/admin/audit', ['admin']],
   ['GET', '/api/admin/database', ['admin']],
-  ['GET', '/api/admin/economy', ['admin', 'supervisor', 'moderator']],
-  ['PUT', '/api/admin/economy', ['admin', 'supervisor', 'moderator']],
+  ['GET', '/api/admin/economy', ['admin', 'supervisor']],
+  ['PUT', '/api/admin/economy', ['admin', 'supervisor']],
   ['GET', '/api/admin/roulette', ['admin']],
   ['GET', '/api/admin/daily-reports', ['admin']],
   // Community operations are available to moderators and leadership.
