@@ -95,6 +95,9 @@ test('moderators cannot fund themselves or change weekly-event points', async ()
   const other = await regFull('sec_mod_target');
   assert.equal((await call('POST', `/api/admin/users/${other.id}/points`, { delta: 50, reason: 'moderator should not change balances' }, mod)).status, 403);
   assert.equal((await call('DELETE', `/api/admin/users/${other.id}`, undefined, mod)).status, 403);
+  const staffTarget = await regFull('sec_staff_target');
+  await call('PATCH', `/api/admin/users/${staffTarget.id}`, { role: 'trainer' }, boss);
+  assert.equal((await call('PATCH', `/api/admin/users/${staffTarget.id}`, { banned: true }, mod)).status, 403);
   assert.equal((await call('PATCH', `/api/admin/users/${m.id}`, { points: 999999 }, mod)).status, 403);
   const event = { id: 'sec-ev', title: 'x', startsAt: '2030-01-01T00:00:00Z', endsAt: '2030-01-08T00:00:00Z', participationPoints: 5000, submissionPoints: 5000, rewardPoints: 100000 };
   assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: event }, mod)).status, 403);
