@@ -619,7 +619,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   // ---- trainer ownership ----
   // A trainer may only read or change tracks whose owner_id is their own id. Admin may change anything.
   const trackOwnerRow = async (id) => (await db.query('SELECT id, owner_id FROM learn_tracks WHERE id = $1', [id])).rows[0] || null;
-  const canEditTrack = (user, row) => user.role === 'admin' || user.role === 'supervisor' || (user.role === 'trainer' && Boolean(row) && row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id));
+  const canEditTrack = (user, row) => user.role === 'admin' || user.role === 'supervisor' || (user.role === 'trainer' && (!row || (row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id))));
   const validOwner = async (v) => {
     if (v === null) return { ok: true, id: null };
     const n = Number(v);
