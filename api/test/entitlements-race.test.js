@@ -40,14 +40,14 @@ test('gate: parallel requests cannot all pass a limit check (only the remaining 
   const db = slowDb();
   const pconfig = { get: async () => ({}) };
   const ent = makeEntitlements({ db, pconfig, getPlanOf: () => async () => ({ plan: 'free', expiresAt: null }) });
-  // free plan allows 5 AI questions per day; 12 requests arrive together
-  const outcomes = await Promise.all(Array.from({ length: 12 }, async () => {
+  // free plan allows 15 AI questions per day; 20 requests arrive together
+  const outcomes = await Promise.all(Array.from({ length: 20 }, async () => {
     const res = fakeRes();
     let passed = false;
     await ent.gate('learning_room.ai_questions')(fakeReq('race-user'), res, () => { passed = true; });
     return { passed, status: res.statusCode };
   }));
   const passed = outcomes.filter((o) => o.passed).length;
-  assert.equal(passed, 5, 'exactly the daily limit may pass');
-  assert.equal(outcomes.filter((o) => o.status === 403).length, 7);
+  assert.equal(passed, 15, 'exactly the daily limit may pass');
+  assert.equal(outcomes.filter((o) => o.status === 403).length, 5);
 });
