@@ -63,14 +63,14 @@ const MATRIX = [
   // member list and points: moderator too (admin accounts are protected in the handler)
   ['GET', '/api/admin/users', ['admin', 'supervisor', 'moderator']],
   ['PATCH', '/api/admin/users/999999', ['admin', 'supervisor', 'moderator']],
-  ['POST', '/api/admin/users/999999/points', ['admin', 'supervisor', 'moderator']],
-  ['DELETE', '/api/admin/users/999999', ['admin', 'supervisor', 'moderator']],
+  ['POST', '/api/admin/users/999999/points', ['admin', 'supervisor']],
+  ['DELETE', '/api/admin/users/999999', ['admin']],
   // money, codes, system and raw data: admin only
   ['GET', '/api/admin/codes', ['admin']],
   ['GET', '/api/admin/treasury', ['admin']],
-  ['GET', '/api/admin/plans', ['admin', 'supervisor', 'moderator']],
-  ['POST', '/api/admin/users/999999/plan', ['admin', 'supervisor', 'moderator']],
-  ['PUT', '/api/admin/config/weekly_event', ['admin', 'supervisor', 'moderator']],
+  ['GET', '/api/admin/plans', ['admin', 'supervisor']],
+  ['POST', '/api/admin/users/999999/plan', ['admin', 'supervisor']],
+  ['PUT', '/api/admin/config/weekly_event', ['admin', 'supervisor']],
   ['GET', '/api/admin/maintenance', ['admin']],
   ['PUT', '/api/admin/config/maintenance', ['admin']],
   ['GET', '/api/admin/audit', ['admin']],
@@ -192,9 +192,10 @@ test('moderator runs the event, plans and tickets; config keys other than weekly
   assert.equal((await call('DELETE', '/api/admin/tickets/x-none', undefined, tokens.trainer)).status, 403);
 });
 
-test('moderator grants plans to members, never to admins', async () => {
+test('only leadership can grant plans to members', async () => {
   const adminId = (await db.query("SELECT id FROM users WHERE username_lower = 'boss'")).rows[0].id;
-  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/plan`, { plan: 'basic', days: 1 }, tokens.mod)).status, 200);
+  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/plan`, { plan: 'basic', days: 1 }, tokens.mod)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/plan`, { plan: 'basic', days: 1 }, tokens.supervisor)).status, 200);
   assert.equal((await call('POST', `/api/admin/users/${adminId}/plan`, { plan: 'basic', days: 1 }, tokens.mod)).status, 403);
   assert.equal((await call('POST', `/api/admin/users/${ids.member2}/plan`, { plan: 'basic', days: 1 }, tokens.trainer)).status, 403);
 });
