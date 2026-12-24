@@ -96,7 +96,7 @@ export default function AdminReportsPage() {
       { "المؤشر": "اختبارات مكتملة مع شهادة تدريبية", "القيمة": stats.certificatesCompleted ?? 0 },
       { "المؤشر": "مشاركات الفعاليات", "القيمة": stats.eventEntries ?? 0 },
     ] : [];
-  }, [kind, stats, filteredUsers, filteredPoints]);
+  }, [kind, stats, filteredUsers, filteredPoints, isAdmin]);
 
   const exportCSV = () => {
     if (!rows.length) { setMsg("لا توجد بيانات لتصديرها"); return; }
