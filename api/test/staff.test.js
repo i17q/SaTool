@@ -12,15 +12,15 @@ function sqliteDb() {
   return { async query(sql, params = []) { const q = tr(sql); const st = s.prepare(q); if (/^\s*select/i.test(q) || /returning/i.test(q)) return { rows: st.all(...params) }; st.run(...params); return { rows: [] }; } };
 }
 const PASS = 'Passw0rd!long';
-let call, db, srv, tokens = {}, ids = {};
+let call, db, srv, application, tokens = {}, ids = {};
 after(() => srv?.close());
 
 before(async () => {
   db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
   await ensureAdmin(db, { username: 'boss', password: 'Sup3rSecret!pw' }, 4);
-  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
-  srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
+  application = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  srv = await new Promise((r) => { const x = application.listen(0, () => r(x)); });
   const base = 'http://127.0.0.1:' + srv.address().port;
   call = async (method, path, body, token) => {
     const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -89,4 +89,15 @@ test('role assistant is available to each staff rank and not to members', async 
     assert.equal(r.status,200,JSON.stringify(r.body));
     assert.equal(typeof r.body.answer,'string');
   }
+});
+
+
+test('one complete month with no recorded contribution ends the staff assignment', async () => {
+  await application.locals.runStaffMonthlyReports('2026-11');
+  const row = (await db.query('SELECT role FROM users WHERE id = $1', [ids.trainer2])).rows[0];
+  const standing = (await db.query('SELECT status FROM staff_profiles WHERE user_id = $1', [ids.trainer2])).rows[0];
+  assert.equal(row.role, 'user');
+  assert.equal(standing.status, 'dismissed');
+  const report = await call('GET','/api/staff/overview',undefined,tokens.trainer2);
+  assert.equal(report.status,403);
 });
