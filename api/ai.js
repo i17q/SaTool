@@ -126,7 +126,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       return rows.map((r) => {
         try {
           const lesson = JSON.parse(r.data);
-          const title = typeof lesson?.title === 'string' ? lesson.title.replace(/[\\u0000-\\u001f]/g, ' ').trim().slice(0, 100) : '';
+          const title = typeof lesson?.title === 'string' ? lesson.title.replace(/[\x00-\x1f]/g, ' ').trim().slice(0, 100) : '';
           const track = String(r.track_id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
           return title ? track + ': ' + title : null;
         } catch { return null; }
