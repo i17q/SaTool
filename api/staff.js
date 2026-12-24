@@ -189,6 +189,10 @@ export function mountStaff(app, { db, auth, wrap }) {
   app.get('/api/staff/reports/monthly', auth, staffGate, wrap(async (req, res) => {
     const staffId = ['admin', 'supervisor'].includes(req.user.role) && req.query.staffId ? Number(req.query.staffId) : req.user.id;
     if (!Number.isInteger(staffId) || staffId < 1 || (staffId !== req.user.id && !['admin', 'supervisor'].includes(req.user.role))) return res.status(403).json({ error: 'forbidden' });
+    if (staffId !== req.user.id && !req.query.month) {
+      const saved = (await db.query('SELECT report FROM staff_monthly_reports WHERE staff_id = $1 ORDER BY month_key DESC LIMIT 1', [staffId])).rows[0];
+      if (saved) return res.json({ report: JSON.parse(saved.report) });
+    }
     const report = await buildMonthlyReport(staffId, monthKey(req.query.month));
     res.json({ report });
   }));
