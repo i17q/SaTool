@@ -762,7 +762,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const key = req.params.key;
     const cfg = SHARED[key];
     const me = req.user;
-    const isAdmin = me.role === 'admin' || me.role === 'moderator'; // staff can act on any ticket and feature tools
+    const isAdmin = ['admin', 'supervisor', 'moderator'].includes(me.role); // staff can act on any ticket and feature tools
     const { add = [], update = [], remove = [] } = req.body || {};
     if (![add, update, remove].every(Array.isArray) || add.length + update.length + remove.length > 200) return res.status(400).json({ error: 'invalid_request' });
     const w = sharedAdds.get(me.id);
