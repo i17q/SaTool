@@ -68,6 +68,7 @@ const CasesLabSite = lazy(() => import("@/pages/cases-lab/site"));
 // استيرادات صفحات المشرف (Admin)
 const AdminDashboardPage = lazy(() => import("@/pages/admin/index"));
 const StaffHomePage = lazy(() => import("@/pages/admin/staff-home"));
+const AdminStaffManagementPage = lazy(() => import("@/pages/admin/staff-management"));
 const AdminToolsPage = lazy(() => import("@/pages/admin/tools"));
 const AdminSecurityPage = lazy(() => import("@/pages/admin/security"));
 const AdminCategoriesPage = lazy(() => import("@/pages/admin/categories"));
@@ -193,6 +194,7 @@ function App() {
               <Route path="/cases-lab/:caseId" component={CasesLabRoom} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
+              <Route path="/admin/staff">{() => <AdminOnly><AdminStaffManagementPage /></AdminOnly>}</Route>
               <Route path="/admin">{() => <AdminOnly><AdminHome /></AdminOnly>}</Route>
               <Route path="/admin/tools">{() => <AdminOnly><AdminToolsPage /></AdminOnly>}</Route>
               <Route path="/admin/security">{() => <AdminOnly><AdminSecurityPage /></AdminOnly>}</Route>
