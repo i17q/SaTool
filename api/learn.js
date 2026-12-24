@@ -126,7 +126,9 @@ export function cleanTrack(t) {
     id: t.id, title: str(t.title, 160), description: str(t.description, 2000), icon: str(t.icon, 8) || '📘',
     level: ['specialist', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(t.level) ? t.level : 'beginner',
     category: str(t.category, 40) || 'general', goals: strList(t.goals, 240, 10), skills: strList(t.skills, 80, 15),
-    requirements: str(t.requirements, 400), points: Math.min(Math.max(Number(t.points) || 100, 0), 1000), units,
+    requirements: str(t.requirements, 400), points: Math.min(Math.max(Number(t.points) || 100, 0), 1000),
+    visual: { layout: ['board', 'grid', 'timeline'].includes(t.visual?.layout) ? t.visual.layout : 'board', theme: ['cyber', 'blueprint', 'minimal'].includes(t.visual?.theme) ? t.visual.theme : 'cyber', accent: ['cyan', 'blue', 'violet', 'amber'].includes(t.visual?.accent) ? t.visual.accent : 'cyan' },
+    units,
   };
 }
 
