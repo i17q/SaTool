@@ -17,7 +17,9 @@ const LESSON_TEMPLATE = (trackId: string) => ({
 interface Stats { learners: number; lessonsCompleted: number; attempts: number; passRate: number; certificates: number; perLesson: { lessonId: string; done: number }[] }
 interface Cert { no: string; user: string; username: string; title: string; score: number | null; at: string }
 const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [] });
-const ID_OK = /^[a-z0-9][a-z0-9_-]{1,60}$/;\n\nfunction UnitBoard({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+const ID_OK = /^[a-z0-9][a-z0-9_-]{1,60}$/;
+
+function UnitBoard({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   const [dragged, setDragged] = useState<number | null>(null);
   const parse = () => value.split(String.fromCharCode(10)).map((line) => line.split("|").map((s) => s.trim())).filter((p) => p[0] && p[1]).map((p) => ({ id:p[0], title:p[1], lessons:(p[2]||"").split(",").map((s)=>s.trim()).filter(Boolean) }));
   const units = parse();
