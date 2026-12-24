@@ -207,7 +207,7 @@ test('moderator cannot touch admin accounts or roles', async () => {
   assert.equal((await call('DELETE', `/api/admin/users/${adminId}`, undefined, tokens.mod)).status, 403);
   assert.equal((await call('POST', `/api/admin/users/${adminId}/points`, { delta: 1, reason: 't' }, tokens.mod)).status, 403);
   assert.equal((await call('PATCH', `/api/admin/users/${ids.member2}`, { role: 'trainer' }, tokens.mod)).status, 403);
-  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/points`, { delta: 1, reason: 'ok' }, tokens.mod)).status, 200);
+  assert.equal((await call('POST', `/api/admin/users/${ids.member2}/points`, { delta: 1, reason: 'ok' }, tokens.mod)).status, 403);
 });
 
 test('weekly event config must have a valid shape; empty or wrong data is rejected with 422', async () => {
