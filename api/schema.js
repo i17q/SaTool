@@ -545,7 +545,53 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS tool_invoices_user ON tool_invoices (user_id, issued_at)`,
   `CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, n INTEGER NOT NULL)`,
 
+  `CREATE TABLE IF NOT EXISTS staff_tasks (
+     id BIGSERIAL PRIMARY KEY,
+     assigned_to INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     assigned_by INTEGER NOT NULL REFERENCES users(id),
+     title TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     category TEXT NOT NULL DEFAULT 'general',
+     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','submitted','approved','revision','cancelled')),
+     due_at TIMESTAMPTZ,
+     resource_url TEXT,
+     evidence TEXT NOT NULL DEFAULT '',
+     reviewed_by INTEGER REFERENCES users(id),
+     reviewed_at TIMESTAMPTZ,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS staff_tasks_assignee_idx ON staff_tasks (assigned_to, status, due_at)`,
+  `CREATE TABLE IF NOT EXISTS staff_warnings (
+     id BIGSERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     issued_by INTEGER NOT NULL REFERENCES users(id),
+     reason TEXT NOT NULL,
+     evidence TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','appealed','resolved','dismissed')),
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     resolved_by INTEGER REFERENCES users(id),
+     resolved_at TIMESTAMPTZ
+   )`,
+  `CREATE INDEX IF NOT EXISTS staff_warnings_user_idx ON staff_warnings (user_id, status, created_at)`,
+  `CREATE TABLE IF NOT EXISTS staff_monthly_reports (
+     id BIGSERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     period TEXT NOT NULL,
+     metrics JSONB NOT NULL DEFAULT '{}',
+     reflection TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','submitted','approved','revision')),
+     generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     submitted_at TIMESTAMPTZ,
+     reviewed_by INTEGER REFERENCES users(id),
+     reviewed_at TIMESTAMPTZ,
+     review_note TEXT NOT NULL DEFAULT '',
+     UNIQUE (user_id, period)
+   )`,
+  `CREATE INDEX IF NOT EXISTS staff_reports_period_idx ON staff_monthly_reports (period, status)`,
+
 ];
+
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
