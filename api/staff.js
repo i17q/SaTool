@@ -39,13 +39,13 @@ export function mountStaff(app, { db, auth, wrap }) {
     const [start, end] = monthWindow(key);
     const [activity, tasks, warnings] = await Promise.all([
       db.query('SELECT action, target_type, route, summary, created_at FROM staff_activity WHERE actor_id = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at DESC LIMIT 500', [staffId, start, end]),
-      db.query('SELECT id, title, category, status, created_at, completed_at FROM staff_tasks WHERE assigned_to = $1 AND ((created_at >= $2 AND created_at < $3) OR (completed_at >= $2 AND completed_at < $3)) ORDER BY created_at DESC', [staffId, start, end]),
+      db.query('SELECT id, title, category, status, completion_note, created_at, completed_at FROM staff_tasks WHERE assigned_to = $1 AND ((created_at >= $2 AND created_at < $3) OR (completed_at >= $2 AND completed_at < $3)) ORDER BY created_at DESC', [staffId, start, end]),
       db.query('SELECT warning_number, reason, created_at FROM staff_warnings WHERE staff_id = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at', [staffId, start, end]),
     ]);
     const report = {
       month: key, timezone: 'Asia/Dubai', activityCount: activity.rows.length,
       activity: activity.rows.map((r) => ({ action: r.action, category: r.target_type, summary: r.summary, route: r.route, at: r.created_at })),
-      tasks: tasks.rows.map((r) => ({ id: Number(r.id), title: r.title, category: r.category, status: r.status, createdAt: r.created_at, completedAt: r.completed_at })),
+      tasks: tasks.rows.map((r) => ({ id: Number(r.id), title: r.title, category: r.category, status: r.status, completionNote: r.completion_note, createdAt: r.created_at, completedAt: r.completed_at })),
       completedTasks: tasks.rows.filter((r) => r.completed_at && r.completed_at >= start && r.completed_at < end).length,
       warnings: warnings.rows.map((r) => ({ number: Number(r.warning_number), reason: r.reason, at: r.created_at })),
       generatedAt: new Date().toISOString(),
