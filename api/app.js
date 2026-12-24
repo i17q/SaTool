@@ -490,6 +490,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
       if (role !== target.role) {
+        if (['supervisor', 'moderator', 'trainer'].includes(role)) {
+          await db.query("INSERT INTO staff_profiles (user_id, status, started_at) VALUES ($1, 'active', CURRENT_TIMESTAMP) ON CONFLICT (user_id) DO UPDATE SET status = 'active', started_at = CURRENT_TIMESTAMP", [id]);
+        } else if (['supervisor', 'moderator', 'trainer'].includes(target.role)) {
+          await db.query("UPDATE staff_profiles SET status = 'dismissed' WHERE user_id = $1", [id]);
+        }
+        await db.query('DELETE FROM user_sessions WHERE user_id = $1', [id]);
         const label = { admin: 'الإدارة العليا', supervisor: 'مشرف', moderator: 'مودريتر', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
       }
