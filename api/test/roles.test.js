@@ -133,6 +133,7 @@ test('user cannot change own role; admin can; last admin stays protected', async
   assert.equal(ok.status, 200);
   const back = await call('PATCH', `/api/admin/users/${ids.member2}`, { role: 'user' }, tokens.admin);
   assert.equal(back.status, 200);
+  tokens.member2 = (await call('POST', '/api/auth/login', { username: 'member2', password: PASS })).body.token;
   const modChange = await call('PATCH', `/api/admin/users/${ids.member2}`, { role: 'admin' }, tokens.mod);
   assert.equal(modChange.status, 403);
 });
