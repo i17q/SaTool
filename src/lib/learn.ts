@@ -14,7 +14,7 @@ export interface TrackCard { id: string; title: string; description: string; ico
 export interface LessonProgress { best: number; done: boolean; seconds: number; lab: boolean; at?: string | null }
 export interface ExamProgress { best: number; passed: boolean; attempts: number; at?: string | null; certNo?: string | null }
 export interface TrackDetail {
-  track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number };
+  track: { id: string; title: string; description: string; icon: string; level: Level; goals: string[]; skills: string[]; requirements: string; points: number; visual?: { layout: 'board'|'grid'|'timeline'; theme: 'cyber'|'blueprint'|'minimal'; accent: 'cyan'|'blue'|'violet'|'amber' } };
   units: { id: string; title: string; state: { lessonsDone: boolean; examOpen: boolean; examPassed: boolean }; exam: ExamProgress | null;
     lessons: { id: string; title: string; minutes: number; level: Level; quiz: number; hasLab: boolean; hasExercises?: boolean; labPremium?: boolean; labLocked?: boolean; contentPremium?: boolean; contentLocked?: boolean; unlocked: boolean; progress: LessonProgress | null }[] }[];
   final: { open: boolean; best?: number; passed?: boolean; attempts?: number; certNo?: string | null; at?: string | null };
@@ -46,7 +46,7 @@ export interface SpecList { categories: { id: string; name: string }[]; max: num
 export interface SpecDetail {
   spec: SpecCard & { goals: string[]; skills: string[]; prereqs: { id: string; ar: string }[] };
   stats: { practice?: { done: number; total: number }; units: number; lessons: number; done: number; minutes: number; labs: number; quizzes: number; exams: number };
-  curriculum: { id: string; title: string; level: Level; goals: string[]; skills: string[]; requirements: string; final: boolean;
+  curriculum: { id: string; title: string; level: Level; goals: string[]; skills: string[]; requirements: string; visual?: { layout: 'board'|'grid'|'timeline'; theme: 'cyber'|'blueprint'|'minimal'; accent: 'cyan'|'blue'|'violet'|'amber' }; final: boolean;
     units: { id: string; title: string; lessons: { id: string; title: string; minutes: number; done: boolean; hasLab: boolean; hasExercises?: boolean; quiz: number }[] }[] }[];
   inPlan: boolean; core: boolean; planFull: boolean;
 }
