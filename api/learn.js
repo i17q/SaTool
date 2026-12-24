@@ -1,7 +1,7 @@
 // Learning map: tracks -> units -> lessons, stored in the database and managed by admins.
 // Quizzes and exams are graded here so scores, unlocking and rewards cannot be forged from the browser.
 import { randomInt, randomBytes } from 'node:crypto';
-import { staffTrain, staffModerate } from './roles.js';
+import { staffTrain, staffModerate, staffLead } from './roles.js';
 import { mountSpecs } from './specs.js';
 import { CERT_QUESTION_BANKS } from './certification-exams.js';
 
@@ -619,7 +619,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   // ---- trainer ownership ----
   // A trainer may only read or change tracks whose owner_id is their own id. Admin may change anything.
   const trackOwnerRow = async (id) => (await db.query('SELECT id, owner_id FROM learn_tracks WHERE id = $1', [id])).rows[0] || null;
-  const canEditTrack = (user, row) => user.role === 'admin' || user.role === 'moderator' || (user.role === 'trainer' && Boolean(row) && row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id));
+  const canEditTrack = (user, row) => user.role === 'admin' || user.role === 'supervisor' || (user.role === 'trainer' && Boolean(row) && row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id));
   const validOwner = async (v) => {
     if (v === null) return { ok: true, id: null };
     const n = Number(v);
@@ -663,7 +663,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       return { id: l.id, title: safeJson(l.data, {}).title || l.id, started: p.started, done: p.done };
     }) })) });
   }));
-  app.get('/api/admin/learn/stats', auth, staffModerate, wrap(async (_req, res) => {
+  app.get('/api/admin/learn/stats', auth, staffLead, wrap(async (_req, res) => {
     const n = async (sql) => Number((await db.query(sql)).rows[0].n || 0);
     const perLesson = (await db.query('SELECT lesson_id, COUNT(*) AS done FROM learn_progress GROUP BY lesson_id ORDER BY done DESC LIMIT 50')).rows.map((r) => ({ lessonId: r.lesson_id, done: Number(r.done) }));
     const attempts = await n('SELECT COUNT(*) AS n FROM learn_attempts');
@@ -675,12 +675,12 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       certificates: await n('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL'), perLesson,
     });
   }));
-  app.get('/api/admin/learn/certificates', auth, staffModerate, wrap(async (_req, res) => {
+  app.get('/api/admin/learn/certificates', auth, staffLead, wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT e.cert_no, e.cert_data, e.passed_at, u.username, u.display_name FROM learn_exams e JOIN users u ON u.id = e.user_id WHERE e.cert_no IS NOT NULL ORDER BY e.passed_at DESC LIMIT 300');
     res.json({ certificates: rows.map((r) => { const d = safeJson(r.cert_data, {}); return { no: r.cert_no, user: r.display_name || r.username, username: r.username, title: d.title || d.trackTitle || d.track || '', score: d.score ?? null, at: r.passed_at }; }) });
   }));
   // revoking removes the certificate number, so its QR page stops verifying
-  app.delete('/api/admin/learn/certificates/:no', auth, staffModerate, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/certificates/:no', auth, staffLead, wrap(async (req, res) => {
     await db.query('UPDATE learn_exams SET cert_no = NULL, cert_data = NULL WHERE cert_no = $1', [req.params.no]);
     res.json({ ok: true });
   }));
@@ -690,7 +690,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (!canEditTrack(req.user, await trackOwnerRow(row.track_id))) return res.status(403).json({ error: 'not_owner' });
     res.json({ lesson: { ...safeJson(row.data, {}), id: row.id, published: Boolean(row.published) } });
   }));
-  app.put('/api/admin/learn/tracks/:id', auth, staffModerate, wrap(async (req, res) => {
+  app.put('/api/admin/learn/tracks/:id', auth, staffTrain, wrap(async (req, res) => {
     const id = req.params.id;
     if (!ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id' });
     const cur = await trackOwnerRow(id);
@@ -699,9 +699,9 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (!t.title) return res.status(400).json({ error: 'title_required' });
     const sort = Number.isInteger(req.body?.track?.sort) ? req.body.track.sort : 0;
     const published = req.body?.track?.published ? 1 : 0;
-    // only admin can assign or reassign the owner; a trainer's save keeps the existing owner
-    let owner = cur ? cur.owner_id : null;
-    if (req.user.role === 'admin' && req.body?.track && Object.prototype.hasOwnProperty.call(req.body.track, 'ownerId')) {
+    // Admin/supervisor can assign a trainer; a trainer-created track is automatically assigned to its creator.
+    let owner = cur ? cur.owner_id : (req.user.role === 'trainer' ? req.user.id : null);
+    if (['admin', 'supervisor'].includes(req.user.role) && req.body?.track && Object.prototype.hasOwnProperty.call(req.body.track, 'ownerId')) {
       const v = await validOwner(req.body.track.ownerId);
       if (!v.ok) return res.status(400).json({ error: 'invalid_owner', message: 'المالك يجب أن يكون مدرباً موجوداً' });
       owner = v.id;
@@ -712,12 +712,14 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       [id, sort, published, JSON.stringify(t), owner]);
     res.json({ ok: true, warnings: await trackWarnings(id, t.units) });
   }));
-  app.delete('/api/admin/learn/tracks/:id', auth, staffModerate, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/tracks/:id', auth, staffTrain, wrap(async (req, res) => {
+    const current = await trackOwnerRow(req.params.id);
+    if (!canEditTrack(req.user, current)) return res.status(403).json({ error: 'not_owner' });
     await db.query('DELETE FROM learn_lessons WHERE track_id = $1', [req.params.id]);
     await db.query('DELETE FROM learn_tracks WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   }));
-  app.put('/api/admin/learn/lessons/:id', auth, staffModerate, wrap(async (req, res) => {
+  app.put('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
     const id = req.params.id;
     const body = req.body;
     if (!body || typeof body !== 'object' || !body.lesson || typeof body.lesson !== 'object' || Array.isArray(body.lesson)) return res.status(400).json({ error: 'invalid_request' });
@@ -753,7 +755,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({ ...lessonReport(l), lesson: l });
   }));
   // bulk import: { track?, lessons: [{id, ...}], publish, overwrite, dryRun }
-  app.post('/api/admin/learn/import', auth, staffModerate, wrap(async (req, res) => {
+  app.post('/api/admin/learn/import', auth, staffTrain, wrap(async (req, res) => {
     const b = req.body || {}; const dry = b.dryRun !== false;
     const lessons = Array.isArray(b.lessons) ? b.lessons.slice(0, 60) : [];
     const results = [];
@@ -764,7 +766,11 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       if (!t.title) return res.status(400).json({ error: 'title_required', message: 'عنوان المسار مطلوب' });
       const exists = await trackRow(trackId);
       results.push({ kind: 'track', id: trackId, action: exists ? (b.overwrite ? 'update' : 'skip_exists') : 'create' });
-      if (!dry && (!exists || b.overwrite)) await db.query(`INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`, [trackId, Number(b.track.sort) || 0, b.track.published ? 1 : 0, JSON.stringify(t)]);
+      if (!canEditTrack(req.user, exists ? await trackOwnerRow(trackId) : null)) return res.status(403).json({ error: 'not_owner' });
+      if (!dry && (!exists || b.overwrite)) {
+        const owner = exists ? (await trackOwnerRow(trackId)).owner_id : (req.user.role === 'trainer' ? req.user.id : null);
+        await db.query(`INSERT INTO learn_tracks (id, sort, published, data, owner_id) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`, [trackId, Number(b.track.sort) || 0, b.track.published ? 1 : 0, JSON.stringify(t), owner]);
+      }
     }
     if (!ID_RE.test(trackId) || (!dry && !(await trackRow(trackId)))) return res.status(400).json({ error: 'track_required', message: 'حدد مساراً موجوداً أو أرفق بيانات المسار' });
     for (const raw of lessons) {
