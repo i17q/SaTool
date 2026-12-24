@@ -122,6 +122,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     req.sid = payload.sid || null;
     if (rows[0].banned) return res.status(403).json({ error: 'banned' });
     req.user = rows[0];
+    if (['supervisor', 'moderator', 'trainer'].includes(rows[0].role)) {
+      const staffProfile = (await db.query('SELECT status FROM staff_profiles WHERE user_id = $1', [rows[0].id])).rows[0];
+      req.user = { ...rows[0], staffStatus: staffProfile?.status || 'active' };
+    }
     if (rows[0].role === 'admin' && process.env.ADMIN_REQUIRE_2FA === '1') {
       const f = (await db.query('SELECT enabled FROM user_2fa WHERE user_id = $1', [rows[0].id])).rows[0];
       req.user = { ...rows[0], twoFactorOn: Boolean(f && f.enabled) };
