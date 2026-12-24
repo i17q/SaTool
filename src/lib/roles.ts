@@ -1,11 +1,11 @@
 // Client-side route visibility only. Every API operation is independently gated on the server.
 const ADMIN_ONLY_PATHS = [
-  "/admin/recharge-codes", "/admin/tool-restores", "/admin/invoices",
+  "/admin/recharge-codes", "/admin/tool-restores", "/admin/invoices", "/admin/categories",
   "/admin/audit", "/admin/database", "/admin/settings", "/admin/maintenance", "/admin/2fa",
   "/admin/bot", "/admin/security",
 ];
 const MODERATOR_PATHS = [
-  "/admin", "/admin/chat", "/admin/tickets", "/admin/users", "/admin/submissions",
+  "/admin", "/admin/chat", "/admin/tickets", "/admin/users",
   "/admin/staff",
 ];
 const TRAINER_PATHS = ["/admin", "/admin/learn", "/admin/staff"];
