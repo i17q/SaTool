@@ -70,14 +70,14 @@ export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
     for (const [t, sql] of Object.entries(EXPORTS)) { try { tables[t] = (await db.query(sql)).rows; } catch { tables[t] = null; } }
     res.json({ exportedAt: new Date().toISOString(), tables });
   }));
-  app.get('/api/admin/database/export/:table', auth, adminOnly, wrap(async (req, res) => {
+  app.get('/api/admin/database/export/:table', auth, (req, res, next) => req.params.table === 'points_log' ? staffLead(req, res, next) : adminOnly(req, res, next), wrap(async (req, res) => {
     const sql = EXPORTS[req.params.table];
     if (!sql) return res.status(404).json({ error: 'not_found' });
     res.json({ table: req.params.table, exportedAt: new Date().toISOString(), rows: (await db.query(sql)).rows });
   }));
 
   // ---- roulette ----
-  app.get('/api/admin/roulette', auth, adminOnly, wrap(async (_req, res) => {
+  app.get('/api/admin/roulette', auth, staffLead, wrap(async (_req, res) => {
     const c = await pconfig.get('roulette', {});
     const today = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
     res.json({
@@ -87,7 +87,7 @@ export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
       paidTotal: await n(`SELECT COALESCE(SUM(delta),0) AS n FROM points_log WHERE reason = 'roulette'`),
     });
   }));
-  app.put('/api/admin/roulette', auth, adminOnly, wrap(async (req, res) => {
+  app.put('/api/admin/roulette', auth, staffLead, wrap(async (req, res) => {
     const { enabled, prizes } = req.body || {};
     if (typeof enabled !== 'boolean' || !Array.isArray(prizes) || prizes.length < 4 || prizes.length > 16 || !prizes.every((p) => Number.isInteger(p) && p >= 0 && p <= 500)) return res.status(400).json({ error: 'invalid_request' });
     await pconfig.set('roulette', { enabled, prizes }, req.user.id);
