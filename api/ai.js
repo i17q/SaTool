@@ -159,7 +159,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const ticketId = String(req.params.id || '');
     if (!/^\d{1,20}$/.test(ticketId)) return res.status(400).json({ error: 'invalid_ticket' });
     const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', ticketId])).rows[0];
-    if (!row || (!['admin', 'moderator'].includes(req.user.role) && row.owner_id !== req.user.id)) return res.status(404).json({ error: 'ticket_not_found' });
+    if (!row || (!['admin', 'supervisor', 'moderator'].includes(req.user.role) && row.owner_id !== req.user.id)) return res.status(404).json({ error: 'ticket_not_found' });
     const ticket = readJson(row.data);
     if (!ticket || ticket.status === 'closed') return res.status(409).json({ error: 'ticket_closed' });
     if (ticket.aiEscalated) return res.json({ escalated: true, skipped: true });
