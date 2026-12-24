@@ -1,5 +1,5 @@
 import express from 'express';
-import { adminOnly, staffModerate } from './roles.js';
+import { adminOnly, staffModerate, staffLead } from './roles.js';
 import { weeklyEventProblems } from './weekly-config.js';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
@@ -477,7 +477,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!target) return res.status(404).json({ error: 'not_found' });
     const { role, displayName, points, banned } = req.body || {};
     // moderators manage members; role changes and anything touching an admin account are admin-only
-    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined || (points !== undefined && id === req.user.id))) return res.status(403).json({ error: 'admin_only' });
+    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined || (req.user.role === 'moderator' && points !== undefined) || (points !== undefined && id === req.user.id))) return res.status(403).json({ error: 'admin_only' });
     if (banned !== undefined) {
       if (typeof banned !== 'boolean' || id === req.user.id || target.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
@@ -507,7 +507,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ user: publicUser(out) });
   }));
 
-  app.post('/api/admin/users/:id/points', auth, staffModerate, wrap(async (req, res) => {
+  app.post('/api/admin/users/:id/points', auth, staffLead, wrap(async (req, res) => {
     const id = Number(req.params.id);
     const { delta, reason } = req.body || {};
     if (!Number.isInteger(id) || !isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_request' });
@@ -522,7 +522,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ points: rows[0].points });
   }));
 
-  app.delete('/api/admin/users/:id', auth, staffModerate, wrap(async (req, res) => {
+  app.delete('/api/admin/users/:id', auth, adminOnly, wrap(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id === req.user.id) return res.status(400).json({ error: 'invalid_id' });
     const victim = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
@@ -857,7 +857,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ config: out });
   }));
   // the weekly event is run by staff; every other config key stays admin-only
-  app.put('/api/admin/config/:name', auth, (req, res, next) => (req.params.name === 'weekly_event' ? staffModerate : adminOnly)(req, res, next), wrap(async (req, res) => {
+  app.put('/api/admin/config/:name', auth, (req, res, next) => (req.params.name === 'weekly_event' ? staffLead : adminOnly)(req, res, next), wrap(async (req, res) => {
     pconfig.invalidate();
     const name = req.params.name;
     let value = req.body && req.body.value;
