@@ -545,6 +545,55 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS tool_invoices_user ON tool_invoices (user_id, issued_at)`,
   `CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, n INTEGER NOT NULL)`,
 
+
+  `CREATE TABLE IF NOT EXISTS staff_profiles (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     status TEXT NOT NULL DEFAULT 'active',
+     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     assistant_notes TEXT NOT NULL DEFAULT ''
+   )`,
+  `CREATE TABLE IF NOT EXISTS staff_tasks (
+     id SERIAL PRIMARY KEY,
+     title TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     category TEXT NOT NULL DEFAULT 'general',
+     assigned_to INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_by INTEGER NOT NULL REFERENCES users(id),
+     status TEXT NOT NULL DEFAULT 'pending',
+     due_at TEXT,
+     completion_note TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     completed_at TIMESTAMPTZ
+   )`,
+  `CREATE INDEX IF NOT EXISTS staff_tasks_assignee_idx ON staff_tasks (assigned_to, status, due_at)`,
+  `CREATE TABLE IF NOT EXISTS staff_activity (
+     id SERIAL PRIMARY KEY,
+     actor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     action TEXT NOT NULL,
+     target_type TEXT NOT NULL DEFAULT 'admin_route',
+     target_id TEXT NOT NULL DEFAULT '',
+     summary TEXT NOT NULL DEFAULT '',
+     route TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS staff_activity_actor_idx ON staff_activity (actor_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS staff_warnings (
+     id SERIAL PRIMARY KEY,
+     staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     issued_by INTEGER NOT NULL REFERENCES users(id),
+     reason TEXT NOT NULL,
+     warning_number INTEGER NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS staff_monthly_reports (
+     id SERIAL PRIMARY KEY,
+     staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     month_key TEXT NOT NULL,
+     report TEXT NOT NULL,
+     generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     UNIQUE (staff_id, month_key)
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
