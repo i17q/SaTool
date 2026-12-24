@@ -114,8 +114,14 @@ const scheduleStaffMonthlyReports = () => {
     }).formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
     const runMonth = String(runParts.year) + '-' + String(runParts.month);
     if (lastStaffReportMonth !== runMonth) {
-      await app.locals.runStaffMonthlyReports?.().catch((e) => console.error('staff monthly reports', e.message));
-      lastStaffReportMonth = runMonth;
+      try {
+        await app.locals.runStaffMonthlyReports?.();
+        lastStaffReportMonth = runMonth;
+      } catch (e) {
+        console.error('staff monthly reports failed; will retry in one minute', e.message);
+        setTimeout(scheduleStaffMonthlyReports, 60_000);
+        return;
+      }
     }
     scheduleStaffMonthlyReports();
   }, Math.max(1000, target - now.getTime()));
