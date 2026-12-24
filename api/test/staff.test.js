@@ -54,6 +54,8 @@ test('supervisor and admin can assign work; staff can only update their own task
   assert.equal(other.status,403);
   const started = await call('PATCH','/api/staff/tasks/'+taskId,{status:'in_progress'},tokens.trainer1);
   assert.equal(started.status,200);
+  const missingNote = await call('PATCH','/api/staff/tasks/'+taskId,{status:'completed'},tokens.trainer1);
+  assert.equal(missingNote.status,400);
   const done = await call('PATCH','/api/staff/tasks/'+taskId,{status:'completed',completionNote:'تمت مراجعة الدرس والاختبار.'},tokens.trainer1);
   assert.equal(done.status,200);
   const report = await call('GET','/api/staff/reports/monthly',undefined,tokens.trainer1);
