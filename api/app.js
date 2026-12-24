@@ -702,8 +702,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const cfg = SHARED[key];
     let sql = 'SELECT data FROM shared_items WHERE key = $1';
     const params = [key];
-    if (user.role !== 'admin' && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
-    if (user.role !== 'admin' && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
+    if (!['admin', 'supervisor'].includes(user.role) && cfg.read === 'owner') { sql += ' AND owner_id = $2'; params.push(user.id); }
+    if (!['admin', 'supervisor'].includes(user.role) && cfg.read === 'audience') { sql += ' AND (audience_id = $2 OR owner_id = $2)'; params.push(user.id); }
     sql += ` ORDER BY seq DESC LIMIT ${cfg.max}`;
     const { rows } = await db.query(sql, params);
     let items = rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
