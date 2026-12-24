@@ -1,5 +1,5 @@
 import express from 'express';
-import { adminOnly, staffModerate } from './roles.js';
+import { adminOnly, staffModerate, staffSupervisor, anyStaff } from './roles.js';
 import { weeklyEventProblems } from './weekly-config.js';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
@@ -21,6 +21,7 @@ import { mountCourses } from './course-catalog.js';
 import { makeConfig, DEFAULT_PRIZES } from './pconfig.js';
 import { verify as verifyTotp } from './totp.js';
 import { mountAdmin } from './admin.js';
+import { mountStaffWorkspaces } from './staff-workspaces.js';
 import { mountMaintenance } from './maintenance.js';
 import { mountAudit } from './audit.js';
 import { mountFeatures } from './features.js';
@@ -94,7 +95,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // The token carries a fingerprint of the password hash, so changing/resetting the password revokes old sessions.
   const pv = (hash) => createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12);
   // Staff tokens last 12 hours; members keep 7 days. A stolen admin token is useful for less time.
-  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'moderator'].includes(u.role) ? '12h' : '7d' });
+  const sign = (u, sid) => jwt.sign({ sub: u.id, pv: pv(u.password_hash), ...(sid ? { sid } : {}) }, jwtSecret, { algorithm: 'HS256', expiresIn: ['admin', 'moderator', 'supervisor', 'trainer'].includes(u.role) ? '12h' : '7d' });
   // every sign-in is a listed session the owner can end; tokens issued before sessions existed carry no sid and keep working until they expire
   const issue = async (u, req) => {
     const sid = randomBytes(16).toString('hex'), now = new Date().toISOString();
@@ -302,6 +303,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountNotifications(app, { db, auth, wrap });
   mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig });
   mountAdmin(app, { db, auth, adminOnly, wrap, pconfig, notify });
+  mountStaffWorkspaces(app, { db, auth, wrap, adminOnly, supervisorGate: staffSupervisor, anyStaff });
   mountStats(app, { db, wrap, auth, adminOnly });
   mountAuthExtras(app, { db, wrap, issue, publicUser, jwtSecret, fetchImpl, bcryptRounds, env: authEnv });
 
@@ -477,14 +479,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
     }
     if (role !== undefined) {
-      if (!['user', 'moderator', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
+      if (!['user', 'moderator', 'supervisor', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
       if (target.role === 'admin' && role !== 'admin') {
         const n = Number((await db.query(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`)).rows[0].n);
         if (n <= 1) return res.status(400).json({ error: 'last_admin' });
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
       if (role !== target.role) {
-        const label = { admin: 'الإدارة', moderator: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
+        const label = { admin: 'الإدارة العليا', moderator: 'مودريتر', supervisor: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
       }
     }
@@ -501,7 +503,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ user: publicUser(out) });
   }));
 
-  app.post('/api/admin/users/:id/points', auth, staffModerate, wrap(async (req, res) => {
+  app.post('/api/admin/users/:id/points', auth, adminOnly, wrap(async (req, res) => {
     const id = Number(req.params.id);
     const { delta, reason } = req.body || {};
     if (!Number.isInteger(id) || !isInt(delta) || delta === 0) return res.status(400).json({ error: 'invalid_request' });
@@ -516,7 +518,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ points: rows[0].points });
   }));
 
-  app.delete('/api/admin/users/:id', auth, staffModerate, wrap(async (req, res) => {
+  app.delete('/api/admin/users/:id', auth, adminOnly, wrap(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id === req.user.id) return res.status(400).json({ error: 'invalid_id' });
     const victim = (await db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0];
