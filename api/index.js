@@ -109,9 +109,13 @@ const scheduleStaffMonthlyReports = () => {
     if (target <= now.getTime()) target = Date.UTC(year, month, 1) - 4 * 60 * 60 * 1000 + 10 * 60 * 1000;
   }
   setTimeout(async () => {
-    if (lastStaffReportMonth !== currentMonth) {
+    const runParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit'
+    }).formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+    const runMonth = String(runParts.year) + '-' + String(runParts.month);
+    if (lastStaffReportMonth !== runMonth) {
       await app.locals.runStaffMonthlyReports?.().catch((e) => console.error('staff monthly reports', e.message));
-      lastStaffReportMonth = currentMonth;
+      lastStaffReportMonth = runMonth;
     }
     scheduleStaffMonthlyReports();
   }, Math.max(1000, target - now.getTime()));
