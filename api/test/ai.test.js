@@ -187,3 +187,27 @@ test('AI site knowledge refreshes published lessons, public cases and public too
     srv.closeAllConnections?.(); srv.close();
   }
 });
+
+test('AI site knowledge includes the built-in and admin-created specialization catalog', async () => {
+  let system = '';
+  const { call, token, srv, db } = await mk({
+    geminiKey: null,
+    authEnv: { ANTHROPIC_API_KEY: 'specialization-test-key' },
+    fetchImpl: async (_url, options) => {
+      system = JSON.parse(options.body).system;
+      return { ok: true, json: async () => ({ content: [{ text: 'تم' }] }) };
+    },
+  });
+  try {
+    await db.query('INSERT INTO custom_specs (id, data, created_at) VALUES ($1, $2, $3)',
+      ['ai-custom-spec', JSON.stringify({ ar: 'تخصص اختباري مخصص', cat: 'dev', level: 'beginner', desc: 'وصف تعريفي للتخصص' }), new Date().toISOString()]);
+    const response = await call('POST', '/api/ai/ask', { question: 'ما التخصصات الموجودة؟' }, token);
+    assert.equal(response.status, 200);
+    assert.match(system, /برمجة بايثون/);
+    assert.match(system, /أمن تطبيقات الويب/);
+    assert.match(system, /تخصص اختباري مخصص/);
+    assert.match(system, /لا تفترض أن كل تخصص متاح حالياً/);
+  } finally {
+    srv.closeAllConnections?.(); srv.close();
+  }
+});
