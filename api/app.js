@@ -490,7 +490,6 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
       if (role !== target.role) {
-        await db.query('DELETE FROM user_sessions WHERE user_id = $1', [id]);
         const label = { admin: 'الإدارة العليا', supervisor: 'مشرف', moderator: 'مودريتر', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
       }
