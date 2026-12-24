@@ -621,7 +621,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   // ---- trainer ownership ----
   // A trainer may only read or change tracks whose owner_id is their own id. Admin may change anything.
   const trackOwnerRow = async (id) => (await db.query('SELECT id, owner_id FROM learn_tracks WHERE id = $1', [id])).rows[0] || null;
-  const canEditTrack = (user, row) => user.role === 'admin' || user.role === 'supervisor' || (user.role === 'trainer' && (!row || (row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id))));
+  const canEditTrack = (user, row) => user.role === 'admin' || user.role === 'supervisor' || (user.role === 'trainer' && Boolean(row) && row.owner_id !== null && row.owner_id !== undefined && Number(row.owner_id) === Number(user.id));
   const validOwner = async (v) => {
     if (v === null) return { ok: true, id: null };
     const n = Number(v);
@@ -696,7 +696,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const id = req.params.id;
     if (!ID_RE.test(id)) return res.status(400).json({ error: 'invalid_id' });
     const cur = await trackOwnerRow(id);
-    if (!canEditTrack(req.user, cur)) return res.status(403).json({ error: 'not_owner' });
+    if (cur ? !canEditTrack(req.user, cur) : !['admin', 'supervisor', 'trainer'].includes(req.user.role)) return res.status(403).json({ error: 'not_owner' });
     const t = cleanTrack({ ...(req.body?.track || {}), id });
     if (!t.title) return res.status(400).json({ error: 'title_required' });
     const sort = Number.isInteger(req.body?.track?.sort) ? req.body.track.sort : 0;
@@ -768,7 +768,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
       if (!t.title) return res.status(400).json({ error: 'title_required', message: 'عنوان المسار مطلوب' });
       const exists = await trackRow(trackId);
       results.push({ kind: 'track', id: trackId, action: exists ? (b.overwrite ? 'update' : 'skip_exists') : 'create' });
-      if (!canEditTrack(req.user, exists ? await trackOwnerRow(trackId) : null)) return res.status(403).json({ error: 'not_owner' });
+      const existingOwner = exists ? await trackOwnerRow(trackId) : null;
+      if (exists ? !canEditTrack(req.user, existingOwner) : !['admin', 'supervisor', 'trainer'].includes(req.user.role)) return res.status(403).json({ error: 'not_owner' });
       if (!dry && (!exists || b.overwrite)) {
         const owner = exists ? (await trackOwnerRow(trackId)).owner_id : (req.user.role === 'trainer' ? req.user.id : null);
         await db.query(`INSERT INTO learn_tracks (id, sort, published, data, owner_id) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET sort = EXCLUDED.sort, published = EXCLUDED.published, data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP`, [trackId, Number(b.track.sort) || 0, b.track.published ? 1 : 0, JSON.stringify(t), owner]);
