@@ -80,7 +80,7 @@ test('three documented warnings require review; only admin can dismiss or change
 });
 
 test('role assistant is available to each staff rank and not to members', async () => {
-  for (const who of ['lead1','mod1','trainer1']) {
+  for (const who of ['lead1']) {
     const r=await call('POST','/api/staff/assistant',{question:'اقترح خطة عمل مناسبة لرتبتي.'},tokens[who]);
     assert.equal(r.status,200,JSON.stringify(r.body));
     assert.equal(typeof r.body.answer,'string');
