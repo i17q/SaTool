@@ -114,6 +114,14 @@ function AdminOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function AdminHomeGate() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  return user?.role === "admin"
+    ? <AdminOnly><AdminHome /></AdminOnly>
+    : <AdminOnly><StaffHomePage /></AdminOnly>;
+}
+
 function App() {
   return (
     <ThemeProvider>
@@ -193,7 +201,7 @@ function App() {
               <Route path="/cases-lab/:caseId" component={CasesLabRoom} />
               
               {/* ========== لوحة التحكم (Admin) ========== */}
-              <Route path="/admin">{() => <AdminOnly><AdminHome /></AdminOnly>}</Route>
+              <Route path="/admin" component={AdminHomeGate} />
               <Route path="/admin/staff">{() => <AdminOnly><StaffHomePage /></AdminOnly>}</Route>
               <Route path="/admin/tools">{() => <AdminOnly><AdminToolsPage /></AdminOnly>}</Route>
               <Route path="/admin/security">{() => <AdminOnly><AdminSecurityPage /></AdminOnly>}</Route>
