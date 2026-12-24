@@ -229,5 +229,5 @@ test('lesson save rejects malformed bodies with 400, never 500', async () => {
     const r = await call('PUT', '/api/admin/learn/lessons/l-shape', body, tokens.admin);
     assert.equal(r.status, 400, JSON.stringify(body) + ' -> ' + r.status);
   }
-  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-a' } }, tokens.trainer)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/learn/lessons/l-shape', { lesson: { trackId: 'tr-b' } }, tokens.trainer)).status, 403);
 });
