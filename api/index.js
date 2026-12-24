@@ -90,3 +90,20 @@ const scheduleDailyAdminReport = () => {
   }, delay);
 };
 scheduleDailyAdminReport();
+
+// Build the previous UAE calendar month's staff reports shortly after midnight on day one.
+const scheduleStaffMonthlyReports = () => {
+  const now = new Date();
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+  const year = Number(parts.year), month = Number(parts.month), day = Number(parts.day);
+  let target = Date.UTC(year, month - 1, 1) - 4 * 60 * 60 * 1000 + 10 * 60 * 1000;
+  if (target <= now.getTime()) target = Date.UTC(year, month, 1) - 4 * 60 * 60 * 1000 + 10 * 60 * 1000;
+  setTimeout(async () => {
+    await app.locals.runStaffMonthlyReports?.().catch((e) => console.error('staff monthly reports', e.message));
+    scheduleStaffMonthlyReports();
+  }, Math.max(1000, target - now.getTime()));
+};
+scheduleStaffMonthlyReports();
