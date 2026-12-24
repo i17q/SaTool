@@ -295,7 +295,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const { rows } = await db.query('SELECT * FROM chat_messages WHERE id = $1', [id]);
     const m = rows[0];
     if (!m) { res.status(404).json({ error: 'not_found' }); return null; }
-    if (m.user_id !== req.user.id && !(allowAdmin && !dmParts(m.channel) && hasRole(req.user, ['admin', 'moderator']))) { res.status(403).json({ error: 'forbidden' }); return null; }
+    if (m.user_id !== req.user.id && !(allowAdmin && !dmParts(m.channel) && hasRole(req.user, ['admin', 'supervisor', 'moderator']))) { res.status(403).json({ error: 'forbidden' }); return null; }
     return m;
   };
 
