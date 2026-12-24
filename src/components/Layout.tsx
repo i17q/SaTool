@@ -426,13 +426,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => changeLanguage("ar")}
                     aria-pressed={language === "ar"}
-                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === "ar" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === "ar" ? "bg-cyan-300 text-slate-950 shadow-sm" : "text-foreground hover:bg-white/10"}`}
                   ><span className="sm:hidden">ع</span><span className="hidden sm:inline">عربي</span></button>
                   <button
                     type="button"
                     onClick={() => changeLanguage("en")}
                     aria-pressed={language === "en"}
-                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === "en" ? "bg-blue-600 text-white shadow-sm" : "text-foreground hover:bg-white/10"}`}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === "en" ? "bg-cyan-300 text-slate-950 shadow-sm" : "text-foreground hover:bg-white/10"}`}
                   ><span className="sm:hidden">EN</span><span className="hidden sm:inline">English</span></button>
                 </div>
                 <button type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => searchRef.current?.focus(), 50); }} className="md:hidden sat-chip min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t.search}>
@@ -464,7 +464,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           </Link>
                           <div className="border-t border-white/10 px-4 py-2 flex items-center gap-2">
                             <div className="flex w-full items-center gap-1">
-                              {(['light','dark','system'] as const).map(option => <button key={option} type="button" onClick={() => setTheme(option)} aria-pressed={theme === option} className={`flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold ${theme === option ? 'bg-blue-600 text-white' : 'bg-white/5 text-foreground hover:bg-white/10'}`}>{option === 'light' ? (language === 'ar' ? 'فاتح' : 'Light') : option === 'dark' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'النظام' : 'System')}</button>)}
+                              {(['light','dark','system'] as const).map(option => <button key={option} type="button" onClick={() => setTheme(option)} aria-pressed={theme === option} className={`flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold ${theme === option ? 'bg-cyan-300 text-slate-950' : 'bg-white/5 text-foreground hover:bg-white/10'}`}>{option === 'light' ? (language === 'ar' ? 'فاتح' : 'Light') : option === 'dark' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'النظام' : 'System')}</button>)}
                             </div>
                           </div>
                           <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-red-500/15 text-red-400 transition w-full text-right border-t border-white/10">
@@ -631,7 +631,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
               <div className="flex gap-2 mt-3">
                 <button onClick={() => { setSheetOpen(false); changeLanguage(language === "ar" ? "en" : "ar"); }} className="flex-1 py-3 rounded-xl bg-white/5 text-sm flex items-center justify-center gap-2"><GlobeIcon className="w-4 h-4" />{language === "ar" ? "English" : "عربي"}</button>
-                <div className="grid grid-cols-3 flex-1 gap-1 rounded-xl bg-white/5 p-1">{(['light','dark','system'] as const).map(option => <button key={option} type="button" onClick={() => setTheme(option)} aria-pressed={theme === option} className={`rounded-lg px-1 py-2 text-xs font-semibold ${theme === option ? 'bg-blue-600 text-white' : 'text-foreground'}`}>{option === 'light' ? (language === 'ar' ? 'فاتح' : 'Light') : option === 'dark' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'النظام' : 'System')}</button>)}</div>
+                <div className="grid grid-cols-3 flex-1 gap-1 rounded-xl bg-white/5 p-1">{(['light','dark','system'] as const).map(option => <button key={option} type="button" onClick={() => setTheme(option)} aria-pressed={theme === option} className={`rounded-lg px-1 py-2 text-xs font-semibold ${theme === option ? 'bg-cyan-300 text-slate-950' : 'text-foreground'}`}>{option === 'light' ? (language === 'ar' ? 'فاتح' : 'Light') : option === 'dark' ? (language === 'ar' ? 'داكن' : 'Dark') : (language === 'ar' ? 'النظام' : 'System')}</button>)}</div>
               </div>
             </div>
           </div>,
