@@ -31,14 +31,14 @@ before(async () => {
     return { status: r.status, body: await r.json().catch(() => null) };
   };
   tokens.admin = (await call('POST', '/api/auth/login', { username: 'boss', email: 'boss@t.example', password: 'Sup3rSecret!pw' })).body.token;
-  for (const [role, name] of [['moderator', 'mod1'], ['trainer', 'trainer1'], ['trainer', 'trainer2'], ['user', 'member1']]) {
+  for (const [role, name] of [['supervisor', 'sup1'], ['moderator', 'mod1'], ['trainer', 'trainer1'], ['trainer', 'trainer2'], ['user', 'member1']]) {
     const reg = await call('POST', '/api/auth/register', { username: name, email: `${name}@t.example`, password: PASS });
     assert.equal(reg.status, 201, JSON.stringify(reg.body));
     await db.query('UPDATE users SET role = $1 WHERE username_lower = $2', [role, name]);
     tokens[name] = (await call('POST', '/api/auth/login', { username: name, password: PASS })).body.token;
     ids[name] = (await db.query('SELECT id FROM users WHERE username_lower = $1', [name])).rows[0].id;
   }
-  tokens.mod = tokens.mod1; tokens.trainer = tokens.trainer1;
+  tokens.mod = tokens.mod1; tokens.supervisor = tokens.sup1; tokens.trainer = tokens.trainer1;
   // one course per trainer, each with one lesson, so the trainer test can prove a trainer sees only their own
   for (const t of ['trainer1', 'trainer2']) {
     await db.query('INSERT INTO learn_tracks (id, sort, published, data, owner_id) VALUES ($1, 0, 1, $2, $3)',
@@ -58,6 +58,18 @@ test('financial totals: the admin receives them, the moderator never does', asyn
   for (const k of FINANCIAL) assert.equal(Object.prototype.hasOwnProperty.call(mod.body, k), false, `moderator must not receive ${k}`);
   // the counters the moderator home uses are still there
   for (const k of ['users', 'newLast7', 'bannedUsers', 'openTickets', 'chatMessages']) assert.equal(typeof mod.body[k], 'number', `moderator keeps ${k}`);
+});
+
+test('supervisor receives business oversight without treasury or private emails', async () => {
+  const stats = await call('GET', '/api/admin/stats', null, tokens.supervisor);
+  assert.equal(stats.status, 200);
+  for (const k of FINANCIAL) assert.equal(Object.prototype.hasOwnProperty.call(stats.body, k), false);
+  const members = await call('GET', '/api/admin/users', null, tokens.supervisor);
+  assert.equal(members.status, 200);
+  const member = members.body.users.find(u => u.username === 'member1');
+  assert.equal(typeof member.points, 'number');
+  assert.equal(member.email, undefined);
+  assert.equal((await call('GET', '/api/admin/treasury', null, tokens.supervisor)).status, 403);
 });
 
 test('member list: the moderator gets no email and no points', async () => {
