@@ -216,11 +216,11 @@ export function mountStaff(app, { db, auth, wrap }) {
     res.json({ ok: true, role });
   }));
 
-  app.post('/api/staff/members/:id/status', auth, adminGate, wrap(async (req, res) => {
+  app.post('/api/staff/members/:id/status', auth, leadGate, wrap(async (req, res) => {
     const id = Number(req.params.id), status = req.body?.status;
-    if (!Number.isInteger(id) || id < 1 || !['active', 'inactive_review', 'suspended', 'dismissed'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
+    if (!Number.isInteger(id) || id < 1 || !['active', 'inactive_review', 'review_required', 'suspended', 'dismissed'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
     const target = (await db.query('SELECT id, role FROM users WHERE id = $1', [id])).rows[0];
-    if (!target || target.role === 'admin' || !isStaff(target.role)) return res.status(400).json({ error: 'invalid_staff_member' });
+    if (!target || target.role === 'admin' || !isStaff(target.role) || (req.user.role === 'supervisor' && !['moderator', 'trainer'].includes(target.role))) return res.status(400).json({ error: 'invalid_staff_member' });
     await profile(db, id);
     await db.query('UPDATE staff_profiles SET status = $1 WHERE user_id = $2', [status, id]);
     if (status === 'dismissed') {
