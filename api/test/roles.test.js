@@ -92,13 +92,13 @@ const MATRIX = [
   ['GET', '/api/admin/learn', ['admin', 'supervisor', 'trainer']],
   ['GET', '/api/admin/learn/my-performance', ['admin', 'supervisor', 'trainer']],
   ['POST', '/api/admin/learn/lesson-check', ['admin', 'supervisor', 'trainer']],
-  ['GET', '/api/admin/learn/performance', ['admin', 'supervisor']],
+  ['GET', '/api/admin/learn/performance', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/learn/stats', ['admin', 'supervisor']],
   ['GET', '/api/admin/learn/certificates', ['admin', 'supervisor']],
   ['DELETE', '/api/admin/learn/tracks/x-none', ['admin', 'supervisor']],
   ['POST', '/api/admin/learn/import', ['admin', 'supervisor', 'trainer']],
-  ['GET', '/api/admin/learn/specs', ['admin', 'supervisor']],
-  ['PUT', '/api/admin/learn/specs/x-none', ['admin', 'supervisor']],
+  ['GET', '/api/admin/learn/specs', ['admin', 'supervisor', 'moderator']],
+  ['PUT', '/api/admin/learn/specs/x-none', ['admin', 'supervisor', 'moderator']],
 ];
 
 test('route matrix: each rank reaches only its own routes, everything else is 403', async () => {
