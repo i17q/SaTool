@@ -34,6 +34,38 @@ export function mountStaff(app, { db, auth, wrap }) {
     next();
   });
 
+
+  const buildMonthlyReport = async (staffId, key) => {
+    const [start, end] = monthWindow(key);
+    const [activity, tasks, warnings] = await Promise.all([
+      db.query('SELECT action, target_type, route, summary, created_at FROM staff_activity WHERE actor_id = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at DESC LIMIT 500', [staffId, start, end]),
+      db.query('SELECT id, title, category, status, created_at, completed_at FROM staff_tasks WHERE assigned_to = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at DESC', [staffId, start, end]),
+      db.query('SELECT warning_number, reason, created_at FROM staff_warnings WHERE staff_id = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at', [staffId, start, end]),
+    ]);
+    const report = {
+      month: key, timezone: 'Asia/Dubai', activityCount: activity.rows.length,
+      activity: activity.rows.map((r) => ({ action: r.action, category: r.target_type, summary: r.summary, route: r.route, at: r.created_at })),
+      tasks: tasks.rows.map((r) => ({ id: Number(r.id), title: r.title, category: r.category, status: r.status, createdAt: r.created_at, completedAt: r.completed_at })),
+      completedTasks: tasks.rows.filter((r) => r.status === 'completed').length,
+      warnings: warnings.rows.map((r) => ({ number: Number(r.warning_number), reason: r.reason, at: r.created_at })),
+      generatedAt: new Date().toISOString(),
+    };
+    await db.query('INSERT INTO staff_monthly_reports (staff_id, month_key, report) VALUES ($1,$2,$3) ON CONFLICT (staff_id, month_key) DO UPDATE SET report = EXCLUDED.report, generated_at = CURRENT_TIMESTAMP', [staffId, key, JSON.stringify(report)]);
+    return report;
+  };
+  app.locals.runStaffMonthlyReports = async (month) => {
+    let key = monthKey(month);
+    if (!month) {
+      const current = monthKey();
+      const [year, m] = current.split('-').map(Number);
+      key = new Date(Date.UTC(year, m - 2, 1)).toISOString().slice(0, 7);
+    }
+    const staff = (await db.query("SELECT id FROM users WHERE role IN ('supervisor','moderator','trainer') ORDER BY id")).rows;
+    const reports = [];
+    for (const row of staff) reports.push({ staffId: Number(row.id), report: await buildMonthlyReport(Number(row.id), key) });
+    return { month: key, generated: reports.length };
+  };
+
   app.get('/api/staff/overview', auth, staffGate, wrap(async (req, res) => {
     const p = await profile(db, req.user.id);
     const key = monthKey();
@@ -134,21 +166,7 @@ export function mountStaff(app, { db, auth, wrap }) {
   app.get('/api/staff/reports/monthly', auth, staffGate, wrap(async (req, res) => {
     const staffId = ['admin', 'supervisor'].includes(req.user.role) && req.query.staffId ? Number(req.query.staffId) : req.user.id;
     if (!Number.isInteger(staffId) || staffId < 1 || (staffId !== req.user.id && !['admin', 'supervisor'].includes(req.user.role))) return res.status(403).json({ error: 'forbidden' });
-    const key = monthKey(req.query.month), [start, end] = monthWindow(key);
-    const [activity, tasks, warnings] = await Promise.all([
-      db.query('SELECT action, target_type, route, summary, created_at FROM staff_activity WHERE actor_id = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at DESC LIMIT 500', [staffId, start, end]),
-      db.query('SELECT id, title, category, status, created_at, completed_at FROM staff_tasks WHERE assigned_to = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at DESC', [staffId, start, end]),
-      db.query('SELECT warning_number, reason, created_at FROM staff_warnings WHERE staff_id = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at', [staffId, start, end]),
-    ]);
-    const report = {
-      month: key, timezone: 'Asia/Dubai', activityCount: activity.rows.length,
-      activity: activity.rows.map((r) => ({ action: r.action, category: r.target_type, summary: r.summary, route: r.route, at: r.created_at })),
-      tasks: tasks.rows.map((r) => ({ id: Number(r.id), title: r.title, category: r.category, status: r.status, createdAt: r.created_at, completedAt: r.completed_at })),
-      completedTasks: tasks.rows.filter((r) => r.status === 'completed').length,
-      warnings: warnings.rows.map((r) => ({ number: Number(r.warning_number), reason: r.reason, at: r.created_at })),
-      generatedAt: new Date().toISOString(),
-    };
-    await db.query('INSERT INTO staff_monthly_reports (staff_id, month_key, report) VALUES ($1,$2,$3) ON CONFLICT (staff_id, month_key) DO UPDATE SET report = EXCLUDED.report, generated_at = CURRENT_TIMESTAMP', [staffId, key, JSON.stringify(report)]);
+    const report = await buildMonthlyReport(staffId, monthKey(req.query.month));
     res.json({ report });
   }));
 
