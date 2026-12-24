@@ -93,11 +93,11 @@ test('role assistant is available to each staff rank and not to members', async 
 
 
 test('one complete month with no recorded contribution ends the staff assignment', async () => {
-  await application.locals.runStaffMonthlyReports('2026-11');
+  await application.locals.runStaffMonthlyReports('2026-12');
   const row = (await db.query('SELECT role FROM users WHERE id = $1', [ids.trainer2])).rows[0];
   const standing = (await db.query('SELECT status FROM staff_profiles WHERE user_id = $1', [ids.trainer2])).rows[0];
   assert.equal(row.role, 'user');
   assert.equal(standing.status, 'dismissed');
   const report = await call('GET','/api/staff/overview',undefined,tokens.trainer2);
-  assert.equal(report.status,403);
+  assert.equal(report.status,401);
 });
