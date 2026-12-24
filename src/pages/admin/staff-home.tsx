@@ -1,238 +1,174 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { canOpenAdminPath } from "@/lib/roles";
-import AdminShell, { box, btn2 } from "@/components/admin/AdminShell";
+import AdminShell, { box, btn2, inp, btn } from "@/components/admin/AdminShell";
+import { Bot, CalendarClock, CheckCircle2, ClipboardList, FileText, Flag, GraduationCap, MessageSquare, Send, ShieldAlert, Sparkles, Users } from "lucide-react";
 
-// Home screen for moderators and trainers at /admin. Admin has its own home (pages/admin/index.tsx).
-// Every request below is one the rank is allowed to call on the server (api/roles.js).
-// Trainers get no member names, no emails and no financial figures.
+type Task = { id:number; title:string; description:string; category:string; status:string; due_at:string|null; resource_url:string|null; evidence:string; created_at:string; display_name?:string; username?:string; role?:string };
+type Warning = { id:number; reason:string; evidence:string; status:string; created_at:string };
+type Metrics = { tasksApproved:number; tasksSubmitted:number; tasksPending:number; successfulAdminActions:number; activeWarnings:number };
+type Report = { id:number; period:string; metrics:Metrics; reflection:string; status:string; review_note:string };
+type Staff = { id:number; display_name:string; username:string; role:string; pending_tasks:number; active_warnings:number };
+type Workspace = { staff:{id:number;display_name:string;username:string;role:string}; period:string; metrics:Metrics; tasks:Task[]; warnings:Warning[]; reports:Report[]; staffDirectory:Staff[]; managedTasks:Task[] };
+type ChatLine = { role:"user"|"assistant"; content:string };
 
-function Kpi({ label, value, hint, href }: { label: string; value: number | string | undefined; hint?: string; href?: string }) {
-  const body = (
-    <>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-black tabular-nums text-cyan-200">{value === undefined ? "…" : typeof value === "number" ? value.toLocaleString("ar") : value}</div>
-      {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
-    </>
-  );
-  return href ? <Link href={href} className={`${box} block transition hover:border-primary/40`}>{body}</Link> : <div className={box}>{body}</div>;
-}
-
-const ago = (iso: string) => {
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  return m < 1 ? "الآن" : m < 60 ? `منذ ${m} دقيقة` : m < 1440 ? `منذ ${Math.round(m / 60)} ساعة` : `منذ ${Math.round(m / 1440)} يوم`;
+const ROLE_NAME:Record<string,string> = { moderator:"المودريتر", supervisor:"المشرف", trainer:"المدرب" };
+const ROLE_ASSISTANT:Record<string,string> = { moderator:"مساعد المودريتر", supervisor:"مساعد المشرف", trainer:"مساعد المدرب" };
+const QUICK:Record<string,{href:string;title:string;desc:string}[]> = {
+  moderator:[
+    {href:"/admin/chat",title:"مركز البلاغات",desc:"مراجعة البلاغات وسلامة المجتمع"},
+    {href:"/admin/tickets",title:"تذاكر الدعم",desc:"متابعة طلبات الأعضاء والرد عليها"},
+    {href:"/admin/users",title:"إدارة الأعضاء",desc:"مراجعة الحسابات والإجراءات المسموحة"},
+    {href:"/admin/submissions",title:"التسليمات",desc:"متابعة المشاركات والبلاغات"},
+  ],
+  supervisor:[
+    {href:"/admin/learn",title:"محرر خارطة التعلم",desc:"إدارة المسارات والوحدات والدروس"},
+    {href:"/admin/learning",title:"جودة التعلم",desc:"تحليل التقدم وصعوبة الدروس"},
+    {href:"/admin/specializations",title:"التخصصات",desc:"إدارة المسارات والتخصصات التعليمية"},
+  ],
+  trainer:[
+    {href:"/admin/learn",title:"استوديو خارطة التعلم",desc:"تحرير المسارات والدروس المسندة إليك"},
+  ],
 };
 
-// Shortcuts the moderator may open. Filtered by canOpenAdminPath, so nothing here is a dead link.
-const STAFF_SHORTCUTS = [
-  { href: "/admin/chat", title: "الدردشة", desc: "مراجعة البلاغات، حذف الرسالة، كتم العضو" },
-  { href: "/admin/tickets", title: "تذاكر الدعم", desc: "الرد على طلبات الأعضاء ومتابعتها" },
-  { href: "/admin/users", title: "الأعضاء", desc: "البحث عن عضو وحالة حسابه" },
-  { href: "/admin/submissions", title: "التسليمات", desc: "مراجعة مشاركات المسابقات" },
-  { href: "/admin/weekly-event", title: "حدث الأسبوع", desc: "نشر الحدث ومتابعة المشاركات" },
-  { href: "/admin/learning", title: "أداء التعلّم", desc: "نسب الإكمال والدروس الأصعب" },
-];
-
-function ModeratorHome({ role }: { role: string }) {
-  const [stats, setStats] = useState<{ users: number; newLast7: number; bannedUsers: number; openTickets: number; chatMessages: number } | null>(null);
-  const [reports, setReports] = useState<{ id: number; channel: string; reporter: string | null; reportedName: string | null; snippet: string; reason: string; at: string }[] | null>(null);
-  const [recentMembers, setRecentMembers] = useState<{ id: number; username: string; displayName: string; createdAt: string }[] | null>(null);
-  const [msg, setMsg] = useState("");
-
-  useEffect(() => {
-    const fail = (e: unknown) => setMsg(errorMessage(e));
-    // The stats payload also carries financial totals. This screen reads only the member and moderation counts.
-    api<{ users: number; newLast7: number; bannedUsers: number; openTickets: number; chatMessages: number }>("GET", "/api/admin/stats")
-      .then((r) => setStats({ users: r.users, newLast7: r.newLast7, bannedUsers: r.bannedUsers, openTickets: r.openTickets, chatMessages: r.chatMessages }))
-      .catch(fail);
-    api<{ items: NonNullable<typeof reports> }>("GET", "/api/admin/chat/reports").then((r) => setReports(r.items)).catch(fail);
-    api<{ users: { id: number; username: string; displayName: string; createdAt: string }[] }>("GET", "/api/admin/users")
-      .then((r) => setRecentMembers([...r.users].sort((a, b) => b.id - a.id).slice(0, 5)))
-      .catch(fail);
-  }, []);
-
-  const shortcuts = useMemo(() => STAFF_SHORTCUTS.filter((s) => canOpenAdminPath(role, s.href)), [role]);
-
-  return (
-    <AdminShell title="لوحة المشرف" subtitle="ما يحتاج متابعتك الآن: بلاغات الدردشة، والتذاكر المفتوحة، وأحدث الأعضاء." msg={msg}>
-      <section aria-label="مؤشرات المشرف" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="بلاغات مفتوحة" value={reports?.length} hint="بانتظار قرارك في الدردشة" href="/admin/chat" />
-        <Kpi label="تذاكر دعم مفتوحة" value={stats?.openTickets} href={canOpenAdminPath(role, "/admin/tickets") ? "/admin/tickets" : undefined} />
-        <Kpi label="الأعضاء" value={stats?.users} hint={stats ? `+${stats.newLast7} خلال 7 أيام` : undefined} />
-        <Kpi label="محظورون" value={stats?.bannedUsers} hint="حسابات موقوفة" />
-      </section>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className={`${box} space-y-3`} aria-labelledby="reports-title">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="reports-title" className="font-bold">أحدث البلاغات</h2>
-            <Link href="/admin/chat" className="text-sm text-cyan-300 hover:underline">فتح الدردشة</Link>
-          </div>
-          {reports === null && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
-          {reports && reports.length === 0 && <p className="text-sm text-muted-foreground">لا توجد بلاغات مفتوحة.</p>}
-          {reports && reports.length > 0 && (
-            <ul className="divide-y divide-border text-sm">
-              {reports.slice(0, 5).map((r) => (
-                <li key={r.id} className="space-y-1 py-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">{r.reason || "بلاغ"}</span>
-                    <span className="text-xs text-muted-foreground">{ago(r.at)}</span>
-                  </div>
-                  <div className="truncate text-xs text-muted-foreground">{r.channel} · بلّغ عنه: {r.reportedName || "غير معروف"} · من: {r.reporter || "غير معروف"}</div>
-                  {r.snippet && <div className="truncate rounded-lg bg-secondary/40 px-2 py-1 text-xs">{r.snippet}</div>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className={`${box} space-y-3`} aria-labelledby="members-title">
-          <h2 id="members-title" className="font-bold">أحدث الأعضاء</h2>
-          {recentMembers === null && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
-          {recentMembers && recentMembers.length === 0 && <p className="text-sm text-muted-foreground">لا يوجد أعضاء بعد.</p>}
-          {recentMembers && recentMembers.length > 0 && (
-            <ul className="divide-y divide-border text-sm">
-              {recentMembers.map((m) => (
-                <li key={m.id} className="flex items-center justify-between gap-2 py-2">
-                  <span className="min-w-0 truncate"><b>{m.displayName || m.username}</b> <span className="text-muted-foreground">@{m.username}</span></span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleDateString("ar")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <section aria-labelledby="shortcuts-title" className="space-y-3">
-        <h2 id="shortcuts-title" className="font-bold">أدواتك</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shortcuts.map((s) => (
-            <Link key={s.href} href={s.href} className={`${box} block transition hover:border-primary/40`}>
-              <div className="font-semibold">{s.title}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{s.desc}</div>
-            </Link>
-          ))}
-        </div>
-      </section>
-      <p className="text-xs text-muted-foreground">لا تتوفر لك الإحصاءات المالية، ولا تغيير الرتب، ولا إعدادات النظام.</p>
-    </AdminShell>
-  );
+function Metric({label,value,hint,icon:Icon}:{label:string;value:number|string;hint?:string;icon:any}) {
+  return <div className={box}><div className="flex items-center justify-between gap-3"><div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-black tabular-nums text-cyan-300">{value}</p>{hint&&<p className="mt-1 text-xs text-muted-foreground">{hint}</p>}</div><span className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Icon size={20}/></span></div></div>;
 }
 
-interface TrainerTrack { id: string; title: string; published: boolean; ownerId: number | null }
-interface TrainerLesson { id: string; trackId: string; published: boolean }
-interface TrainerPerf { tracks: { id: string; lessons: { id: string; title: string; started: number; done: number }[] }[] }
+function StaffAssistant({role}:{role:string}) {
+  const [question,setQuestion]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [history,setHistory]=useState<ChatLine[]>([]);
+  const send=async()=>{
+    const q=question.trim(); if(!q||busy)return;
+    setQuestion(""); setError(""); setBusy(true);
+    try {
+      const r=await api<{answer:string}>("POST","/api/ai/ask",{question:q,history,mode:"staff"});
+      setHistory((h)=>[...h,{role:"user",content:q},{role:"assistant",content:r.answer}].slice(-10));
+    } catch(e) { setError(errorMessage(e)); setQuestion(q); }
+    finally { setBusy(false); }
+  };
+  return <section className={box+" space-y-3"} aria-label={ROLE_ASSISTANT[role]}>
+    <div className="flex items-center gap-2"><span className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Bot size={21}/></span><div><h2 className="font-bold">{ROLE_ASSISTANT[role]}</h2><p className="text-xs text-muted-foreground">مساعد متخصص في مسؤوليات رتبتك، يخطط ويقترح ويراجع معك.</p></div></div>
+    <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl bg-background/50 p-3">
+      {history.length===0&&<p className="text-sm text-muted-foreground">اسأله عن مهامك أو اطلب منه صياغة رد أو خطة عمل أو مراجعة محتوى.</p>}
+      {history.map((m,i)=><div key={i} className={m.role==="user"?"mr-8 rounded-xl bg-cyan-400/10 p-3 text-sm":"ml-4 rounded-xl border border-border p-3 text-sm"}><p className="mb-1 text-[10px] font-bold text-cyan-300">{m.role==="user"?"أنت":ROLE_ASSISTANT[role]}</p><p className="whitespace-pre-wrap leading-6">{m.content}</p></div>)}
+      {busy&&<p className="text-xs text-muted-foreground">المساعد يجهز الرد…</p>}
+    </div>
+    {error&&<p role="alert" className="text-xs text-rose-400">{error}</p>}
+    <div className="flex gap-2"><input className={inp} value={question} onChange={(e)=>setQuestion(e.target.value)} onKeyDown={(e)=>e.key==="Enter"&&send()} placeholder="اكتب طلبك للمساعد…"/><button className={btn} disabled={busy||!question.trim()} onClick={send} aria-label="إرسال"><Send size={17}/></button></div>
+  </section>;
+}
 
-function TrainerHome() {
-  const [tracks, setTracks] = useState<TrainerTrack[] | null>(null);
-  const [lessons, setLessons] = useState<TrainerLesson[] | null>(null);
-  const [perf, setPerf] = useState<TrainerPerf | null>(null);
-  const [msg, setMsg] = useState("");
-
-  useEffect(() => {
-    const fail = (e: unknown) => setMsg(errorMessage(e));
-    api<{ tracks: TrainerTrack[]; lessons: TrainerLesson[] }>("GET", "/api/admin/learn")
-      .then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch(fail);
-    api<TrainerPerf>("GET", "/api/admin/learn/my-performance").then(setPerf).catch(fail);
-  }, []);
-
-  // Track rows with their lessons: content state from /learn, learner counts from /my-performance.
-  const rows = useMemo(() => {
-    if (!tracks || !lessons) return null;
-    const perfLesson = new Map<string, { title: string; started: number; done: number }>();
-    for (const t of perf?.tracks || []) for (const l of t.lessons) perfLesson.set(l.id, l);
-    return tracks.map((t) => {
-      const own = lessons.filter((l) => l.trackId === t.id);
-      const items = own.map((l) => {
-        const p = perfLesson.get(l.id);
-        return { id: l.id, title: p?.title || l.id, published: l.published, started: p?.started ?? 0, done: p?.done ?? 0 };
-      });
-      const started = items.reduce((n, i) => n + i.started, 0);
-      const done = items.reduce((n, i) => n + i.done, 0);
-      return { track: t, items, started, done, published: items.filter((i) => i.published).length };
-    });
-  }, [tracks, lessons, perf]);
-
-  const totals = useMemo(() => {
-    if (!rows) return null;
-    const started = rows.reduce((n, r) => n + r.started, 0);
-    const done = rows.reduce((n, r) => n + r.done, 0);
-    const lessonCount = rows.reduce((n, r) => n + r.items.length, 0);
-    const publishedCount = rows.reduce((n, r) => n + r.published, 0);
-    return { started, done, lessonCount, publishedCount, rate: started ? Math.round((done / started) * 100) : null };
-  }, [rows]);
-
-  return (
-    <AdminShell title="لوحة المدرب" subtitle="دوراتك ومحتواها وتقدم المتعلمين فيها. أسماء المتعلمين لا تُعرض، والمحتوى للقراءة فقط." msg={msg}>
-      <section aria-label="ملخص المدرب" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="دوراتي (المسارات)" value={tracks?.length} />
-        <Kpi label="الدروس المنشورة" value={totals ? `${totals.publishedCount} / ${totals.lessonCount}` : undefined} hint="منشور من أصل الإجمالي" />
-        <Kpi label="بدايات الدروس" value={totals?.started} hint="مرات بدء المتعلمين دروسك" />
-        <Kpi label="نسبة الإكمال" value={totals ? (totals.rate === null ? "—" : `${totals.rate}%`) : undefined} hint={totals ? `${totals.done.toLocaleString("ar")} إنجاز` : undefined} />
-      </section>
-
-      <section aria-labelledby="courses-title" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="courses-title" className="font-bold">دوراتي ومحتواها</h2>
-          <div className="flex gap-2">
-            <Link href="/admin/learning" className={btn2}>تفاصيل الأداء</Link>
-            <Link href="/admin/learn" className={btn2}>عرض المحتوى</Link>
-          </div>
-        </div>
-
-        {rows === null && <div className={box}><p className="text-sm text-muted-foreground">جارٍ التحميل…</p></div>}
-        {rows && rows.length === 0 && (
-          <div className={box}><p className="text-sm text-muted-foreground">لا توجد مسارات مسندة إليك بعد. يعيّن المشرف المالك لكل مسار.</p></div>
-        )}
-
-        {rows?.map((r) => {
-          const rate = r.started ? Math.round((r.done / r.started) * 100) : null;
-          return (
-            <article key={r.track.id} className={`${box} space-y-3`}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="truncate font-bold">{r.track.title || r.track.id}</h3>
-                  <p className="text-xs text-muted-foreground">{r.items.length} درس · {r.published} منشور · {r.items.length - r.published} مسودة</p>
-                </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${r.track.published ? "bg-emerald-500/15 text-emerald-300" : "bg-secondary text-muted-foreground"}`}>{r.track.published ? "المسار منشور" : "المسار مسودة"}</span>
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>بدأ {r.started.toLocaleString("ar")} · أنجز {r.done.toLocaleString("ar")}</span>
-                  <span className="font-semibold text-cyan-200">{rate === null ? "لا بيانات بعد" : `${rate}%`}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-label="نسبة الإكمال" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rate ?? 0}>
-                  <div className="h-full rounded-full bg-cyan-400" style={{ width: `${rate ?? 0}%` }} />
-                </div>
-              </div>
-
-              {r.items.length > 0 && (
-                <ul className="divide-y divide-border text-sm">
-                  {r.items.map((i) => (
-                    <li key={i.id} className="flex items-center justify-between gap-2 py-2">
-                      <span className="min-w-0 truncate">{i.title}</span>
-                      <div className="flex shrink-0 items-center gap-2 text-xs">
-                        <span className="text-muted-foreground">{i.started} بدأ · {i.done} أنجز</span>
-                        <span className={`rounded-full px-2 py-0.5 ${i.published ? "bg-emerald-500/15 text-emerald-300" : "bg-secondary text-muted-foreground"}`}>{i.published ? "منشور" : "مسودة"}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </article>
-          );
-        })}
-      </section>
-      <p className="text-xs text-muted-foreground">لتعديل المحتوى تواصل مع المشرف أو الأدمن. هذه الشاشة للمتابعة فقط.</p>
-    </AdminShell>
-  );
+function TaskCard({task,onUpdate,canReview}:{task:Task;onUpdate:(id:number,body:any)=>Promise<void>;canReview:boolean}) {
+  const [evidence,setEvidence]=useState(task.evidence||"");
+  const [busy,setBusy]=useState(false);
+  const act=async(body:any)=>{setBusy(true);try{await onUpdate(task.id,body);}finally{setBusy(false);}};
+  const statusLabel:Record<string,string>={open:"جديدة",in_progress:"قيد التنفيذ",submitted:"بانتظار المراجعة",approved:"معتمدة",revision:"تحتاج تعديلاً",cancelled:"ملغاة"};
+  return <article className="rounded-xl border border-border/80 bg-background/45 p-3">
+    <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">{task.title}</h3><p className="mt-1 text-xs text-muted-foreground">{task.description}</p>{task.display_name&&<p className="mt-1 text-xs text-cyan-300">{task.display_name} · {ROLE_NAME[task.role||""]||task.role}</p>}</div><span className="rounded-full border border-cyan-300/20 px-2 py-1 text-[11px] text-cyan-200">{statusLabel[task.status]||task.status}</span></div>
+    {task.resource_url&&<a className="mt-2 inline-block text-xs text-cyan-300 underline" href={task.resource_url} target="_blank" rel="noreferrer">مورد التدريب العملي</a>}
+    {["open","in_progress","revision"].includes(task.status)&&<div className="mt-3 space-y-2"><textarea className={inp} rows={2} value={evidence} onChange={(e)=>setEvidence(e.target.value)} placeholder="اكتب ملخص العمل أو رابط التسليم أو ما أنجزته…"/><div className="flex flex-wrap gap-2">{task.status==="open"&&<button className={btn2} disabled={busy} onClick={()=>act({status:"in_progress"})}>بدء المهمة</button>}<button className={btn} disabled={busy||!evidence.trim()} onClick={()=>act({status:"submitted",evidence})}>إرسال للمراجعة</button></div></div>}
+    {task.evidence&&task.status!=="open"&&<p className="mt-2 whitespace-pre-wrap rounded-lg bg-secondary/40 p-2 text-xs">{task.evidence}</p>}
+    {canReview&&task.status==="submitted"&&<div className="mt-3 flex gap-2"><button className={btn} disabled={busy} onClick={()=>act({action:"review",status:"approved"})}>اعتماد الإنجاز</button><button className={btn2} disabled={busy} onClick={()=>act({action:"review",status:"revision"})}>طلب تعديل</button></div>}
+  </article>;
 }
 
 export default function StaffHome() {
-  const { user, isLoading } = useAuth();
-  if (isLoading || !user) return null;
-  return user.role === "trainer" ? <TrainerHome /> : <ModeratorHome role={user.role} />;
+  const {user}=useAuth();
+  const role=user?.role||"";
+  const [data,setData]=useState<Workspace|null>(null);
+  const [msg,setMsg]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [reflection,setReflection]=useState("");
+  const [taskTitle,setTaskTitle]=useState("");
+  const [taskDescription,setTaskDescription]=useState("");
+  const [taskAssignee,setTaskAssignee]=useState("");
+  const [taskDue,setTaskDue]=useState("");
+  const [taskUrl,setTaskUrl]=useState("");
+  const [creating,setCreating]=useState(false);
+  const isSupervisor=role==="supervisor";
+  const canAssign=isSupervisor;
+  const isManager=isSupervisor;
+  const load=useCallback(async()=>{
+    try { const r=await api<Workspace>("GET","/api/staff/workspace");setData(r);const draft=r.reports.find(x=>x.period===r.period);if(draft)setReflection(draft.reflection||""); }
+    catch(e){setMsg(errorMessage(e));}
+    finally{setLoading(false);}
+  },[]);
+  useEffect(()=>{load();},[load]);
+  const updateTask=async(id:number,body:any)=>{try{await api("PATCH",`/api/staff/tasks/${id}`,body);await load();}catch(e){setMsg(errorMessage(e));}};
+  const createTask=async()=>{
+    if(!taskTitle.trim()||!taskDescription.trim()||!taskAssignee)return;
+    setCreating(true);setMsg("");
+    try{await api("POST","/api/staff/tasks",{assignedTo:Number(taskAssignee),title:taskTitle,description:taskDescription,dueAt:taskDue||undefined,resourceUrl:taskUrl||undefined});setTaskTitle("");setTaskDescription("");setTaskDue("");setTaskUrl("");setTaskAssignee("");await load();setMsg("تم إسناد المهمة.");}
+    catch(e){setMsg(errorMessage(e));}finally{setCreating(false);}
+  };
+  const submitReport=async()=>{
+    try{await api("POST","/api/staff/reports/submit",{period:data?.period,reflection});await load();setMsg("تم إرسال تقريرك الشهري للمراجعة.");}
+    catch(e){setMsg(errorMessage(e));}
+  };
+  const currentReport=data?.reports.find(r=>r.period===data.period);
+  const managedTasks=data?.managedTasks||[];
+  const links=QUICK[role]||[];
+  const pending=useMemo(()=>data?.tasks.filter(t=>["open","in_progress","revision"].includes(t.status)).length||0,[data]);
+  if(!user)return null;
+  return <AdminShell title={ROLE_NAME[role]?"لوحة "+ROLE_NAME[role]:"لوحة الفريق"} subtitle={`مساحة عمل مستقلة · ${ROLE_ASSISTANT[role]||"مساعد الإدارة"} · سجّل عملك وتابع مهامك`} msg={msg}>
+    {loading?<div className={box}>جارٍ تحميل مساحة العمل…</div>:data&&<>
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Metric label="المهام المفتوحة" value={pending} hint="تحتاج إلى تنفيذ أو استكمال" icon={ClipboardList}/>
+        <Metric label="إنجازات معتمدة" value={data.metrics.tasksApproved} hint="في الشهر الحالي" icon={CheckCircle2}/>
+        <Metric label="تسليمات للمراجعة" value={data.metrics.tasksSubmitted} icon={FileText}/>
+        <Metric label="الإنذارات النشطة" value={data.metrics.activeWarnings+"/3"} hint="ثلاثة إنذارات تستدعي مراجعة إدارية" icon={ShieldAlert}/>
+      </section>
+
+      {data.metrics.activeWarnings>=3&&<div className="rounded-xl border border-rose-400/40 bg-rose-500/10 p-4 text-sm text-rose-200">وصل عدد الإنذارات النشطة إلى ثلاثة. الحساب في حالة مراجعة إدارية؛ لا يتم إنهاء التكليف آلياً دون مراجعة الإدارة العليا.</div>}
+
+      <div className="grid gap-4 xl:grid-cols-[1.15fr_.85fr]">
+        <section className={box+" space-y-3"}>
+          <div className="flex items-center justify-between"><h2 className="font-bold">مهامي</h2><span className="text-xs text-muted-foreground">{data.tasks.length} مهمة</span></div>
+          {data.tasks.length===0?<p className="text-sm text-muted-foreground">لا توجد مهام مسندة إليك حالياً. تابع لوحة العمل أو اطلب من المشرف تحديد الأولويات.</p>:<div className="space-y-2">{data.tasks.map(t=><TaskCard key={t.id} task={t} onUpdate={updateTask} canReview={false}/>)}</div>}
+        </section>
+        <div className="space-y-4">
+          <section className={box+" space-y-3"}>
+            <div className="flex items-center gap-2"><CalendarClock size={18} className="text-cyan-300"/><h2 className="font-bold">التقرير الشهري · {data.period}</h2></div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-lg bg-secondary/40 p-3">إجراءات ناجحة <b className="block text-lg">{data.metrics.successfulAdminActions}</b></div>
+              <div className="rounded-lg bg-secondary/40 p-3">مهام معلقة <b className="block text-lg">{data.metrics.tasksPending}</b></div>
+            </div>
+            <textarea className={inp} rows={5} value={reflection} onChange={(e)=>setReflection(e.target.value)} placeholder="اكتب ملخصاً واضحاً: ما الذي أنجزته؟ ما أثره على SaTool؟ ما الذي يحتاج متابعة؟"/>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">الحالة: {currentReport?.status==="approved"?"معتمد":currentReport?.status==="submitted"?"مرسل للمراجعة":currentReport?.status==="revision"?"يحتاج تعديلاً":"مسودة"}</span><button className={btn} disabled={!reflection.trim()||currentReport?.status==="approved"} onClick={submitReport}>إرسال التقرير</button></div>
+            {currentReport?.review_note&&<p className="rounded-lg bg-secondary/40 p-2 text-xs">ملاحظة الإدارة: {currentReport.review_note}</p>}
+          </section>
+          <section className={box+" space-y-2"}>
+            <div className="flex items-center gap-2"><Flag size={18} className="text-amber-300"/><h2 className="font-bold">سجل الإنذارات</h2></div>
+            {data.warnings.length===0?<p className="text-sm text-muted-foreground">لا توجد إنذارات مسجلة.</p>:data.warnings.map(w=><div key={w.id} className="rounded-lg border border-border p-3"><div className="flex justify-between gap-2 text-xs"><b>{w.status==="active"?"نشط":w.status}</b><span className="text-muted-foreground">{new Date(w.created_at).toLocaleDateString("ar")}</span></div><p className="mt-1 text-sm">{w.reason}</p>{w.evidence&&<p className="mt-1 text-xs text-muted-foreground">{w.evidence}</p>}</div>)}
+          </section>
+        </div>
+      </div>
+
+      {canAssign&&<section className={box+" space-y-3"}>
+        <div className="flex items-center gap-2"><Users size={18} className="text-cyan-300"/><h2 className="font-bold">إسناد مهمة للفريق</h2></div>
+        <p className="text-xs text-muted-foreground">يمكن للمشرف إسناد مهام للمودريتر والمدرب. تغيير الرتب والإنذارات الرسمية من اختصاص الإدارة العليا.</p>
+        <div className="grid gap-2 md:grid-cols-2">
+          <select className={inp} value={taskAssignee} onChange={e=>setTaskAssignee(e.target.value)}><option value="">اختر الموظف</option>{data.staffDirectory.map(s=><option key={s.id} value={s.id}>{s.display_name||s.username} · {ROLE_NAME[s.role]||s.role}</option>)}</select>
+          <input className={inp} value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="عنوان المهمة"/>
+          <input className={inp} type="datetime-local" value={taskDue} onChange={e=>setTaskDue(e.target.value)} />
+          <input className={inp} value={taskUrl} onChange={e=>setTaskUrl(e.target.value)} placeholder="رابط تدريب أو مرجع https اختياري"/>
+        </div>
+        <textarea className={inp} rows={3} value={taskDescription} onChange={e=>setTaskDescription(e.target.value)} placeholder="المطلوب ومعيار الإنجاز والنتيجة المتوقعة"/>
+        <button className={btn} disabled={creating||!taskAssignee||!taskTitle.trim()||!taskDescription.trim()} onClick={createTask}>إسناد المهمة</button>
+      </section>}
+
+      {isManager&&<section className={box+" space-y-3"}>
+        <h2 className="font-bold">متابعة تسليمات الفريق</h2>
+        {managedTasks.length===0?<p className="text-sm text-muted-foreground">لا توجد مهام مسندة من حسابك بعد.</p>:<div className="space-y-2">{managedTasks.map(t=><TaskCard key={t.id} task={t} onUpdate={updateTask} canReview={true}/>)}</div>}
+      </section>}
+
+      <section className="space-y-3"><h2 className="font-bold">أدوات رتبتك</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{links.map(x=><Link key={x.href} href={x.href} className={box+" block transition hover:border-cyan-300/50"}><h3 className="font-semibold">{x.title}</h3><p className="mt-1 text-xs text-muted-foreground">{x.desc}</p></Link>)}</div></section>
+      <StaffAssistant role={role}/>
+      <p className="text-xs text-muted-foreground">تُحتسب الإنجازات من المهام المعتمدة وسجلات الإجراءات، ولا يكفي فتح اللوحة أو تنفيذ نشاط شكلي. القرارات التأديبية والرتب الحساسة محفوظة للإدارة العليا.</p>
+    </>}
+  </AdminShell>;
 }
