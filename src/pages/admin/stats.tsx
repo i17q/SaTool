@@ -16,7 +16,7 @@ export default function AdminStatsPage() {
     try { setStats(await api("GET", "/api/admin/stats")); } catch { setStats({ error: true }); }
   };
 
-  if (user?.role !== "admin") {
+  if (!["admin", "supervisor"].includes(user?.role || "")) {
     return (
       <div className="container mx-auto px-4 py-16 text-center">
         <h1 className="text-2xl font-bold text-red-500">⛔ غير مصرح</h1>
