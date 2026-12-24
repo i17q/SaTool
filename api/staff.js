@@ -94,12 +94,13 @@ export function mountStaff(app, { db, auth, wrap }) {
   }));
 
   app.get('/api/staff/team', auth, leadGate, wrap(async (req, res) => {
+    const [monthStart, monthEnd] = monthWindow(monthKey());
     const rows = (await db.query("SELECT id, username, display_name, role, created_at FROM users WHERE role IN ('supervisor','moderator','trainer') ORDER BY CASE role WHEN 'supervisor' THEN 1 WHEN 'moderator' THEN 2 ELSE 3 END, id")).rows;
     const team = [];
     for (const u of rows) {
       const p = await profile(db, u.id);
       const warningCount = Number((await db.query('SELECT COUNT(*) AS n FROM staff_warnings WHERE staff_id = $1', [u.id])).rows[0]?.n) || 0;
-      const activityCount = Number((await db.query("SELECT COUNT(*) AS n FROM staff_activity WHERE actor_id = $1 AND created_at >= date_trunc('month', CURRENT_TIMESTAMP)", [u.id])).rows[0]?.n) || 0;
+      const activityCount = Number((await db.query('SELECT COUNT(*) AS n FROM staff_activity WHERE actor_id = $1 AND created_at >= $2 AND created_at < $3', [u.id, monthStart, monthEnd])).rows[0]?.n) || 0;
       team.push({ id: Number(u.id), username: u.username, displayName: u.display_name, role: u.role, status: p.status, warnings: warningCount, activityCount });
     }
     res.json({ team });
