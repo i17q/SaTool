@@ -465,9 +465,13 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   // ---- admin ----
   app.get('/api/admin/users', auth, staffModerate, wrap(async (req, res) => {
     const { rows } = await db.query('SELECT * FROM users ORDER BY id LIMIT 5000');
-    // moderators see the list without emails or points
-    const moderator = req.user.role !== 'admin';
-    res.json({ users: rows.map((r) => { const u = publicUser(r); return moderator ? { ...u, email: undefined, points: undefined } : u; }) });
+    // Moderators see basic member details only; supervisors can review balances but not private email addresses.
+    res.json({ users: rows.map((r) => {
+      const u = publicUser(r);
+      if (req.user.role === 'admin') return u;
+      if (req.user.role === 'supervisor') return { ...u, email: undefined };
+      return { ...u, email: undefined, points: undefined };
+    }) });
   }));
 
   app.patch('/api/admin/users/:id', auth, staffModerate, wrap(async (req, res) => {
