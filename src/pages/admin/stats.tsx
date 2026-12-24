@@ -8,7 +8,7 @@ export default function AdminStatsPage() {
   const [stats, setStats] = useState<any>({});
 
   useEffect(() => {
-    if (user?.role !== "admin") return;
+    if (!["admin", "supervisor"].includes(user?.role || "")) return;
     loadStats();
   }, [user]);
 
@@ -36,7 +36,7 @@ export default function AdminStatsPage() {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {[
           ["إجمالي المستخدمين", stats.users], ["انضموا آخر 7 أيام", stats.newLast7], ["مشتركين PRO", stats.proUsers],
-          ["إجمالي النقاط", stats.totalPoints], ["متوسط النقاط", stats.avgPoints], ["النقاط الممنوحة (تراكمي)", stats.pointsEarned],
+          ...(user?.role === "admin" ? [["إجمالي النقاط", stats.totalPoints], ["متوسط النقاط", stats.avgPoints], ["النقاط الممنوحة (تراكمي)", stats.pointsEarned]] : []),
           ["أدوات المجتمع", stats.communityTools], ["تذاكر الدعم", stats.tickets], ["تذاكر مفتوحة", stats.openTickets],
           ["اختبارات شهادات مكتملة", stats.certificatesCompleted], ["دورات مكتملة", stats.coursesCompleted], ["فتح الأدوات", stats.toolOpens],
           ["مشاركات حدث الأسبوع", stats.eventEntries],
