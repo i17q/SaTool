@@ -119,13 +119,29 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     } catch { return []; }
   }
 
+  // Read published lesson titles from the database on each request; new lessons appear without a code deploy.
+  async function publishedLessons() {
+    try {
+      const { rows } = await db.query('SELECT track_id, data FROM learn_lessons WHERE published = 1 ORDER BY updated_at DESC LIMIT 100');
+      return rows.map((r) => {
+        try {
+          const lesson = JSON.parse(r.data);
+          const title = typeof lesson?.title === 'string' ? lesson.title.replace(/[\\u0000-\\u001f]/g, ' ').trim().slice(0, 100) : '';
+          const track = String(r.track_id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+          return title ? track + ': ' + title : null;
+        } catch { return null; }
+      }).filter(Boolean);
+    } catch { return []; }
+  }
+
   // the facts the assistant may state about the site; built from the same constants the server enforces
   async function siteFacts() {
     const t = await tracks();
+    const lessons = await publishedLessons();
     const money = (n) => `$${n}`;
     return [
       'SaTool منصة عربية للأمن السيبراني والبرمجة. أقسامها:',
-      `- خريطة التعلم (/roadmap): ${t.length ? `المسارات المنشورة حالياً: ${t.join('، ')}.` : 'مسارات تعليمية.'} كل درس بست مراحل مع اختبار وتطبيق عملي، واختبار لكل وحدة واختبار نهائي يمنح شهادة بها رمز QR للتحقق (/verify/رقم الشهادة). الشهادات في خزنة خاصة بالمستخدم (/certificates).`,
+      `- خريطة التعلم (/roadmap): ${t.length ? `المسارات المنشورة حالياً: ${t.join('، ')}.` : 'مسارات تعليمية.'} ${lessons.length ? `عناوين الدروس المنشورة: ${lessons.join('؛ ')}.` : 'الدروس المنشورة متاحة من خريطة التعلم.'} كل درس بست مراحل مع اختبار وتطبيق عملي، واختبار لكل وحدة واختبار نهائي يمنح شهادة بها رمز QR للتحقق (/verify/رقم الشهادة). الشهادات في خزنة خاصة بالمستخدم (/certificates).`,
       '- المهام (/tasks): مهمتان يومية (إحداهما سهلة) ومهمتان أسبوعيتان وثلاث شهرية، صعبة ومكافآتها نقاط، ويتحقق منها السيرفر.',
       '- التحديات (/challenges): فريقان أزرق (دفاع) وأحمر (هجوم أخلاقي)، الاختيار نهائي. مهام فردية بالترتيب ومهام جماعية تحتاج ثلاثة أعضاء مختلفين، ودردشة عامة ودردشة لكل فريق.',
       '- عجلة الحظ (/roulette): دورة واحدة يومياً بجوائز صغيرة من 0 إلى 100 نقطة.',
