@@ -325,12 +325,12 @@ export function mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson,
     return !last || Date.now() - new Date(last.at).getTime() >= FREE_PUBLISH_DAYS * DAY;
   }
   // admin: who holds which plan, and manual grant/revoke (used for WhatsApp/USD payments)
-  app.get('/api/admin/plans', auth, staffModerate, wrap(async (_req, res) => {
+  app.get('/api/admin/plans', auth, adminOnly, wrap(async (_req, res) => {
     const { rows } = await db.query('SELECT user_id, plan, expires_at FROM user_plans');
     const now = Date.now();
     res.json({ plans: rows.filter((r) => PLANS[r.plan] && r.plan !== 'free' && (!r.expires_at || new Date(r.expires_at).getTime() > now)).map((r) => ({ userId: r.user_id, plan: r.plan, expiresAt: r.expires_at })) });
   }));
-  app.post('/api/admin/users/:id/plan', auth, staffModerate, wrap(async (req, res) => {
+  app.post('/api/admin/users/:id/plan', auth, adminOnly, wrap(async (req, res) => {
     const id = Number(req.params.id); const { plan } = req.body || {};
     if (id === Number(req.user.id)) return res.status(403).json({ error: 'self_grant_forbidden' });
     const days = req.body?.days === undefined ? undefined : Number(req.body.days);
