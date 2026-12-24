@@ -3,7 +3,7 @@ import { api, errorMessage, ApiError } from "@/lib/api";
 import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
 import { useAuth } from "@/lib/auth";
 
-interface TrackRow { id: string; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
+interface TrackRow { id: string; ownerId?: number | null; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
 interface LessonRow { id: string; trackId: string; published: boolean }
 
 const LESSON_TEMPLATE = (trackId: string) => ({
@@ -36,18 +36,19 @@ export default function AdminLearnPage() {
   const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [certs, setCerts] = useState<Cert[] | null>(null);
+  const [staff, setStaff] = useState<{id:number;username:string;displayName:string;role:string}[]>([]);
   // trainers manage their own tracks and lessons; these controls are admin-only (the server refuses them too)
   const { user } = useAuth();
   const canEdit = ["admin", "supervisor", "trainer"].includes(user?.role || "");
   const canManage = user?.role === "admin" || user?.role === "supervisor";
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
-  useEffect(() => { load(); if (canManage) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, canManage]);
+  useEffect(() => { load(); if (canManage) { api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); api<{team:{id:number;username:string;displayName:string;role:string}[]}>("GET", "/api/staff/team").then((r) => setStaff(r.team)).catch(() => {}); } }, [load, canManage]);
   const loadCerts = () => api<{ certificates: Cert[] }>("GET", "/api/admin/learn/certificates").then((r) => setCerts(r.certificates)).catch((e) => setMsg(errorMessage(e)));
   const revoke = async (no: string) => { if (!confirm(`إلغاء الشهادة ${no}؟ لن يعمل رمز QR الخاص بها بعدها.`)) return; await api("DELETE", `/api/admin/learn/certificates/${no}`); loadCerts(); };
 
   const pick = (x: TrackRow) => { setT(x); setUnitsText(x.units.map((u) => `${u.id} | ${u.title} | ${u.lessons.join(",")}`).join("\n")); setLid(""); setJson(""); setMsg(""); };
-  const newTrack = () => pick({ id: "", title: "", description: "", icon: "📘", level: "beginner", category: "basics", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
+  const newTrack = () => pick({ id: "", ownerId: null, title: "", description: "", icon: "📘", level: "beginner", category: "basics", goals: [], skills: [], requirements: "", points: 150, sort: tracks.length + 1, published: false, units: [] });
   const saveTrack = async () => {
     if (!t) return;
     if (!/^[a-z0-9][a-z0-9_-]{1,60}$/.test(t.id)) { setMsg("معرّف المسار مطلوب: حروف إنجليزية صغيرة وأرقام وشرطة (مثل web-security)"); return; }
@@ -129,7 +130,7 @@ export default function AdminLearnPage() {
                 <input className={inp} placeholder="أيقونة (إيموجي)" value={t.icon} onChange={(e) => set("icon", e.target.value)} />
                 <select className={inp} value={t.level} onChange={(e) => set("level", e.target.value)}><option value="beginner">مبتدئ</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option><option value="expert">خبير</option><option value="specialist">متخصص</option><option value="master">احترافي</option></select>
                 <input className={inp} type="number" placeholder="نقاط الإكمال" value={t.points} onChange={(e) => set("points", Number(e.target.value))} />
-                <input className={inp} type="number" placeholder="الترتيب" value={t.sort} onChange={(e) => set("sort", Number(e.target.value))} />
+                <input className={inp} type="number" placeholder="الترتيب" value={t.sort} onChange={(e) => set("sort", Number(e.target.value))} />\n                {canManage && <select className={inp} value={t.ownerId ?? ""} onChange={(e) => set("ownerId", e.target.value ? Number(e.target.value) : null)}><option value="">بدون مدرب مسؤول</option>{staff.filter((m) => m.role === "trainer").map((m) => <option key={m.id} value={m.id}>{m.displayName || m.username}</option>)}</select>}
               </div>
               <textarea className={inp} rows={2} placeholder="الوصف" value={t.description} onChange={(e) => set("description", e.target.value)} />
               <textarea className={inp} rows={3} placeholder="أهداف المسار (سطر لكل هدف)" value={t.goals.join("\n")} onChange={(e) => set("goals", e.target.value.split("\n"))} />
@@ -157,9 +158,9 @@ export default function AdminLearnPage() {
                 <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm font-bold">استيراد دروس من JSON وتصدير المسار</summary>
                   <div className="space-y-2 mt-3">
                     <p className="text-xs text-muted-foreground">الصيغة: {"{ \"lessons\": [ { \"id\": \"my-lesson\", \"title\": \"...\", ... } ], \"publish\": true, \"overwrite\": false }"}. يمكن إضافة \"track\" لإنشاء مسار جديد. اضغط «فحص» أولاً: لا يُحفظ شيء حتى تضغط «استيراد».</p>
-                    <textarea hidden={!canManage} className={`${inp} font-mono text-xs`} dir="ltr" rows={8} value={imp} onChange={(e) => { setImp(e.target.value); setImpRes(null); }} />
-                    <div className="flex gap-2 flex-wrap"><button hidden={!canManage} onClick={() => runImport(true)} className="px-4 py-1.5 rounded-lg border text-sm">فحص</button>
-                      <button hidden={!canManage} onClick={() => runImport(false)} disabled={!impRes?.dryRun} className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-40">استيراد</button>
+                    <textarea hidden={!canEdit} className={`${inp} font-mono text-xs`} dir="ltr" rows={8} value={imp} onChange={(e) => { setImp(e.target.value); setImpRes(null); }} />
+                    <div className="flex gap-2 flex-wrap"><button hidden={!canEdit} onClick={() => runImport(true)} className="px-4 py-1.5 rounded-lg border text-sm">فحص</button>
+                      <button hidden={!canEdit} onClick={() => runImport(false)} disabled={!impRes?.dryRun} className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-40">استيراد</button>
                       <button onClick={exportTrack} className="px-4 py-1.5 rounded-lg border text-sm">تصدير المسار الحالي</button></div>
                     {impRes && <ul className="text-xs space-y-1">{impRes.results.map((r: any, i: number) => <li key={i} className="rounded border p-2"><code>{r.id}</code> — {({ create: "سيُنشأ", update: "سيُحدَّث", skip_exists: "موجود، يُتخطى (فعّل overwrite للتحديث)", skip_other_track: `معرّف مستخدم في مسار آخر (${r.track})`, invalid_id: "معرّف غير صالح", too_large: "حجم كبير" } as any)[r.action] || r.action}{r.problems?.length ? ` · ناقص للنشر: ${r.problems.join("، ")}` : r.problems ? " · جاهز للنشر" : ""}</li>)}</ul>}
                   </div></details>
