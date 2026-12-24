@@ -109,6 +109,13 @@ test('one complete month with no recorded contribution ends the staff assignment
   assert.equal(report.status,401);
 });
 
+test('supervisors can manage moderator and trainer standing but not peer supervisors', async () => {
+  assert.equal((await call('POST','/api/staff/members/'+ids.trainer3+'/status',{status:'suspended'},tokens.lead1)).status,200);
+  assert.equal((await call('GET','/api/staff/overview',undefined,tokens.trainer3)).status,403);
+  assert.equal((await call('POST','/api/staff/members/'+ids.trainer3+'/status',{status:'active'},tokens.lead1)).status,200);
+  assert.equal((await call('POST','/api/staff/members/'+ids.lead1+'/status',{status:'suspended'},tokens.lead1)).status,400);
+});
+
 test('demoted staff are retained in the leadership archive', async () => {
   const changed = await call('POST','/api/staff/roles/'+ids.trainer3,{role:'user'},tokens.admin);
   assert.equal(changed.status,200);
