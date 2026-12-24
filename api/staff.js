@@ -88,7 +88,7 @@ export function mountStaff(app, { db, auth, wrap }) {
       db.query("SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed, SUM(CASE WHEN status <> 'completed' THEN 1 ELSE 0 END) AS open FROM staff_tasks WHERE assigned_to = $1 AND created_at >= $2 AND created_at < $3", [req.user.id, start, end]),
       db.query('SELECT COUNT(*) AS total FROM staff_activity WHERE actor_id = $1 AND created_at >= $2 AND created_at < $3', [req.user.id, start, end]),
       db.query('SELECT COUNT(*) AS total FROM staff_warnings WHERE staff_id = $1', [req.user.id]),
-      db.query('SELECT report, generated_at FROM staff_monthly_reports WHERE staff_id = $1 AND month_key = $2', [req.user.id, key]),
+      db.query('SELECT report, generated_at FROM staff_monthly_reports WHERE staff_id = $1 ORDER BY month_key DESC LIMIT 1', [req.user.id]),
     ]);
     const t = tasks.rows[0] || {};
     res.json({
@@ -141,13 +141,13 @@ export function mountStaff(app, { db, auth, wrap }) {
 
   app.get('/api/staff/team', auth, leadGate, wrap(async (req, res) => {
     const [monthStart, monthEnd] = monthWindow(monthKey());
-    const rows = (await db.query("SELECT id, username, display_name, role, created_at FROM users WHERE role IN ('supervisor','moderator','trainer') ORDER BY CASE role WHEN 'supervisor' THEN 1 WHEN 'moderator' THEN 2 ELSE 3 END, id")).rows;
+    const rows = (await db.query("SELECT u.id, u.username, u.display_name, u.role, u.created_at, p.status FROM users u LEFT JOIN staff_profiles p ON p.user_id = u.id WHERE u.role IN ('supervisor','moderator','trainer') OR p.status = 'dismissed' ORDER BY CASE u.role WHEN 'supervisor' THEN 1 WHEN 'moderator' THEN 2 WHEN 'trainer' THEN 3 ELSE 4 END, u.id")).rows;
     const team = [];
     for (const u of rows) {
       const p = await profile(db, u.id);
       const warningCount = Number((await db.query('SELECT COUNT(*) AS n FROM staff_warnings WHERE staff_id = $1', [u.id])).rows[0]?.n) || 0;
       const activityCount = Number((await db.query('SELECT COUNT(*) AS n FROM staff_activity WHERE actor_id = $1 AND created_at >= $2 AND created_at < $3', [u.id, monthStart, monthEnd])).rows[0]?.n) || 0;
-      team.push({ id: Number(u.id), username: u.username, displayName: u.display_name, role: u.role, status: p.status, warnings: warningCount, activityCount });
+      team.push({ id: Number(u.id), username: u.username, displayName: u.display_name, role: u.role, status: p.status, warnings: warningCount, activityCount, archived: p.status === 'dismissed' || !isStaff(u.role) });
     }
     res.json({ team });
   }));
