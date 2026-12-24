@@ -479,14 +479,15 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
     }
     if (role !== undefined) {
-      if (!['user', 'moderator', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
+      if (!['user', 'moderator', 'supervisor', 'trainer', 'admin'].includes(role)) return res.status(400).json({ error: 'invalid_role' });
       if (target.role === 'admin' && role !== 'admin') {
         const n = Number((await db.query(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`)).rows[0].n);
         if (n <= 1) return res.status(400).json({ error: 'last_admin' });
       }
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, id]);
       if (role !== target.role) {
-        const label = { admin: 'الإدارة', moderator: 'مشرف', trainer: 'مدرب', user: 'عضو' }[role];
+        await db.query('DELETE FROM user_sessions WHERE user_id = $1', [id]);
+        const label = { admin: 'الإدارة العليا', supervisor: 'مشرف', moderator: 'مودريتر', trainer: 'مدرب', user: 'عضو' }[role];
         await notify.toUser(id, { kind: 'info', title: 'تم تغيير رتبتك', body: `رتبتك الآن: ${label}`, link: '/profile', actorId: req.user.id });
       }
     }
