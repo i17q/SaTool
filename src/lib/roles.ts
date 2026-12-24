@@ -6,7 +6,7 @@ const MODERATOR_PATHS = [
 const SUPERVISOR_PATHS = [
   "/admin/learn", "/admin/learning", "/admin/specializations",
 ];
-const TRAINER_PATHS = ["/admin/learn", "/admin/learning"];
+const TRAINER_PATHS = ["/admin/learn"];
 const STAFF_HOME = new Set(["moderator", "supervisor", "trainer"]);
 
 export function canOpenAdminPath(role: string | undefined, path: string): boolean {
