@@ -60,13 +60,14 @@ export function mountStaff(app, { db, auth, wrap }) {
       const [year, m] = current.split('-').map(Number);
       key = new Date(Date.UTC(year, m - 2, 1)).toISOString().slice(0, 7);
     }
+    const [monthStart] = monthWindow(key);
     const staff = (await db.query("SELECT id FROM users WHERE role IN ('supervisor','moderator','trainer') ORDER BY id")).rows;
     const reports = [];
     for (const row of staff) {
       const staffId = Number(row.id);
       const report = await buildMonthlyReport(staffId, key);
       const standing = await profile(db, staffId);
-      const fullMonthOfTenure = new Date(standing.started_at).getTime() <= new Date(start).getTime();
+      const fullMonthOfTenure = new Date(standing.started_at).getTime() <= new Date(monthStart).getTime();
       if (report.activityCount === 0 && report.completedTasks === 0 && fullMonthOfTenure) {
         // One complete report month after appointment with no recorded work ends the staff assignment.
         // New staff are not penalized for the partial month in which they joined.
