@@ -41,9 +41,9 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     for (const [id, p] of presence) {
       if (now - p.seen > ONLINE_MS) presence.delete(id); else users.push({ id, name: p.name, role: p.role });
     }
-    const staff = (await db.query(`SELECT id, username, display_name, role FROM users WHERE role IN ('admin','moderator','trainer') ORDER BY id LIMIT 60`)).rows;
+    const staff = (await db.query(`SELECT id, username, display_name, role FROM users WHERE role IN ('admin','supervisor','moderator','trainer') ORDER BY id LIMIT 60`)).rows;
     const onlineIds = new Set(users.map((u) => u.id));
-    const roles = { admin: [], moderator: [], trainer: [] };
+    const roles = { admin: [], supervisor: [], moderator: [], trainer: [] };
     for (const s of staff) roles[s.role]?.push({ id: s.id, name: s.display_name || s.username, online: onlineIds.has(s.id) });
     const total = Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n);
     const staffCount = staff.length;
@@ -59,7 +59,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
   // ---- moderation: muted users cannot post; banned words are refused and count as warnings ----
   const filterCfg = async () => ({ ...DEFAULT_FILTER, ...(await pconfig.get('chat_filter', {})) });
   async function moderate(user, content) {
-    if (hasRole(user, ['admin', 'moderator'])) return null;
+    if (hasRole(user, ['admin', 'supervisor', 'moderator'])) return null;
     const mute = (await db.query('SELECT until, reason FROM chat_mutes WHERE user_id = $1', [user.id])).rows[0];
     if (mute) {
       if (new Date(mute.until).getTime() > Date.now()) return { status: 403, body: { error: 'muted', until: mute.until } };
@@ -101,7 +101,8 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const u = (await db.query('SELECT id, role FROM users WHERE id = $1', [userId])).rows[0];
     if (!u || u.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
     // moderators may mute members and trainers only, never other staff
-    if (req.user.role !== 'admin' && u.role !== 'user' && u.role !== 'trainer') return res.status(403).json({ error: 'forbidden' });
+    if (req.user.role === 'moderator' && u.role !== 'user' && u.role !== 'trainer') return res.status(403).json({ error: 'forbidden' });
+    if (req.user.role === 'supervisor' && (u.role === 'admin' || u.role === 'supervisor')) return res.status(403).json({ error: 'forbidden' });
     const until = new Date(Date.now() + minutes * 60_000).toISOString();
     await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [userId]);
     await db.query('INSERT INTO chat_mutes (user_id, until, reason, by_id) VALUES ($1,$2,$3,$4)', [userId, until, String(reason || '').slice(0, 120), req.user.id]);
@@ -129,7 +130,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const dm = dmParts(channel);
     if (dm) return dm[0] < dm[1] && dm.includes(req.user.id);
     if (!TEAM_CHANNELS.includes(channel)) return false;
-    if (hasRole(req.user, ['admin', 'moderator'])) return true;
+    if (hasRole(req.user, ['admin', 'supervisor', 'moderator'])) return true;
     const m = (await db.query('SELECT team FROM team_members WHERE user_id = $1', [req.user.id])).rows[0];
     return m?.team === channel.slice(5);
   };
@@ -381,7 +382,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     }
     if (action === 'mute') {
       const target = (await db.query('SELECT role FROM users WHERE id = $1', [r.reported_id])).rows[0];
-      if (target && target.role !== 'admin' && (req.user.role === 'admin' || target.role === 'user' || target.role === 'trainer')) {
+      if (target && target.role !== 'admin' && (['admin', 'supervisor'].includes(req.user.role) || target.role === 'user' || target.role === 'trainer')) {
         const until = new Date(Date.now() + (await filterCfg()).muteMinutes * 60_000).toISOString();
         await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [r.reported_id]);
         await db.query('INSERT INTO chat_mutes (user_id, until, reason, by_id) VALUES ($1,$2,$3,$4)', [r.reported_id, until, 'بلاغ من عضو', req.user.id]);
