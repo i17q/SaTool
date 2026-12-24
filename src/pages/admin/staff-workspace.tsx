@@ -6,9 +6,9 @@ import { useAuth } from "@/lib/auth";
 import AdminShell, { box, btn, btn2, inp } from "@/components/admin/AdminShell";
 
 type Task = { id:number; title:string; description:string; category:string; assignedTo:number; assignedName?:string|null; assignedRole?:string|null; status:string; dueAt:string|null; completionNote:string; createdAt:string; };
-type Staff = { id:number; username:string; displayName:string; role:string; status:string; warnings:number; activityCount:number; };
+type Staff = { id:number; username:string; displayName:string; role:string; status:string; warnings:number; activityCount:number; archived?:boolean; };
 type Warning = { id:number; staffId:number; staffName?:string|null; issuer:string; reason:string; number:number; at:string; };
-type Overview = { role:string; roleLabel:string; status:string; month:string; tasks:{total:number;completed:number;open:number}; activityCount:number; warnings:number; warningLimit:number; reviewRequired:boolean; };
+type Overview = { role:string; roleLabel:string; status:string; month:string; tasks:{total:number;completed:number;open:number}; activityCount:number; warnings:number; warningLimit:number; reviewRequired:boolean; monthlyReport?:{report:Monthly;generatedAt:string}|null; };
 type Monthly = { month:string; activityCount:number; completedTasks:number; tasks:{id:number;title:string;category:string;status:string;createdAt:string;completedAt:string|null}[]; activity:{action:string;summary:string;route:string;at:string}[]; warnings:{number:number;reason:string;at:string}[]; };
 
 const roleName:Record<string,string> = { admin:"مدير النظام", supervisor:"مشرف", moderator:"مودريتر", trainer:"مدرب", user:"مستخدم" };
@@ -50,7 +50,7 @@ export default function StaffWorkspacePage() {
         api<{tasks:Task[]}>("GET","/api/staff/tasks"),
         api<{warnings:Warning[]}>("GET","/api/staff/warnings"),
       ]);
-      setOverview(o); setTasks(t.tasks); setWarnings(w.warnings);
+      setOverview(o); setTasks(t.tasks); setWarnings(w.warnings); if(o.monthlyReport?.report) setReport(o.monthlyReport.report);
     } catch(e) { setMessage(errorMessage(e)); }
     if(isLead) {
       try { const r=await api<{team:Staff[]}>("GET","/api/staff/team"); setTeam(r.team); }
@@ -100,7 +100,7 @@ export default function StaffWorkspacePage() {
   };
   const title = role==="admin" ? "عمليات الفريق والإدارة" : role==="supervisor" ? "لوحة المشرف" : role==="moderator" ? "لوحة المودريتر" : "مساحة المدرب";
   const subtitle = role==="admin" ? "إدارة الرتب والمهام ومراجعة أداء الفريق." : role==="supervisor" ? "إدارة جودة المحتوى وتوزيع العمل ومتابعة الفريق." : role==="moderator" ? "مساحة عمل المجتمع والبلاغات والتذاكر." : "مساحة بناء المسارات والدروس والتطبيقات العملية.";
-  const teamOptions = team.filter(x=>x.role!=="admin" && (isAdmin || ["moderator","trainer"].includes(x.role)));
+  const teamOptions = team.filter(x=>["supervisor","moderator","trainer"].includes(x.role) && (isAdmin || ["moderator","trainer"].includes(x.role)));
 
   return <AdminShell title={title} subtitle={subtitle} msg={message}>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -138,12 +138,12 @@ export default function StaffWorkspacePage() {
       <div className="flex items-center gap-2"><Users size={18} className="text-cyan-300"/><h2 className="font-bold">الفريق وحالة الأداء</h2></div>
       {team.length===0&&<p className="text-sm text-muted-foreground">لا توجد رتب إدارية مسجلة بعد.</p>}
       {team.map(m=><div key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3">
-        <div className="min-w-0"><b>{m.displayName||m.username}</b><p className="text-xs text-muted-foreground">@{m.username} · {m.activityCount} إجراء هذا الشهر · {m.warnings}/3 إنذارات</p></div>
+        <div className="min-w-0"><b>{m.displayName||m.username}</b><p className="text-xs text-muted-foreground">@{m.username} · {m.activityCount} إجراء هذا الشهر · {m.warnings}/3 إنذارات {m.archived ? "· أرشيف الموظفين" : ""}</p></div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">{statusName[m.status] || m.status}</span>
           {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.role} onChange={e=>void changeRole(m.id,e.target.value)}><option value="supervisor">مشرف</option><option value="moderator">مودريتر</option><option value="trainer">مدرب</option><option value="user">مستخدم</option></select>}
-          {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.status} onChange={e=>void changeStatus(m.id,e.target.value)}><option value="active">نشط</option><option value="inactive_review">مراجعة عدم النشاط</option><option value="review_required">مراجعة الإنذارات</option><option value="suspended">موقوف مؤقتاً</option><option value="dismissed">إنهاء التكليف</option></select>}
-          {(isAdmin || m.role !== "supervisor") && <button className={btn2} onClick={()=>setWarningTarget(String(m.id))}>إنذار</button>}
+          {isAdmin&&["supervisor","moderator","trainer"].includes(m.role)&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.status} onChange={e=>void changeStatus(m.id,e.target.value)}><option value="active">نشط</option><option value="inactive_review">مراجعة عدم النشاط</option><option value="review_required">مراجعة الإنذارات</option><option value="suspended">موقوف مؤقتاً</option><option value="dismissed">إنهاء التكليف</option></select>}
+          {["supervisor","moderator","trainer"].includes(m.role) && (isAdmin || m.role !== "supervisor") && <button className={btn2} onClick={()=>setWarningTarget(String(m.id))}>إنذار</button>}
           <button className={btn2} onClick={()=>{setReportTarget(String(m.id));void api<{report:Monthly}>("GET","/api/staff/reports/monthly?staffId="+m.id).then(r=>setReport(r.report)).catch(e=>setMessage(errorMessage(e)));}}>تقرير</button>
         </div>
       </div>)}
