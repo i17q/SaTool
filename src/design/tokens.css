@@ -1,6 +1,6 @@
 /*
- * SaTool Design System — tokens (phase 0).
- * Not imported by any page yet. Pages migrate to these tokens in later phases.
+ * SaTool Design System — shared visual tokens.
+ * Imported by the app shell; keep semantic brand and status colors separate.
  * Naming: --ds-<group>-<name>. Values are the single source for color, type, space, radius, motion.
  */
 
@@ -24,9 +24,9 @@
   --ds-brand: #0e7490;           /* 5.4:1 with white text (AA). Lighter cyan fails AA on light. */
   --ds-brand-strong: #155e75;    /* 7.3:1 */
   --ds-brand-soft: #e0f7fb;
-  --ds-accent: #2563eb;          /* blue-600 */
-  --ds-accent-soft: #e8f0ff;
-  --ds-focus: #2563eb;
+  --ds-accent: #0e7490;          /* accessible cyan */
+  --ds-accent-soft: #e0f7fb;
+  --ds-focus: #0e7490;
 
   /* Status */
   --ds-success: #15803d;  --ds-success-soft: #e7f8ee;
@@ -55,8 +55,8 @@
   --ds-brand: #22d3ee;
   --ds-brand-strong: #67e8f9;
   --ds-brand-soft: rgba(34,211,238,.12);
-  --ds-accent: #60a5fa;
-  --ds-accent-soft: rgba(96,165,250,.12);
+  --ds-accent: #22d3ee;
+  --ds-accent-soft: rgba(34,211,238,.12);
   --ds-focus: #67e8f9;
   --ds-success: #4ade80;  --ds-success-soft: rgba(74,222,128,.12);
   --ds-warning: #fbbf24;  --ds-warning-soft: rgba(251,191,36,.12);
