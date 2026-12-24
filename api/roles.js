@@ -1,14 +1,7 @@
-// Single source of truth for who may call which admin route.
-// Four ranks only: admin, moderator, trainer, user. Anything else is treated as "user".
-// Every gate fails closed: a missing user, an unknown role or a role not on the list gets 403.
-export const ROLES = Object.freeze(['admin', 'moderator', 'trainer', 'user']);
-
+// Server-side source of truth for SaTool ranks. Unknown ranks fail closed.
+export const ROLES = Object.freeze(['admin', 'moderator', 'supervisor', 'trainer', 'user']);
+export const STAFF_ROLES = Object.freeze(['admin', 'moderator', 'supervisor', 'trainer']);
 export const hasRole = (user, allowed) => Boolean(user && allowed.includes(user.role));
-
-// requireRole('admin') -> admin only; requireRole('admin', 'moderator') -> either.
-// ADMIN_REQUIRE_2FA=1 makes every admin route refuse an admin who has not turned on two-factor sign-in.
-// Off by default so an admin who has not enrolled yet is not locked out at deploy time.
-// The auth middleware sets req.user.twoFactorOn only when the flag is on.
 const needsTwoFactor = (user) => process.env.ADMIN_REQUIRE_2FA === '1' && user?.role === 'admin' && !user.twoFactorOn;
 
 export function requireRole(...allowed) {
@@ -21,6 +14,10 @@ export function requireRole(...allowed) {
 }
 
 export const adminOnly = requireRole('admin');
+// Moderation lane: community, member safety, support triage, and event review.
 export const staffModerate = requireRole('admin', 'moderator');
-// learning screens: moderators and admin manage, trainers read their own tracks
-export const staffTrain = requireRole('admin', 'moderator', 'trainer');
+// Supervision lane: learning quality, task assignment and staff oversight.
+export const staffSupervisor = requireRole('admin', 'supervisor');
+// Learning lane: supervisors manage all content; trainers manage only their assigned tracks.
+export const staffTrain = requireRole('admin', 'supervisor', 'trainer');
+export const anyStaff = requireRole(...STAFF_ROLES);
