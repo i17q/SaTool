@@ -156,3 +156,34 @@ test('files: private per user, validated, quota by plan', async () => {
   assert.equal(l.body.files.length, 15); assert.equal(l.body.files[0].content, undefined);
   srv.closeAllConnections?.(); srv.close();
 });
+
+test('AI site knowledge refreshes published lessons, public cases and public tools without exposing private tools', async () => {
+  let system = '';
+  const { call, token, srv, db } = await mk({
+    geminiKey: null,
+    authEnv: { ANTHROPIC_API_KEY: 'knowledge-test-key' },
+    fetchImpl: async (_url, options) => {
+      system = JSON.parse(options.body).system;
+      return { ok: true, json: async () => ({ content: [{ text: 'تم' }] }) };
+    },
+  });
+  try {
+    await db.query('INSERT INTO learn_tracks (id, sort, published, data) VALUES ($1, $2, $3, $4)', ['ai-test-track', 1, 1, JSON.stringify({ title: 'مسار الذكاء الاصطناعي' })]);
+    await db.query('INSERT INTO learn_lessons (id, track_id, published, data) VALUES ($1, $2, $3, $4)', ['ai-test-lesson', 'ai-test-track', 1, JSON.stringify({ title: 'مقدمة اختبارية في تعلم الآلة' })]);
+    await db.query("INSERT INTO bounty_cases (id, kind, level, difficulty, tier, status, title, summary) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+      ['ai-test-case', 'story', 'مبتدئ', 1, 'free', 'published', 'حالة اختبارية آمنة', 'ملخص عام فقط']);
+    await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5)',
+      ['satool_user_tools', 'ai-public-tool', 1, 1, JSON.stringify({ name: 'أداة عامة اختبارية', category: 'تعليمي', price: 5, isPublic: true })]);
+    await db.query('INSERT INTO shared_items (key, item_id, owner_id, audience_id, data) VALUES ($1,$2,$3,$4,$5)',
+      ['satool_user_tools', 'ai-private-tool', 1, 1, JSON.stringify({ name: 'أداة خاصة سرية', category: 'خاص', price: 1, isPublic: false })]);
+    const response = await call('POST', '/api/ai/ask', { question: 'ما المحتوى المتاح؟' }, token);
+    assert.equal(response.status, 200);
+    assert.match(system, /مقدمة اختبارية في تعلم الآلة/);
+    assert.match(system, /حالة اختبارية آمنة/);
+    assert.match(system, /أداة عامة اختبارية/);
+    assert.doesNotMatch(system, /أداة خاصة سرية/);
+    assert.match(system, /لا تكشف مفاتيح إجابات الحالات/);
+  } finally {
+    srv.closeAllConnections?.(); srv.close();
+  }
+});
