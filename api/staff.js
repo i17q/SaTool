@@ -101,10 +101,12 @@ export function mountStaff(app, { db, auth, wrap }) {
   }));
 
   app.get('/api/staff/tasks', auth, staffGate, wrap(async (req, res) => {
-    const all = ['admin', 'supervisor'].includes(req.user.role);
+    const all = req.user.role === 'admin';
     const rows = all
       ? (await db.query('SELECT t.*, u.username, u.display_name, u.role AS assignee_role FROM staff_tasks t JOIN users u ON u.id = t.assigned_to ORDER BY CASE WHEN t.status = \'completed\' THEN 1 ELSE 0 END, t.due_at NULLS LAST, t.created_at DESC LIMIT 250')).rows
-      : (await db.query('SELECT t.* FROM staff_tasks t WHERE t.assigned_to = $1 ORDER BY CASE WHEN t.status = \'completed\' THEN 1 ELSE 0 END, t.due_at NULLS LAST, t.created_at DESC LIMIT 100', [req.user.id])).rows;
+      : req.user.role === 'supervisor'
+        ? (await db.query("SELECT t.*, u.username, u.display_name, u.role AS assignee_role FROM staff_tasks t JOIN users u ON u.id = t.assigned_to WHERE t.assigned_to = $1 OR u.role IN ('moderator','trainer') ORDER BY CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END, t.due_at NULLS LAST, t.created_at DESC LIMIT 250", [req.user.id])).rows
+        : (await db.query('SELECT t.* FROM staff_tasks t WHERE t.assigned_to = $1 ORDER BY CASE WHEN t.status = \'completed\' THEN 1 ELSE 0 END, t.due_at NULLS LAST, t.created_at DESC LIMIT 100', [req.user.id])).rows;
     res.json({ tasks: rows.map((r) => ({
       id: Number(r.id), title: r.title, description: r.description, category: r.category, assignedTo: Number(r.assigned_to),
       assignedName: r.display_name || r.username || null, assignedRole: r.assignee_role || null, createdBy: Number(r.created_by),
@@ -117,8 +119,8 @@ export function mountStaff(app, { db, auth, wrap }) {
     const assignedTo = Number(req.body?.assignedTo), dueAt = req.body?.dueAt ? safe(req.body.dueAt, 40) : null;
     const category = ['content', 'moderation', 'support', 'quality', 'research', 'general'].includes(req.body?.category) ? req.body.category : 'general';
     if (!title || !Number.isInteger(assignedTo) || assignedTo < 1) return res.status(400).json({ error: 'invalid_task' });
-    const target = (await db.query('SELECT id, role FROM users WHERE id = $1', [assignedTo])).rows[0];
-    if (!target || !isStaff(target.role) || target.role === 'admin' || (req.user.role === 'supervisor' && !['moderator', 'trainer'].includes(target.role))) return res.status(400).json({ error: 'invalid_assignee' });
+    const target = (await db.query('SELECT u.id, u.role, p.status FROM users u LEFT JOIN staff_profiles p ON p.user_id = u.id WHERE u.id = $1', [assignedTo])).rows[0];
+    if (!target || !isStaff(target.role) || target.role === 'admin' || target.status === 'suspended' || target.status === 'dismissed' || (req.user.role === 'supervisor' && !['moderator', 'trainer'].includes(target.role))) return res.status(400).json({ error: 'invalid_assignee' });
     const row = (await db.query('INSERT INTO staff_tasks (title, description, category, assigned_to, created_by, due_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *', [title, description, category, assignedTo, req.user.id, dueAt])).rows[0];
     await db.query('INSERT INTO staff_activity (actor_id, action, target_type, target_id, summary) VALUES ($1,$2,$3,$4,$5)', [req.user.id, 'task_created', 'staff_task', String(row.id), `تكليف: ${title}`]);
     res.status(201).json({ task: { id: Number(row.id), title: row.title, status: row.status, assignedTo } });
@@ -127,10 +129,10 @@ export function mountStaff(app, { db, auth, wrap }) {
   app.patch('/api/staff/tasks/:id', auth, staffGate, wrap(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'invalid_id' });
-    const row = (await db.query('SELECT * FROM staff_tasks WHERE id = $1', [id])).rows[0];
+    const row = (await db.query('SELECT t.*, u.role AS assignee_role FROM staff_tasks t JOIN users u ON u.id = t.assigned_to WHERE t.id = $1', [id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
-    const lead = ['admin', 'supervisor'].includes(req.user.role);
-    if (!lead && Number(row.assigned_to) !== Number(req.user.id)) return res.status(403).json({ error: 'forbidden' });
+    const canManage = req.user.role === 'admin' || Number(row.assigned_to) === Number(req.user.id) || (req.user.role === 'supervisor' && ['moderator', 'trainer'].includes(row.assignee_role));
+    if (!canManage) return res.status(403).json({ error: 'forbidden' });
     const status = ['pending', 'in_progress', 'completed'].includes(req.body?.status) ? req.body.status : row.status;
     const note = req.body?.completionNote === undefined ? row.completion_note : safe(req.body.completionNote, 1000);
     const doneAt = status === 'completed' ? new Date().toISOString() : null;
