@@ -221,7 +221,7 @@ test('weekly event config must have a valid shape; empty or wrong data is reject
   assert.ok(weeklyEventProblems({ ...good, published: 'yes' }).includes('published'));
   assert.ok(weeklyEventProblems({ ...good, id: 'bad id!' }).includes('id'));
   assert.ok(weeklyEventProblems(['x']).length > 0);
-  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: {} }, tokens.mod)).status, 422);
+  assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: {} }, tokens.supervisor)).status, 422);
   assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: { ...good, title: '' } }, tokens.admin)).status, 422);
   assert.equal((await call('PUT', '/api/admin/config/weekly_event', { value: good }, tokens.admin)).status, 200);
 });
