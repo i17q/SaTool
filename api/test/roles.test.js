@@ -60,12 +60,12 @@ test('requireRole fails closed and rejects unknown role names at load time', () 
 
 // route -> ranks allowed (anything not listed must get 403)
 const MATRIX = [
-  // member list and points: moderator too (admin accounts are protected in the handler)
+  // Moderators can inspect and moderate ordinary members; only leadership changes balances.
   ['GET', '/api/admin/users', ['admin', 'supervisor', 'moderator']],
   ['PATCH', '/api/admin/users/999999', ['admin', 'supervisor', 'moderator']],
   ['POST', '/api/admin/users/999999/points', ['admin', 'supervisor']],
   ['DELETE', '/api/admin/users/999999', ['admin']],
-  // money, codes, system and raw data: admin only
+  // Financial controls are leadership-only; critical system and raw-data controls are admin-only.
   ['GET', '/api/admin/codes', ['admin']],
   ['GET', '/api/admin/treasury', ['admin']],
   ['GET', '/api/admin/plans', ['admin', 'supervisor']],
@@ -79,7 +79,7 @@ const MATRIX = [
   ['PUT', '/api/admin/economy', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/roulette', ['admin']],
   ['GET', '/api/admin/daily-reports', ['admin']],
-  // operational screens: admin and moderator
+  // Community operations are available to moderators and leadership.
   ['GET', '/api/admin/stats', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/chat/moderation', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/chat/messages', ['admin', 'supervisor', 'moderator']],
@@ -88,7 +88,7 @@ const MATRIX = [
   ['POST', '/api/admin/chat/warnings/reset', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/events/entries', ['admin', 'supervisor', 'moderator']],
   ['POST', '/api/admin/support/ai-process-pending', ['admin', 'supervisor', 'moderator']],
-  // learning: moderator and admin manage; trainer only reads their own tracks and runs the lesson checker
+  // Learning: trainers edit their own tracks; leadership manages platform-wide content and analytics.
   ['GET', '/api/admin/learn', ['admin', 'supervisor', 'trainer']],
   ['GET', '/api/admin/learn/my-performance', ['admin', 'supervisor', 'trainer']],
   ['POST', '/api/admin/learn/lesson-check', ['admin', 'supervisor', 'trainer']],
