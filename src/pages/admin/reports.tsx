@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { api, errorMessage } from "@/lib/api";
 import AdminShell, { box, btn2 } from "@/components/admin/AdminShell";
 
@@ -19,6 +20,8 @@ const csvCell = (value: unknown) => {
 };
 
 export default function AdminReportsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [kind, setKind] = useState<Kind>("overview");
   const [stats, setStats] = useState<Stats | null>(null);
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -69,7 +72,7 @@ export default function AdminReportsPage() {
   const rows = useMemo(() => {
     if (kind === "users") return filteredUsers.map(u => ({
       "معرف المستخدم": u.id, "اسم المستخدم": u.username, "الاسم المعروض": u.displayName,
-      "البريد": u.email, "الرتبة": u.role, "النقاط الحالية": u.points,
+      ...(isAdmin ? { "البريد": u.email } : {}), "الرتبة": u.role, "النقاط الحالية": u.points,
       "الحالة": u.banned ? "محظور" : "نشط", "تاريخ التسجيل": u.createdAt,
     }));
     if (kind === "points") return filteredPoints.map(p => ({
@@ -81,9 +84,11 @@ export default function AdminReportsPage() {
       { "المؤشر": "المستخدمون الجدد خلال 7 أيام", "القيمة": stats.newLast7 ?? 0 },
       { "المؤشر": "المستخدمون المحظورون", "القيمة": stats.bannedUsers ?? 0 },
       { "المؤشر": "المشتركون النشطون", "القيمة": stats.proUsers ?? 0 },
+      ...(isAdmin ? [
       { "المؤشر": "إجمالي النقاط الحالية", "القيمة": stats.totalPoints ?? 0 },
       { "المؤشر": "متوسط النقاط", "القيمة": stats.avgPoints ?? 0 },
       { "المؤشر": "النقاط المضافة تاريخياً", "القيمة": stats.pointsEarned ?? 0 },
+      ] : []),
       { "المؤشر": "رسائل الدردشة", "القيمة": stats.chatMessages ?? 0 },
       { "المؤشر": "الأدوات المجتمعية", "القيمة": stats.communityTools ?? 0 },
       { "المؤشر": "تذاكر الدعم", "القيمة": stats.tickets ?? 0 },
