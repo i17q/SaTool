@@ -586,6 +586,7 @@ export const SCHEMA = [
      warning_number INTEGER NOT NULL,
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS staff_warning_number_unique ON staff_warnings (staff_id, warning_number)`,
   `CREATE TABLE IF NOT EXISTS staff_monthly_reports (
      id SERIAL PRIMARY KEY,
      staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
