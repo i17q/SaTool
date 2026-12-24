@@ -77,8 +77,11 @@ const MATRIX = [
   ['GET', '/api/admin/database', ['admin']],
   ['GET', '/api/admin/economy', ['admin', 'supervisor']],
   ['PUT', '/api/admin/economy', ['admin', 'supervisor']],
-  ['GET', '/api/admin/roulette', ['admin']],
-  ['GET', '/api/admin/daily-reports', ['admin']],
+  ['GET', '/api/admin/roulette', ['admin', 'supervisor']],
+  ['PUT', '/api/admin/roulette', ['admin', 'supervisor']],
+  ['GET', '/api/admin/daily-reports', ['admin', 'supervisor']],
+  ['POST', '/api/admin/daily-reports/run-now', ['admin', 'supervisor']],
+  ['GET', '/api/admin/database/export/points_log', ['admin', 'supervisor']],
   // Community operations are available to moderators and leadership.
   ['GET', '/api/admin/stats', ['admin', 'supervisor', 'moderator']],
   ['GET', '/api/admin/chat/moderation', ['admin', 'supervisor', 'moderator']],
