@@ -795,8 +795,9 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const ls = (await db.query('SELECT id, published, data FROM learn_lessons WHERE track_id = $1', [r.id])).rows;
     res.json({ track: { ...r.data, id: r.id, sort: r.sort, published: Boolean(r.published) }, lessons: ls.map((x) => ({ ...safeJson(x.data, {}), id: x.id, published: Boolean(x.published) })) });
   }));
-  app.delete('/api/admin/learn/lessons/:id', auth, staffModerate, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
     const prev = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+    if (prev && !canEditTrack(req.user, await trackOwnerRow(prev.track_id))) return res.status(403).json({ error: 'not_owner' });
     if (prev) await detachLesson(prev.track_id, req.params.id);
     await db.query('DELETE FROM learn_lessons WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
