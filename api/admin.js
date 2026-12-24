@@ -1,7 +1,7 @@
 // Admin-only server features: two-factor login, database overview/export, roulette and price settings, overview numbers.
 import { newSecret, verify, otpauth } from './totp.js';
 import { PLANS } from './economy.js';
-import { staffModerate } from './roles.js';
+import { staffLead } from './roles.js';
 import { DEFAULT_PRIZES } from './pconfig.js';
 
 // tables the admin can download; secrets and password hashes are never exported
@@ -104,11 +104,11 @@ export function mountAdmin(app, { db, auth, adminOnly, wrap, pconfig }) {
     }
   };
   app.locals.refreshEconomy = async () => { const o = await pconfig.get('economy', {}); apply(o); app.locals.whatsapp = o.whatsapp || null; };
-  app.get('/api/admin/economy', auth, staffModerate, wrap(async (_req, res) => {
+  app.get('/api/admin/economy', auth, staffLead, wrap(async (_req, res) => {
     const o = await pconfig.get('economy', {});
     res.json({ plans: Object.fromEntries(Object.entries(DEFAULTS).filter(([id]) => id !== 'free').map(([id, d]) => [id, { days: o.plans?.[id]?.days ?? d.days, points: o.plans?.[id]?.points ?? d.points, usd: o.plans?.[id]?.usd ?? d.usd, defaults: d }])), whatsapp: o.whatsapp || process.env.WHATSAPP_NUMBER || '584262704288' });
   }));
-  app.put('/api/admin/economy', auth, staffModerate, wrap(async (req, res) => {
+  app.put('/api/admin/economy', auth, staffLead, wrap(async (req, res) => {
     const { plans, whatsapp } = req.body || {};
     if (!plans || typeof plans !== 'object' || (whatsapp !== undefined && !/^\d{8,15}$/.test(String(whatsapp)))) return res.status(400).json({ error: 'invalid_request' });
     const out = {};
