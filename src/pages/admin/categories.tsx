@@ -6,9 +6,9 @@ export default function AdminCategories() {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
   useEffect(() => {
-    if (!isLoading && (!user || !["admin", "supervisor"].includes(user.role))) setLocation("/");
+    if (!isLoading && (!user || user.role !== "admin")) setLocation("/");
   }, [user, isLoading, setLocation]);
-  if (isLoading || !user || !["admin", "supervisor"].includes(user.role)) return null;
+  if (isLoading || !user || user.role !== "admin") return null;
 
   return (
     <div className="mx-auto max-w-3xl p-6">
