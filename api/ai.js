@@ -7,6 +7,7 @@ import { requireRole } from './roles.js';
 import { estimateTokens } from './ai-meter.js';
 const adminGate = requireRole('admin');
 const staffGate = requireRole('admin', 'supervisor', 'moderator', 'trainer');
+const supportStaffGate = requireRole('admin', 'supervisor', 'moderator');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
@@ -265,7 +266,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   app.post('/api/support/tickets/:id/assistant', auth, supportAiHandler);
 
   // Admin-only bounded backlog sweep for tickets created before server-side automation.
-  app.post('/api/admin/support/ai-process-pending', auth, staffGate, wrap(async (req, res) => {
+  app.post('/api/admin/support/ai-process-pending', auth, supportStaffGate, wrap(async (req, res) => {
     const offset = Math.max(0, Math.min(100000, Number.parseInt(req.body?.offset, 10) || 0));
     const { rows } = await db.query(
       "SELECT item_id FROM shared_items WHERE key = 'satool_tickets' ORDER BY seq ASC LIMIT 25 OFFSET $1", [offset]
