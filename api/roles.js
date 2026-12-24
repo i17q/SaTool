@@ -6,7 +6,7 @@ export function requireRole(...allowed) {
   for (const r of allowed) if (!ROLES.includes(r)) throw new Error(`requireRole: unknown role "${r}"`);
   return (req, res, next) => {
     if (!hasRole(req.user, allowed)) return res.status(403).json({ error: 'forbidden' });
-    if (req.user.role !== 'admin' && req.user.staffStatus === 'suspended' && allowed.some((r) => r !== 'user')) return res.status(403).json({ error: 'staff_suspended' });
+    if (req.user.role !== 'admin' && ['suspended', 'dismissed'].includes(req.user.staffStatus) && allowed.some((r) => r !== 'user')) return res.status(403).json({ error: 'staff_suspended' });
     if (needsTwoFactor(req.user)) return res.status(403).json({ error: 'two_factor_required' });
     return next();
   };
