@@ -806,9 +806,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         if (!t || (!isStaff && t.owner_id !== me.id)) continue;
         audience = t.owner_id;
       }
-      if (key === 'satool_user_tools' && !isLeadership) {
+      if (key === 'satool_user_tools' && !isAdmin) {
         delete item.featured; // only admins can feature a tool
-        if (!(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
+        if (!isLeadership && !(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
       }
       if (key === 'satool_user_tools') {
         const g = await applyScanGate(item, owner);
