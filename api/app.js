@@ -775,7 +775,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const key = req.params.key;
     const cfg = SHARED[key];
     const me = req.user;
-    const isAdmin = ['admin', 'supervisor', 'moderator'].includes(me.role); // staff can act on any ticket and feature tools
+    const isAdmin = me.role === 'admin';
+    const isLeadership = ['admin', 'supervisor'].includes(me.role);
+    const isStaff = ['admin', 'supervisor', 'moderator'].includes(me.role);
     const { add = [], update = [], remove = [] } = req.body || {};
     if (![add, update, remove].every(Array.isArray) || add.length + update.length + remove.length > 200) return res.status(400).json({ error: 'invalid_request' });
     const w = sharedAdds.get(me.id);
@@ -796,14 +798,15 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     for (const item of add) {
       if (!valid(item)) continue;
       let owner = Number(item[cfg.ownerField]);
-      if (!Number.isInteger(owner) || (!isAdmin && owner !== me.id)) continue;
+      const mayActForOtherOwner = cfg.add === 'ticket' ? isStaff : isLeadership;
+      if (!Number.isInteger(owner) || (!mayActForOtherOwner && owner !== me.id)) continue;
       let audience = owner;
       if (cfg.add === 'ticket') {
         const t = (await db.query('SELECT owner_id FROM shared_items WHERE key = $1 AND item_id = $2', ['satool_tickets', String(item.ticketId)])).rows[0];
-        if (!t || (!isAdmin && t.owner_id !== me.id)) continue;
+        if (!t || (!isStaff && t.owner_id !== me.id)) continue;
         audience = t.owner_id;
       }
-      if (key === 'satool_user_tools' && !isAdmin) {
+      if (key === 'satool_user_tools' && !isLeadership) {
         delete item.featured; // only admins can feature a tool
         if (!(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
       }
@@ -824,7 +827,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         Promise.resolve().then(() => app.locals.triggerSupportAi(item.ticketId)).catch((e) => console.error('ticket AI reply trigger failed', e.message));
       }
     }
-    const canChange = (row) => isAdmin || (cfg.change === 'owner' && row.owner_id === me.id);
+    const canChange = (row) => {
+      if (key === 'satool_user_tools') return isLeadership || row.owner_id === me.id;
+      if (key === 'satool_tickets' || key === 'satool_ticket_replies' || key === 'chat_messages') return isStaff || row.owner_id === me.id;
+      if (cfg.change === 'admin') return isLeadership || row.owner_id === me.id;
+      return row.owner_id === me.id;
+    };
     for (const item of update) {
       if (!valid(item)) continue;
       const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(item.id)])).rows[0];
