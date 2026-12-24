@@ -100,7 +100,7 @@ export default function StaffWorkspacePage() {
   };
   const title = role==="admin" ? "عمليات الفريق والإدارة" : role==="supervisor" ? "لوحة المشرف" : role==="moderator" ? "لوحة المودريتر" : "مساحة المدرب";
   const subtitle = role==="admin" ? "إدارة الرتب والمهام ومراجعة أداء الفريق." : role==="supervisor" ? "إدارة جودة المحتوى وتوزيع العمل ومتابعة الفريق." : role==="moderator" ? "مساحة عمل المجتمع والبلاغات والتذاكر." : "مساحة بناء المسارات والدروس والتطبيقات العملية.";
-  const teamOptions = team.filter(x=>["supervisor","moderator","trainer"].includes(x.role) && (isAdmin || ["moderator","trainer"].includes(x.role)));
+  const teamOptions = team.filter(x=>["supervisor","moderator","trainer"].includes(x.role) && x.status !== "suspended" && (isAdmin || ["moderator","trainer"].includes(x.role)));
 
   return <AdminShell title={title} subtitle={subtitle} msg={message}>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
