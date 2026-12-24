@@ -477,7 +477,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     if (!target) return res.status(404).json({ error: 'not_found' });
     const { role, displayName, points, banned } = req.body || {};
     // moderators manage members; role changes and anything touching an admin account are admin-only
-    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined || (req.user.role === 'moderator' && points !== undefined) || (points !== undefined && id === req.user.id))) return res.status(403).json({ error: 'admin_only' });
+    if (req.user.role !== 'admin' && (target.role === 'admin' || role !== undefined || (req.user.role === 'moderator' && (target.role !== 'user' || points !== undefined)) || (points !== undefined && id === req.user.id))) return res.status(403).json({ error: 'admin_only' });
     if (banned !== undefined) {
       if (typeof banned !== 'boolean' || id === req.user.id || target.role === 'admin') return res.status(400).json({ error: 'invalid_request' });
       await db.query('UPDATE users SET banned = $1 WHERE id = $2', [banned ? 1 : 0, id]);
