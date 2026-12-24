@@ -89,6 +89,7 @@ test('trainer sees only their own courses and no learner identities', async () =
   assert.ok(learn.body.tracks.length >= 1);
   assert.ok(learn.body.tracks.every((t) => t.ownerId === ids.trainer1), 'trainer1 must not see trainer2 courses');
   assert.ok(learn.body.lessons.every((l) => l.trackId === 'track-trainer1'));
+  assert.ok(learn.body.lessons.some((l) => l.title === 'lesson of trainer1'), 'lesson titles are available for the visual board');
 
   const perf = await call('GET', '/api/admin/learn/my-performance', null, tokens.trainer);
   assert.equal(perf.status, 200);
