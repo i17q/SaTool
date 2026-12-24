@@ -62,13 +62,14 @@ test('catalogue: every feature has a value for all four plans and every section 
 });
 
 test('free plan: learning room limit is enforced on the server, and refused calls do not use up the quota', async () => {
-  for (let i = 0; i < 5; i++) assert.equal((await ask(free)).status, 200);
+  for (let i = 0; i < 15; i++) assert.equal((await ask(free)).status, 200);
   const blocked = await ask(free);
   assert.equal(blocked.status, 403);
   assert.equal(blocked.body.error, 'limit_reached');
-  assert.equal(blocked.body.limit, 5);
+  assert.equal(blocked.body.limit, 15);
   const f = await feat(free, 'learning_room.ai_questions');
-  assert.equal(f.used, 5);
+  assert.equal(f.value, 15);
+  assert.equal(f.used, 15);
   assert.equal(f.remaining, 0);
 });
 
@@ -110,7 +111,7 @@ test('expired subscription returns the user to free limits and keeps purchased p
   await db.query('UPDATE users SET points = 777 WHERE id = $1', [u.user.id]);
   const e = (await call('GET', '/api/plans/entitlements', undefined, u.token)).body;
   assert.equal(e.plan, 'free');
-  assert.equal((await feat(u, 'learning_room.ai_questions')).value, 5);
+  assert.equal((await feat(u, 'learning_room.ai_questions')).value, 15);
   assert.equal((await call('GET', '/api/auth/me', undefined, u.token)).body.user.points, 777);
 });
 
@@ -129,7 +130,7 @@ test('admin can change one plan value; others stay as they were; non-admins cann
   const changed = save.body.features.find((f) => f.id === 'learning_room.ai_questions');
   assert.equal(changed.values.free, 1);
   assert.equal(changed.values.basic, 50);
-  // the free user spent 5 earlier today, so the new limit of 1 is already reached
+  // the free user spent 15 earlier today, so the new limit of 1 is already reached
   assert.equal((await ask(free)).status, 403);
   // restore the default
   await call('PUT', '/api/admin/entitlements', { values: { 'learning_room.ai_questions': { free: 5 } } }, boss.token);
