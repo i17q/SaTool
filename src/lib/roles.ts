@@ -6,9 +6,9 @@ const ADMIN_ONLY_PATHS = [
 ];
 const MODERATOR_PATHS = [
   "/admin", "/admin/chat", "/admin/tickets", "/admin/users", "/admin/submissions",
-  "/admin/weekly-event", "/admin/learning",
+  "/admin/weekly-event",
 ];
-const TRAINER_PATHS = ["/admin", "/admin/learn", "/admin/learning"];
+const TRAINER_PATHS = ["/admin", "/admin/learn"];
 const under = (path: string, p: string) => path === p || path.startsWith(`${p}/`);
 export function canOpenAdminPath(role: string | undefined, path: string): boolean {
   if (role === "admin") return true;
