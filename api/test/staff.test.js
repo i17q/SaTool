@@ -71,6 +71,10 @@ test('three documented warnings require review; only admin can dismiss or change
   const overview=await call('GET','/api/staff/overview',undefined,tokens.mod1);
   assert.equal(overview.body.warnings,3);
   assert.equal(overview.body.reviewRequired,true);
+  assert.equal((await call('POST','/api/staff/members/'+ids.mod1+'/status',{status:'suspended'},tokens.admin)).status,200);
+  const suspended=await call('GET','/api/staff/overview',undefined,tokens.mod1);
+  assert.equal(suspended.status,403);
+  assert.equal((await call('POST','/api/staff/members/'+ids.mod1+'/status',{status:'active'},tokens.admin)).status,200);
   assert.equal((await call('POST','/api/staff/warnings',{staffId:ids.lead1,reason:'تنبيه للمشرف نفسه'},tokens.lead1)).status,400);
   assert.equal((await call('POST','/api/staff/roles/'+ids.trainer1,{role:'supervisor'},tokens.mod1)).status,403);
   assert.equal((await call('POST','/api/staff/roles/'+ids.trainer1,{role:'supervisor'},tokens.admin)).status,200);
