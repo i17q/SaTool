@@ -12,7 +12,7 @@ type Overview = { role:string; roleLabel:string; status:string; month:string; ta
 type Monthly = { month:string; activityCount:number; completedTasks:number; tasks:{id:number;title:string;category:string;status:string;createdAt:string;completedAt:string|null}[]; activity:{action:string;summary:string;route:string;at:string}[]; warnings:{number:number;reason:string;at:string}[]; };
 
 const roleName:Record<string,string> = { admin:"مدير النظام", supervisor:"مشرف", moderator:"مودريتر", trainer:"مدرب", user:"مستخدم" };
-const statusName:Record<string,string> = { pending:"جديدة", in_progress:"قيد التنفيذ", completed:"مكتملة" };
+const statusName:Record<string,string> = { pending:"جديدة", in_progress:"قيد التنفيذ", completed:"مكتملة", active:"نشط", inactive_review:"مراجعة عدم النشاط", review_required:"مراجعة الإنذارات", suspended:"موقوف مؤقتاً", dismissed:"منتهي التكليف" };
 const categoryName:Record<string,string> = { content:"محتوى تعليمي", moderation:"إشراف المجتمع", support:"الدعم", quality:"مراجعة الجودة", research:"بحث وتطوير", general:"عامة" };
 
 function Metric({ label, value, icon:Icon }: {label:string;value:string|number;icon:any}) {
@@ -111,7 +111,7 @@ export default function StaffWorkspacePage() {
     </section>
 
     {overview?.reviewRequired && <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-amber-200">وصل سجل الإنذارات إلى ثلاثة. الحالة تتطلب مراجعة الإدارة العليا قبل اتخاذ قرار إداري.</div>}
-    {overview?.status && overview.status!=="active" && <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm">حالة الحساب الإداري: {overview.status}</div>}
+    {overview?.status && overview.status!=="active" && <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm">حالة الحساب الإداري: {statusName[overview.status] || overview.status}</div>}
 
     <section className={box+" space-y-3"}>
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">مهامي الحالية</h2><p className="mt-1 text-xs text-muted-foreground">تُسجّل المهام والإنجازات باسم منفّذها في التقرير الشهري.</p></div><button className={btn2} onClick={()=>void load()}>تحديث</button></div>
@@ -140,10 +140,10 @@ export default function StaffWorkspacePage() {
       {team.map(m=><div key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3">
         <div className="min-w-0"><b>{m.displayName||m.username}</b><p className="text-xs text-muted-foreground">@{m.username} · {m.activityCount} إجراء هذا الشهر · {m.warnings}/3 إنذارات</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">{m.status}</span>
+          <span className="text-xs text-muted-foreground">{statusName[m.status] || m.status}</span>
           {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.role} onChange={e=>void changeRole(m.id,e.target.value)}><option value="supervisor">مشرف</option><option value="moderator">مودريتر</option><option value="trainer">مدرب</option><option value="user">مستخدم</option></select>}
-          {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.status} onChange={e=>void changeStatus(m.id,e.target.value)}><option value="active">نشط</option><option value="inactive_review">مراجعة عدم النشاط</option><option value="suspended">موقوف مؤقتاً</option><option value="dismissed">إنهاء التكليف</option></select>}
-          <button className={btn2} onClick={()=>setWarningTarget(String(m.id))}>إنذار</button>
+          {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.status} onChange={e=>void changeStatus(m.id,e.target.value)}><option value="active">نشط</option><option value="inactive_review">مراجعة عدم النشاط</option><option value="review_required">مراجعة الإنذارات</option><option value="suspended">موقوف مؤقتاً</option><option value="dismissed">إنهاء التكليف</option></select>}
+          {(isAdmin || m.role !== "supervisor") && <button className={btn2} onClick={()=>setWarningTarget(String(m.id))}>إنذار</button>}
           <button className={btn2} onClick={()=>{setReportTarget(String(m.id));void api<{report:Monthly}>("GET","/api/staff/reports/monthly?staffId="+m.id).then(r=>setReport(r.report)).catch(e=>setMessage(errorMessage(e)));}}>تقرير</button>
         </div>
       </div>)}
