@@ -135,6 +135,7 @@ export function mountStaff(app, { db, auth, wrap }) {
     if (!canManage) return res.status(403).json({ error: 'forbidden' });
     const status = ['pending', 'in_progress', 'completed'].includes(req.body?.status) ? req.body.status : row.status;
     const note = req.body?.completionNote === undefined ? row.completion_note : safe(req.body.completionNote, 1000);
+    if (status === 'completed' && note.trim().length < 10) return res.status(400).json({ error: 'completion_note_required' });
     const doneAt = status === 'completed' ? new Date().toISOString() : null;
     await db.query('UPDATE staff_tasks SET status = $1, completion_note = $2, updated_at = CURRENT_TIMESTAMP, completed_at = $3 WHERE id = $4', [status, note, doneAt, id]);
     await db.query('INSERT INTO staff_activity (actor_id, action, target_type, target_id, summary) VALUES ($1,$2,$3,$4,$5)', [req.user.id, status === 'completed' ? 'task_completed' : 'task_updated', 'staff_task', String(id), `تحديث مهمة: ${row.title}`]);
