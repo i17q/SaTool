@@ -142,7 +142,7 @@ export default function StaffWorkspacePage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">{m.status}</span>
           {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.role} onChange={e=>void changeRole(m.id,e.target.value)}><option value="supervisor">مشرف</option><option value="moderator">مودريتر</option><option value="trainer">مدرب</option><option value="user">مستخدم</option></select>}
-          {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.status} onChange={e=>void changeStatus(m.id,e.target.value)}><option value="active">نشط</option><option value="suspended">موقوف مؤقتاً</option><option value="dismissed">إنهاء التكليف</option></select>}
+          {isAdmin&&<select className="rounded-lg border bg-background px-2 py-2 text-xs" value={m.status} onChange={e=>void changeStatus(m.id,e.target.value)}><option value="active">نشط</option><option value="inactive_review">مراجعة عدم النشاط</option><option value="suspended">موقوف مؤقتاً</option><option value="dismissed">إنهاء التكليف</option></select>}
           <button className={btn2} onClick={()=>setWarningTarget(String(m.id))}>إنذار</button>
           <button className={btn2} onClick={()=>{setReportTarget(String(m.id));void api<{report:Monthly}>("GET","/api/staff/reports/monthly?staffId="+m.id).then(r=>setReport(r.report)).catch(e=>setMessage(errorMessage(e)));}}>تقرير</button>
         </div>
