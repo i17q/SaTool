@@ -9,7 +9,7 @@ type Task = { id:number; title:string; description:string; category:string; assi
 type Staff = { id:number; username:string; displayName:string; role:string; status:string; warnings:number; activityCount:number; archived?:boolean; };
 type Warning = { id:number; staffId:number; staffName?:string|null; issuer:string; reason:string; number:number; at:string; };
 type Overview = { role:string; roleLabel:string; status:string; month:string; tasks:{total:number;completed:number;open:number}; activityCount:number; warnings:number; warningLimit:number; reviewRequired:boolean; monthlyReport?:{report:Monthly;generatedAt:string}|null; };
-type Monthly = { month:string; activityCount:number; completedTasks:number; tasks:{id:number;title:string;category:string;status:string;createdAt:string;completedAt:string|null}[]; activity:{action:string;summary:string;route:string;at:string}[]; warnings:{number:number;reason:string;at:string}[]; };
+type Monthly = { month:string; activityCount:number; completedTasks:number; tasks:{id:number;title:string;category:string;status:string;completionNote?:string;createdAt:string;completedAt:string|null}[]; activity:{action:string;summary:string;route:string;at:string}[]; warnings:{number:number;reason:string;at:string}[]; };
 
 const roleName:Record<string,string> = { admin:"مدير النظام", supervisor:"مشرف", moderator:"مودريتر", trainer:"مدرب", user:"مستخدم" };
 const statusName:Record<string,string> = { pending:"جديدة", in_progress:"قيد التنفيذ", completed:"مكتملة", active:"نشط", inactive_review:"مراجعة عدم النشاط", review_required:"مراجعة الإنذارات", suspended:"موقوف مؤقتاً", dismissed:"منتهي التكليف" };
@@ -41,6 +41,7 @@ export default function StaffWorkspacePage() {
   const [warningTarget,setWarningTarget] = useState("");
   const [warningReason,setWarningReason] = useState("");
   const [reportTarget,setReportTarget] = useState("");
+  const [completionNotes,setCompletionNotes] = useState<Record<number,string>>({});
 
   const load = async () => {
     setMessage("");
@@ -76,7 +77,9 @@ export default function StaffWorkspacePage() {
   };
   const updateTask = async (task:Task) => {
     const status = task.status==="pending" ? "in_progress" : task.status==="in_progress" ? "completed" : "pending";
-    try { await api("PATCH","/api/staff/tasks/"+task.id,{status,completionNote:status==="completed"?"تم الإنجاز من لوحة الفريق.":task.completionNote}); await load(); }
+    const note = completionNotes[task.id] ?? task.completionNote ?? "";
+    if(status==="completed" && note.trim().length<10) { setMessage("اكتب ملخصاً مختصراً للإنجاز قبل إغلاق المهمة (10 أحرف على الأقل)."); return; }
+    try { await api("PATCH","/api/staff/tasks/"+task.id,{status,completionNote:status==="completed"?note:task.completionNote}); await load(); }
     catch(e) { setMessage(errorMessage(e)); }
   };
   const issueWarning = async () => {
@@ -118,6 +121,7 @@ export default function StaffWorkspacePage() {
       {openTasks.length===0 && <p className="text-sm text-muted-foreground">لا توجد مهام مفتوحة حالياً.</p>}
       <div className="grid gap-2">{tasks.map(t=><article key={t.id} className="rounded-xl border border-border/70 bg-background/40 p-3">
         <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">{t.title}</h3><p className="mt-1 text-xs text-muted-foreground">{categoryName[t.category]||t.category} · {statusName[t.status]||t.status}{t.assignedName ? " · "+t.assignedName : ""}</p>{t.description&&<p className="mt-2 text-sm leading-6">{t.description}</p>}</div><button className={btn2} disabled={t.status==="completed"} onClick={()=>void updateTask(t)}>{t.status==="pending"?"بدء المهمة":t.status==="in_progress"?"تسجيل الإنجاز":"مكتملة"}</button></div>
+        {t.status==="in_progress"&&<textarea className={inp+" mt-3"} rows={2} placeholder="اكتب ملخص الإنجاز وما تم تقديمه..." value={completionNotes[t.id] ?? t.completionNote ?? ""} onChange={e=>setCompletionNotes(v=>({...v,[t.id]:e.target.value}))}/>}
         {t.dueAt&&<p className="mt-2 text-xs text-muted-foreground">الموعد: {new Date(t.dueAt).toLocaleDateString("ar-AE")}</p>}
       </article>)}</div>
     </section>
@@ -156,7 +160,7 @@ export default function StaffWorkspacePage() {
     </section>}
     {!isLead && <section className={box+" space-y-2"}><div className="flex items-center gap-2"><AlertTriangle size={18} className="text-cyan-300"/><h2 className="font-bold">سجل الإنذارات</h2></div>{warnings.length?warnings.map(w=><p key={w.id} className="text-sm">الإنذار {w.number}/3 — {w.reason} <span className="text-xs text-muted-foreground">{new Date(w.at).toLocaleDateString("ar-AE")}</span></p>):<p className="text-sm text-muted-foreground">لا توجد إنذارات مسجلة.</p>}</section>}
 
-    {report&&<section className={box+" space-y-3"}><div className="flex items-center gap-2"><FileBarChart2 size={18} className="text-cyan-300"/><h2 className="font-bold">تقرير {report.month}</h2></div><div className="grid grid-cols-2 gap-3"><Metric label="إجراءات موثقة" value={report.activityCount} icon={Activity}/><Metric label="مهام مكتملة" value={report.completedTasks} icon={CheckCircle2}/></div><h3 className="text-sm font-bold">المهام</h3>{report.tasks.map(t=><p key={t.id} className="text-sm">{t.title} — {statusName[t.status]||t.status}</p>)}<h3 className="text-sm font-bold">سجل العمل</h3>{report.activity.slice(0,30).map((a,i)=><p key={i} className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString("ar-AE")} · {a.summary}</p>)}{report.warnings.length>0&&<p className="text-sm text-amber-300">عدد الإنذارات خلال الشهر: {report.warnings.length}</p>}</section>}
+    {report&&<section className={box+" space-y-3"}><div className="flex items-center gap-2"><FileBarChart2 size={18} className="text-cyan-300"/><h2 className="font-bold">تقرير {report.month}</h2></div><div className="grid grid-cols-2 gap-3"><Metric label="إجراءات موثقة" value={report.activityCount} icon={Activity}/><Metric label="مهام مكتملة" value={report.completedTasks} icon={CheckCircle2}/></div><h3 className="text-sm font-bold">المهام</h3>{report.tasks.map(t=><p key={t.id} className="text-sm">{t.title} — {statusName[t.status]||t.status}{t.completionNote ? " · "+t.completionNote : ""}</p>)}<h3 className="text-sm font-bold">سجل العمل</h3>{report.activity.slice(0,30).map((a,i)=><p key={i} className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString("ar-AE")} · {a.summary}</p>)}{report.warnings.length>0&&<p className="text-sm text-amber-300">عدد الإنذارات خلال الشهر: {report.warnings.length}</p>}</section>}
 
     <section className={box+" space-y-3"}>
       <div className="flex items-center gap-2"><Bot size={20} className="text-cyan-300"/><div><h2 className="font-bold">{role==="moderator"?"مساعد المودريتر":role==="supervisor"?"مساعد المشرف":role==="trainer"?"مساعد المدرب":"مساعد مدير النظام"}</h2><p className="text-xs text-muted-foreground">مساعد خاص بالرتبة، يلتزم بحدود صلاحياتك.</p></div></div>
