@@ -38,8 +38,8 @@ export default function AdminLearnPage() {
   const [certs, setCerts] = useState<Cert[] | null>(null);
   // trainers manage their own tracks and lessons; these controls are admin-only (the server refuses them too)
   const { user } = useAuth();
-  const canEdit = user?.role !== "trainer";
-  const canManage = user?.role === "admin" || user?.role === "moderator";
+  const canEdit = ["admin", "supervisor", "trainer"].includes(user?.role || "");
+  const canManage = user?.role === "admin" || user?.role === "supervisor";
 
   const load = useCallback(() => api<{ tracks: TrackRow[]; lessons: LessonRow[] }>("GET", "/api/admin/learn").then((r) => { setTracks(r.tracks); setLessons(r.lessons); }).catch((e) => setMsg(errorMessage(e))), []);
   useEffect(() => { load(); if (canManage) api<Stats>("GET", "/api/admin/learn/stats").then(setStats).catch(() => {}); }, [load, canManage]);
@@ -116,7 +116,7 @@ export default function AdminLearnPage() {
       {msg && <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">{msg}</div>}
       <div className="grid lg:grid-cols-[260px_1fr] gap-4">
         <aside className={box}>
-          <button hidden={!canManage} onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
+          <button hidden={!canEdit} onClick={newTrack} className="w-full mb-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm">+ مسار جديد</button>
           <ul className="space-y-1">{tracks.map((x) => <li key={x.id}><button onClick={() => pick(x)} className={`w-full text-start rounded-lg px-3 py-2 text-sm ${t?.id === x.id ? "bg-primary/15" : "hover:bg-accent"}`}>{x.icon} {x.title}{!x.published && <span className="text-xs text-amber-400"> (مخفي)</span>}</button></li>)}</ul>
         </aside>
         {t && (
