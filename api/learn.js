@@ -680,7 +680,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({ certificates: rows.map((r) => { const d = safeJson(r.cert_data, {}); return { no: r.cert_no, user: r.display_name || r.username, username: r.username, title: d.title || d.trackTitle || d.track || '', score: d.score ?? null, at: r.passed_at }; }) });
   }));
   // revoking removes the certificate number, so its QR page stops verifying
-  app.delete('/api/admin/learn/certificates/:no', auth, staffTrain, wrap(async (req, res) => {
+  app.delete('/api/admin/learn/certificates/:no', auth, staffSupervisor, wrap(async (req, res) => {
     await db.query('UPDATE learn_exams SET cert_no = NULL, cert_data = NULL WHERE cert_no = $1', [req.params.no]);
     res.json({ ok: true });
   }));
@@ -713,6 +713,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     res.json({ ok: true, warnings: await trackWarnings(id, t.units) });
   }));
   app.delete('/api/admin/learn/tracks/:id', auth, staffTrain, wrap(async (req, res) => {
+    if (!canEditTrack(req.user, await trackOwnerRow(req.params.id))) return res.status(403).json({ error: 'not_owner' });
     await db.query('DELETE FROM learn_lessons WHERE track_id = $1', [req.params.id]);
     await db.query('DELETE FROM learn_tracks WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
@@ -758,6 +759,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const lessons = Array.isArray(b.lessons) ? b.lessons.slice(0, 60) : [];
     const results = [];
     let trackId = b.track?.id ? String(b.track.id) : String(b.trackId || '');
+    if (req.user.role === 'trainer' && b.track) return res.status(403).json({ error: 'trainer_cannot_create_tracks' });
+    if (req.user.role === 'trainer' && !canEditTrack(req.user, await trackOwnerRow(trackId))) return res.status(403).json({ error: 'not_owner' });
     if (b.track) {
       if (!ID_RE.test(trackId)) return res.status(400).json({ error: 'invalid_id', message: 'معرّف المسار غير صالح' });
       const t = cleanTrack({ ...b.track, id: trackId });
@@ -791,6 +794,7 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
   }));
   app.delete('/api/admin/learn/lessons/:id', auth, staffTrain, wrap(async (req, res) => {
     const prev = (await db.query('SELECT track_id FROM learn_lessons WHERE id = $1', [req.params.id])).rows[0];
+    if (prev && !canEditTrack(req.user, await trackOwnerRow(prev.track_id))) return res.status(403).json({ error: 'not_owner' });
     if (prev) await detachLesson(prev.track_id, req.params.id);
     await db.query('DELETE FROM learn_lessons WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
