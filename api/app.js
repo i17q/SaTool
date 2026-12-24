@@ -720,7 +720,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     sql += ` ORDER BY seq DESC LIMIT ${cfg.max}`;
     const { rows } = await db.query(sql, params);
     let items = rows.map((r) => safeJson(r.data, null)).filter(Boolean).reverse();
-    if (key === 'satool_user_tools' && user.role !== 'admin') {
+    if (key === 'satool_user_tools' && !['admin', 'supervisor'].includes(user.role)) {
       items = items.filter((t) => t.isPublic !== false || t.userId === user.id); // private tools are visible to their owner only
       // paid tools keep their code private until bought
       const bought = new Set((await db.query('SELECT tool_id FROM tool_purchases WHERE user_id = $1', [user.id])).rows.map((r) => r.tool_id));
