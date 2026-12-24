@@ -829,7 +829,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     }
     const canChange = (row) => {
       if (key === 'satool_user_tools') return isLeadership || row.owner_id === me.id;
-      if (key === 'satool_tickets') return isLeadership || row.owner_id === me.id;
+      if (key === 'satool_tickets') return isLeadership;
       if (key === 'satool_ticket_replies' || key === 'chat_messages') return isStaff || row.owner_id === me.id;
       if (cfg.change === 'admin') return isLeadership || row.owner_id === me.id;
       return row.owner_id === me.id;
