@@ -372,12 +372,14 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   app.post('/api/ai/ask', auth, wrap(async (req, res) => {
     const q = req.body?.question;
     if (typeof q !== 'string' || !q.trim() || q.length > 2000) return res.status(400).json({ error: 'invalid_question' });
+    const staffMode = req.body?.mode === 'staff';
+    if (staffMode && !['admin','moderator','supervisor','trainer'].includes(req.user.role)) return res.status(403).json({ error: 'staff_only' });
     const now = Date.now();
     const recent = (use.get(req.user.id) || []).filter((t) => now - t < 3_600_000);
     if (recent.length >= 30) return res.status(429).json({ error: 'rate_limited' });
     recent.push(now); use.set(req.user.id, recent);
     const p = provider();
-    if (!p) return res.json({ answer: await offline(q), provider: null });
+    if (!p) return res.json({ answer: staffMode ? ('مساعد الرتبة: ' + await offline(q)) : await offline(q), provider: null });
     const hist = Array.isArray(req.body?.history) ? req.body.history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
     while (hist.length && hist[0].role !== 'user') hist.shift();
     const merged = []; // providers require alternating roles
@@ -394,6 +396,14 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'ساعد في الأمن السيبراني الدفاعي والتعليمي. ارفض كتابة برمجيات خبيثة أو إرشاد لاختراق أنظمة دون تصريح.',
       `المستخدم: ${me.display_name || me.username}، خطته: ${PLAN_NAME[plan] || plan}، رصيده ${me.points} نقطة.`,
       'حقائق المنصة:', await siteFacts(),
+      ...(staffMode ? [
+        'أنت مساعد العمل الداخلي للرتبة: ' + ({ admin: 'الإدارة العليا', moderator: 'المودريتر', supervisor: 'المشرف', trainer: 'المدرب' })[me.role] + '. قدّم مساعدة عملية مرتبطة بمسؤوليات هذه الرتبة فقط.',
+        me.role === 'moderator' ? 'اختصاصك: سلامة المجتمع، فرز البلاغات، مراجعة المحادثات، التهدئة، الردود المهنية وتوثيق المخالفات. لا تمنح صلاحيات أو تغيّر رتباً أو اشتراكات أو نقاطاً.' :
+        me.role === 'supervisor' ? 'اختصاصك: تنظيم مهام الفريق، جودة المحتوى، مراجعة خارطة التعلم والدروس، متابعة تسليمات المودريتر والمدرب واقتراح التحسينات. لا تغيّر الرتب أو إعدادات المال أو الأمان العليا.' :
+        me.role === 'trainer' ? 'اختصاصك: كتابة دروس عربية عميقة، تصميم وحدات ومسارات، ترتيب الدروس واقتراح مختبرات تعليمية آمنة وروابط تدريب رسمية. اعمل فقط على المسارات المسندة لحساب المدرب، ولا تدّعِ تنفيذ حفظ أو نشر بنفسك.' :
+        'اختصاصك: مساعدة الإدارة العليا في مراجعة التقارير والصلاحيات والمهام ومؤشرات المنصة. لا تدّعِ تنفيذ تغييرات مباشرة على قاعدة البيانات.',
+        'لا تكشف بيانات سرية أو كلمات مرور أو مفاتيح أو سجلات شخصية. لا تخترع أرقاماً أو إنجازات. اكتب خططاً ومسودات، واذكر بوضوح أن التنفيذ يحتاج إجراءً من اللوحة إذا لم تنفذه أداة موثوقة. اجعل التدريب الخارجي دفاعياً وتعليمياً ومصرحاً فقط.'
+      ] : []),
     ].join('\n');
     try { res.json({ answer: (await metered('assistant', p, system, merged)) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
     catch (e) {
