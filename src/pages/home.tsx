@@ -332,7 +332,7 @@ export default function Home() {
         <div className="sat-hero-aurora absolute inset-0 pointer-events-none" />
         <div className="sat-hero-beam absolute inset-y-0 left-0 w-1/2 pointer-events-none" />
         <div className="absolute -left-28 top-16 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl pointer-events-none" />
-        <div className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
         <div className="relative mx-auto grid min-h-[620px] max-w-[1480px] items-center gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.08fr_.92fr] md:gap-14 md:px-10 md:py-20">
           <div className="relative order-2 min-w-0 md:order-1">
             <div className="absolute -inset-4 rounded-[2rem] bg-cyan-400/10 blur-3xl" />
@@ -356,7 +356,7 @@ export default function Home() {
               </div>
               <div className="sat-hero-float absolute right-4 top-1/3 hidden rounded-xl border border-cyan-200/25 bg-[#071827]/75 p-3 text-xs text-cyan-100 shadow-xl backdrop-blur-md sm:block">
                 <div className="flex items-center gap-2"><Shield className="h-4 w-4 text-cyan-300" /><span className="font-bold">{language === "ar" ? "طبقة الحماية" : "DEFENSE LAYER"}</span></div>
-                <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-4/5 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300" /></div>
+                <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full w-4/5 rounded-full bg-gradient-to-r from-cyan-300 to-sky-400" /></div>
                 <div className="mt-1 text-xs text-slate-400">{language === "ar" ? "بيئة تعلم" : "Learning environment"}</div>
               </div>
               <div className="absolute bottom-0 left-0 right-0 flex flex-wrap items-end justify-between gap-3 p-4 md:p-6">
@@ -408,11 +408,11 @@ export default function Home() {
       <section className="container mx-auto px-4 -mt-10 relative z-10">
         <div className="bg-card/80 border border-border rounded-2xl px-4 py-3 grid grid-cols-2 md:grid-cols-5 gap-3 text-sm text-white">
           {[
-            { icon: Wrench, text: language === 'ar' ? 'أدوات احترافية' : 'Pro tools', color: 'text-sky-300' },
-            { icon: Target, text: language === 'ar' ? 'مختبرات عملية' : 'Hands-on labs', color: 'text-fuchsia-300' },
+            { icon: Wrench, text: language === 'ar' ? 'أدوات احترافية' : 'Pro tools', color: 'text-cyan-200' },
+            { icon: Target, text: language === 'ar' ? 'مختبرات عملية' : 'Hands-on labs', color: 'text-cyan-200' },
             { icon: Award, text: language === 'ar' ? 'شهادات إتمام قابلة للتحقق' : 'Verifiable completion certificates', color: 'text-amber-300' },
-            { icon: Users, text: language === 'ar' ? 'مجتمع نشط' : 'Active community', color: 'text-sky-300' },
-            { icon: Star, text: language === 'ar' ? 'مسارات تعلم منظمة' : 'Structured paths', color: 'text-violet-300' },
+            { icon: Users, text: language === 'ar' ? 'مجتمع نشط' : 'Active community', color: 'text-cyan-200' },
+            { icon: Star, text: language === 'ar' ? 'مسارات تعلم منظمة' : 'Structured paths', color: 'text-cyan-200' },
           ].map((f) => (
             <div key={f.text} className="flex items-center justify-center gap-2 py-1">
               <f.icon className={`w-5 h-5 ${f.color}`} />{f.text}
@@ -423,18 +423,18 @@ export default function Home() {
 
       {/* ✅ أرقام حقيقية */}
       {[
-        { icon: Wrench, value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools', color: 'text-sky-300' },
-        { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-sky-300' },
+        { icon: Wrench, value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools', color: 'text-cyan-200' },
+        { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-cyan-200' },
         { icon: Activity, value: stats.activeUsers, label: language === 'ar' ? 'نشط الآن' : 'Active now', color: 'text-emerald-300' },
-        { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-violet-300' },
+        { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-cyan-200' },
       ].some(x => x.value > 0) && (
       <section className="container mx-auto px-4 -mt-8 relative z-10">
-        <div className="rounded-2xl border border-blue-400/30 bg-card/80 p-5 grid grid-cols-2 md:grid-cols-4 gap-5">
+        <div className="rounded-2xl border border-cyan-300/25 bg-card/80 p-5 grid grid-cols-2 md:grid-cols-4 gap-5">
           {[
-            { icon: Wrench, value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools', color: 'text-sky-300' },
-            { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-sky-300' },
+            { icon: Wrench, value: stats.totalTools, label: language === 'ar' ? 'أداة متاحة' : 'Tools', color: 'text-cyan-200' },
+            { icon: Users, value: stats.totalMembers, label: language === 'ar' ? 'عضو مسجّل' : 'Members', color: 'text-cyan-200' },
             { icon: Activity, value: stats.activeUsers, label: language === 'ar' ? 'نشط الآن' : 'Active now', color: 'text-emerald-300' },
-            { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-violet-300' },
+            { icon: Eye, value: stats.totalVisitors, label: language === 'ar' ? 'زائر' : 'Visitors', color: 'text-cyan-200' },
           ].filter(x => x.value > 0).map((x) => (
             <div key={x.label} className="flex items-center justify-center gap-3">
               <x.icon className={`w-9 h-9 ${x.color}`} />
@@ -453,14 +453,14 @@ export default function Home() {
         <h2 className="text-2xl font-bold text-white mb-5 flex items-center gap-2"><Star className="w-6 h-6 text-amber-400" />{language === 'ar' ? 'ماذا تريد أن تفعل اليوم؟' : 'What do you want to do today?'}</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
           {[
-            { href: "/courses", icon: Star, title: language === 'ar' ? 'الأكاديمية' : 'Academy', desc: language === 'ar' ? 'دورات ومحتوى تعليمي' : 'Courses & lessons', tone: "from-blue-600/25 to-blue-900/10 border-blue-400/30 text-blue-300" },
-            { href: "/cert-paths", icon: Trophy, title: language === 'ar' ? 'مسارات الشهادات' : 'Certifications', desc: language === 'ar' ? 'استعد للشهادات العالمية' : 'Prepare for certs', tone: "from-violet-600/25 to-violet-900/10 border-violet-400/30 text-violet-300" },
-            { href: "/tools", icon: Wrench, title: language === 'ar' ? 'الأدوات' : 'Tools', desc: language === 'ar' ? 'أدوات جاهزة للاستخدام' : 'Ready-to-use tools', tone: "from-emerald-600/25 to-emerald-900/10 border-emerald-400/30 text-emerald-300" },
+            { href: "/courses", icon: Star, title: language === 'ar' ? 'الأكاديمية' : 'Academy', desc: language === 'ar' ? 'دورات ومحتوى تعليمي' : 'Courses & lessons', tone: "from-cyan-500/20 to-cyan-950/10 border-cyan-300/25 text-cyan-200" },
+            { href: "/cert-paths", icon: Trophy, title: language === 'ar' ? 'مسارات الشهادات' : 'Certifications', desc: language === 'ar' ? 'استعد للشهادات العالمية' : 'Prepare for certs', tone: "from-violet-600/25 to-violet-900/10 border-violet-400/30 text-cyan-200" },
+            { href: "/tools", icon: Wrench, title: language === 'ar' ? 'الأدوات' : 'Tools', desc: language === 'ar' ? 'أدوات جاهزة للاستخدام' : 'Ready-to-use tools', tone: "from-cyan-500/20 to-cyan-950/10 border-cyan-300/25 text-cyan-200" },
             { href: "/community-tools", icon: Users, title: language === 'ar' ? 'المجتمع' : 'Community', desc: language === 'ar' ? 'تواصل وشارك المعرفة' : 'Share knowledge', tone: "from-amber-600/25 to-amber-900/10 border-amber-400/30 text-amber-300" },
             { href: "/challenges", icon: Activity, title: language === 'ar' ? 'التحديات' : 'Challenges', desc: language === 'ar' ? 'اختبر مهاراتك' : 'Test your skills', tone: "from-rose-600/25 to-rose-900/10 border-rose-400/30 text-rose-300" },
-            { href: "/roulette", icon: Zap, title: language === 'ar' ? 'عجلة الحظ' : 'Lucky wheel', desc: language === 'ar' ? 'دورة يومية بنقاط' : 'One spin a day', tone: "from-fuchsia-600/25 to-fuchsia-900/10 border-fuchsia-400/30 text-fuchsia-300" },
+            { href: "/roulette", icon: Zap, title: language === 'ar' ? 'عجلة الحظ' : 'Lucky wheel', desc: language === 'ar' ? 'دورة يومية بنقاط' : 'One spin a day', tone: "from-fuchsia-600/25 to-fuchsia-900/10 border-fuchsia-400/30 text-cyan-200" },
           ].map((c) => (
-            <Link key={c.href} href={c.href} className={`group rounded-2xl border bg-gradient-to-br p-4 flex flex-col gap-3 hover:-translate-y-1 hover:shadow-[0_10px_30px_-12px_rgba(99,102,241,0.6)] transition ${c.tone} ${c.href === "/courses" ? "col-span-2 lg:col-span-2" : ""}`}>
+            <Link key={c.href} href={c.href} className={`group rounded-2xl border bg-gradient-to-br p-4 flex flex-col gap-3 hover:-translate-y-1 hover:shadow-[0_10px_30px_-12px_rgba(8,145,178,0.35)] transition ${c.tone} ${c.href === "/courses" ? "col-span-2 lg:col-span-2" : ""}`}>
               <c.icon className="w-7 h-7" />
               <div>
                 <div className="font-bold text-white">{c.title}</div>
@@ -474,7 +474,7 @@ export default function Home() {
 
       {/* بانر المسارات */}
       <section className="container mx-auto px-4">
-        <div className="rounded-2xl border border-blue-400/30 bg-gradient-to-l from-blue-600/20 via-indigo-600/10 to-violet-600/20 p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-5">
+        <div className="rounded-2xl border border-cyan-300/25 bg-gradient-to-l from-cyan-500/15 via-sky-500/10 to-cyan-900/15 p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-5">
           <div className="text-center md:text-right">
             <h2 className="text-2xl md:text-3xl font-bold text-white">
               {language === 'ar' ? 'ابدأ مسارك في ' : 'Start your path in '}<span className="text-sky-400">{language === 'ar' ? 'الأمن السيبراني' : 'cybersecurity'}</span>{language === 'ar' ? ' الآن' : ' now'}
