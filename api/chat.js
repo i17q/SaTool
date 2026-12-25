@@ -307,14 +307,14 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     }
     // Notify every real account mentioned by username; resolve recipients on the server.
     if (content && notify) {
-      const names = [...new Set([...content.matchAll(/@([\\p{L}\\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()).filter((n) => n !== 'satool_ai'))].slice(0, 10);
+      const names = [...new Set([...content.matchAll(/@([\p{L}\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()).filter((n) => n !== 'satool_ai'))].slice(0, 10);
       for (const username of names) {
         const target = (await db.query('SELECT id FROM users WHERE username_lower = $1 AND id <> $2', [username, req.user.id])).rows[0];
         if (target) await notify.toUser(target.id, { kind: 'info', title: 'تم ذكرك في الدردشة', body: `${name} ذكرك في رسالة: ${content.slice(0, 100)}`, link: '/chat', actorId: req.user.id });
       }
     }
     // @SaTool (or @satool_ai) invokes the same server-side, metered AI provider used by the site assistant.
-    const botMention = !dm && /(?:^|\s)@(satool|satool_ai|مساعد_ساتول)(?=$|\s|[،,.!?])/i.test(content);
+    const botMention = !dm && /(?:^|\s)@(satool(?:[ _-]?ai)?|مساعد_ساتول)(?=$|\s|[،,.!?])/i.test(content);
     if (botMention && typeof app.locals.generateChatMentionReply === 'function') {
       try {
         const answer = String(await app.locals.generateChatMentionReply({ userId: req.user.id, username: name, message: content, channel })).replace(URL_RE, '').trim().slice(0, MAX_LEN);
