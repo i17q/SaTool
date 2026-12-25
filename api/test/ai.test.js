@@ -190,3 +190,37 @@ test('AI site knowledge refreshes published lessons, public cases and public too
     srv.closeAllConnections?.(); srv.close();
   }
 });
+
+test('AI accepts validated image and text attachments and forwards them to the provider', async () => {
+  const seen = [];
+  const { call, token, srv } = await mk({
+    geminiKey: null,
+    authEnv: { ANTHROPIC_API_KEY: 'test-key' },
+    fetchImpl: async (_url, options) => {
+      seen.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ content: [{ text: 'attachment reviewed' }] }) };
+    },
+  });
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const image = await call('POST', '/api/ai/ask', {
+    question: 'ما الذي يظهر في الصورة؟',
+    attachment: { name: 'sample.png', mime: 'image/png', data: png },
+  }, token);
+  assert.equal(image.status, 200);
+  const imageContent = seen[0].messages.at(-1).content;
+  assert.ok(Array.isArray(imageContent));
+  assert.equal(imageContent.find((part) => part.type === 'image').source.media_type, 'image/png');
+
+  const file = await call('POST', '/api/ai/ask', {
+    question: 'لخص هذا الملف',
+    attachment: { name: 'notes.txt', mime: 'text/plain', data: Buffer.from('ملاحظات اختبارية').toString('base64') },
+  }, token);
+  assert.equal(file.status, 200);
+  assert.match(seen[1].messages.at(-1).content, /ملاحظات اختبارية/);
+  const rejected = await call('POST', '/api/ai/ask', {
+    question: 'افحصه',
+    attachment: { name: 'program.exe', mime: 'application/octet-stream', data: 'QUJD' },
+  }, token);
+  assert.equal(rejected.status, 400);
+  srv.closeAllConnections?.(); srv.close();
+});
