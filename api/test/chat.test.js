@@ -76,6 +76,19 @@ test('chat mentions notify Unicode usernames and @SaTool replies in the channel'
   } finally { close(); }
 });
 
+test('mentions inside private DMs never notify or expose content to third parties', async () => {
+  const { call, reg, close } = await mk();
+  try {
+    const a = await reg('dm_sender'), b = await reg('dm_receiver'), c = await reg('dm_outsider');
+    const channel = 'dm:' + Math.min(a.user.id, b.user.id) + '-' + Math.max(a.user.id, b.user.id);
+    assert.equal((await call('POST', '/api/chat/' + channel, { content: '@dm_outsider this is private' }, a.token)).status, 201);
+    const outsiderNotices = (await call('GET', '/api/notifications', null, c.token)).body.items;
+    assert.ok(!outsiderNotices.some((n) => n.title === 'تم ذكرك في الدردشة'));
+    const recipientNotices = (await call('GET', '/api/notifications', null, b.token)).body.items;
+    assert.ok(recipientNotices.some((n) => n.title.includes('رسالة من dm_sender')));
+  } finally { close(); }
+});
+
 test('chat attachments: images and files, type limits, download only for people in the channel', async () => {
   const { call, boss, reg, close } = await mk();
   const a = await reg('alice_x'), b = await reg('bobby_y'), c = await reg('carol_z');
