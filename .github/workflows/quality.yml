@@ -25,6 +25,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install frontend dependencies
         run: npm ci
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=moderate
       - name: Type-check TypeScript
         run: npx tsc --noEmit
       - name: Build frontend
@@ -44,6 +46,9 @@ jobs:
           cache-dependency-path: api/package-lock.json
       - name: Install API dependencies
         run: npm ci
+        working-directory: api
+      - name: Audit API dependencies
+        run: npm audit --audit-level=moderate
         working-directory: api
       - name: Run API test suite
         run: npm test
