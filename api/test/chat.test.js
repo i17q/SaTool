@@ -240,5 +240,7 @@ test('chat link filter blocks arbitrary TLDs, IP addresses and common obfuscatio
     }
     const plain = await call('POST', '/api/chat/general', { content: 'نتعلم البرمجة خطوة بخطوة' }, user.token);
     assert.equal(plain.status, 201);
+    assert.equal((await call('PATCH', `/api/chat/messages/${plain.body.message.id}`, { content: 'example.xyz' }, user.token)).status, 400);
+    assert.equal((await call('PATCH', `/api/chat/messages/${plain.body.message.id}`, { content: 'example dot xyz' }, user.token)).status, 400);
   } finally { close(); }
 });
