@@ -9,7 +9,7 @@ export const SECTIONS = [
   { id: 'ai', label: 'المساعد الذكي', routes: ['ai-bot'], api: ['/api/ai'] },
   { id: 'files', label: 'منشئ الملفات', routes: ['file-creator'], api: ['/api/files'] },
   { id: 'plans', label: 'الخطط والنقاط والشحن', routes: ['plans', 'recharge', 'points'], api: ['/api/plans', '/api/economy', '/api/recharge', '/api/gifts', '/api/points', '/api/claims'] },
-  { id: 'support', label: 'الدعم', routes: ['support'], api: [] },
+  { id: 'support', label: 'الدعم', routes: ['support'], api: ['/api/support'] },
   { id: 'dashboard', label: 'لوحة المستخدم والملف الشخصي', routes: ['dashboard', 'profile'], api: [] },
 ];
 
@@ -135,7 +135,7 @@ export function mountMaintenance(app, { db, auth, adminOnly, wrap, identify, not
     const minutes = Number(req.body?.minutes);
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60 * 24 * 14) return res.status(400).json({ error: 'invalid_request' });
     const s = await load();
-    const base = Math.max(Date.now(), s.endAt ? Date.parse(s.endAt) : 0);
+    const base = Math.max(Date.now(), s.startAt ? Date.parse(s.startAt) : 0, s.endAt ? Date.parse(s.endAt) : 0);
     const next = { ...s, endAt: new Date(base + minutes * 60000).toISOString(), updatedAt: new Date().toISOString() };
     await save(next, req.user.id);
     res.json({ settings: next, status: view(next) });
