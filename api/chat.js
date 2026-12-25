@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 // Community chat: messages live on the server so everyone sees the same thing, plus who is online.
 export const CHANNELS = ['challenges', 'general', 'support', 'lessons', 'security', 'programming', 'projects', 'games', 'ideas'];
@@ -37,20 +38,20 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
   const touch = (u) => presence.set(u.id, { name: u.display_name || u.username, role: u.role, seen: Date.now() });
 
   async function chatBotUser() {
-    const marker = 'satool-internal:assistant:';
-    let bot = (await db.query('SELECT id, username, display_name, role, password_hash FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
-    if (bot && !String(bot.password_hash || '').startsWith(marker)) throw new Error('reserved_chat_bot_username_conflict');
+    const marker = 'internal:chat-assistant';
+    let bot = (await db.query('SELECT id, username, display_name, role, bio FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
+    if (bot && bot.bio !== marker) throw new Error('reserved_chat_bot_username_conflict');
     if (!bot) {
+      const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
       await db.query(
-        'INSERT INTO users (username, username_lower, display_name, password_hash, role, points, specializations) VALUES ($1,$1,$2,$3,$4,0,$5) ON CONFLICT (username_lower) DO NOTHING',
-        ['satool_ai', 'مساعد SaTool', marker + randomBytes(32).toString('hex'), 'user', '[]']
+        'INSERT INTO users (username, username_lower, display_name, bio, password_hash, role, points, specializations) VALUES ($1,$1,$2,$3,$4,$5,0,$6) ON CONFLICT (username_lower) DO NOTHING',
+        ['satool_ai', 'مساعد SaTool', marker, passwordHash, 'user', '[]']
       );
-      bot = (await db.query('SELECT id, username, display_name, role, password_hash FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
-      if (!bot || !String(bot.password_hash || '').startsWith(marker)) throw new Error('reserved_chat_bot_username_conflict');
+      bot = (await db.query('SELECT id, username, display_name, role, bio FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
+      if (!bot || bot.bio !== marker) throw new Error('reserved_chat_bot_username_conflict');
     }
     return bot;
   }
-
   app.get('/api/chat/online', auth, wrap(async (req, res) => {
     touch(req.user);
     const now = Date.now();
