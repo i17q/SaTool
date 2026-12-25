@@ -268,7 +268,7 @@ test('Gemini uses a current model fallback and reads saved images and PDF files'
     assert.ok(pdfRequest);
     assert.equal(pdfRequest.body.contents[0].parts[1].inlineData.mimeType, 'application/pdf');
     assert.match(pdfRequest.body.contents[0].parts[0].text, /Summarize this PDF/);
-    assert.match(pdfRequest.body.systemInstruction.parts[0].text, /same language as the latest user message/i);
+    assert.match(pdfRequest.body.systemInstruction.parts[0].text, /أجب باللغة نفسها/);
 
     const imageData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
     const imageUpload = await call('POST', '/api/ai/uploads', {
