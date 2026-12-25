@@ -97,6 +97,17 @@ test('lesson-check reports problems and stats without saving', async () => {
   assert.equal((await call('GET', '/api/admin/learn/lessons/check', null, boss)).status, 404);
 });
 
+test('admin learning list reports per-lesson content quality metrics', async () => {
+  await call('PUT', '/api/admin/learn/tracks/quality-track', { track: { title: 'مسار الجودة', units: [] } }, boss);
+  await call('PUT', '/api/admin/learn/lessons/quality-lesson', { lesson: { ...good('درس الجودة'), trackId: 'quality-track', published: true } }, boss);
+  const r = await call('GET', '/api/admin/learn', null, boss);
+  const lesson = r.body.lessons.find((x) => x.id === 'quality-lesson');
+  assert.equal(lesson.quality.chars, 4200);
+  assert.equal(lesson.quality.quiz, 8);
+  assert.equal(lesson.quality.exercises, 3);
+  assert.deepEqual(lesson.problems, []);
+});
+
 test('import: dry run changes nothing, real run creates and attaches, existing skipped unless overwrite', async () => {
   const payload = { track: { id: 'imp-track', title: 'مسار مستورد', units: [] }, lessons: [{ id: 'imp-1', ...good('أ') }, { id: 'imp-2', title: 'ناقص' }], publish: true };
   const dry = await call('POST', '/api/admin/learn/import', payload, boss);
