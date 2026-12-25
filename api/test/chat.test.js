@@ -89,6 +89,7 @@ test('chat: pin, search, links tab, stats, edit only text, react needs access', 
   assert.equal(link.status, 400); assert.equal(link.body.error, 'links_not_allowed');
   assert.equal((await call('POST', '/api/chat/general', { content: 'open example.xyz' }, a.token)).status, 400);
   assert.equal((await call('POST', '/api/chat/general', { content: 'open 192.168.1.10' }, a.token)).status, 400);
+  assert.equal((await call('POST', '/api/chat/general', { content: 'mailto:test@example.com' }, a.token)).status, 400);
   await call('POST', '/api/chat/general', { content: '100% sure_thing' }, a.token);
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, a.token)).status, 403);
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, boss)).body.pinned, true);
