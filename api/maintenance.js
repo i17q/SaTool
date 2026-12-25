@@ -10,7 +10,7 @@ export const SECTIONS = [
   { id: 'files', label: 'منشئ الملفات', routes: ['file-creator'], api: ['/api/files'] },
   { id: 'plans', label: 'الخطط والنقاط والشحن', routes: ['plans', 'recharge', 'points', 'my-invoices', 'invoice'], api: ['/api/plans', '/api/economy', '/api/recharge', '/api/gifts', '/api/points', '/api/claims', '/api/invoices'] },
   { id: 'support', label: 'الدعم', routes: ['support'], api: ['/api/support'] },
-  { id: 'dashboard', label: 'لوحة المستخدم والملف الشخصي', routes: ['dashboard', 'profile'], api: ['/api/auth/profile', '/api/auth/avatar', '/api/notifications'] },
+  { id: 'dashboard', label: 'لوحة المستخدم والملف الشخصي', routes: ['dashboard', 'profile'], api: ['/api/profile', '/api/auth/profile', '/api/auth/avatar', '/api/auth/change-password', '/api/auth/sessions', '/api/notifications'] },
 ];
 
 // these always answer, so that visitors can see the status and an admin can still sign in
