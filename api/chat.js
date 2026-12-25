@@ -63,7 +63,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const onlineIds = new Set(users.map((u) => u.id));
     const roles = { admin: [], supervisor: [], moderator: [], trainer: [] };
     for (const s of staff) roles[s.role]?.push({ id: s.id, name: s.display_name || s.username, online: onlineIds.has(s.id) });
-    const total = Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE username_lower <> 'satool_ai'')).rows[0].n);
+    const total = Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE username_lower <> $1', ['satool_ai'])).rows[0].n);
     const staffCount = staff.length;
     const onlineStaff = staff.filter((s) => onlineIds.has(s.id)).length;
     res.json({
@@ -211,7 +211,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
   // numbers shown on the chat page (public channels only)
   app.get('/api/chat/stats', auth, wrap(async (_req, res) => {
     const messages = Number((await db.query(`SELECT COUNT(*) AS n FROM chat_messages WHERE channel NOT LIKE 'dm:%'`)).rows[0].n);
-    const members = Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n);
+    const members = Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE username_lower <> $1', ['satool_ai'])).rows[0].n);
     const days = new Set((await db.query(`SELECT created_at FROM chat_messages WHERE channel NOT LIKE 'dm:%' ORDER BY id DESC LIMIT 5000`)).rows.map((r) => toISO(r.created_at).slice(0, 10)));
     let online = 0; const now = Date.now();
     for (const p of presence.values()) if (now - p.seen <= ONLINE_MS) online++;
