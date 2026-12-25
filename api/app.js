@@ -169,7 +169,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     );
     if (!reserved.rows.length) return res.status(403).json({ error: 'limit_reached', feature: 'learning_room.ai_questions', limit: 500, used: 500, period: 'day' });
     res.on('finish', () => {
-      if (res.statusCode >= 400) db.query('UPDATE user_kv SET value = CAST(MAX(0, CAST(value AS INTEGER) - 1) AS TEXT) WHERE user_id = $1 AND key = $2', [req.user.id, key]).catch(() => {});
+      if (res.statusCode >= 400) db.query('UPDATE user_kv SET value = CAST(GREATEST(0, CAST(value AS INTEGER) - 1) AS TEXT) WHERE user_id = $1 AND key = $2', [req.user.id, key]).catch(() => {});
     });
     return next();
   });
