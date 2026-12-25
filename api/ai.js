@@ -107,7 +107,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'التزم بصلاحيات الرتبة المحددة. إذا طلب الموظف إجراءً خارج صلاحياته فاشرح المسار الصحيح ووجّهه لطلب موافقة المشرف أو مدير النظام.',
       'في اقتراح الروابط الخارجية، اقترح فقط مصادر تعليمية موثوقة وآمنة، وميّز بين رابط خارجي ومختبر داخلي. لا تطلب كلمات مرور أو مفاتيح API أو بيانات شخصية.',
       'إذا كانت المهمة تتعلق بمحتوى تعليمي، اقترح هيكل الدرس والأهداف والتمرين والاختبار ومعايير النشر. إذا كانت إدارية، اقترح خطوات قابلة للتدقيق ومؤشرات جودة.',
-    ].join('\\n');
+    ].join('\n');
     const p = provider();
     if (!p) return res.json({ answer: 'المساعد المتصل بمزوّد الذكاء الاصطناعي غير مفعّل حالياً. استخدم قائمة العمل: حدّد الهدف، اكتب خطوات التنفيذ، أرفق معيار قبول واضحاً، ثم سجّل النتيجة في مهام الفريق.', provider: null });
     try {
@@ -235,7 +235,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'التزم بالمساعدة التعليمية والدفاعية في البرمجة والأمن السيبراني. لا تقدم تعليمات تسهّل إساءة الاستخدام أو اختراق الأنظمة.',
       'السائل: ' + String(username || 'عضو').slice(0, 60) + '. القناة: ' + String(channel || 'عام').slice(0, 40) + '.',
       'معلومات المنصة الموثوقة:', await siteFacts(),
-    ].join('\\n');
+    ].join('\n');
     return (await metered('chat_mention', p, system, [{ role: 'user', content: question }])).slice(0, 1000);
   };
   const supportUse = new Map();
@@ -429,7 +429,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         `فترة التقرير بتوقيت الإمارات: ${label} إلى ${new Date(end).toISOString()}`,
         `الإحصاءات: ${JSON.stringify(counts)}`,
         `نشاط التذاكر: ${JSON.stringify(ticketsData).slice(0, 24000)}`,
-      ].join('\\n');
+      ].join('\n');
       let report = null;
       let aiStatus = 'available';
       try {
@@ -513,7 +513,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         if (!textExt.includes(ext) && !textMime.includes(mime)) return res.status(415).json({ error: 'unsupported_attachment' });
         if (bytes.length > 250_000 || bytes.includes(0)) return res.status(413).json({ error: 'attachment_too_large' });
         const fileText = bytes.toString('utf8');
-        question = (question ? question + '\\n\\n' : 'حلّل الملف المرفق واشرح أهم ما يحتويه:') + '\\n[محتوى الملف ' + name + ']\\n' + fileText.slice(0, 120_000);
+        question = (question ? question + '\n\n' : 'حلّل الملف المرفق واشرح أهم ما يحتويه:') + '\n[محتوى الملف ' + name + ']\n' + fileText.slice(0, 120_000);
       }
     }
     const now = Date.now();
@@ -548,7 +548,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'ساعد في الأمن السيبراني الدفاعي والتعليمي. ارفض كتابة برمجيات خبيثة أو إرشاد لاختراق أنظمة دون تصريح.',
       `المستخدم: ${me.display_name || me.username}، خطته: ${PLAN_NAME[plan] || plan}، رصيده ${me.points} نقطة.`,
       'حقائق المنصة:', await siteFacts(),
-    ].join('\\n');
+    ].join('\n');
     try { res.json({ answer: (await metered('assistant', p, system, merged)) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
     catch (e) {
       if (e.code === 'ai_budget_reached') return res.status(503).json({ error: 'ai_budget_reached' });
