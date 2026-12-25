@@ -150,13 +150,17 @@ export default function AdminDashboardPage() {
         <Kpi label="رصيد الخزنة" value={treasury} tone="amber" hint="من الهدايا والمسابقات" />
       </section>
 
+      <details className={`${box} space-y-3`}><summary className="cursor-pointer list-none font-bold">التنبيهات والمتابعة <span className="ms-2 text-xs font-normal text-muted-foreground">افتح لعرض التذاكر والبلاغات والحسابات</span></summary>
       <section aria-label="ما يحتاج متابعة" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="تذاكر الدعم المفتوحة" value={stats?.openTickets} href="/admin/tickets" tone="rose" />
         <Kpi label="بلاغات الدردشة المفتوحة" value={reports} href="/admin/chat" tone="rose" />
         <Kpi label="أعضاء محظورون" value={stats?.bannedUsers} href="/admin/users" tone="rose" />
         <Kpi label="الأدوات / الأقسام" value={stats ? `${stats.tools} / ${stats.categories}` : undefined} href="/admin/tools" />
       </section>
+    </details>
 
+      <details className={`${box} space-y-3`}>
+        <summary className="cursor-pointer list-none font-bold">بحث وإدارة الأعضاء <span className="ms-2 text-xs font-normal text-muted-foreground">البحث السريع وتوزيع الرتب</span></summary>
       <div className="grid gap-4 lg:grid-cols-3">
         <section className={`${box} space-y-3 lg:col-span-2`} aria-labelledby="search-title">
           <div className="flex items-center justify-between gap-2">
@@ -201,7 +205,8 @@ export default function AdminDashboardPage() {
         </section>
       </div>
 
-      <section className={`${box} space-y-3`} aria-labelledby="treasury-title">
+      <details className={`${box} space-y-3`}><summary className="cursor-pointer list-none font-bold">الخزنة والنقل المالي</summary>
+      <section className="space-y-3" aria-labelledby="treasury-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="treasury-title" className="font-bold">خزنة الموقع</h2>
@@ -218,8 +223,10 @@ export default function AdminDashboardPage() {
           <button className={btn2} disabled={busy || !amount} onClick={() => moveTreasury(-1)}>سحب إلى رصيدك</button>
         </div>
       </section>
+      </details>
 
-      <section className={`${box} space-y-3`} aria-labelledby="activity-title">
+      <details className={`${box} space-y-3`}><summary className="cursor-pointer list-none font-bold">سجل العمليات الإدارية</summary>
+      <section className="space-y-3" aria-labelledby="activity-title">
         <div className="flex items-center justify-between gap-2">
           <h2 id="activity-title" className="font-bold">آخر العمليات الإدارية</h2>
           <Link href="/admin/audit" className="text-sm text-cyan-300 hover:underline">سجل التدقيق كاملاً</Link>
@@ -237,6 +244,7 @@ export default function AdminDashboardPage() {
           </ul>
         )}
       </section>
+      </details>
 
       {showPw && <PasswordDialog onClose={() => setShowPw(false)} onDone={setMsg} />}
     </AdminShell>
