@@ -135,7 +135,7 @@ export function mountMaintenance(app, { db, auth, adminOnly, wrap, identify, not
     const minutes = Number(req.body?.minutes);
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60 * 24 * 14) return res.status(400).json({ error: 'invalid_request' });
     const s = await load();
-    const base = Math.max(Date.now(), s.endAt ? Date.parse(s.endAt) : 0);
+    const base = Math.max(Date.now(), s.startAt ? Date.parse(s.startAt) : 0, s.endAt ? Date.parse(s.endAt) : 0);
     const next = { ...s, endAt: new Date(base + minutes * 60000).toISOString(), updatedAt: new Date().toISOString() };
     await save(next, req.user.id);
     res.json({ settings: next, status: view(next) });
