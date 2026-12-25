@@ -12,7 +12,7 @@ const LESSON_TEMPLATE = (trackId: string) => ({
   terms: [{ term: "", def: "" }], summary: ["", ""], cards: [{ front: "", back: "" }],
   activity: { type: "match", title: "", pairs: [{ left: "", right: "" }, { left: "", right: "" }, { left: "", right: "" }] },
   quiz: Array.from({ length: 8 }, () => ({ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" })),
-  exercises: Array.from({ length: 3 }, (_, i) => ({ kind: "py", title: "تدريب عملي " + (i + 1), task: "", hint: "", hints: ["", "", ""], starter: "# اكتب حلك هنا\\n", expected: "", solution: "" })),
+  exercises: Array.from({ length: 3 }, (_, i) => ({ kind: "py", title: "تدريب عملي " + (i + 1), task: "", hint: "", hints: ["", "", ""], starter: "# اكتب حلك هنا\n", expected: "", solution: "" })),
   published: false,
 });
 interface Stats { learners: number; lessonsCompleted: number; attempts: number; passRate: number; certificates: number; perLesson: { lessonId: string; done: number }[] }
