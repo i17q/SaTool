@@ -49,7 +49,6 @@ export default function AdminMaintenance() {
     if (!s) return "";
     if (s.mode === "partial" && s.sections.length === 0) return "اختر قسماً واحداً على الأقل أو اختر صيانة كل الموقع.";
     if (s.startAt && s.endAt && new Date(s.endAt).getTime() <= new Date(s.startAt).getTime()) return "وقت الانتهاء يجب أن يكون بعد وقت البداية.";
-    if (s.progressMode === "auto" && (!s.startAt || !s.endAt)) return "التقدم التلقائي يحتاج وقت بداية ووقت انتهاء.";
     return "";
   }, [s]);
 
