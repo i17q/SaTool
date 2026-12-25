@@ -103,3 +103,17 @@ test('built-in tool: unknown keys are refused; scans of another tool do not coun
   const wrong = await call('POST', '/api/builtin/purchase', { key: PAID.key, scanJobId: s.body.scanJobId }, u.token);
   assert.equal(wrong.body.error, 'scan_required');
 });
+
+
+test('built-in tool scans enforce the daily scan entitlement', async () => {
+  const u = await mk('bi_quota', 0);
+  const first = await call('POST', '/api/builtin/purchase/scan', { key: FREE.key }, u.token);
+  const second = await call('POST', '/api/builtin/purchase/scan', { key: FREE.key }, u.token);
+  const third = await call('POST', '/api/builtin/purchase/scan', { key: FREE.key }, u.token);
+  const fourth = await call('POST', '/api/builtin/purchase/scan', { key: FREE.key }, u.token);
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.equal(third.status, 201);
+  assert.equal(fourth.status, 403);
+  assert.equal(fourth.body.error, 'limit_reached');
+});
