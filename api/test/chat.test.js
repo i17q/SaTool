@@ -18,7 +18,7 @@ const mk = async () => {
   const db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
   await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
-  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000, authEnv: {}, geminiKey: null });
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
