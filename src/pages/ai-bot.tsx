@@ -144,7 +144,7 @@ export default function AiBotPage() {
             {uploads.length === 0 && <p className="py-2 text-xs text-muted-foreground">لا توجد ملفات محفوظة.</p>}
             {uploads.map((u) => <div key={u.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted">
               {u.kind === "image" ? <ImageIcon className="h-3.5 w-3.5 text-primary" /> : <Paperclip className="h-3.5 w-3.5 text-primary" />}
-              <span className="min-w-0 flex-1 truncate">{u.name}</span>
+              <button type="button" onClick={() => setAttachment({ id: u.id, name: u.name, mime: u.mime, image: u.kind === "image", kind: u.kind })} className="min-w-0 flex-1 truncate text-right hover:text-primary">{u.name}</button>
               <button type="button" aria-label={"حذف " + u.name} onClick={() => void deleteUpload(u.id)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>)}
           </div>
