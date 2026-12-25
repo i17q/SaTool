@@ -416,7 +416,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // ---- public directory (no emails) ----
   app.get('/api/users', auth, wrap(async (_req, res) => {
-    const { rows } = await db.query('SELECT id, username, display_name, role, points FROM users ORDER BY id LIMIT 5000');
+    const { rows } = await db.query("SELECT id, username, display_name, role, points FROM users WHERE username_lower <> 'satool_ai' ORDER BY id LIMIT 5000");
     res.json({ users: rows.map(listUser) });
   }));
 
