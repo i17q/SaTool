@@ -217,3 +217,19 @@ test('AI uploads are private, persistent in the account store, and owner-deletab
     srv.closeAllConnections?.(); srv.close();
   }
 });
+
+test('staff AI questions use a separate 500-per-Dubai-day allowance', async () => {
+  const { call, srv, db } = await mk({ geminiKey: null, authEnv: {} });
+  try {
+    await ensureAdmin(db, { username: 'staffboss', email: 'staffboss@t.example', password: 'Sup3rSecret!pw' }, 4);
+    const adminToken = (await call('POST', '/api/auth/login', { username: 'staffboss', password: 'Sup3rSecret!pw' })).body.token;
+    const day = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
+    await db.query('INSERT INTO user_kv (user_id, key, value, updated_at) SELECT id, $1, $2, $3 FROM users WHERE username_lower = $4', ['ai_staff_questions:' + day, '500', new Date().toISOString(), 'staffboss']);
+    const blocked = await call('POST', '/api/ai/ask', { question: 'مرحبا' }, adminToken);
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.body.error, 'limit_reached');
+    assert.equal(blocked.body.limit, 500);
+  } finally {
+    srv.closeAllConnections?.(); srv.close();
+  }
+});
