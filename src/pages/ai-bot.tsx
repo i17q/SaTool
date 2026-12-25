@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bot, Check, Copy, Loader2, Menu, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, UserRound, WandSparkles } from "lucide-react";
+import { Bot, Check, Copy, Image as ImageIcon, Loader2, Menu, MessageSquarePlus, Paperclip, Pencil, Send, Sparkles, Trash2, UserRound, WandSparkles, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { fileToBase64 } from "@/components/chat/parts";
 import { readJSON } from "@/lib/safe-storage";
 
-interface Msg { id: number; role: "user" | "assistant"; content: string; error?: boolean }
+interface Msg { id: number; role: "user" | "assistant"; content: string; error?: boolean; attachmentName?: string }
 interface Chat { id: string; name: string; updatedAt: number; messages: Msg[] }
 
 const STORE = "ai_chats_v2";
@@ -56,6 +57,8 @@ export default function AiBotPage() {
   const [chats, setChats] = useState<Chat[]>(() => { const l = load(); return l.length ? l : [fresh()]; });
   const [cur, setCur] = useState(() => { try { return localStorage.getItem("ai_current") || ""; } catch { return ""; } });
   const [input, setInput] = useState("");
+  const [pending, setPending] = useState<{ name: string; mime: string; data: string; image: boolean } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ enabled: boolean; provider: string | null } | null>(null);
   const [menu, setMenu] = useState(false);
@@ -72,14 +75,27 @@ export default function AiBotPage() {
   const newChat = () => { const c = fresh(); setChats((a) => [c, ...a]); setCur(c.id); setMenu(false); };
   const remove = (id: string) => setChats((a) => { const n = a.filter((c) => c.id !== id); return n.length ? n : [fresh()]; });
 
-  const send = async (text: string) => {
-    const q = text.trim(); if (!q || busy) return;
+  const pickAttachment = async (file?: File) => {
+    if (!file) return;
+    const image = ["image/png", "image/jpeg", "image/webp"].includes(file.type);
+    const textTypes = ["text/plain", "text/markdown", "text/csv", "application/json", "text/javascript", "text/x-python"];
+    if (!image && !textTypes.includes(file.type) && !/\\.(txt|md|csv|json|js|ts|py|html|css|log)$/i.test(file.name)) {
+      return alert("الصيغ المدعومة: PNG وJPG وWebP والملفات النصية وPDF غير مدعوم حالياً.");
+    }
+    if (file.size > (image ? 600 : 500) * 1024) return alert(`الحد الأقصى ${image ? 600 : 500} كيلوبايت`);
+    try { setPending({ name: file.name, mime: image ? file.type : "text/plain", data: await fileToBase64(file), image }); }
+    catch { alert("تعذرت قراءة الملف"); }
+  };
+
+  const send = async (text: string, attachment = pending) => {
+    const q = text.trim(); if ((!q && !attachment) || busy) return;
     const id = chat.id;
     const history = chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content }));
-    patch(id, (c) => ({ ...c, name: c.messages.length ? c.name : q.slice(0, 40), updatedAt: Date.now(), messages: [...c.messages, { id: Date.now(), role: "user", content: q }] }));
-    setInput(""); setBusy(true);
+    const shown = q || (attachment ? "حلّل المرفق" : "");
+    patch(id, (c) => ({ ...c, name: c.messages.length ? c.name : shown.slice(0, 40), updatedAt: Date.now(), messages: [...c.messages, { id: Date.now(), role: "user", content: shown, attachmentName: attachment?.name }] }));
+    setInput(""); setPending(null); setBusy(true);
     try {
-      const r = await api<{ answer: string }>("POST", "/api/ai/ask", { question: q, history });
+      const r = await api<{ answer: string }>("POST", "/api/ai/ask", { question: q || "حلّل المرفق واشرح محتواه.", history, attachment });
       patch(id, (c) => ({ ...c, messages: [...c.messages, { id: Date.now() + 1, role: "assistant", content: r.answer }] }));
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
@@ -132,7 +148,7 @@ export default function AiBotPage() {
             <div key={m.id} className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}>
               <div className={`flex min-w-0 max-w-[94%] items-end gap-2 sm:max-w-[84%] md:max-w-[78%] ${m.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
                 <div aria-hidden="true" className={`hidden h-8 w-8 shrink-0 place-items-center rounded-xl sm:grid ${m.role === "user" ? "bg-primary text-primary-foreground" : "border border-primary/20 bg-primary/10 text-primary"}`}>{m.role === "user" ? <UserRound className="h-4 w-4" /> : <Bot className="h-4 w-4" />}</div>
-                <div className={`min-w-0 max-w-full break-words rounded-2xl px-4 py-3 text-[15px] shadow-sm [overflow-wrap:anywhere] ${m.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : m.error ? "rounded-bl-md bg-destructive/10 text-destructive" : "rounded-bl-md border border-border bg-background"}`}><Body text={m.content} /></div>
+                <div className={`min-w-0 max-w-full break-words rounded-2xl px-4 py-3 text-[15px] shadow-sm [overflow-wrap:anywhere] ${m.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : m.error ? "rounded-bl-md bg-destructive/10 text-destructive" : "rounded-bl-md border border-border bg-background"}`}>{m.attachmentName && <div className="mb-2 flex items-center gap-2 text-xs opacity-80"><Paperclip className="h-3 w-3"/>{m.attachmentName}</div>}<Body text={m.content} /></div>
               </div>
             </div>
           ))}
@@ -141,9 +157,12 @@ export default function AiBotPage() {
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-border bg-card/90 p-3 md:p-4">
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.log" className="hidden" onChange={(e) => { void pickAttachment(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+          {pending && <div className="mx-auto mb-2 flex max-w-4xl items-center justify-between rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs"><span className="flex min-w-0 items-center gap-2 truncate">{pending.image ? <ImageIcon className="h-4 w-4"/> : <Paperclip className="h-4 w-4"/>}{pending.name}</span><button type="button" aria-label="إزالة المرفق" onClick={() => setPending(null)}><X className="h-4 w-4"/></button></div>}
           <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
+            <button type="button" aria-label="إرفاق صورة أو ملف" title="إرفاق صورة أو ملف" onClick={() => fileRef.current?.click()} disabled={busy} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:text-primary disabled:opacity-40"><Paperclip className="h-4 w-4"/></button>
             <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={1} maxLength={2000} placeholder="اكتب رسالتك هنا..." className="max-h-36 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted-foreground" />
-            <button aria-label="إرسال الرسالة" disabled={busy || !input.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+            <button aria-label="إرسال الرسالة" disabled={busy || (!input.trim() && !pending)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
           </div>
           <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">قد يخطئ المساعد أحياناً؛ تحقق من المعلومات المهمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
         </form>
