@@ -278,12 +278,12 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     if (notify && content) {
       const mentioned = [...new Set([...content.matchAll(/@([\\p{L}\\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
       if (mentioned.length) {
-        const { rows: targets } = await db.query(
-          'SELECT id, username, display_name FROM users WHERE LOWER(username) = ANY($1::text[]) AND id <> $2',
-          [mentioned, req.user.id]
-        );
-        for (const target of targets) {
-          await notify.toUser(target.id, {
+        for (const username of mentioned) {
+          const target = (await db.query(
+            'SELECT id FROM users WHERE LOWER(username) = $1 AND id <> $2',
+            [username, req.user.id]
+          )).rows[0];
+          if (target) await notify.toUser(target.id, {
             kind: 'info', title: 'تمت الإشارة إليك في الدردشة',
             body: `${name}: ${content.slice(0, 120)}`, link: '/chat', actorId: req.user.id
           });
