@@ -276,7 +276,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       [channel, req.user.id, name, req.user.role, content, replyTo, attachId, file ? file.kind : 'text']);
     // Mention notifications are resolved server-side; clients cannot spoof recipient IDs.
     if (notify && content) {
-      const mentioned = [...new Set([...content.matchAll(/@([\\p{L}\\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
+      const mentioned = [...new Set([...content.matchAll(/@([\p{L}\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
       if (mentioned.length) {
         for (const username of mentioned) {
           const target = (await db.query(
