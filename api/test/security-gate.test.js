@@ -113,7 +113,7 @@ test('warning: published with the warning verdict, and listed for admins with it
 
 test('uploaded tool scans enforce the daily scan entitlement', async () => {
   const u = await reg('gate_quota');
-  const f = await up('quota.py', 'print("safe")\\n', u.token);
+  const f = await up('quota.py', 'print("safe")', u.token);
   assert.equal(f.status, 201);
   const first = await scan(f.body.id, u.token);
   const second = await scan(f.body.id, u.token);
@@ -140,7 +140,7 @@ test('pasted-code community tools are scanned before they can be published', asy
 
 test('file-backed tools cannot carry a second unscanned pasted-code payload', async () => {
   const u = await reg('gate_mixed');
-  const f = await up('checked.py', 'print("checked")\\n', u.token);
+  const f = await up('checked.py', 'print("checked")', u.token);
   const s = await scan(f.body.id, u.token);
   assert.equal(s.status, 201);
   const r = await ops({ add: [{ id: 'g-mixed', userId: u.user.id, name: 'Mixed source', fileId: f.body.id, code: 'exec("unscanned")' }] }, u.token);
