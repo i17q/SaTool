@@ -109,6 +109,7 @@ test('chat: pin, search, links tab, stats, edit only text, react needs access', 
 
 test('chat rejects links in edits and notifies mentioned members; the bot replies to its mention', async () => {
   const { call, boss, reg, close } = await mk();
+  try {
   const author = await reg('mention_author');
   const target = await reg('mention_target');
   const safe = (await call('POST', '/api/chat/general', { content: 'safe text' }, author.token)).body.message;
@@ -125,7 +126,7 @@ test('chat rejects links in edits and notifies mentioned members; the bot replie
   assert.equal(botMention.status, 201);
   const messages = (await call('GET', '/api/chat/general', null, target.token)).body.messages;
   assert.ok(messages.some((m) => m.userName === 'مساعد SaTool' && m.replyTo === botMention.body.message.id));
-  close();
+  } finally { close(); }
 });
 
 test('reports reach the admin queue; admin handles them; every admin change is logged', async () => {
