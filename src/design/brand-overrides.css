@@ -465,3 +465,10 @@ html.light .sat-admin-workspace .sat-staff-hero { background:radial-gradient(ell
   html { scroll-behavior:auto; }
   *,*::before,*::after { scroll-behavior:auto!important; transition-duration:0.01ms!important; animation-duration:0.01ms!important; animation-iteration-count:1!important; }
 }
+
+.sat-admin-section-heading { display:flex; align-items:end; justify-content:space-between; gap:10px; padding:2px 2px 0; }
+.sat-admin-section-heading h2 { color:hsl(var(--foreground)); font-size:15px; font-weight:900; }
+.sat-admin-section-heading p { color:hsl(var(--muted-foreground)); font-size:11px; line-height:1.7; }
+@media(max-width:640px) {
+  .sat-admin-section-heading { align-items:flex-start; flex-direction:column; gap:3px; }
+}
