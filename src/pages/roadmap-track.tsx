@@ -85,6 +85,19 @@ export default function RoadmapTrackPage() {
         </div>
       </details>
 
+      <section className="rounded-2xl border border-primary/25 bg-card p-5 md:p-6 space-y-4">
+        <div><h2 className="text-lg font-bold">سُلّم التطبيق العملي</h2><p className="mt-1 text-sm leading-7 text-muted-foreground">لا تكتفِ بقراءة الشرح. انتقل من المثال الموجّه إلى مهمة مستقلة، ثم اختبر فهمك بمشروع صغير داخل بيئة التدريب المخصصة.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ["١. تطبيق موجّه","أعد تنفيذ المثال كما هو، ثم غيّر قيمة أو خطوة واحدة ولاحظ كيف تتغير النتيجة."],
+            ["٢. حل مستقل","نفّذ مهمة مشابهة دون نسخ الحل. حدّد المدخلات والمخرجات والخطوات قبل البدء."],
+            ["٣. اختبار وتصحيح","جرّب أكثر من حالة، وقارن النتيجة المتوقعة بالفعلية، ثم فسّر سبب أي اختلاف."],
+            ["٤. مشروع مصغّر","اجمع مهارتين أو أكثر في تطبيق صغير، واكتب ملخصاً يشرح قراراتك وحدود الحل."]
+          ].map(([title,body],i)=><article key={title} className="rounded-xl border bg-background p-4"><div className="mb-2 grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-sm font-black text-primary">{i+1}</div><h3 className="font-bold text-sm">{title}</h3><p className="mt-2 text-xs leading-6 text-muted-foreground">{body}</p></article>)}
+        </div>
+        <p className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3 text-xs leading-6 text-muted-foreground">في مسارات الأمن السيبراني، نفّذ الاختبارات على بيانات وبيئات تدريب مصرح بها فقط، وركّز على الفهم والتحقق والتوثيق والمعالجة الدفاعية.</p>
+      </section>
+
       <section>
         <TrackMap d={d} onCertificate={() => myCertificates().then((l) => setCert(l.find((c) => c.trackId === t.id) || null))} />
       </section>
