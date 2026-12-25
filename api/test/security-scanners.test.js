@@ -35,3 +35,15 @@ test('JavaScript source receives code analysis instead of being treated as unsup
   assert.equal(safe.find((r) => r.engine === 'code').status, 'passed');
   assert.equal(verdictOf(safe), 'passed');
 });
+
+test('generic .txt source cannot bypass code checks by choosing the other language', () => {
+  const unsafe = runAllEngines('tool.txt', Buffer.from('const f = new Function(userInput);'));
+  const code = unsafe.find((r) => r.engine === 'code');
+  assert.equal(code.status, 'failed');
+  assert.ok(code.findings.some((finding) => finding.rule === 'js.function-constructor'));
+  assert.equal(verdictOf(unsafe), 'review_required');
+
+  const safe = runAllEngines('tool.txt', Buffer.from('A harmless tool description.\n'));
+  assert.equal(safe.find((r) => r.engine === 'code').status, 'passed');
+  assert.equal(verdictOf(safe), 'passed');
+});
