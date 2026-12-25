@@ -310,7 +310,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       const names = [...new Set([...content.matchAll(/@([\p{L}\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()).filter((n) => n !== 'satool_ai'))].slice(0, 10);
       for (const username of names) {
         const target = (await db.query('SELECT id FROM users WHERE username_lower = $1 AND id <> $2', [username, req.user.id])).rows[0];
-        if (target) await notify.toUser(target.id, { kind: 'info', title: 'تم ذكرك في الدردشة', body: `${name} ذكرك في رسالة: ${content.slice(0, 100)}`, link: '/chat', actorId: req.user.id });
+        if (target) await notify.toUser(target.id, { kind: 'info', title: 'تم ذكرك في الدردشة', body: `${name} ذكرك في رسالة: ${content.slice(0, 100)}`, link: dm ? `/chat?dm=${req.user.id}` : '/chat', actorId: req.user.id });
       }
     }
     // @SaTool (or @satool_ai) invokes the same server-side, metered AI provider used by the site assistant.
