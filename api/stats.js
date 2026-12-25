@@ -47,7 +47,7 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
     const now = Date.now();
     let online = 0;
     for (const [id, t] of seen) { if (now - t > ONLINE_MS) seen.delete(id); else online++; }
-    const members = Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n);
+    const members = Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE username_lower <> 'satool_ai')).rows[0].n);
     const visitors = Number((await db.query('SELECT COUNT(*) AS n FROM visitors')).rows[0].n);
     res.json({ members, visitors, online, toolPurchases: await purchases() });
   }));
@@ -56,7 +56,7 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
   app.get('/api/admin/stats', auth, staffModerate, wrap(async (req, res) => {
     // Points totals, the treasury and points earned are financial: only the admin receives them.
     const isAdmin = req.user?.role === 'admin';
-    const users = (await db.query('SELECT id, role, points, created_at FROM users LIMIT 20000')).rows;
+    const users = (await db.query('SELECT id, role, points, created_at FROM users WHERE username_lower <> 'satool_ai' LIMIT 20000')).rows;
     const totalPoints = users.reduce((s, u) => s + (u.points || 0), 0);
     const roles = {};
     for (const u of users) roles[u.role] = (roles[u.role] || 0) + 1;
@@ -81,7 +81,7 @@ export function mountStats(app, { db, wrap, auth, adminOnly }) {
       communityTools: (await shared('satool_user_tools')).length,
       tools: (await configList('satool_uploaded_tools')).length, categories: (await configList('satool_categories')).length,
       chatMessages: Number((await db.query('SELECT COUNT(*) AS n FROM chat_messages')).rows[0].n),
-      bannedUsers: Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE banned = 1')).rows[0].n),
+      bannedUsers: Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE banned = 1 AND username_lower <> 'satool_ai'')).rows[0].n),
       tickets: tickets.length, openTickets: tickets.filter((t) => t.status !== 'closed' && t.status !== 'resolved').length,
       certificatesCompleted: Number((await db.query('SELECT COUNT(*) AS n FROM learn_exams WHERE cert_no IS NOT NULL')).rows[0].n), coursesCompleted: await count('completed_courses_%'),
       toolOpens: Object.values(await purchases()).reduce((a, b) => a + b, 0), eventEntries: entries,
