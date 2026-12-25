@@ -530,7 +530,11 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         const instruction = attachment.kind === 'tool'
           ? 'راجع الملف البرمجي المرفق مراجعة دفاعية: اشرح وظيفته، الأخطاء المحتملة، ومخاطر الأمان دون تشغيله أو افتراض أنه آمن.'
           : 'حلّل الملف المرفق واشرح أهم ما يحتويه:';
-        question = (question ? question + '\n\n' : instruction) + '\n[محتوى الملف ' + name + ']\n' + fileText.slice(0, 120_000);
+        const reviewedText = fileText.slice(0, 120_000);
+        const truncationNotice = fileText.length > reviewedText.length
+          ? '\n[تنبيه: لم تتم مراجعة الملف كاملاً؛ عُرضت أول 120,000 حرف فقط من أصل ' + fileText.length + ' حرف. أرسل الأجزاء المتبقية لمراجعتها.]'
+          : '';
+        question = (question ? question + '\n\n' : instruction) + '\n[محتوى الملف ' + name + ']\n' + reviewedText + truncationNotice;
       }
     }
     const now = Date.now();
