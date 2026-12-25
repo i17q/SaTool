@@ -236,3 +236,52 @@ test('staff AI questions use a separate 500-per-Dubai-day allowance', async () =
     srv.closeAllConnections?.(); srv.close();
   }
 });
+
+test('Gemini uses a current model fallback and reads saved images and PDF files', async () => {
+  const seen = [];
+  const { call, token, srv } = await mk({
+    geminiKey: null,
+    authEnv: { AI_PROVIDER: 'gemini', AI_MODEL: 'gemini-unavailable-test', GEMINI_API_KEY: 'test-gemini-key' },
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      seen.push({ url, body });
+      if (url.includes('gemini-unavailable-test')) return { ok: false, status: 404 };
+      return { ok: true, json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'I can read the attachment.' }] } }],
+        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 8 },
+      }) };
+    },
+  });
+  try {
+    const pdfBytes = Buffer.from('%PDF-1.4\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n%%EOF');
+    const pdfUpload = await call('POST', '/api/ai/uploads', {
+      name: 'notes.pdf', mime: 'application/pdf', data: pdfBytes.toString('base64'), kind: 'file',
+    }, token);
+    assert.equal(pdfUpload.status, 201);
+    assert.equal(pdfUpload.body.upload.mime, 'application/pdf');
+    const pdfAnswer = await call('POST', '/api/ai/ask', {
+      question: 'Summarize this PDF in English.', attachmentId: pdfUpload.body.upload.id,
+    }, token);
+    assert.equal(pdfAnswer.status, 200);
+    assert.equal(pdfAnswer.body.answer, 'I can read the attachment.');
+    const pdfRequest = seen.find((x) => x.url.includes('gemini-3.8-flash'));
+    assert.ok(pdfRequest);
+    assert.equal(pdfRequest.body.contents[0].parts[1].inlineData.mimeType, 'application/pdf');
+    assert.match(pdfRequest.body.contents[0].parts[0].text, /Summarize this PDF/);
+    assert.match(pdfRequest.body.systemInstruction.parts[0].text, /same language as the latest user message/i);
+
+    const imageData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const imageUpload = await call('POST', '/api/ai/uploads', {
+      name: 'screen.png', mime: 'image/png', data: imageData, kind: 'image',
+    }, token);
+    assert.equal(imageUpload.status, 201);
+    const imageAnswer = await call('POST', '/api/ai/ask', {
+      question: 'Describe this image.', attachmentId: imageUpload.body.upload.id,
+    }, token);
+    assert.equal(imageAnswer.status, 200);
+    const imageRequest = seen.filter((x) => x.url.includes('gemini-3.8-flash')).at(-1);
+    assert.equal(imageRequest.body.contents[0].parts[1].inlineData.mimeType, 'image/png');
+  } finally {
+    srv.closeAllConnections?.(); srv.close();
+  }
+});
