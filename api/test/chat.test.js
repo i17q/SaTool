@@ -58,6 +58,24 @@ test('private chats: only the two people, unread counter, read marker, staff can
   close();
 });
 
+test('chat mentions notify Unicode usernames and @SaTool replies in the channel', async () => {
+  const { call, reg, close } = await mk();
+  try {
+    const sender = await reg('mention_sender');
+    const arabic = (await call('POST', '/api/auth/register', {
+      username: 'طالب_عربي', email: 'arabic-mention@t.example', password: 'Passw0rd!long',
+    })).body;
+    const posted = await call('POST', '/api/chat/general', { content: '@طالب_عربي هل يمكنك المساعدة؟' }, sender.token);
+    assert.equal(posted.status, 201);
+    const notices = (await call('GET', '/api/notifications', null, arabic.token)).body.items;
+    assert.ok(notices.some((n) => n.title === 'تم ذكرك في الدردشة'));
+    const botPost = await call('POST', '/api/chat/general', { content: '@SaTool كيف أبدأ؟' }, sender.token);
+    assert.equal(botPost.status, 201);
+    const messages = (await call('GET', '/api/chat/general', null, sender.token)).body.messages;
+    assert.ok(messages.some((m) => m.userName === 'مساعد SaTool' && m.replyTo));
+  } finally { close(); }
+});
+
 test('chat attachments: images and files, type limits, download only for people in the channel', async () => {
   const { call, boss, reg, close } = await mk();
   const a = await reg('alice_x'), b = await reg('bobby_y'), c = await reg('carol_z');
