@@ -231,6 +231,8 @@ test('chat link filter blocks arbitrary TLDs, IP addresses and common obfuscatio
       'server 192.0.2.10:8080',
       'ftp://files.example.dev/data',
       'example [dot] xyz',
+      'example[.]xyz',
+      'hxxps://example.com/path',
       'example dot xyz',
       'مثال.شبكة',
     ]) {
