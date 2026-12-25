@@ -225,6 +225,8 @@ test('staff AI questions use a separate 500-per-Dubai-day allowance', async () =
     const adminToken = (await call('POST', '/api/auth/login', { username: 'staffboss', password: 'Sup3rSecret!pw' })).body.token;
     const day = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
     await db.query('INSERT INTO user_kv (user_id, key, value, updated_at) SELECT id, $1, $2, $3 FROM users WHERE username_lower = $4', ['ai_staff_questions:' + day, '500', new Date().toISOString(), 'staffboss']);
+    assert.equal((await call('PUT', '/api/data/ai_staff_questions:' + day, { value: '0' }, adminToken)).status, 400);
+    assert.equal((await call('DELETE', '/api/data/ai_staff_questions:' + day, null, adminToken)).status, 400);
     const blocked = await call('POST', '/api/ai/ask', { question: 'مرحبا' }, adminToken);
     assert.equal(blocked.status, 403);
     assert.equal(blocked.body.error, 'limit_reached');
