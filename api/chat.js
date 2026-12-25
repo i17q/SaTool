@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 // Community chat: messages live on the server so everyone sees the same thing, plus who is online.
 export const CHANNELS = ['challenges', 'general', 'support', 'lessons', 'security', 'programming', 'projects', 'games', 'ideas'];
 export const TEAM_CHANNELS = ['team-blue', 'team-red'];
 const EMOJIS = ['😀', '😂', '❤️', '👍', '😮', '😢', '🎉', '🔥', '⭐', '💯'];
 const MAX_LEN = 1000;
+const URL_RE = /(?:https?:\/\/|www\.)\S+|(?:^|\s)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:com|net|org|ae|io|dev|app|edu|gov|me|co|uk|us|info|site|tech)(?:\/\S*)?/i;
 const KEEP = 500;
 const ONLINE_MS = 90_000;
 
@@ -33,6 +35,17 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
   const presence = new Map(); // userId -> { name, role, seen }
   const presenceOnline = (id) => { const p = presence.get(id); return Boolean(p && Date.now() - p.seen <= ONLINE_MS); };
   const touch = (u) => presence.set(u.id, { name: u.display_name || u.username, role: u.role, seen: Date.now() });
+
+  async function chatBotUser() {
+    let bot = (await db.query('SELECT id, username, display_name, role FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
+    if (bot) return bot;
+    await db.query(
+      'INSERT INTO users (username, username_lower, display_name, password_hash, role, points, specializations) VALUES ($1,$1,$2,$3,$4,0,$5) ON CONFLICT (username_lower) DO NOTHING',
+      ['satool_ai', 'مساعد SaTool', randomBytes(32).toString('hex'), 'user', '[]']
+    );
+    bot = (await db.query('SELECT id, username, display_name, role FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
+    return bot;
+  }
 
   app.get('/api/chat/online', auth, wrap(async (req, res) => {
     touch(req.user);
@@ -247,6 +260,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       file = { name, mime: isImg ? mime : 'application/octet-stream', b64, size, kind: isImg ? 'image' : 'file' };
     }
     if ((!content && !file) || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
+    if (content && URL_RE.test(content)) return res.status(400).json({ error: 'links_not_allowed' });
     const blocked = await moderate(req.user, content || ' ');
     if (blocked) return res.status(blocked.status).json(blocked.body);
     const now = Date.now();
@@ -286,6 +300,25 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       if (unread <= 1) await notify.toUser(other, { kind: 'info', title: `رسالة من ${name}`, body: snippet, link, actorId: req.user.id });
       else await db.query('UPDATE notifications SET body = $1, created_at = $2 WHERE id = (SELECT MAX(id) FROM notifications WHERE user_id = $3 AND link = $4)', [`${unread} رسائل جديدة`, new Date().toISOString(), other, link]);
     }
+    // Notify real users mentioned by username in the message (never notify the sender).
+    if (content && notify) {
+      const names = [...new Set([...content.matchAll(/@([A-Za-z0-9_.-]{3,32})/g)].map((m) => m[1].toLowerCase()).filter((n) => n !== 'satool_ai'))].slice(0, 10);
+      if (names.length) {
+        const mentioned = (await db.query('SELECT id, username FROM users WHERE username_lower = ANY($1) AND id <> $2', [names, req.user.id])).rows;
+        for (const target of mentioned) await notify.toUser(target.id, { kind: 'info', title: 'تم ذكرك في الدردشة', body: `${name} ذكرك في رسالة: ${content.slice(0, 100)}`, link: '/chat', actorId: req.user.id });
+      }
+    }
+    // @SaTool (or @satool_ai) invokes the same server-side, metered AI provider used by the site assistant.
+    const botMention = !dm && /(?:^|\\s)@(satool|satool_ai|مساعد_ساتول)(?=$|\\s|[،,.!?])/i.test(content);
+    if (botMention && typeof app.locals.generateChatMentionReply === 'function') {
+      try {
+        const answer = String(await app.locals.generateChatMentionReply({ username: name, message: content, channel })).replace(URL_RE, '').trim().slice(0, MAX_LEN);
+        if (answer) {
+          const bot = await chatBotUser();
+          await db.query('INSERT INTO chat_messages (channel, user_id, user_name, user_role, content, reply_to, kind) VALUES ($1,$2,$3,$4,$5,$6,$7)', [channel, bot.id, 'مساعد SaTool', 'user', answer, ins.rows[0].id, 'text']);
+        }
+      } catch (e) { console.error('chat mention assistant failed', e.message); }
+    }
     touch(req.user);
     res.status(201).json({ message: (await present(ins.rows))[0] });
   }));
@@ -304,6 +337,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     if (m.kind && m.kind !== 'text') return res.status(400).json({ error: 'invalid_request' });
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
     if (!content || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
+    if (URL_RE.test(content)) return res.status(400).json({ error: 'links_not_allowed' });
     const blocked = await moderate(req.user, content);
     if (blocked) return res.status(blocked.status).json(blocked.body);
     await db.query('UPDATE chat_messages SET content = $1, edited = 1 WHERE id = $2', [content, m.id]);
