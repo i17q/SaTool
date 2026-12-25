@@ -81,7 +81,7 @@ export default function AiBotPage() {
     const image = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
     const textFile = ["txt","md","markdown","json","csv","js","jsx","ts","tsx","py","html","css","sql","xml","yaml","yml","log"].includes(ext);
-    if (!image && !textFile) { alert("الأنواع المدعومة: صور PNG/JPG/WebP وملفات النصوص والكود مثل TXT وPDF غير مدعوم حالياً وMD وJSON وCSV وJS وPY."); return; }
+    if (!image && !textFile) { alert("الأنواع المدعومة: صور PNG/JPG/WebP وملفات النصوص والكود مثل TXT وPDF غير مدعوم حالياً، وMD وJSON وCSV وJS وPY."); return; }
     if (file.size > (image ? 600_000 : 250_000)) { alert("حجم الملف أكبر من الحد المسموح."); return; }
     try { setAttachment({ name: file.name, mime: image ? file.type : (file.type || "text/plain"), data: await fileToBase64(file), image }); }
     catch { alert("تعذرت قراءة الملف."); }
