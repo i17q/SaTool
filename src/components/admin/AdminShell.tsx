@@ -72,19 +72,27 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
           <span className="min-w-0"><b className="block truncate">{user.displayName || user.username}</b><small>{roleLabel}</small></span>
           <span className="sat-admin-online" title="متصل" />
         </div>
-        <nav className="sat-admin-nav">
-          {groups.map((group) => (
-            <section key={group} className="sat-admin-nav-group">
-              <h2>{group}</h2>
-              {visibleNav.filter((item) => item.group === group).map((item) => {
-                const active = item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/");
-                const Icon = item.icon;
-                return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`sat-admin-nav-link ${active ? "is-active" : ""}`}>
-                  <Icon aria-hidden="true"/><span>{item.label}</span>
-                </Link>;
-              })}
-            </section>
-          ))}
+        <nav className="sat-admin-nav" aria-label="أقسام لوحة الإدارة">
+          {groups.map((group) => {
+            const items = visibleNav.filter((item) => item.group === group);
+            const containsCurrent = items.some((item) => item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/"));
+            return (
+              <details key={group} className="sat-admin-nav-group rounded-xl" open={containsCurrent}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground">
+                  <span>{group}</span><span aria-hidden="true" className="text-xs">⌄</span>
+                </summary>
+                <div className="mt-1 grid gap-1">
+                  {items.map((item) => {
+                    const active = item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/");
+                    const Icon = item.icon;
+                    return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`sat-admin-nav-link ${active ? "is-active" : ""}`}>
+                      <Icon aria-hidden="true"/><span>{item.label}</span>
+                    </Link>;
+                  })}
+                </div>
+              </details>
+            );
+          })}
         </nav>
         <div className="sat-admin-sidebar-foot"><Shield size={16}/><span>حماية وإدارة SaTool</span></div>
       </aside>
@@ -98,13 +106,22 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
           </div>
           <div className="sat-admin-topbar-actions">{actions}</div>
         </header>
-        <div className="sat-admin-mobile-nav" aria-label="أقسام الإدارة">
-          {visibleNav.map((item) => {
-            const active = item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/");
-            const Icon = item.icon;
-            return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`sat-admin-mobile-link ${active ? "is-active" : ""}`}><Icon size={16}/><span>{item.label}</span></Link>;
+        <nav className="sat-admin-mobile-nav" aria-label="أقسام الإدارة">
+          {groups.map((group) => {
+            const items = visibleNav.filter((item) => item.group === group);
+            const containsCurrent = items.some((item) => item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/"));
+            return <details key={group} className="min-w-0 rounded-xl border border-border/70 bg-card/90" open={containsCurrent}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-bold"><span>{group}</span><span aria-hidden="true">⌄</span></summary>
+              <div className="grid gap-1 border-t border-border/70 p-2">
+                {items.map((item) => {
+                  const active = item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/");
+                  const Icon = item.icon;
+                  return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`sat-admin-mobile-link ${active ? "is-active" : ""}`}><Icon size={16}/><span>{item.label}</span></Link>;
+                })}
+              </div>
+            </details>;
           })}
-        </div>
+        </nav>
         {msg && <div role="status" className="sat-admin-message">{msg}</div>}
         <main className="sat-admin-page"><div className="contents">{children}</div></main>
       </div>
