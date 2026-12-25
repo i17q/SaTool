@@ -131,7 +131,9 @@ export default function StaffWorkspacePage() {
       </article>)}</div>
     </section>
 
-    {isLead && <section className={box+" space-y-3"}>
+    {isLead && <details className={box+" space-y-3"}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold"><span className="flex items-center gap-2"><Plus size={18} className="text-cyan-300"/>تكليف عضو بمهمة</span><span className="text-xs font-normal text-muted-foreground">فتح النموذج ⌄</span></summary>
+      <section className="mt-3 space-y-3">
       <div className="flex items-center gap-2"><Plus size={18} className="text-cyan-300"/><h2 className="font-bold">تكليف عضو بمهمة</h2></div>
       <div className="grid gap-3 md:grid-cols-2">
         <input className={inp} placeholder="عنوان المهمة" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)}/>
@@ -141,7 +143,7 @@ export default function StaffWorkspacePage() {
       </div>
       <textarea className={inp} rows={3} placeholder="وصف المهمة ومعيار قبول الإنجاز" value={taskDescription} onChange={e=>setTaskDescription(e.target.value)}/>
       <button className={btn} disabled={!taskTitle.trim()||!taskAssignee} onClick={()=>void createTask()}>إسناد المهمة</button>
-    </section>}
+      </section></details>}
 
     {isLead && <details className={box+" space-y-3"}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold"><span className="flex items-center gap-2"><Users size={18} className="text-cyan-300"/>الفريق وحالة الأداء</span><span className="text-xs text-muted-foreground">عرض التفاصيل ⌄</span></summary>
@@ -167,14 +169,14 @@ export default function StaffWorkspacePage() {
     </details>}
     {!isLead && <section className={box+" space-y-2"}><div className="flex items-center gap-2"><AlertTriangle size={18} className="text-cyan-300"/><h2 className="font-bold">سجل الإنذارات</h2></div>{warnings.length?warnings.map(w=><p key={w.id} className="text-sm">الإنذار {w.number}/3 — {w.reason} <span className="text-xs text-muted-foreground">{new Date(w.at).toLocaleDateString("ar-AE")}</span></p>):<p className="text-sm text-muted-foreground">لا توجد إنذارات مسجلة.</p>}</section>}
 
-    {report&&<section className={box+" space-y-3"}><div className="flex items-center gap-2"><FileBarChart2 size={18} className="text-cyan-300"/><h2 className="font-bold">تقرير {report.month}</h2></div><div className="grid grid-cols-2 gap-3"><Metric label="إجراءات موثقة" value={report.activityCount} icon={Activity}/><Metric label="مهام مكتملة" value={report.completedTasks} icon={CheckCircle2}/></div><h3 className="text-sm font-bold">المهام</h3>{report.tasks.map(t=><p key={t.id} className="text-sm">{t.title} — {statusName[t.status]||t.status}{t.completionNote ? " · "+t.completionNote : ""}</p>)}<h3 className="text-sm font-bold">سجل العمل</h3>{report.activity.slice(0,30).map((a,i)=><p key={i} className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString("ar-AE")} · {a.summary}</p>)}{report.warnings.length>0&&<p className="text-sm text-amber-300">عدد الإنذارات خلال الشهر: {report.warnings.length}</p>}</section>}
+    {report&&<details className={box+" space-y-3"}><summary className="cursor-pointer list-none font-bold">التقرير التفصيلي لشهر {report.month} <span className="float-left text-xs font-normal text-muted-foreground">عرض التفاصيل ⌄</span></summary><section className="mt-3 space-y-3"><div className="flex items-center gap-2"><FileBarChart2 size={18} className="text-cyan-300"/><h2 className="font-bold">تقرير {report.month}</h2></div><div className="grid grid-cols-2 gap-3"><Metric label="إجراءات موثقة" value={report.activityCount} icon={Activity}/><Metric label="مهام مكتملة" value={report.completedTasks} icon={CheckCircle2}/></div><h3 className="text-sm font-bold">المهام</h3>{report.tasks.map(t=><p key={t.id} className="text-sm">{t.title} — {statusName[t.status]||t.status}{t.completionNote ? " · "+t.completionNote : ""}</p>)}<h3 className="text-sm font-bold">سجل العمل</h3>{report.activity.slice(0,30).map((a,i)=><p key={i} className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString("ar-AE")} · {a.summary}</p>)}{report.warnings.length>0&&<p className="text-sm text-amber-300">عدد الإنذارات خلال الشهر: {report.warnings.length}</p>}</section></details>}
 
-    <section className={box+" space-y-3"}>
+    <details className={box+" space-y-3"}><summary className="flex cursor-pointer list-none items-center gap-2 font-bold"><Bot size={18} className="text-cyan-300"/>مساعد الرتبة الذكي</summary><section className="mt-3 space-y-3">
       <div className="flex items-center gap-2"><Bot size={20} className="text-cyan-300"/><div><h2 className="font-bold">{role==="moderator"?"مساعد المودريتر":role==="supervisor"?"مساعد المشرف":role==="trainer"?"مساعد المدرب":"مساعد مدير النظام"}</h2><p className="text-xs text-muted-foreground">مساعد خاص بالرتبة، يلتزم بحدود صلاحياتك.</p></div></div>
       <textarea className={inp} rows={3} placeholder="اكتب ما تحتاج مساعدة فيه: تخطيط مهمة، مراجعة محتوى، بلاغ، أو فكرة تطوير..." value={assistantQuestion} onChange={e=>setAssistantQuestion(e.target.value)}/>
       <button className={btn} disabled={assistantBusy||!assistantQuestion.trim()} onClick={()=>void askAssistant()}>{assistantBusy?"جارٍ التفكير...":"اسأل مساعد الرتبة"}</button>
       {assistantAnswer&&<div className="whitespace-pre-wrap rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm leading-7">{assistantAnswer}</div>}
-    </section>
+    </section></details>
 
     {role==="trainer"&&<details className={box+" space-y-2"}><summary className="cursor-pointer list-none font-bold">مصادر تعليمية مساعدة <span className="float-left text-xs font-normal text-muted-foreground">عرض المصادر ⌄</span></summary><div className="mt-3 flex flex-wrap gap-3 text-sm"><a className="text-cyan-300 underline" href="https://portswigger.net/web-security" target="_blank" rel="noreferrer">Web Security Academy</a><a className="text-cyan-300 underline" href="https://skillsforall.com/" target="_blank" rel="noreferrer">Cisco Skills for All</a></div></details>}
     {role==="moderator"&&<section className={box+" space-y-2"}><h2 className="font-bold">أدوات المودريتر</h2><div className="flex flex-wrap gap-2"><Link className={btn2} href="/admin/chat">مراجعة البلاغات</Link><Link className={btn2} href="/admin/tickets">تذاكر الدعم</Link><Link className={btn2} href="/admin/users">حسابات الأعضاء</Link></div></section>}
