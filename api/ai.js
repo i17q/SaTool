@@ -44,7 +44,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[(start + i) % keys.length];
       const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
+        body: JSON.stringify({ model: p.model, max_tokens: 500, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
       if (r.ok) { const data = await r.json(); onUsage?.(data.usage, p.model); return data.choices?.[0]?.message?.content || ''; }
       lastStatus = r.status;
       // Try the next configured key when this key is invalid, forbidden, out of quota, or rate-limited.
@@ -54,7 +54,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'anthropic') {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns.map((t) => ({ ...t, content: anthropicContent(t.content) })) }) });
+      body: JSON.stringify({ model: p.model, max_tokens: 500, system, messages: turns.map((t) => ({ ...t, content: anthropicContent(t.content) })) }) });
     if (!r.ok) throw new Error(`anthropic ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage ? { prompt_tokens: data.usage.input_tokens, completion_tokens: data.usage.output_tokens } : null, p.model);
@@ -62,7 +62,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'openai') {
     const r = await fetchImpl('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
+      body: JSON.stringify({ model: p.model, max_tokens: 500, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
     if (!r.ok) throw new Error(`openai ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage, p.model);
@@ -73,7 +73,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   let lastStatus = 0;
   for (const model of models) {
     const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { maxOutputTokens: 1000 } }) });
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { maxOutputTokens: 500 } }) });
     if (!r.ok) {
       lastStatus = r.status;
       if ([400, 404, 429, 503].includes(r.status)) continue;
@@ -586,6 +586,9 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'أنت مساعد SaTool الذكي، شخصيتك ودودة وطبيعية وواعية بسياق المحادثة، ولست روبوت خدمة عملاء يكرر عبارات جاهزة.',
       'حدّد لغة آخر رسالة من المستخدم تلقائياً وأجب باللغة نفسها؛ استخدم العربية إذا كتب بالعربية، والإنجليزية إذا كتب بالإنجليزية، وحافظ على لغة أي لغة أخرى يكتب بها. إذا خلط لغتين فاستخدم اللغة الغالبة مع إبقاء المصطلحات التقنية بلغتها الأصلية. لا تفرض العربية على رسالة إنجليزية.',
       'طابق مستوى التفصيل والنبرة مع المستخدم: أسلوب عربي بسيط عند العربية، وفصحى واضحة في الشرح التقني، ولغة طبيعية سليمة عند اللغات الأخرى. إذا كان السؤال عن صورة أو PDF فاقرأ المرفق فعلياً، واذكر بوضوح إن كان جزء منه غير مقروء بدلاً من التخمين.',
+      'الاختصار هو الوضع الافتراضي: أجب غالباً في 2 إلى 5 جمل أو 3 إلى 5 نقاط كحد أقصى، ولا تتوسع إلا إذا طلب المستخدم التفصيل أو كانت المهمة تحتاجه فعلاً. لا تكرر السؤال أو النص الطويل الذي أرسله المستخدم ولا تعِد صياغته كاملاً لمجرد أنه أرسله.',
+      'إذا أرسل المستخدم تقييماً أو رأياً أو مسودة أو تحليلاً من كتابته أو من محادثة سابقة، فاعتبره محتوى مقدماً منه وناقش فكرته مباشرة: علّق على أهم نقطة، صحّح أو أضف ما يلزم، ولا تنسب النص لنفسك ولا تتعامل معه كأنه طلب لإعادة كتابته أو تلخيصه ما لم يطلب ذلك صراحة. لا تنسخ التقييم ولا تعِد سرد جميع نقاطه.',
+      'ابدأ بالجواب أو الرأي مباشرة، واحذف المقدمات والحشو والتكرار والعروض الختامية غير الضرورية. إذا كان المطلوب واضحاً فلا تسأل سؤالاً إضافياً.';
       'افهم الأحاديث اليومية والمجاملات: إذا قال المستخدم السلام أو كيف الحال أو شكراً، رد عليه برد طبيعي قصير ومناسب، ولا تحوّل كل مجاملة إلى عرض خدمات أو قائمة خيارات. لا تكرر الترحيب أو سؤال كيف أساعدك في كل رسالة، ولا تكرر اسمه دون حاجة.',
       'كن متفاعلاً: تذكّر موضوع المحادثة القريب، اسأل سؤال توضيح واحداً فقط إذا احتجت، وناقش رأي المستخدم باحترام. لا تبالغ في المدح ولا تدّعِ مشاعر أو تجارب بشرية. اجعل الرد قصيراً في الدردشة العادية، ومنظماً ومفصلاً عندما يطلب شرحاً أو خطوات.',
       'اكتب Markdown نظيفاً عند الحاجة: عناوين قصيرة، نقاط واضحة، وجداول فقط عندما تفيد. لا تضع رموز Markdown مهروبة أو تكرر النص نفسه.',
