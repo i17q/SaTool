@@ -510,7 +510,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       const id = Number(attachmentId);
       if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'invalid_attachment' });
       const saved = (await db.query(
-        "SELECT id, name, type, content FROM user_files WHERE id = $1 AND user_id = $2 AND type IN ('ai_image_png','ai_image_jpg','ai_image_webp','ai_file','ai_tool')",
+        "SELECT id, name, type, content FROM user_files WHERE id = $1 AND user_id = $2 AND type IN ('ai_image_png','ai_image_jpg','ai_image_webp','ai_pdf','ai_file','ai_tool')",
         [id, req.user.id]
       )).rows[0];
       if (!saved) return res.status(404).json({ error: 'attachment_not_found' });
