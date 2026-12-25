@@ -21,7 +21,7 @@ export function pickProvider(env, geminiKey) {
   const forced = env.AI_PROVIDER;
   const name = forced && keys[forced] ? forced : ['freemodel', 'anthropic', 'openai', 'gemini'].find((k) => keys[k]);
   const requestedModel = env.AI_MODEL || DEFAULT_MODEL[name];
-  const model = name === 'gemini' && /^gemini-(?:1\\.|2\\.0|2\\.5)/.test(requestedModel) ? DEFAULT_MODEL.gemini : requestedModel;
+  const model = name === 'gemini' && /^gemini-(?:1\.|2\.0|2\.5)/.test(requestedModel) ? DEFAULT_MODEL.gemini : requestedModel;
   return name ? { name, key: keys[name], keys: name === 'freemodel' ? freeModelKeys : [keys[name]], model } : null;
 }
 
