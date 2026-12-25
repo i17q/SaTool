@@ -57,11 +57,14 @@ test('daily reward: once per day, streak grows, server picks the amount', async 
   assert.equal(c.body.claims.daily.claimedToday, true);
 });
 
-test('quiz reward: once per day and capped', async () => {
-  assert.equal((await call('POST', '/api/claims/quiz', { score: -5 }, b.token)).status, 400);
-  const r = await call('POST', '/api/claims/quiz', { score: 5000 }, b.token);
-  assert.equal(r.body.reward, 25);
-  assert.equal((await call('POST', '/api/claims/quiz', { score: 10 }, b.token)).status, 409);
+test('client-supplied quiz scores cannot mint points without a server-verified attempt', async () => {
+  const before = await me(b);
+  for (const score of [0, 100, 5000]) {
+    const r = await call('POST', '/api/claims/quiz', { score }, b.token);
+    assert.equal(r.status, 403);
+    assert.equal(r.body.error, 'quiz_verification_required');
+  }
+  assert.equal(await me(b), before);
 });
 
 test('roulette: server draws once per day', async () => {
