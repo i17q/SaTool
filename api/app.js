@@ -155,8 +155,25 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountFeatures(app, { pconfig, identify, wrap });
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
 
-  // plan gates go in before the routes they guard are mounted, so each gate runs before its handler
-  app.post('/api/ai/ask', auth, ent.gate('learning_room.ai_questions'));
+  // Plan limits for members; staff receive the agreed 500 AI questions per Dubai day.
+  const aiQuestionGate = wrap(async (req, res, next) => {
+    if (!['admin', 'supervisor', 'moderator', 'trainer'].includes(req.user.role)) {
+      return ent.gate('learning_room.ai_questions')(req, res, next);
+    }
+    const day = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
+    const key = 'ai_staff_questions:' + day;
+    const now = new Date().toISOString();
+    const reserved = await db.query(
+      "INSERT INTO user_kv (user_id, key, value, updated_at) VALUES ($1,$2,'1',$3) ON CONFLICT (user_id, key) DO UPDATE SET value = CAST(CAST(user_kv.value AS INTEGER) + 1 AS TEXT), updated_at = $3 WHERE CAST(user_kv.value AS INTEGER) < 500 RETURNING value",
+      [req.user.id, key, now]
+    );
+    if (!reserved.rows.length) return res.status(403).json({ error: 'limit_reached', feature: 'learning_room.ai_questions', limit: 500, used: 500, period: 'day' });
+    res.on('finish', () => {
+      if (res.statusCode >= 400) db.query('UPDATE user_kv SET value = CAST(MAX(0, CAST(value AS INTEGER) - 1) AS TEXT) WHERE user_id = $1 AND key = $2', [req.user.id, key]).catch(() => {});
+    });
+    return next();
+  });
+  app.post('/api/ai/ask', auth, aiQuestionGate);
   mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify, meter: aiMeter, entitlements: ent });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
