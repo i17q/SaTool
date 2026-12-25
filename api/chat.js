@@ -10,7 +10,8 @@ const URL_GLOBAL_RE = /(?:\b(?:https?|ftp|file):\/\/|\bmailto:|\bwww\.)[^\s<>{}]
 const IP_RE = /(?:^|[\s([{])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/u;
 const normalizeLinkText = (value) => String(value || '').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g, '');
 const deobfuscateLinks = (value) => normalizeLinkText(value)
-  .replace(/([\p{L}\p{N}])\s*(?:\[dot\]|\(dot\)|\{dot\})\s*([\p{L}\p{N}])/giu, '$1.$2')
+  .replace(/\bhxxps?:\/\//giu, 'http://')
+  .replace(/([\p{L}\p{N}])\s*(?:\[\.\]|\[dot\]|\(dot\)|\{dot\})\s*([\p{L}\p{N}])/giu, '$1.$2')
   .replace(/([\p{L}\p{N}])\s+dot\s+([\p{L}\p{N}])/giu, '$1.$2');
 const hasLink = (value) => {
   const text = normalizeLinkText(value), expanded = deobfuscateLinks(value);
