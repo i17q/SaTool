@@ -204,6 +204,7 @@ export default function AdminDashboardPage() {
           <p className="text-xs text-muted-foreground">الرتب تُغيَّر من شاشة الأعضاء، ويقتصر ذلك على الأدمن.</p>
         </section>
       </div>
+      </details>
 
       <details className={`${box} space-y-3`}><summary className="cursor-pointer list-none font-bold">الخزنة والنقل المالي</summary>
       <section className="space-y-3" aria-labelledby="treasury-title">
