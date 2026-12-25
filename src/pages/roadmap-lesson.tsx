@@ -93,7 +93,7 @@ export default function RoadmapLessonPage() {
   const reload = () => api<Payload>("GET", `/api/learn/lessons/${l.id}`).then(setD).catch(() => {});
 
   return (
-    <div className="min-h-[calc(100vh-8rem)] bg-background pb-24" dir="rtl">
+    <div className="satool-lesson-room min-h-[calc(100vh-8rem)] bg-background pb-24" dir="rtl">
       <div className="border-b border-border bg-card/70 px-4 md:px-7 py-3 flex flex-wrap items-center justify-between gap-3">
         <Link href={`/roadmap/${l.trackId}`} className="text-sm text-muted-foreground inline-flex items-center gap-2 hover:text-foreground"><ChevronLeft className="w-4 h-4 rotate-180" />{d.trackTitle}</Link>
         <div className="text-xs text-muted-foreground">أساسيات التعلّم <span className="mx-2">·</span> {stage + 1} من {stages.length} <span className="mx-2">·</span> {l.minutes} دقيقة</div>
@@ -109,7 +109,7 @@ export default function RoadmapLessonPage() {
           </nav>
         </aside>
         <main className="min-w-0 px-3 md:px-5 xl:px-7 py-5 md:py-7">
-          <div className="w-full max-w-none mx-auto">
+          <div className="lesson-content w-full max-w-none mx-auto">
             <header className="mb-7 space-y-5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-bold text-primary">{d.trackTitle}</span>
