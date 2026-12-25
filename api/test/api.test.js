@@ -434,7 +434,12 @@ test('weekly event: admin publishes, users submit once, server pays, admin revie
     assert.equal((await call('GET', '/api/admin/events/entries', null, u.data.token)).status, 403);
     const list = (await call('GET', '/api/admin/events/entries', null, admin)).data.entries;
     assert.equal(list.length, 1);
-    const rv = await call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 500 }, admin);
+    const reviews = await Promise.all([1, 2].map(() =>
+      call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 500 }, admin)
+    ));
+    assert.equal(reviews.filter((r) => r.status === 200).length, 1);
+    assert.equal(reviews.filter((r) => r.status === 409 && r.data.error === 'review_conflict').length, 1);
+    const rv = reviews.find((r) => r.status === 200);
     assert.equal(rv.data.entry.status, 'approved');
     assert.equal((await call('GET', '/api/auth/me', null, u.data.token)).data.user.points, 850);
     assert.equal((await call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 100 }, admin)).status, 400);
