@@ -350,3 +350,37 @@ html.light .sat-admin-button.border-border { background:linear-gradient(145deg,#
   .sat-admin-button { transition:none; }
   .sat-admin-button:not(:disabled):hover { transform:none; }
 }
+
+
+/* Consistent interaction language for action buttons across the whole product. */
+main :is(button,a)[class*="bg-primary"] {
+  color:#03242c;
+  background-image:linear-gradient(120deg,#67e8f9 0%,#22d3ee 58%,#06b6d4 100%);
+  box-shadow:0 7px 20px rgba(6,182,212,.16);
+}
+main button:not(:disabled) {
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease,border-color .16s ease;
+}
+main button:not(:disabled):hover {
+  filter:brightness(1.055);
+}
+main button:not(:disabled):active {
+  transform:scale(.985);
+}
+main button:focus-visible, main a:focus-visible {
+  outline:2px solid var(--sat-accent-strong);
+  outline-offset:3px;
+}
+.sat-cta,.sat-pill,.sat-chip,.sat-tab {
+  transition:transform .17s ease,box-shadow .17s ease,background .17s ease,border-color .17s ease;
+}
+.sat-cta:not(:disabled):hover,.sat-pill:hover,.sat-chip:hover {
+  transform:translateY(-1px);
+}
+.sat-cta:not(:disabled):active,.sat-pill:active,.sat-chip:active {
+  transform:scale(.985);
+}
+@media(prefers-reduced-motion:reduce) {
+  main button,.sat-cta,.sat-pill,.sat-chip,.sat-tab { transition:none !important; }
+  main button:not(:disabled):active,.sat-cta:not(:disabled):hover,.sat-pill:hover,.sat-chip:hover { transform:none; }
+}
