@@ -107,6 +107,7 @@ export default function StaffWorkspacePage() {
 
   return <AdminShell title={title} subtitle={subtitle} msg={message}>
     <div className="sat-admin-workspace">
+    <div className="sat-admin-section-heading"><h2>ملخص الشهر</h2><p>متابعة المهام والإنجازات والنشاط والإنذارات ضمن صلاحيات رتبتك.</p></div>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Metric label="مهام هذا الشهر" value={overview?.tasks.total ?? "—"} icon={ClipboardList}/>
       <Metric label="مهام مكتملة" value={overview?.tasks.completed ?? "—"} icon={CheckCircle2}/>
