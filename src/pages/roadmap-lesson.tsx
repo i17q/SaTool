@@ -183,6 +183,15 @@ export default function RoadmapLessonPage() {
             <div><div className="text-xs font-bold tracking-wide text-violet-400">القسم الثاني · التطبيق</div><h2 className="mt-1 text-xl font-extrabold">المختبر والتدريب العملي</h2><p className="mt-1 text-xs leading-6 text-muted-foreground">طبّق ما تتعلمه هنا مباشرة، دون مغادرة الشرح.</p></div>
             <span className="rounded-xl bg-violet-500/15 p-3 text-violet-300"><Lightbulb className="w-5 h-5"/></span>
           </div>
+          <section className="rounded-xl border border-violet-400/20 bg-violet-500/[0.045] p-3 space-y-2">
+            <h3 className="text-xs font-bold text-violet-300">طريقة حل التدريب</h3>
+            <ol className="list-decimal space-y-1.5 ps-5 text-xs leading-6 text-muted-foreground">
+              <li>اقرأ المطلوب وحدّد ما يجب إدخاله وما النتيجة المطلوبة.</li>
+              <li>قسّم المهمة إلى خطوات صغيرة، وابدأ بالجزء الأبسط.</li>
+              <li>شغّل الحل داخل المختبر، وافحص النتيجة وعدّل الأخطاء.</li>
+              <li>اكتب سبب نجاح الحل وما الذي تعلمته منه قبل الانتقال.</li>
+            </ol>
+          </section>
           {l.lab && d.labSessionId && <section className="rounded-xl border bg-background/70 p-3 space-y-3"><div><div className="text-[11px] text-violet-400 font-bold">مختبر الدرس</div><h3 className="font-bold mt-1">{l.lab.title}</h3></div><LabView key={d.labSessionId} lab={l.lab} onSubmit={submitLab} onRetry={reload}/></section>}
           {l.lab && !d.labSessionId && !l.labLocked && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><h3 className="font-bold">جلسة المختبر غير جاهزة</h3><p className="text-xs leading-6 text-muted-foreground">تعذر تجهيز جلسة آمنة لهذا المختبر. أعد المحاولة لإنشاء جلسة جديدة.</p><button type="button" onClick={reload} className="rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">إعادة تجهيز المختبر</button></section>}
           {l.labLocked && <section className="rounded-xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-2"><div className="flex items-center gap-2 font-bold"><LockKeyhole className="w-4 h-4 text-amber-400"/>مختبر متقدم</div><p className="text-xs leading-6 text-muted-foreground">هذا المختبر متاح لباقة Elite فقط.</p><Link href="/plans" className="inline-flex rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold">عرض الخطط</Link></section>}
