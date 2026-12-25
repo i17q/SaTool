@@ -231,6 +231,7 @@ test('staff AI questions use a separate 500-per-Dubai-day allowance', async () =
     assert.equal(blocked.status, 403);
     assert.equal(blocked.body.error, 'limit_reached');
     assert.equal(blocked.body.limit, 500);
+    assert.equal((await call('POST', '/api/staff/assistant', { question: 'رتب مهامي' }, adminToken)).status, 403);
   } finally {
     srv.closeAllConnections?.(); srv.close();
   }
