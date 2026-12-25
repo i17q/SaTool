@@ -11,12 +11,13 @@ const LESSON_TEMPLATE = (trackId: string) => ({
   sections: [{ title: "", body: [""], example: "", note: "", table: { head: ["", ""], rows: [["", ""]] } }, { title: "", body: [""] }],
   terms: [{ term: "", def: "" }], summary: ["", ""], cards: [{ front: "", back: "" }],
   activity: { type: "match", title: "", pairs: [{ left: "", right: "" }, { left: "", right: "" }, { left: "", right: "" }] },
-  quiz: [{ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" }, { type: "tf", q: "", options: ["صح", "خطأ"], answer: 0, why: "" }, { type: "order", q: "", options: ["الخطوة الأولى", "الثانية", "الثالثة"], why: "" }, { type: "mcq", q: "", options: ["", ""], answer: 0, why: "" }],
+  quiz: Array.from({ length: 8 }, () => ({ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" })),
+  exercises: Array.from({ length: 3 }, (_, i) => ({ kind: "py", title: "تدريب عملي " + (i + 1), task: "", hint: "", hints: ["", "", ""], starter: "# اكتب حلك هنا\\n", expected: "", solution: "" })),
   published: false,
 });
 interface Stats { learners: number; lessonsCompleted: number; attempts: number; passRate: number; certificates: number; perLesson: { lessonId: string; done: number }[] }
 interface Cert { no: string; user: string; username: string; title: string; score: number | null; at: string }
-const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [] });
+const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [], exercises: l.exercises || [] });
 const ID_OK = /^[a-z0-9][a-z0-9_-]{1,60}$/;
 
 function UnitBoard({ value, onChange, lessons }: { value: string; onChange: (next: string) => void; lessons: {id:string;title?:string;published:boolean}[] }) {
