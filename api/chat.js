@@ -37,13 +37,17 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
   const touch = (u) => presence.set(u.id, { name: u.display_name || u.username, role: u.role, seen: Date.now() });
 
   async function chatBotUser() {
-    let bot = (await db.query('SELECT id, username, display_name, role FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
-    if (bot) return bot;
-    await db.query(
-      'INSERT INTO users (username, username_lower, display_name, password_hash, role, points, specializations) VALUES ($1,$1,$2,$3,$4,0,$5) ON CONFLICT (username_lower) DO NOTHING',
-      ['satool_ai', 'مساعد SaTool', randomBytes(32).toString('hex'), 'user', '[]']
-    );
-    bot = (await db.query('SELECT id, username, display_name, role FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
+    const marker = 'satool-internal:assistant:';
+    let bot = (await db.query('SELECT id, username, display_name, role, password_hash FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
+    if (bot && !String(bot.password_hash || '').startsWith(marker)) throw new Error('reserved_chat_bot_username_conflict');
+    if (!bot) {
+      await db.query(
+        'INSERT INTO users (username, username_lower, display_name, password_hash, role, points, specializations) VALUES ($1,$1,$2,$3,$4,0,$5) ON CONFLICT (username_lower) DO NOTHING',
+        ['satool_ai', 'مساعد SaTool', marker + randomBytes(32).toString('hex'), 'user', '[]']
+      );
+      bot = (await db.query('SELECT id, username, display_name, role, password_hash FROM users WHERE username_lower = $1', ['satool_ai'])).rows[0];
+      if (!bot || !String(bot.password_hash || '').startsWith(marker)) throw new Error('reserved_chat_bot_username_conflict');
+    }
     return bot;
   }
 
@@ -312,7 +316,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const botMention = !dm && /(?:^|\s)@(satool|satool_ai|مساعد_ساتول)(?=$|\s|[،,.!?])/i.test(content);
     if (botMention && typeof app.locals.generateChatMentionReply === 'function') {
       try {
-        const answer = String(await app.locals.generateChatMentionReply({ username: name, message: content, channel })).replace(URL_RE, '').trim().slice(0, MAX_LEN);
+        const answer = String(await app.locals.generateChatMentionReply({ userId: req.user.id, username: name, message: content, channel })).replace(URL_RE, '').trim().slice(0, MAX_LEN);
         if (answer) {
           const bot = await chatBotUser();
           await db.query('INSERT INTO chat_messages (channel, user_id, user_name, user_role, content, reply_to, kind) VALUES ($1,$2,$3,$4,$5,$6,$7)', [channel, bot.id, 'مساعد SaTool', 'user', answer, ins.rows[0].id, 'text']);
