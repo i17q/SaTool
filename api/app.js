@@ -858,7 +858,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (key === 'satool_user_tools') return isLeadership || row.owner_id === me.id;
       if (key === 'satool_tickets') return isLeadership;
       if (key === 'satool_ticket_replies' || key === 'chat_messages') return isStaff || row.owner_id === me.id;
-      if (cfg.change === 'admin') return isLeadership || row.owner_id === me.id;
+      if (cfg.change === 'admin') return isLeadership;
       return row.owner_id === me.id;
     };
     for (const item of update) {
