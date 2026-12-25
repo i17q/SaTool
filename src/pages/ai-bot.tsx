@@ -165,7 +165,7 @@ export default function AiBotPage() {
             <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={1} maxLength={2000} placeholder="اكتب رسالتك هنا..." className="max-h-36 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted-foreground" />
             <button aria-label="إرسال الرسالة" disabled={busy || (!input.trim() && !attachment)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
           </div>
-          <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">قد يخطئ المساعد أحياناً؛ تحقق من المعلومات المهمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
+          <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">صور PNG/JPG/WebP حتى 600 ك.ب، وملفات نصية وبرمجية حتى 250 ك.ب. PDF وDOCX غير مدعومين حالياً. Enter للإرسال · Shift+Enter لسطر جديد</p>
         </form>
       </section>
     </div>
