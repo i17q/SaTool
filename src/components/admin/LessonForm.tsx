@@ -3,7 +3,8 @@ import { api } from "@/lib/api";
 
 type Q = { type: "mcq" | "tf" | "order"; q: string; options: string[]; answer?: number; why?: string };
 type Sec = { title: string; body: string[]; example?: string; note?: string; [k: string]: unknown };
-export interface LessonDoc { title: string; minutes: number; level: string; intro: string; goals: string[]; sections: Sec[]; terms: { term: string; def: string }[]; summary: string[]; quiz: Q[]; published?: boolean; [k: string]: unknown }
+type Exercise = { kind?: "py" | "web"; title: string; task: string; hint?: string; hints?: string[]; starter?: string; expected?: string; solution?: string; checks?: { sel: string; msg: string; count?: number; text?: string }[] };
+export interface LessonDoc { title: string; minutes: number; level: string; intro: string; goals: string[]; sections: Sec[]; terms: { term: string; def: string }[]; summary: string[]; quiz: Q[]; exercises?: Exercise[]; published?: boolean; [k: string]: unknown }
 interface Check { problems: string[]; stats: { sections: number; chars: number; quiz: number; terms: number; exercises: number; hasLab: boolean } }
 
 const inp = "w-full rounded-lg border bg-background px-3 py-2 text-sm";
@@ -15,6 +16,7 @@ const PROBLEM_TEXT: Record<string, string> = {
   "content(600+ chars)": "نص الشرح أقل من 600 حرف", "summary(2+)": "ملخص من نقطتين على الأقل", "quiz(4+)": "الاختبار يحتاج 4 أسئلة صحيحة على الأقل",
 };
 const blankQ = (): Q => ({ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" });
+const blankExercise = (i: number): Exercise => ({ kind: "py", title: "تدريب عملي " + (i + 1), task: "", hint: "", hints: ["", "", ""], starter: "# اكتب حلك هنا\n", expected: "", solution: "" });
 
 export default function LessonForm({ value, onChange }: { value: LessonDoc; onChange: (v: LessonDoc) => void }) {
   const [check, setCheck] = useState<Check | null>(null);
@@ -25,6 +27,8 @@ export default function LessonForm({ value, onChange }: { value: LessonDoc; onCh
   }, [value]);
   const setSec = (i: number, p: Partial<Sec>) => set({ sections: value.sections.map((s, k) => (k === i ? { ...s, ...p } : s)) });
   const setQ = (i: number, p: Partial<Q>) => set({ quiz: value.quiz.map((q, k) => (k === i ? { ...q, ...p } : q)) });
+  const exercises = value.exercises || [];
+  const setExercise = (i: number, p: Partial<Exercise>) => set({ exercises: exercises.map((x, k) => k === i ? { ...x, ...p } : x) });
   const move = <T,>(arr: T[], i: number, d: number) => { const j = i + d; if (j < 0 || j >= arr.length) return arr; const c = [...arr]; [c[i], c[j]] = [c[j], c[i]]; return c; };
 
   return (
@@ -58,6 +62,41 @@ export default function LessonForm({ value, onChange }: { value: LessonDoc; onCh
       <label className="block text-xs text-muted-foreground">المصطلحات، سطر لكل مصطلح بالشكل: المصطلح | تعريفه
         <textarea className={`${inp} mt-1`} rows={3} value={value.terms.map((t) => `${t.term} | ${t.def}`).join("\n")} onChange={(e) => set({ terms: e.target.value.split("\n").map((l) => { const [a, ...r] = l.split("|"); return { term: (a || "").trim(), def: r.join("|").trim() }; }) })} /></label>
 
+      <section className="space-y-3 rounded-2xl border border-cyan-400/25 bg-cyan-400/[0.035] p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="font-bold text-sm">التطبيق العملي والتمارين البرمجية ({exercises.length})</h3><p className="mt-1 text-xs leading-6 text-muted-foreground">أضف تدريبات قابلة للتنفيذ، مع وصف واضح ومدخلات وناتج متوقع وتلميحات تدريجية. استهدف 3 تدريبات أو أكثر لكل درس.</p></div>
+          <button type="button" className={small} onClick={() => set({ exercises: [...exercises, blankExercise(exercises.length)] })}>+ إضافة تدريب</button>
+        </div>
+        {exercises.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">لا توجد تدريبات بعد. أضف أول تدريب عملي ليطبّق المتعلم ما فهمه.</p>}
+        {exercises.map((x, i) => (
+          <article key={i} className="space-y-3 rounded-xl border bg-card p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="text-xs text-cyan-300">التدريب {i + 1}</b>
+              <input className={inp + " min-w-0 flex-1"} value={x.title} placeholder="عنوان التدريب" onChange={(e) => setExercise(i, { title: e.target.value })} />
+              <button type="button" className={small} disabled={i === 0} onClick={() => set({ exercises: move(exercises, i, -1) })} aria-label="تحريك التدريب للأعلى">↑</button>
+              <button type="button" className={small} disabled={i === exercises.length - 1} onClick={() => set({ exercises: move(exercises, i, 1) })} aria-label="تحريك التدريب للأسفل">↓</button>
+              <button type="button" className={small + " text-rose-400"} onClick={() => confirm("حذف التدريب؟") && set({ exercises: exercises.filter((_, k) => k !== i) })}>حذف</button>
+            </div>
+            <textarea className={inp} rows={3} value={x.task} placeholder="المطلوب بالتفصيل: ما الذي سينفذه المتعلم؟ وما الشروط التي يجب مراعاتها؟" onChange={(e) => setExercise(i, { task: e.target.value })} />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <textarea className={inp} rows={3} value={x.hint || ""} placeholder="تلميح مختصر يساعد دون كشف الحل" onChange={(e) => setExercise(i, { hint: e.target.value })} />
+              <textarea className={inp} rows={3} value={lines(x.hints || [])} placeholder="تلميحات متدرجة، سطر لكل تلميح" onChange={(e) => setExercise(i, { hints: toLines(e.target.value).slice(0, 3) })} />
+            </div>
+            <label className="block text-xs text-muted-foreground">بداية الكود — يراها المتعلم ويكمل عليها
+              <textarea dir="ltr" spellCheck={false} className={inp + " mt-1 font-mono text-xs"} rows={5} value={x.starter || ""} onChange={(e) => setExercise(i, { starter: e.target.value })} />
+            </label>
+            {x.kind === "web" ? <p className="text-xs text-muted-foreground">هذا تدريب ويب؛ تم الإبقاء على اختبارات المعاينة المرتبطة به دون تغيير.</p> : <>
+              <label className="block text-xs text-muted-foreground">الناتج المتوقع للتحقق الآلي
+                <textarea dir="ltr" className={inp + " mt-1 font-mono text-xs"} rows={2} value={x.expected || ""} onChange={(e) => setExercise(i, { expected: e.target.value })} />
+              </label>
+              <label className="block text-xs text-muted-foreground">الحل النموذجي — لا يظهر إلا بعد محاولات المتعلم
+                <textarea dir="ltr" spellCheck={false} className={inp + " mt-1 font-mono text-xs"} rows={5} value={x.solution || ""} onChange={(e) => setExercise(i, { solution: e.target.value })} />
+              </label>
+            </>}
+          </article>
+        ))}
+      </section>
+
       <div className="space-y-2">
         <div className="flex items-center justify-between"><h3 className="font-bold text-sm">أسئلة الاختبار ({value.quiz.length})</h3><button type="button" className={small} onClick={() => set({ quiz: [...value.quiz, blankQ()] })}>+ سؤال</button></div>
         {value.quiz.map((q, i) => (
@@ -84,7 +123,7 @@ export default function LessonForm({ value, onChange }: { value: LessonDoc; onCh
 
       <div className={`rounded-xl border p-3 text-sm ${check && !check.problems.length ? "border-green-500/40 bg-green-500/10" : "bg-secondary/40"}`}>
         {!check ? "جارٍ الفحص..." : <>
-          <div className="text-xs text-muted-foreground mb-1">{check.stats.sections} أقسام، {check.stats.chars} حرفاً، {check.stats.quiz} أسئلة صالحة، {check.stats.terms} مصطلحات{check.stats.exercises ? `، ${check.stats.exercises} تمرين برمجي` : ""}</div>
+          <div className="text-xs text-muted-foreground mb-1">{check.stats.sections} أقسام، {check.stats.chars} حرفاً، {check.stats.quiz} أسئلة صالحة، {check.stats.terms} مصطلحات، {check.stats.exercises} تدريبات عملية</div>
           {check.problems.length ? <ul className="list-disc ps-5 space-y-0.5">{check.problems.map((p) => <li key={p}>{PROBLEM_TEXT[p] || p}</li>)}</ul> : <div>الدرس مكتمل وجاهز للنشر.</div>}</>}
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(value.published)} onChange={(e) => set({ published: e.target.checked })} />نشر الدرس للمتعلمين{check?.problems.length ? " (لن ينجح قبل إكمال النواقص)" : ""}</label>
