@@ -65,15 +65,19 @@ export function fileEngine(name, buf) {
 }
 
 export function codeEngine(name, text) {
-  const python = /\.py$/i.test(name);
-  const javascript = /\.(js|mjs|jsx|ts|tsx)$/i.test(name);
-  // The publisher's "other" language is stored as .txt. Treat it as generic source,
-  // not as an exemption from code checks; otherwise changing the language label bypasses scanning.
-  const genericSource = /\.txt$/i.test(name);
-  if (!python && !javascript && !genericSource) return { engine: 'code', status: 'not_applicable', summary: 'لا يوجد محلل كود لهذا النوع', findings: [] };
-  const genericRules = [...CODE_RULES, ...JS_RULES.filter(([rule]) => rule !== 'js.eval')];
-  const rules = genericSource ? genericRules : python ? CODE_RULES : JS_RULES;
-  const findings = runRules(rules, name, text, 'code');
+  const source = /\.(py|txt|js|mjs|jsx|ts|tsx|sh|php|ps1|go|html|css)$/i.test(name);
+  if (!source) return { engine: 'code', status: 'not_applicable', summary: 'لا يوجد محلل كود لهذا النوع', findings: [] };
+  // Run cross-language dangerous-pattern checks for every accepted source type.
+  // The client-selected language/extension must never turn off the code engine.
+  const findings = [
+    ...runRules(CODE_RULES, name, text, 'code'),
+    ...runRules(JS_RULES.filter(([rule]) => rule !== 'js.eval'), name, text, 'code'),
+    ...runRules([
+      ['code.process-execution', 'high', /\b(shell_exec|passthru|system|popen|proc_open)\s*\(/i, 'استدعاء دالة تنفذ أوامر النظام'],
+      ['code.powershell-invoke-expression', 'high', /\bInvoke-Expression\b/i, 'تنفيذ نص ديناميكي في PowerShell'],
+      ['code.go-process', 'medium', /\bexec\.Command\s*\(/, 'تشغيل عملية خارجية؛ تحقق من مصدر المدخلات'],
+    ], name, text, 'code'),
+  ];
   return { engine: 'code', status: statusOf(findings), summary: String(findings.length) + ' ملاحظة', findings };
 }
 
