@@ -124,7 +124,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const until = new Date(Date.now() + minutes * 60_000).toISOString();
     await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [userId]);
     await db.query('INSERT INTO chat_mutes (user_id, until, reason, by_id) VALUES ($1,$2,$3,$4)', [userId, until, String(reason || '').slice(0, 120), req.user.id]);
-    await notify.toUser(userId, { kind: 'warning', title: 'تم كتم حسابك في الدردشة', body: String(reason || '').slice(0, 100) || 'مخالفة قواعد الدردشة', link: '/chat', actorId: req.user.id });
+    await notify.toUser(userId, { kind: 'warning', title: 'تم كتم حسابك في الدردشة', body: String(reason || '').slice(0, 100) || 'مخالفة قواعد الدردشة', link: dm ? `/chat?dm=${req.user.id}` : '/chat', actorId: req.user.id });
     res.json({ until });
   }));
   app.delete('/api/admin/chat/mute/:userId', auth, staffModerate, wrap(async (req, res) => {
