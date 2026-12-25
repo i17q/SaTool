@@ -531,7 +531,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     if (recent.length >= 30) return res.status(429).json({ error: 'rate_limited' });
     recent.push(now); use.set(req.user.id, recent);
     const p = provider();
-    if (!p) return res.json({ answer: await offline(q), provider: null });
+    if (!p) return res.json({ answer: imagePart ? 'تحليل الصور يحتاج إلى مزوّد ذكاء اصطناعي متصل. أعد المحاولة عند توفره.' : await offline(q + (textAttachment ? `\\n\\nمحتوى الملف المرفق:\\n${textAttachment}` : '')), provider: null });
     const hist = Array.isArray(req.body?.history) ? req.body.history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
     while (hist.length && hist[0].role !== 'user') hist.shift();
     const merged = []; // providers require alternating roles
