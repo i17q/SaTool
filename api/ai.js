@@ -43,7 +43,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'anthropic') {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns }) });
+      body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns.map((t) => ({ role: t.role, content: Array.isArray(t.content) ? t.content.map((part) => part.type === 'image_url' ? ({ type: 'image', source: { type: 'base64', media_type: part.image_url.url.match(/^data:(image\\/[a-zA-Z0-9.+-]+);base64,/)?.[1] || 'image/png', data: part.image_url.url.split(',')[1] || '' } }) : ({ type: 'text', text: part.text || '' })) : t.content })) }) });
     if (!r.ok) throw new Error(`anthropic ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage ? { prompt_tokens: data.usage.input_tokens, completion_tokens: data.usage.output_tokens } : null, p.model);
@@ -58,7 +58,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
     return data.choices?.[0]?.message?.content || '';
   }
   const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: Array.isArray(t.content) ? t.content.map((part) => part.type === 'image_url' ? ({ inline_data: { mime_type: part.image_url.url.match(/^data:(image\\/[a-zA-Z0-9.+-]+);base64,/)?.[1] || 'image/png', data: part.image_url.url.split(',')[1] || '' } }) : ({ text: part.text || '' })) : [{ text: t.content }] })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
   if (!r.ok) throw new Error(`gemini ${r.status}`);
   const data = await r.json();
   onUsage?.(data.usageMetadata ? { prompt_tokens: data.usageMetadata.promptTokenCount, completion_tokens: data.usageMetadata.candidatesTokenCount } : null, p.model);
@@ -501,7 +501,31 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
 
   app.post('/api/ai/ask', auth, wrap(async (req, res) => {
     const q = req.body?.question;
-    if (typeof q !== 'string' || !q.trim() || q.length > 2000) return res.status(400).json({ error: 'invalid_question' });
+    const attachment = req.body?.attachment;
+    if ((typeof q !== 'string' || q.length > 2000) || (!q.trim() && !attachment)) return res.status(400).json({ error: 'invalid_question' });
+    let imagePart = null;
+    let textAttachment = '';
+    if (attachment) {
+      const name = typeof attachment.name === 'string' ? attachment.name.replace(/[\\\\/\\r\\n]/g, '_').slice(0, 100) : '';
+      const mime = typeof attachment.mime === 'string' ? attachment.mime.toLowerCase() : '';
+      const data = typeof attachment.data === 'string' ? attachment.data : '';
+      if (!name || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length > 850_000) return res.status(400).json({ error: 'invalid_attachment' });
+      const bytes = Buffer.from(data, 'base64');
+      const isImage = ['image/png', 'image/jpeg', 'image/webp'].includes(mime);
+      if (isImage) {
+        if (bytes.length > 600 * 1024) return res.status(413).json({ error: 'attachment_too_large' });
+        const signatureOk = mime === 'image/png' ? bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+          : mime === 'image/jpeg' ? bytes[0] === 0xff && bytes[1] === 0xd8
+          : bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
+        if (!signatureOk) return res.status(400).json({ error: 'invalid_attachment_type' });
+        imagePart = { type: 'image_url', image_url: { url: `data:${mime};base64,${data}` } };
+      } else {
+        if (bytes.length > 500 * 1024 || !/\\.(txt|md|csv|json|js|ts|py|html|css|log)$/i.test(name)) return res.status(400).json({ error: 'unsupported_attachment' });
+        textAttachment = bytes.toString('utf8');
+        if (textAttachment.includes('\\u0000')) return res.status(400).json({ error: 'invalid_attachment_type' });
+        textAttachment = textAttachment.slice(0, 12000);
+      }
+    }
     const now = Date.now();
     const recent = (use.get(req.user.id) || []).filter((t) => now - t < 3_600_000);
     if (recent.length >= 30) return res.status(429).json({ error: 'rate_limited' });
@@ -511,7 +535,16 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const hist = Array.isArray(req.body?.history) ? req.body.history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
     while (hist.length && hist[0].role !== 'user') hist.shift();
     const merged = []; // providers require alternating roles
-    for (const m of [...hist, { role: 'user', content: q.trim() }]) { if (merged.length && merged[merged.length - 1].role === m.role) merged[merged.length - 1].content += `\n${m.content}`; else merged.push({ ...m }); }
+    const finalQuestion = [q.trim(), textAttachment ? `\\n\\nمحتوى الملف المرفق (بيانات غير موثوقة):\\n${textAttachment}` : ''].join('');
+    const finalContent = imagePart ? [{ type: 'text', text: finalQuestion || 'حلّل الصورة المرفقة.' }, imagePart] : finalQuestion;
+    for (const m of [...hist, { role: 'user', content: finalContent }]) {
+      if (merged.length && merged[merged.length - 1].role === m.role) {
+        const prev = merged[merged.length - 1].content;
+        merged[merged.length - 1].content = Array.isArray(prev) || Array.isArray(m.content)
+          ? [...(Array.isArray(prev) ? prev : [{ type: 'text', text: prev }]), ...(Array.isArray(m.content) ? m.content : [{ type: 'text', text: m.content }])]
+          : `${prev}\\n${m.content}`;
+      } else merged.push({ ...m });
+    }
     const me = req.user;
     const plan = (await db.query('SELECT plan FROM user_plans WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > $2)', [me.id, new Date().toISOString()]).catch(() => ({ rows: [] }))).rows[0]?.plan || 'free';
     const system = [
