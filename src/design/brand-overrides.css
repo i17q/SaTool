@@ -384,3 +384,84 @@ main button:focus-visible, main a:focus-visible {
   main button,.sat-cta,.sat-pill,.sat-chip,.sat-tab { transition:none !important; }
   main button:not(:disabled):active,.sat-cta:not(:disabled):hover,.sat-pill:hover,.sat-chip:hover { transform:none; }
 }
+
+
+/* ===== SaTool platform-wide refinement · December 2026 ===== */
+html { scroll-behavior:smooth; }
+body { text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased; }
+#root { min-height:100dvh; }
+main { min-width:0; }
+main :is(section,article,aside) { min-width:0; }
+main :is(.rounded-2xl.border,.rounded-3xl.border) { border-color:color-mix(in srgb,hsl(var(--border)) 82%,hsl(var(--primary)) 18%); }
+main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea) {
+  min-width:0; max-width:100%; line-height:1.6;
+}
+main textarea { resize:vertical; }
+main :is(table) { min-width:100%; border-collapse:separate; border-spacing:0; }
+main :is(th,td) { line-height:1.65; }
+main :is(pre,code) { overflow-wrap:anywhere; }
+main :is(.grid) > * { min-width:0; }
+main :is(.satool-roadmap-page,.sat-member-dashboard,.sat-admin-workspace) { width:100%; }
+.sat-admin-layout { align-items:start; }
+.sat-admin-content { min-width:0; width:100%; }
+.sat-admin-page { max-width:1500px; margin-inline:auto; }
+.sat-admin-page .grid { align-items:stretch; }
+.sat-admin-page :is(section,article) { min-width:0; }
+.sat-admin-page :is(input,select,textarea) { max-width:100%; }
+.sat-admin-page :is(table) { display:block; overflow-x:auto; white-space:normal; }
+.sat-admin-nav-search,.sat-admin-mobile-search {
+  display:flex; align-items:center; gap:9px; min-height:42px; margin:10px 10px 2px;
+  padding:0 11px; border:1px solid rgba(103,232,249,.18); border-radius:12px;
+  color:#7dd3e8; background:rgba(2,12,25,.42);
+}
+.sat-admin-nav-search input,.sat-admin-mobile-search input {
+  width:100%; min-width:0; border:0!important; outline:0!important; background:transparent!important;
+  color:inherit; font-size:12px; box-shadow:none!important;
+}
+.sat-admin-nav-search input::placeholder,.sat-admin-mobile-search input::placeholder { color:#8299ad; }
+.sat-admin-nav-search button,.sat-admin-mobile-search button { display:grid; place-items:center; flex:none; padding:5px; border-radius:8px; }
+.sat-admin-nav-search button:hover,.sat-admin-mobile-search button:hover { background:rgba(34,211,238,.12); }
+.sat-admin-empty-search { margin:12px; padding:12px; border:1px dashed hsl(var(--border)); border-radius:12px; color:hsl(var(--muted-foreground)); font-size:12px; }
+.sat-admin-topbar { align-items:center; }
+.sat-admin-topbar-actions { min-width:0; justify-content:flex-end; }
+.sat-admin-page .sat-admin-card,.sat-admin-page [class*="rounded-2xl"][class*="border"] { overflow-wrap:anywhere; }
+.sat-admin-page .sat-admin-button { min-height:44px; }
+.sat-admin-workspace { display:grid; gap:16px; }
+.sat-admin-workspace > section { min-width:0; }
+.sat-admin-workspace h2 { line-height:1.45; }
+.sat-admin-workspace :is(textarea,input,select) { min-height:44px; }
+.sat-admin-workspace .sat-staff-hero {
+  border:1px solid rgba(34,211,238,.22); border-radius:20px; padding:20px;
+  background:radial-gradient(ellipse at 90% 0%,rgba(34,211,238,.15),transparent 48%),linear-gradient(125deg,#081626,#10243a);
+}
+html.light .sat-admin-nav-search,html.light .sat-admin-mobile-search { color:#0e7490; border-color:#d4e7ef; background:#f7fbfd; }
+html.light .sat-admin-nav-search input,html.light .sat-admin-mobile-search input { color:#17243b; }
+html.light .sat-admin-nav-search input::placeholder,html.light .sat-admin-mobile-search input::placeholder { color:#6b7f92; }
+html.light .sat-admin-empty-search { background:#fff; }
+html.light .sat-admin-workspace .sat-staff-hero { background:radial-gradient(ellipse at 90% 0%,rgba(8,145,178,.09),transparent 48%),linear-gradient(125deg,#fff,#eef8fc); border-color:#d4e7ef; }
+.satool-roadmap-page { max-width:1440px; }
+.satool-roadmap-page :is(p,li) { overflow-wrap:anywhere; }
+.satool-roadmap-page .roadmap-hero { box-shadow:0 24px 60px rgba(2,12,27,.16); }
+.satool-roadmap-page :is(section,article) { min-width:0; }
+.satool-roadmap-page :is(button,a) { -webkit-tap-highlight-color:transparent; }
+.satool-lesson-room { max-width:1600px; margin-inline:auto; }
+.satool-lesson-room .lesson-content { max-width:900px; }
+.satool-lesson-room :is(p,li) { line-height:1.9; }
+.satool-lesson-room pre { max-width:100%; overflow-x:auto; }
+@media(max-width:1023px) {
+  .sat-admin-nav-search { display:none; }
+  .sat-admin-mobile-search { margin:8px 0; }
+  .sat-admin-page { max-width:none; }
+}
+@media(max-width:640px) {
+  main { overflow-x:clip; }
+  main :is(.rounded-2xl,.rounded-3xl) { scroll-margin-top:76px; }
+  .sat-admin-mobile-search { min-height:44px; }
+  .sat-admin-page :is(.flex.items-center.justify-between) { flex-wrap:wrap; }
+  .sat-admin-page :is(button,a) { touch-action:manipulation; }
+  .satool-roadmap-page { padding-inline:12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html { scroll-behavior:auto; }
+  *,*::before,*::after { scroll-behavior:auto!important; transition-duration:0.01ms!important; animation-duration:0.01ms!important; animation-iteration-count:1!important; }
+}
