@@ -5,7 +5,19 @@ export const CHANNELS = ['challenges', 'general', 'support', 'lessons', 'securit
 export const TEAM_CHANNELS = ['team-blue', 'team-red'];
 const EMOJIS = ['😀', '😂', '❤️', '👍', '😮', '😢', '🎉', '🔥', '⭐', '💯'];
 const MAX_LEN = 1000;
-const URL_RE = /(?:https?:\/\/|www\.)\S+|(?:^|\s)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:com|net|org|ae|io|dev|app|edu|gov|me|co|uk|us|info|site|tech)(?:\/\S*)?/i;
+const URL_RE = /(?:\b(?:https?|ftp|file):\/\/|\bmailto:|\bwww\.)[^\s<>{}]+|(?:^|[\s([{])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:[\p{L}]{2,63}|xn--[a-z0-9-]{2,59})(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/iu;
+const URL_GLOBAL_RE = /(?:\b(?:https?|ftp|file):\/\/|\bmailto:|\bwww\.)[^\s<>{}]+|(?:^|[\s([{])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:[\p{L}]{2,63}|xn--[a-z0-9-]{2,59})(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/giu;
+const IP_RE = /(?:^|[\s([{])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/u;
+const normalizeLinkText = (value) => String(value || '').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g, '');
+const deobfuscateLinks = (value) => normalizeLinkText(value)
+  .replace(/([\p{L}\p{N}])\s*(?:\[dot\]|\(dot\)|\{dot\})\s*([\p{L}\p{N}])/giu, '$1.$2')
+  .replace(/([\p{L}\p{N}])\s+dot\s+([\p{L}\p{N}])/giu, '$1.$2');
+const hasLink = (value) => {
+  const text = normalizeLinkText(value), expanded = deobfuscateLinks(value);
+  return URL_RE.test(text) || URL_RE.test(expanded) || IP_RE.test(text) || IP_RE.test(expanded);
+};
+const stripLinks = (value) => deobfuscateLinks(value).replace(URL_GLOBAL_RE, '').replace(IP_RE, '[رابط محذوف]');
+
 const KEEP = 500;
 const ONLINE_MS = 90_000;
 
@@ -265,7 +277,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       file = { name, mime: isImg ? mime : 'application/octet-stream', b64, size, kind: isImg ? 'image' : 'file' };
     }
     if ((!content && !file) || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
-    if (content && URL_RE.test(content)) return res.status(400).json({ error: 'links_not_allowed' });
+    if (content && hasLink(content)) return res.status(400).json({ error: 'links_not_allowed' });
     const blocked = await moderate(req.user, content || ' ');
     if (blocked) return res.status(blocked.status).json(blocked.body);
     const now = Date.now();
@@ -317,7 +329,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const botMention = !dm && /(?:^|\s)@(satool|satool_ai|مساعد_ساتول)(?=$|\s|[،,.!?])/i.test(content);
     if (botMention && typeof app.locals.generateChatMentionReply === 'function') {
       try {
-        const answer = String(await app.locals.generateChatMentionReply({ userId: req.user.id, username: name, message: content, channel })).replace(URL_RE, '').trim().slice(0, MAX_LEN);
+        const answer = stripLinks(await app.locals.generateChatMentionReply({ userId: req.user.id, username: name, message: content, channel })).trim().slice(0, MAX_LEN);
         if (answer) {
           const bot = await chatBotUser();
           await db.query('INSERT INTO chat_messages (channel, user_id, user_name, user_role, content, reply_to, kind) VALUES ($1,$2,$3,$4,$5,$6,$7)', [channel, bot.id, 'مساعد SaTool', 'user', answer, ins.rows[0].id, 'text']);
