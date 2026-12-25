@@ -47,7 +47,7 @@ export default function AdminMaintenance() {
   const set = (patch: Partial<Settings>) => { setS((v) => v ? { ...v, ...patch } : v); setDirty(true); };
   const validation = useMemo(() => {
     if (!s) return "";
-    if (s.mode === "partial" && s.sections.length === 0) return "اختر قسماً واحداً على الأقل أو اختر صيانة كل الموقع.";
+    if (s.enabled && s.mode === "partial" && s.sections.length === 0) return "اختر قسماً واحداً على الأقل أو اختر صيانة كل الموقع.";
     if (s.startAt && s.endAt && new Date(s.endAt).getTime() <= new Date(s.startAt).getTime()) return "وقت الانتهاء يجب أن يكون بعد وقت البداية.";
     return "";
   }, [s]);
