@@ -201,7 +201,9 @@ export default function AdminDashboardPage() {
         </section>
       </div>
 
-      <section className={`${box} space-y-3`} aria-labelledby="treasury-title">
+      <details className={`${box} space-y-3`} aria-labelledby="treasury-title">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold"><span>الخزنة والتحويلات</span><span className="text-xs font-normal text-muted-foreground">تفاصيل مالية داخلية ⌄</span></summary>
+        <div className="mt-3 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="treasury-title" className="font-bold">خزنة الموقع</h2>
@@ -217,9 +219,12 @@ export default function AdminDashboardPage() {
           <button className={btn} disabled={busy || !amount} onClick={() => moveTreasury(1)}>إضافة من رصيدك</button>
           <button className={btn2} disabled={busy || !amount} onClick={() => moveTreasury(-1)}>سحب إلى رصيدك</button>
         </div>
-      </section>
+        </div>
+      </details>
 
-      <section className={`${box} space-y-3`} aria-labelledby="activity-title">
+      <details className={`${box} space-y-3`} aria-labelledby="activity-title">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold"><span>آخر العمليات الإدارية</span><span className="text-xs font-normal text-muted-foreground">عرض السجل المختصر ⌄</span></summary>
+        <div className="mt-3 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 id="activity-title" className="font-bold">آخر العمليات الإدارية</h2>
           <Link href="/admin/audit" className="text-sm text-cyan-300 hover:underline">سجل التدقيق كاملاً</Link>
@@ -236,7 +241,8 @@ export default function AdminDashboardPage() {
             ))}
           </ul>
         )}
-      </section>
+        </div>
+      </details>
 
       {showPw && <PasswordDialog onClose={() => setShowPw(false)} onDone={setMsg} />}
     </AdminShell>
