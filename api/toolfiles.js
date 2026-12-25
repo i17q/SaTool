@@ -6,6 +6,12 @@ export const MAX_FILE = 25 * 1024 * 1024;
 const USER_QUOTA = 100 * 1024 * 1024;
 const TYPES = {
   py: { mime: 'text/x-python', text: true }, txt: { mime: 'text/plain', text: true },
+  js: { mime: 'text/javascript', text: true }, mjs: { mime: 'text/javascript', text: true },
+  jsx: { mime: 'text/javascript', text: true }, ts: { mime: 'text/plain', text: true },
+  tsx: { mime: 'text/plain', text: true }, sh: { mime: 'text/plain', text: true },
+  php: { mime: 'text/plain', text: true }, ps1: { mime: 'text/plain', text: true },
+  go: { mime: 'text/plain', text: true }, html: { mime: 'text/html', text: true },
+  css: { mime: 'text/css', text: true },
   zip: { mime: 'application/zip', magic: [0x50, 0x4b, 0x03, 0x04] },
   rar: { mime: 'application/vnd.rar', magic: [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07] },
   '7z': { mime: 'application/x-7z-compressed', magic: [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c] },
