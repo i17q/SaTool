@@ -57,7 +57,8 @@ test('FreeModel provider uses the OpenAI-compatible endpoint and server-side key
   assert.equal(headers.authorization, 'Bearer test-free-model-key');
   assert.equal(body.model, 'deepseek-v4.1-flash-1017');
   assert.equal(body.messages[0].role, 'system');
-  assert.equal(body.max_tokens, 500);
+  assert.equal(body.max_tokens, 220);
+   assert.match(body.messages[0].content, /لا تتجاوز 80 كلمة/);
   assert.match(body.messages[0].content, /لا تكرر السؤال أو النص الطويل/);
   assert.match(body.messages[0].content, /لا تنسب النص لنفسك/);
   srv.closeAllConnections?.(); srv.close();

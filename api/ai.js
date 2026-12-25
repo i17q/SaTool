@@ -12,7 +12,7 @@ const supportStaffGate = requireRole('admin', 'supervisor', 'moderator');
 
 const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-3.8-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
-const MAX_HISTORY = 8;
+const MAX_HISTORY = 4;
 let freeModelKeyCursor = 0;
 
 export function pickProvider(env, geminiKey) {
@@ -34,7 +34,7 @@ const anthropicContent = (content) => Array.isArray(content) ? content.map((part
 const geminiParts = (content) => Array.isArray(content) ? content.map((part) => ['image', 'file'].includes(part.type)
   ? { inlineData: { mimeType: part.mime, data: part.data } } : { text: String(part.text || '') }) : [{ text: String(content || '') }];
 
-async function callProvider(p, fetchImpl, system, turns, onUsage) {
+async function callProvider(p, fetchImpl, system, turns, onUsage, maxOutputTokens = 500) {
   if (p.name === 'freemodel') {
     const keys = p.keys?.length ? p.keys : [p.key];
     // Distribute new requests across configured keys, then fail over if a key is limited.
@@ -44,7 +44,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[(start + i) % keys.length];
       const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model: p.model, max_tokens: 500, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
+        body: JSON.stringify({ model: p.model, max_tokens: maxOutputTokens, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
       if (r.ok) { const data = await r.json(); onUsage?.(data.usage, p.model); return data.choices?.[0]?.message?.content || ''; }
       lastStatus = r.status;
       // Try the next configured key when this key is invalid, forbidden, out of quota, or rate-limited.
@@ -54,7 +54,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'anthropic') {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: p.model, max_tokens: 500, system, messages: turns.map((t) => ({ ...t, content: anthropicContent(t.content) })) }) });
+      body: JSON.stringify({ model: p.model, max_tokens: maxOutputTokens, system, messages: turns.map((t) => ({ ...t, content: anthropicContent(t.content) })) }) });
     if (!r.ok) throw new Error(`anthropic ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage ? { prompt_tokens: data.usage.input_tokens, completion_tokens: data.usage.output_tokens } : null, p.model);
@@ -62,7 +62,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'openai') {
     const r = await fetchImpl('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({ model: p.model, max_tokens: 500, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
+      body: JSON.stringify({ model: p.model, max_tokens: maxOutputTokens, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
     if (!r.ok) throw new Error(`openai ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage, p.model);
@@ -73,7 +73,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   let lastStatus = 0;
   for (const model of models) {
     const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { maxOutputTokens: 500 } }) });
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { maxOutputTokens } }) });
     if (!r.ok) {
       lastStatus = r.status;
       if ([400, 404, 429, 503].includes(r.status)) continue;
@@ -88,12 +88,12 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
 
 export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements, staffAiDailyGate }) {
   // every provider call goes through the meter when one is mounted (cap, usage rows, failure rows)
-  const metered = (purpose, p, system, turns) => {
-    if (!meter) return callProvider(p, fetchImpl, system, turns);
+  const metered = (purpose, p, system, turns, maxOutputTokens = 500) => {
+    if (!meter) return callProvider(p, fetchImpl, system, turns, undefined, maxOutputTokens);
     const chars = system.length + turns.reduce((n, t) => n + (typeof t.content === 'string' ? t.content.length : JSON.stringify(t.content || []).length), 0);
     return meter.run({ purpose, model: p.model, estimate: estimateTokens(chars, 1000), fn: async () => {
       let usage = null;
-      const value = await callProvider(p, fetchImpl, system, turns, (u) => { usage = u; });
+      const value = await callProvider(p, fetchImpl, system, turns, (u) => { usage = u; }, maxOutputTokens);
       return { value, usage };
     } });
   };
@@ -135,7 +135,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
 
   async function tracks() {
     try {
-      const { rows } = await db.query('SELECT id, data FROM learn_tracks WHERE published = 1 ORDER BY sort LIMIT 20');
+      const { rows } = await db.query('SELECT id, data FROM learn_tracks WHERE published = 1 ORDER BY sort LIMIT 12');
       return rows.map((r) => {
         try {
           const track = JSON.parse(r.data);
@@ -160,7 +160,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   // Read the live published catalogue on each request. Only public metadata is exposed to the model.
   async function publishedLessons() {
     try {
-      const { rows } = await db.query('SELECT track_id, data FROM learn_lessons WHERE published = 1 ORDER BY updated_at DESC LIMIT 100');
+      const { rows } = await db.query('SELECT track_id, data FROM learn_lessons WHERE published = 1 ORDER BY updated_at DESC LIMIT 12');
       return rows.map((r) => {
         try {
           const lesson = JSON.parse(r.data);
@@ -187,7 +187,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
 
   async function publicCommunityTools() {
     try {
-      const { rows } = await db.query("SELECT data FROM shared_items WHERE key = 'satool_user_tools' ORDER BY updated_at DESC LIMIT 100");
+      const { rows } = await db.query("SELECT data FROM shared_items WHERE key = 'satool_user_tools' ORDER BY updated_at DESC LIMIT 20");
       return rows.map((r) => {
         try {
           const tool = JSON.parse(r.data);
@@ -571,7 +571,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       if (attachment) return res.status(503).json({ error: 'ai_provider_unavailable' });
       return res.json({ answer: await offline(question), provider: null });
     }
-    const hist = Array.isArray(req.body?.history) ? req.body.history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
+    const hist = Array.isArray(req.body?.history) ? req.body.history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content.slice(0, 800) })) : [];
     while (hist.length && hist[0].role !== 'user') hist.shift();
     if (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
     const userContent = imagePart || documentPart ? [
@@ -586,7 +586,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'أنت مساعد SaTool الذكي، شخصيتك ودودة وطبيعية وواعية بسياق المحادثة، ولست روبوت خدمة عملاء يكرر عبارات جاهزة.',
       'حدّد لغة آخر رسالة من المستخدم تلقائياً وأجب باللغة نفسها؛ استخدم العربية إذا كتب بالعربية، والإنجليزية إذا كتب بالإنجليزية، وحافظ على لغة أي لغة أخرى يكتب بها. إذا خلط لغتين فاستخدم اللغة الغالبة مع إبقاء المصطلحات التقنية بلغتها الأصلية. لا تفرض العربية على رسالة إنجليزية.',
       'طابق مستوى التفصيل والنبرة مع المستخدم: أسلوب عربي بسيط عند العربية، وفصحى واضحة في الشرح التقني، ولغة طبيعية سليمة عند اللغات الأخرى. إذا كان السؤال عن صورة أو PDF فاقرأ المرفق فعلياً، واذكر بوضوح إن كان جزء منه غير مقروء بدلاً من التخمين.',
-      'الاختصار هو الوضع الافتراضي: أجب غالباً في 2 إلى 5 جمل أو 3 إلى 5 نقاط كحد أقصى، ولا تتوسع إلا إذا طلب المستخدم التفصيل أو كانت المهمة تحتاجه فعلاً. لا تكرر السؤال أو النص الطويل الذي أرسله المستخدم ولا تعِد صياغته كاملاً لمجرد أنه أرسله.',
+      'الاختصار الشديد هو الوضع الافتراضي: أجب غالباً بجملة إلى 3 جمل قصيرة، أو 3 نقاط قصيرة عند الحاجة. لا تكرر المعلومة ولا تضف مقدمة أو خاتمة. لا تتجاوز 80 كلمة إلا إذا طلب المستخدم التفصيل صراحة أو كانت السلامة تتطلب توضيحاً. لا تكرر السؤال أو النص الطويل الذي أرسله المستخدم ولا تعِد صياغته كاملاً لمجرد أنه أرسله.',
       'إذا أرسل المستخدم تقييماً أو رأياً أو مسودة أو تحليلاً من كتابته أو من محادثة سابقة، فاعتبره محتوى مقدماً منه وناقش فكرته مباشرة: علّق على أهم نقطة، صحّح أو أضف ما يلزم، ولا تنسب النص لنفسك ولا تتعامل معه كأنه طلب لإعادة كتابته أو تلخيصه ما لم يطلب ذلك صراحة. لا تنسخ التقييم ولا تعِد سرد جميع نقاطه.',
       'ابدأ بالجواب أو الرأي مباشرة، واحذف المقدمات والحشو والتكرار والعروض الختامية غير الضرورية. إذا كان المطلوب واضحاً فلا تسأل سؤالاً إضافياً.',
       'افهم الأحاديث اليومية والمجاملات: إذا قال المستخدم السلام أو كيف الحال أو شكراً، رد عليه برد طبيعي قصير ومناسب، ولا تحوّل كل مجاملة إلى عرض خدمات أو قائمة خيارات. لا تكرر الترحيب أو سؤال كيف أساعدك في كل رسالة، ولا تكرر اسمه دون حاجة.',
@@ -600,7 +600,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       `المستخدم: ${me.display_name || me.username}، خطته: ${PLAN_NAME[plan] || plan}، رصيده ${me.points} نقطة.`,
       'حقائق المنصة:', await siteFacts(),
     ].join('\n');
-    try { res.json({ answer: (await metered('assistant', p, system, merged)) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
+    try { res.json({ answer: (await metered('assistant', p, system, merged, 220)) || 'لم أستطع صياغة إجابة، أعد المحاولة.', provider: p.name }); }
     catch (e) {
       if (e.code === 'ai_budget_reached') return res.status(503).json({ error: 'ai_budget_reached' });
       console.error('ai', e.message); res.status(502).json({ error: 'ai_failed' });
