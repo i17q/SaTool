@@ -213,6 +213,22 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     return lines.join('\n');
   }
 
+  // Public chat bot replies are generated server-side; provider credentials never reach the browser.
+  app.locals.generateChatMentionReply = async ({ username, message, channel }) => {
+    const question = String(message || '').replace(/@(?:satool|satool_ai|مساعد_ساتول)/ig, '').trim().slice(0, 900);
+    if (!question) return 'هلا! اكتب سؤالك بعد منشن @SaTool عشان أقدر أساعدك.';
+    const p = provider();
+    if (!p) return 'حالياً أقدر أجاوب عن معلومات SaTool الأساسية فقط. جرّب تسألني عن المسارات أو الخطط أو الشهادات.';
+    const system = [
+      'أنت مساعد SaTool داخل الدردشة العامة. أجب بالعربية الواضحة وباختصار، وكن مفيداً ولطيفاً.',
+      'أجب عن السؤال المطروح فقط. لا تدّع أنك عضو بشري أو أنك نفذت إجراءات في الموقع.',
+      'لا تضع أي روابط أو عناوين مواقع أو روابط Markdown في ردك. إذا احتاج المستخدم مورداً، اذكر اسمه دون رابط.',
+      'التزم بالمساعدة التعليمية والدفاعية في البرمجة والأمن السيبراني. لا تقدم تعليمات تسهّل إساءة الاستخدام أو اختراق الأنظمة.',
+      'السائل: ' + String(username || 'عضو').slice(0, 60) + '. القناة: ' + String(channel || 'عام').slice(0, 40) + '.',
+      'معلومات المنصة الموثوقة:', await siteFacts(),
+    ].join('\\n');
+    return (await metered('chat_mention', p, system, [{ role: 'user', content: question }])).slice(0, 1000);
+  };
   const supportUse = new Map();
   const readJson = (value) => { try { return JSON.parse(value); } catch { return null; } };
   const supportKey = () => { const key = env.FREEMODEL_API_KEY_3 || env.FREEMODEL_API_KEY3; return typeof key === 'string' ? key.trim() : ''; };
