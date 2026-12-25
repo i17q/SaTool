@@ -309,7 +309,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       }
     }
     // @SaTool (or @satool_ai) invokes the same server-side, metered AI provider used by the site assistant.
-    const botMention = !dm && /(?:^|\\s)@(satool|satool_ai|مساعد_ساتول)(?=$|\\s|[،,.!?])/i.test(content);
+    const botMention = !dm && /(?:^|\s)@(satool|satool_ai|مساعد_ساتول)(?=$|\s|[،,.!?])/i.test(content);
     if (botMention && typeof app.locals.generateChatMentionReply === 'function') {
       try {
         const answer = String(await app.locals.generateChatMentionReply({ username: name, message: content, channel })).replace(URL_RE, '').trim().slice(0, MAX_LEN);
