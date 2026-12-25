@@ -2,10 +2,11 @@
 const MAX_BYTES = 200_000;
 const MAX_AI_IMAGE = 600 * 1024;
 const MAX_AI_SOURCE = 500 * 1024;
+const MAX_AI_PDF = 600 * 1024;
 const AI_IMAGE_TYPES = { 'image/png': 'ai_image_png', 'image/jpeg': 'ai_image_jpg', 'image/webp': 'ai_image_webp' };
 const AI_SOURCE_EXT = new Set(['txt','md','markdown','json','csv','js','jsx','ts','tsx','py','html','css','sql','xml','yaml','yml','log']);
-const AI_MIME = { ai_image_png: 'image/png', ai_image_jpg: 'image/jpeg', ai_image_webp: 'image/webp' };
-const AI_TYPES = ['ai_image_png', 'ai_image_jpg', 'ai_image_webp', 'ai_file', 'ai_tool'];
+const AI_MIME = { ai_image_png: 'image/png', ai_image_jpg: 'image/jpeg', ai_image_webp: 'image/webp', ai_pdf: 'application/pdf' };
+const AI_TYPES = ['ai_image_png', 'ai_image_jpg', 'ai_image_webp', 'ai_pdf', 'ai_file', 'ai_tool'];
 const TYPES = ['text', 'json', 'html', 'css', 'javascript', 'python', 'markdown'];
 
 export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
@@ -23,7 +24,7 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
   // without introducing a new production-table migration or exposing files to other users.
   app.get('/api/ai/uploads', auth, wrap(async (req, res) => {
     const { rows } = await db.query(
-      'SELECT id, name, type, LENGTH(content) AS content_length, updated_at FROM user_files WHERE user_id = $1 AND type IN ($2,$3,$4,$5,$6) ORDER BY updated_at DESC LIMIT 100',
+      'SELECT id, name, type, LENGTH(content) AS content_length, updated_at FROM user_files WHERE user_id = $1 AND type IN ($2,$3,$4,$5,$6,$7) ORDER BY updated_at DESC LIMIT 100',
       [req.user.id, ...AI_TYPES]
     );
     res.json({ uploads: rows.map((r) => ({
@@ -51,6 +52,10 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
           : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
       if (!valid) return res.status(415).json({ error: 'invalid_image' });
       type = AI_IMAGE_TYPES[mime];
+    } else if (mime === 'application/pdf' && kind === 'file') {
+      if (bytes.length > MAX_AI_PDF) return res.status(413).json({ error: 'attachment_too_large' });
+      if (bytes.toString('ascii', 0, 5) !== '%PDF-') return res.status(415).json({ error: 'invalid_attachment' });
+      type = 'ai_pdf';
     } else {
       const ext = name.split('.').pop()?.toLowerCase() || '';
       const codeExt = ['js','jsx','ts','tsx','py','html','css','sql','xml','yaml','yml'].includes(ext);
@@ -71,12 +76,12 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
   app.delete('/api/ai/uploads/:id', auth, wrap(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'invalid_request' });
-    await db.query('DELETE FROM user_files WHERE id = $1 AND user_id = $2 AND type IN ($3,$4,$5,$6,$7)', [id, req.user.id, ...AI_TYPES]);
+    await db.query('DELETE FROM user_files WHERE id = $1 AND user_id = $2 AND type IN ($3,$4,$5,$6,$7,$8)', [id, req.user.id, ...AI_TYPES]);
     res.json({ ok: true });
   }));
 
   app.get('/api/files', auth, wrap(async (req, res) => {
-    const { rows } = await db.query('SELECT id, name, type, content, updated_at FROM user_files WHERE user_id = $1 AND type NOT IN ($2,$3,$4,$5,$6) ORDER BY updated_at DESC LIMIT 600', [req.user.id, ...AI_TYPES]);
+    const { rows } = await db.query('SELECT id, name, type, content, updated_at FROM user_files WHERE user_id = $1 AND type NOT IN ($2,$3,$4,$5,$6,$7) ORDER BY updated_at DESC LIMIT 600', [req.user.id, ...AI_TYPES]);
     const used = Number((await db.query('SELECT COUNT(*) AS n FROM user_files WHERE user_id = $1', [req.user.id])).rows[0].n);
     res.json({ files: rows.map((r) => row(r, false)), used, limit: await quota(req.user.id), maxBytes: MAX_BYTES });
   }));
