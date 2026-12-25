@@ -150,14 +150,18 @@ export default function AdminDashboardPage() {
         <Kpi label="رصيد الخزنة" value={treasury} tone="amber" hint="من الهدايا والمسابقات" />
       </section>
 
-      <section aria-label="ما يحتاج متابعة" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <details className={`${box} space-y-3`}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold"><span>التنبيهات والمتابعة</span><span className="text-xs font-normal text-muted-foreground">التذاكر والبلاغات والحسابات ⌄</span></summary>
+      <section aria-label="ما يحتاج متابعة" className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="تذاكر الدعم المفتوحة" value={stats?.openTickets} href="/admin/tickets" tone="rose" />
         <Kpi label="بلاغات الدردشة المفتوحة" value={reports} href="/admin/chat" tone="rose" />
         <Kpi label="أعضاء محظورون" value={stats?.bannedUsers} href="/admin/users" tone="rose" />
         <Kpi label="الأدوات / الأقسام" value={stats ? `${stats.tools} / ${stats.categories}` : undefined} href="/admin/tools" />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+    </details>
+
+      <details className={`${box} space-y-3`}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold"><span>البحث وإدارة الأعضاء</span><span className="text-xs font-normal text-muted-foreground">بحث سريع وتوزيع الرتب ⌄</span></summary>
+      <div className="mt-3 grid gap-4 lg:grid-cols-3">
         <section className={`${box} space-y-3 lg:col-span-2`} aria-labelledby="search-title">
           <div className="flex items-center justify-between gap-2">
             <h2 id="search-title" className="font-bold">بحث عن عضو</h2>
@@ -200,6 +204,7 @@ export default function AdminDashboardPage() {
           <p className="text-xs text-muted-foreground">الرتب تُغيَّر من شاشة الأعضاء، ويقتصر ذلك على الأدمن.</p>
         </section>
       </div>
+      </details>
 
       <details className={`${box} space-y-3`} aria-labelledby="treasury-title">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold"><span>الخزنة والتحويلات</span><span className="text-xs font-normal text-muted-foreground">تفاصيل مالية داخلية ⌄</span></summary>
