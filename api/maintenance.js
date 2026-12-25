@@ -9,7 +9,7 @@ export const SECTIONS = [
   { id: 'ai', label: 'المساعد الذكي', routes: ['ai-bot'], api: ['/api/ai'] },
   { id: 'files', label: 'منشئ الملفات', routes: ['file-creator'], api: ['/api/files'] },
   { id: 'plans', label: 'الخطط والنقاط والشحن', routes: ['plans', 'recharge', 'points'], api: ['/api/plans', '/api/economy', '/api/recharge', '/api/gifts', '/api/points', '/api/claims'] },
-  { id: 'support', label: 'الدعم', routes: ['support'], api: [] },
+  { id: 'support', label: 'الدعم', routes: ['support'], api: ['/api/support'] },
   { id: 'dashboard', label: 'لوحة المستخدم والملف الشخصي', routes: ['dashboard', 'profile'], api: [] },
 ];
 
