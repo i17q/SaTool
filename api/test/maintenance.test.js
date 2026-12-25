@@ -64,7 +64,7 @@ test('maintenance is enforced by the server: visitors get 503, admins pass, sect
   await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['challenges'] }, boss);
   for (const path of ['/api/teams', '/api/events', '/api/games', '/api/missions', '/api/bounty-lab/v2', '/api/cases-lab']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
   const pub = (await call('GET', '/api/maintenance', null, u.token)).body;
-  assert.equal(pub.active, true); assert.equal(pub.bypass, false); assert.deepEqual(pub.affected, ['chat']);
+  assert.equal(pub.active, true); assert.equal(pub.bypass, false); assert.deepEqual(pub.affected, ['challenges']);
   assert.equal((await call('GET', '/api/maintenance', null, boss)).body.bypass, true);
   // full maintenance: everything except status, sign-in and admin
   await call('PUT', '/api/admin/maintenance', { mode: 'full' }, boss);
