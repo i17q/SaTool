@@ -32,7 +32,7 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
       mime: AI_MIME[r.type] || 'text/plain',
       size: r.type.startsWith('ai_image_') ? Math.floor(Number(r.content_length) * 3 / 4) : Number(r.content_length),
       updatedAt: r.updated_at,
-    })), limit: await quota(req.user.id), maxImageBytes: MAX_AI_IMAGE, maxSourceBytes: MAX_AI_SOURCE }));
+    })), limit: await quota(req.user.id), maxImageBytes: MAX_AI_IMAGE, maxSourceBytes: MAX_AI_SOURCE });
   }));
 
   app.post('/api/ai/uploads', auth, wrap(async (req, res) => {
