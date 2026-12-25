@@ -641,7 +641,14 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const ids = new Set(tracks.map((t) => t.id));
     const lessons = (await db.query('SELECT id, track_id, published, data FROM learn_lessons ORDER BY id')).rows
       .filter((r) => isAdmin || ids.has(r.track_id))
-      .map((r) => ({ id: r.id, trackId: r.track_id, published: Boolean(r.published), title: safeJson(r.data, {})?.title || r.id }));
+      .map((r) => {
+        const raw = safeJson(r.data, {});
+        const lesson = cleanLesson({ ...raw, id: r.id }, r.track_id);
+        const chars = lesson.sections.reduce((n, section) => n + section.body.join(" ").length, 0);
+        return { id: r.id, trackId: r.track_id, published: Boolean(r.published), title: raw?.title || r.id,
+          quality: { sections: lesson.sections.length, chars, quiz: lesson.quiz.length, exercises: lesson.exercises.length, terms: lesson.terms.length, hasLab: Boolean(lesson.lab) },
+          problems: lessonProblems(lesson) };
+      });
     res.json({ tracks, lessons });
   }));
   // trainer's view of their own tracks: lesson progress counts only, never learner names
