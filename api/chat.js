@@ -5,7 +5,7 @@ export const CHANNELS = ['challenges', 'general', 'support', 'lessons', 'securit
 export const TEAM_CHANNELS = ['team-blue', 'team-red'];
 const EMOJIS = ['😀', '😂', '❤️', '👍', '😮', '😢', '🎉', '🔥', '⭐', '💯'];
 const MAX_LEN = 1000;
-const URL_RE = /(?:https?:\/\/|ftp:\/\/|www\.)\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?|\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?:\/[^\s]*)?/i;
+const URL_RE = /(?:https?|ftp|mailto|tel|javascript):\S+|www\.\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?|\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?:\/[^\s]*)?/i;
 const KEEP = 500;
 const ONLINE_MS = 90_000;
 
