@@ -32,6 +32,16 @@ function UnitBoard({ value, onChange, lessons }: { value: string; onChange: (nex
     if(!lessonId)return;
     write(units.map((u,i)=>({...u,lessons:i===unitIndex?[...u.lessons.filter(x=>x!==lessonId),lessonId]:u.lessons.filter(x=>x!==lessonId)})));
   };
+  const moveLesson = (unitIndex:number, lessonIndex:number, delta:number) => {
+    const target = lessonIndex + delta;
+    if (target < 0 || target >= units[unitIndex].lessons.length) return;
+    write(units.map((u,i) => {
+      if (i !== unitIndex) return u;
+      const next = [...u.lessons];
+      [next[lessonIndex], next[target]] = [next[target], next[lessonIndex]];
+      return { ...u, lessons: next };
+    }));
+  };
   const used = new Set(units.flatMap(u=>u.lessons));
   const available = lessons.filter(l=>!used.has(l.id));
   const label = (id:string) => lessons.find(l=>l.id===id)?.title || id;
@@ -59,6 +69,8 @@ function UnitBoard({ value, onChange, lessons }: { value: string; onChange: (nex
           {u.lessons.length===0&&<p className="py-5 text-center text-xs text-muted-foreground">اسحب درساً إلى هنا أو اختره من القائمة.</p>}
           {u.lessons.map((id,n)=><div key={id} draggable onDragStart={e=>{e.stopPropagation();setDraggedLesson(id);}} onDragEnd={()=>setDraggedLesson(null)} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 cursor-grab">
             <span className="text-cyan-300">⠿</span><span className="min-w-0 flex-1 truncate text-sm">{n+1}. {label(id)}</span><code className="hidden sm:block text-[10px] text-muted-foreground">{id}</code>
+            <button type="button" disabled={n===0} onClick={()=>moveLesson(i,n,-1)} className="rounded border px-1.5 py-1 text-xs disabled:opacity-30" aria-label="رفع الدرس">↑</button>
+            <button type="button" disabled={n===u.lessons.length-1} onClick={()=>moveLesson(i,n,1)} className="rounded border px-1.5 py-1 text-xs disabled:opacity-30" aria-label="خفض الدرس">↓</button>
             <button type="button" onClick={()=>write(units.map((x,j)=>j===i?{...x,lessons:x.lessons.filter(v=>v!==id)}:x))} className="text-xs text-rose-400" aria-label="إزالة الدرس">إزالة</button>
           </div>)}
         </div>
