@@ -29,6 +29,7 @@ type Active = { kind: "channel"; id: string } | { kind: "dm"; channel: string; u
 type Tab = "all" | "image" | "link" | "file";
 
 const panel = "rounded-2xl border border-border bg-card/80 backdrop-blur";
+const LINK_RE = /(?:https?:\/\/|www\.)\S+|(?:^|\s)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:com|net|org|ae|io|dev|app|edu|gov|me|co|uk|us|info|site|tech)(?:\/\S*)?/i;
 
 export default function ChatPage() {
   const { user } = useAuth();
@@ -145,6 +146,7 @@ export default function ChatPage() {
   const send = async () => {
     if (!user) return;
     const text = input.trim();
+    if (text && LINK_RE.test(text)) return flash("إرسال الروابط غير مسموح في الدردشة.");
     if ((!text && !pending) || sending) return;
     setSending(true);
     try {
@@ -392,6 +394,7 @@ export default function ChatPage() {
             </div>
             <button aria-label="إرسال" onClick={send} disabled={!user || sending || (!input.trim() && !pending)} className="rounded-xl bg-primary p-2.5 text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><Send className="h-5 w-5 -scale-x-100" /></button>
           </div>
+          <p className="px-3 pb-2 text-center text-[11px] text-muted-foreground">الروابط غير مسموحة. لمناداة المساعد اكتب @SaTool ثم سؤالك، ولتنبيه عضو اكتب @اسم_المستخدم.</p>
         </main>
 
         {/* channels and private chats (left side) */}

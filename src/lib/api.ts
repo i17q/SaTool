@@ -93,7 +93,12 @@ export const errorMessage = (e: unknown): string => {
     code_required: "أدخل رمز المصادقة الثنائية من تطبيق المصادقة",
     invalid_code: "الرمز غير صحيح أو منتهٍ",
     banned: "هذا الحساب محظور. تواصل مع الإدارة",
-    attachment_too_large: "المرفق كبير: الحد 600 ك.ب للصور و500 ك.ب للملفات",
+    attachment_too_large: "حجم المرفق أكبر من الحد المسموح",
+    links_not_allowed: "إرسال الروابط غير مسموح في الدردشة",
+    unsupported_attachment: "نوع الملف غير مدعوم في المساعد الذكي",
+    ai_provider_unavailable: "المساعد الذكي غير متصل بمزوّد يدعم تحليل الملفات حالياً",
+    image_provider_unavailable: "تحليل الصور يحتاج مزوّداً يدعم الصور، وهو غير متاح حالياً",
+
     attachment_type_blocked: "هذا النوع من الملفات غير مسموح",
     invalid_attachment: "المرفق غير صالح",
     maintenance: "الموقع تحت الصيانة حالياً",

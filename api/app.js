@@ -37,7 +37,7 @@ import { mountStaff } from './staff.js';
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
-const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator'];
+const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator', 'satool_ai'];
 // Keys the client may never write through the generic store: identity and balance live on the server.
 const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last|ent:)/;
 const MAX_VALUE = 256 * 1024;
@@ -185,7 +185,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/auth/register', wrap(async (req, res) => {
     if ((await pconfig.site()).registrationEnabled === false) return res.status(403).json({ error: 'registration_closed' });
     const maxUsers = Number((await pconfig.site()).maxUsers) || 0;
-    if (maxUsers > 0 && Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n) >= maxUsers) return res.status(403).json({ error: 'registration_full' });
+    if (maxUsers > 0 && Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE username_lower <> 'satool_ai'')).rows[0].n) >= maxUsers) return res.status(403).json({ error: 'registration_full' });
     const nowMs = Date.now();
     const hits = (regByIp.get(req.ip) || []).filter((t) => nowMs - t < 3_600_000);
     if (hits.length >= registerLimitPerHour) return res.status(429).json({ error: 'rate_limited' });
@@ -416,7 +416,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // ---- public directory (no emails) ----
   app.get('/api/users', auth, wrap(async (_req, res) => {
-    const { rows } = await db.query('SELECT id, username, display_name, role, points FROM users ORDER BY id LIMIT 5000');
+    const { rows } = await db.query("SELECT id, username, display_name, role, points FROM users WHERE username_lower <> 'satool_ai' ORDER BY id LIMIT 5000");
     res.json({ users: rows.map(listUser) });
   }));
 
@@ -464,7 +464,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // ---- admin ----
   app.get('/api/admin/users', auth, staffModerate, wrap(async (req, res) => {
-    const { rows } = await db.query('SELECT * FROM users ORDER BY id LIMIT 5000');
+    const { rows } = await db.query('SELECT * FROM users WHERE username_lower <> 'satool_ai' ORDER BY id LIMIT 5000');
     // Moderators see basic member details only; supervisors can review balances but not private email addresses.
     res.json({ users: rows.map((r) => {
       const u = publicUser(r);

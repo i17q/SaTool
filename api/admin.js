@@ -6,7 +6,7 @@ import { DEFAULT_PRIZES } from './pconfig.js';
 
 // tables the admin can download; secrets and password hashes are never exported
 const EXPORTS = {
-  users: 'SELECT id, username, email, display_name, role, points, banned, created_at FROM users ORDER BY id',
+  users: "SELECT id, username, email, display_name, role, points, banned, created_at FROM users WHERE username_lower <> 'satool_ai' ORDER BY id",
   points_log: 'SELECT id, user_id, delta, reason, actor_id, created_at FROM points_log ORDER BY id DESC LIMIT 50000',
   chat_messages: 'SELECT * FROM chat_messages ORDER BY id DESC LIMIT 50000',
   tool_purchases: 'SELECT * FROM tool_purchases',

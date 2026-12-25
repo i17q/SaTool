@@ -23,6 +23,15 @@ export function pickProvider(env, geminiKey) {
   return name ? { name, key: keys[name], keys: name === 'freemodel' ? freeModelKeys : [keys[name]], model: env.AI_MODEL || DEFAULT_MODEL[name] } : null;
 }
 
+const openAiContent = (content) => Array.isArray(content) ? content.map((part) => part.type === 'image'
+  ? { type: 'image_url', image_url: { url: `data:${part.mime};base64,${part.data}` } }
+  : { type: 'text', text: String(part.text || '') }) : content;
+const anthropicContent = (content) => Array.isArray(content) ? content.map((part) => part.type === 'image'
+  ? { type: 'image', source: { type: 'base64', media_type: part.mime, data: part.data } }
+  : { type: 'text', text: String(part.text || '') }) : content;
+const geminiParts = (content) => Array.isArray(content) ? content.map((part) => part.type === 'image'
+  ? { inlineData: { mimeType: part.mime, data: part.data } } : { text: String(part.text || '') }) : [{ text: String(content || '') }];
+
 async function callProvider(p, fetchImpl, system, turns, onUsage) {
   if (p.name === 'freemodel') {
     const keys = p.keys?.length ? p.keys : [p.key];
@@ -33,7 +42,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[(start + i) % keys.length];
       const r = await fetchImpl('https://freemodel.in/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
+        body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
       if (r.ok) { const data = await r.json(); onUsage?.(data.usage, p.model); return data.choices?.[0]?.message?.content || ''; }
       lastStatus = r.status;
       // Try the next configured key when this key is invalid, forbidden, out of quota, or rate-limited.
@@ -43,7 +52,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'anthropic') {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns }) });
+      body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns.map((t) => ({ ...t, content: anthropicContent(t.content) })) }) });
     if (!r.ok) throw new Error(`anthropic ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage ? { prompt_tokens: data.usage.input_tokens, completion_tokens: data.usage.output_tokens } : null, p.model);
@@ -51,14 +60,14 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'openai') {
     const r = await fetchImpl('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns] }) });
+      body: JSON.stringify({ model: p.model, max_tokens: 1000, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ ...t, content: openAiContent(t.content) }))] }) });
     if (!r.ok) throw new Error(`openai ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage, p.model);
     return data.choices?.[0]?.message?.content || '';
   }
   const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
   if (!r.ok) throw new Error(`gemini ${r.status}`);
   const data = await r.json();
   onUsage?.(data.usageMetadata ? { prompt_tokens: data.usageMetadata.promptTokenCount, completion_tokens: data.usageMetadata.candidatesTokenCount } : null, p.model);
@@ -69,7 +78,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   // every provider call goes through the meter when one is mounted (cap, usage rows, failure rows)
   const metered = (purpose, p, system, turns) => {
     if (!meter) return callProvider(p, fetchImpl, system, turns);
-    const chars = system.length + turns.reduce((n, t) => n + String(t.content || '').length, 0);
+    const chars = system.length + turns.reduce((n, t) => n + (typeof t.content === 'string' ? t.content.length : JSON.stringify(t.content || []).length), 0);
     return meter.run({ purpose, model: p.model, estimate: estimateTokens(chars, 1000), fn: async () => {
       let usage = null;
       const value = await callProvider(p, fetchImpl, system, turns, (u) => { usage = u; });
@@ -98,7 +107,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       'التزم بصلاحيات الرتبة المحددة. إذا طلب الموظف إجراءً خارج صلاحياته فاشرح المسار الصحيح ووجّهه لطلب موافقة المشرف أو مدير النظام.',
       'في اقتراح الروابط الخارجية، اقترح فقط مصادر تعليمية موثوقة وآمنة، وميّز بين رابط خارجي ومختبر داخلي. لا تطلب كلمات مرور أو مفاتيح API أو بيانات شخصية.',
       'إذا كانت المهمة تتعلق بمحتوى تعليمي، اقترح هيكل الدرس والأهداف والتمرين والاختبار ومعايير النشر. إذا كانت إدارية، اقترح خطوات قابلة للتدقيق ومؤشرات جودة.',
-    ].join('\\n');
+    ].join('\n');
     const p = provider();
     if (!p) return res.json({ answer: 'المساعد المتصل بمزوّد الذكاء الاصطناعي غير مفعّل حالياً. استخدم قائمة العمل: حدّد الهدف، اكتب خطوات التنفيذ، أرفق معيار قبول واضحاً، ثم سجّل النتيجة في مهام الفريق.', provider: null });
     try {
@@ -213,6 +222,22 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     return lines.join('\n');
   }
 
+  // Public chat bot replies are generated server-side; provider credentials never reach the browser.
+  app.locals.generateChatMentionReply = async ({ username, message, channel }) => {
+    const question = String(message || '').replace(/@(?:satool|satool_ai|مساعد_ساتول)/ig, '').trim().slice(0, 900);
+    if (!question) return 'هلا! اكتب سؤالك بعد منشن @SaTool عشان أقدر أساعدك.';
+    const p = provider();
+    if (!p) return 'حالياً أقدر أجاوب عن معلومات SaTool الأساسية فقط. جرّب تسألني عن المسارات أو الخطط أو الشهادات.';
+    const system = [
+      'أنت مساعد SaTool داخل الدردشة العامة. أجب بالعربية الواضحة وباختصار، وكن مفيداً ولطيفاً.',
+      'أجب عن السؤال المطروح فقط. لا تدّع أنك عضو بشري أو أنك نفذت إجراءات في الموقع.',
+      'لا تضع أي روابط أو عناوين مواقع أو روابط Markdown في ردك. إذا احتاج المستخدم مورداً، اذكر اسمه دون رابط.',
+      'التزم بالمساعدة التعليمية والدفاعية في البرمجة والأمن السيبراني. لا تقدم تعليمات تسهّل إساءة الاستخدام أو اختراق الأنظمة.',
+      'السائل: ' + String(username || 'عضو').slice(0, 60) + '. القناة: ' + String(channel || 'عام').slice(0, 40) + '.',
+      'معلومات المنصة الموثوقة:', await siteFacts(),
+    ].join('\n');
+    return (await metered('chat_mention', p, system, [{ role: 'user', content: question }])).slice(0, 1000);
+  };
   const supportUse = new Map();
   const readJson = (value) => { try { return JSON.parse(value); } catch { return null; } };
   const supportKey = () => { const key = env.FREEMODEL_API_KEY_3 || env.FREEMODEL_API_KEY3; return typeof key === 'string' ? key.trim() : ''; };
@@ -404,7 +429,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         `فترة التقرير بتوقيت الإمارات: ${label} إلى ${new Date(end).toISOString()}`,
         `الإحصاءات: ${JSON.stringify(counts)}`,
         `نشاط التذاكر: ${JSON.stringify(ticketsData).slice(0, 24000)}`,
-      ].join('\\n');
+      ].join('\n');
       let report = null;
       let aiStatus = 'available';
       try {
@@ -467,18 +492,49 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   app.get('/api/ai/status', auth, wrap(async (_req, res) => { const p = provider(); res.json({ enabled: Boolean(p), provider: p?.name || null }); }));
 
   app.post('/api/ai/ask', auth, wrap(async (req, res) => {
-    const q = req.body?.question;
-    if (typeof q !== 'string' || !q.trim() || q.length > 2000) return res.status(400).json({ error: 'invalid_question' });
+    const rawQuestion = req.body?.question;
+    const attachment = req.body?.attachment;
+    if (typeof rawQuestion !== 'string' || rawQuestion.length > 2000 || (!rawQuestion.trim() && !attachment)) return res.status(400).json({ error: 'invalid_question' });
+    let question = rawQuestion.trim();
+    let imagePart = null;
+    if (attachment) {
+      const name = typeof attachment.name === 'string' ? attachment.name.trim().split('/').pop().split(String.fromCharCode(92)).pop().replaceAll(String.fromCharCode(13), '').replaceAll(String.fromCharCode(10), '').slice(0, 100) : '';
+      const mime = typeof attachment.mime === 'string' ? attachment.mime.toLowerCase() : '';
+      const data = typeof attachment.data === 'string' ? attachment.data : '';
+      if (!name || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length > 820_000) return res.status(400).json({ error: 'invalid_attachment' });
+      const bytes = Buffer.from(data, 'base64');
+      if (['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
+        if (bytes.length > 600_000) return res.status(413).json({ error: 'attachment_too_large' });
+        imagePart = { type: 'image', mime, data };
+      } else {
+        const ext = name.split('.').pop()?.toLowerCase() || '';
+        const textExt = ['txt','md','markdown','json','csv','js','jsx','ts','tsx','py','html','css','sql','xml','yaml','yml','log'];
+        const textMime = ['text/plain','text/markdown','application/json','text/csv','text/javascript','application/javascript','text/html','text/css','application/xml'];
+        if (!textExt.includes(ext) && !textMime.includes(mime)) return res.status(415).json({ error: 'unsupported_attachment' });
+        if (bytes.length > 250_000 || bytes.includes(0)) return res.status(413).json({ error: 'attachment_too_large' });
+        const fileText = bytes.toString('utf8');
+        question = (question ? question + '\n\n' : 'حلّل الملف المرفق واشرح أهم ما يحتويه:') + '\n[محتوى الملف ' + name + ']\n' + fileText.slice(0, 120_000);
+      }
+    }
     const now = Date.now();
     const recent = (use.get(req.user.id) || []).filter((t) => now - t < 3_600_000);
     if (recent.length >= 30) return res.status(429).json({ error: 'rate_limited' });
     recent.push(now); use.set(req.user.id, recent);
-    const p = provider();
-    if (!p) return res.json({ answer: await offline(q), provider: null });
+    let p = provider();
+    if (imagePart) {
+      if (!p) return res.status(503).json({ error: 'image_provider_unavailable' });
+      if (p.name === 'freemodel') p = pickProvider({ ...env, AI_PROVIDER: undefined, FREEMODEL_API_KEY: undefined, FREEMODEL_API_KEY_2: undefined, FREEMODEL_API_KEY_3: undefined, FREEMODEL_API_KEY2: undefined, FREEMODEL_API_KEY3: undefined }, geminiKey);
+      if (!p || p.name === 'freemodel') return res.status(503).json({ error: 'image_provider_unavailable' });
+    }
+    if (!p) {
+      if (attachment) return res.status(503).json({ error: 'ai_provider_unavailable' });
+      return res.json({ answer: await offline(question), provider: null });
+    }
     const hist = Array.isArray(req.body?.history) ? req.body.history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
     while (hist.length && hist[0].role !== 'user') hist.shift();
-    const merged = []; // providers require alternating roles
-    for (const m of [...hist, { role: 'user', content: q.trim() }]) { if (merged.length && merged[merged.length - 1].role === m.role) merged[merged.length - 1].content += `\n${m.content}`; else merged.push({ ...m }); }
+    if (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
+    const userContent = imagePart ? [{ type: 'text', text: question || 'حلّل الصورة المرفقة واشرح ما يظهر فيها.' }, imagePart] : question;
+    const merged = [...hist, { role: 'user', content: userContent }];
     const me = req.user;
     const plan = (await db.query('SELECT plan FROM user_plans WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > $2)', [me.id, new Date().toISOString()]).catch(() => ({ rows: [] }))).rows[0]?.plan || 'free';
     const system = [
