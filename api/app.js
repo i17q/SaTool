@@ -585,6 +585,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   app.post('/api/tools/purchase', auth, ent.gate('marketplace.purchases'));
   app.post('/api/tools/purchase/scan', auth, ent.gate('ai_tools.scans'));
+  app.post('/api/security/scans', auth, ent.gate('ai_tools.scans'));
   app.post('/api/security/scans/:id/explain', auth, ent.gate('ai_tools.explanations'));
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements: ent });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
