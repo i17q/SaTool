@@ -346,6 +346,14 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const blocked = await moderate(req.user, content);
     if (blocked) return res.status(blocked.status).json(blocked.body);
     await db.query('UPDATE chat_messages SET content = $1, edited = 1 WHERE id = $2', [content, m.id]);
+    if (notify) {
+      const previous = new Set([...String(m.content || '').matchAll(/@([A-Za-z0-9_.-]{3,32})/g)].map((hit) => hit[1].toLowerCase()));
+      const names = [...new Set([...content.matchAll(/@([A-Za-z0-9_.-]{3,32})/g)].map((hit) => hit[1].toLowerCase()).filter((n) => n !== 'satool_ai' && !previous.has(n)))].slice(0, 10);
+      if (names.length) {
+        const mentioned = (await db.query('SELECT id, username FROM users WHERE username_lower = ANY($1) AND id <> $2', [names, req.user.id])).rows;
+        for (const target of mentioned) await notify.toUser(target.id, { kind: 'info', title: 'تم ذكرك في الدردشة', body: `${req.user.display_name || req.user.username} ذكرك في رسالة معدّلة: ${content.slice(0, 100)}`, link: '/chat', actorId: req.user.id });
+      }
+    }
     res.json({ ok: true });
   }));
 
