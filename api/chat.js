@@ -5,7 +5,7 @@ export const CHANNELS = ['challenges', 'general', 'support', 'lessons', 'securit
 export const TEAM_CHANNELS = ['team-blue', 'team-red'];
 const EMOJIS = ['😀', '😂', '❤️', '👍', '😮', '😢', '🎉', '🔥', '⭐', '💯'];
 const MAX_LEN = 1000;
-const URL_RE = /(?:https?:\/\/|www\.)\S+|(?:^|\s)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:com|net|org|ae|io|dev|app|edu|gov|me|co|uk|us|info|site|tech)(?:\/\S*)?/i;
+const URL_RE = /(?:https?|ftp|mailto|tel|javascript):\S+|www\.\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?|\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?:\/[^\s]*)?/i;
 const KEEP = 500;
 const ONLINE_MS = 90_000;
 
@@ -124,7 +124,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const until = new Date(Date.now() + minutes * 60_000).toISOString();
     await db.query('DELETE FROM chat_mutes WHERE user_id = $1', [userId]);
     await db.query('INSERT INTO chat_mutes (user_id, until, reason, by_id) VALUES ($1,$2,$3,$4)', [userId, until, String(reason || '').slice(0, 120), req.user.id]);
-    await notify.toUser(userId, { kind: 'warning', title: 'تم كتم حسابك في الدردشة', body: String(reason || '').slice(0, 100) || 'مخالفة قواعد الدردشة', link: '/chat', actorId: req.user.id });
+    await notify.toUser(userId, { kind: 'warning', title: 'تم كتم حسابك في الدردشة', body: String(reason || '').slice(0, 100) || 'مخالفة قواعد الدردشة', link: dm ? `/chat?dm=${req.user.id}` : '/chat', actorId: req.user.id });
     res.json({ until });
   }));
   app.delete('/api/admin/chat/mute/:userId', auth, staffModerate, wrap(async (req, res) => {
@@ -305,16 +305,16 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       if (unread <= 1) await notify.toUser(other, { kind: 'info', title: `رسالة من ${name}`, body: snippet, link, actorId: req.user.id });
       else await db.query('UPDATE notifications SET body = $1, created_at = $2 WHERE id = (SELECT MAX(id) FROM notifications WHERE user_id = $3 AND link = $4)', [`${unread} رسائل جديدة`, new Date().toISOString(), other, link]);
     }
-    // Notify real users mentioned by username in the message (never notify the sender).
+    // Notify every real account mentioned by username; resolve recipients on the server.
     if (content && notify) {
-      const names = [...new Set([...content.matchAll(/@([A-Za-z0-9_.-]{3,32})/g)].map((m) => m[1].toLowerCase()).filter((n) => n !== 'satool_ai'))].slice(0, 10);
-      if (names.length) {
-        const mentioned = (await db.query('SELECT id, username FROM users WHERE username_lower = ANY($1) AND id <> $2', [names, req.user.id])).rows;
-        for (const target of mentioned) await notify.toUser(target.id, { kind: 'info', title: 'تم ذكرك في الدردشة', body: `${name} ذكرك في رسالة: ${content.slice(0, 100)}`, link: '/chat', actorId: req.user.id });
+      const names = [...new Set([...content.matchAll(/@([\p{L}\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()).filter((n) => n !== 'satool_ai'))].slice(0, 10);
+      for (const username of names) {
+        const target = (await db.query('SELECT id FROM users WHERE username_lower = $1 AND id <> $2', [username, req.user.id])).rows[0];
+        if (target) await notify.toUser(target.id, { kind: 'info', title: 'تم ذكرك في الدردشة', body: `${name} ذكرك في رسالة: ${content.slice(0, 100)}`, link: dm ? `/chat?dm=${req.user.id}` : '/chat', actorId: req.user.id });
       }
     }
     // @SaTool (or @satool_ai) invokes the same server-side, metered AI provider used by the site assistant.
-    const botMention = !dm && /(?:^|\s)@(satool|satool_ai|مساعد_ساتول)(?=$|\s|[،,.!?])/i.test(content);
+    const botMention = !dm && /(?:^|\s)@(satool(?:[ _-]?ai)?|مساعد_ساتول)(?=$|\s|[،,.!?])/i.test(content);
     if (botMention && typeof app.locals.generateChatMentionReply === 'function') {
       try {
         const answer = String(await app.locals.generateChatMentionReply({ userId: req.user.id, username: name, message: content, channel })).replace(URL_RE, '').trim().slice(0, MAX_LEN);
