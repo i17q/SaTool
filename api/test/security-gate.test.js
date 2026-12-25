@@ -109,3 +109,19 @@ test('warning: published with the warning verdict, and listed for admins with it
   const notAdmin = await call('GET', '/api/admin/security/warnings', null, u.token);
   assert.notEqual(notAdmin.status, 200);
 });
+
+
+test('uploaded tool scans enforce the daily scan entitlement', async () => {
+  const u = await reg('gate_quota');
+  const f = await up('quota.py', 'print("safe")\\n', u.token);
+  assert.equal(f.status, 201);
+  const first = await scan(f.body.id, u.token);
+  const second = await scan(f.body.id, u.token);
+  const third = await scan(f.body.id, u.token);
+  const fourth = await scan(f.body.id, u.token);
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.equal(third.status, 201);
+  assert.equal(fourth.status, 403);
+  assert.equal(fourth.body.error, 'limit_reached');
+});
