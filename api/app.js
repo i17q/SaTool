@@ -837,6 +837,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
         delete item.featured; // only admins can feature a tool
         if (!isLeadership && !(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
       }
+      if (key === 'event_submissions' && !isLeadership) {
+        // Submission authors may provide their entry, never its review or reward fields.
+        for (const field of ['status', 'rating', 'score', 'points', 'approved', 'reviewed', 'reviewedBy', 'pointsAwarded']) delete item[field];
+      }
       if (key === 'satool_user_tools') {
         const g = await applyScanGate(item, owner);
         if (g) return res.status(409).json(g);
