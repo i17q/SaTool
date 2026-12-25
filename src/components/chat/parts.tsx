@@ -85,7 +85,7 @@ export function RichText({ text }: { text: string }) {
         ) : (
           <span key={i} className="whitespace-pre-wrap break-words">
             {part.split(URL_RE).map((seg, j) =>
-              j % 2 === 1 ? <a key={j} href={seg} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2 break-all">{seg}</a> : seg
+              j % 2 === 1 ? <span key={j} className="break-all text-muted-foreground">{seg}</span> : seg
             )}
           </span>
         )
