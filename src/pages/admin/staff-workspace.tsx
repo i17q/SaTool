@@ -113,6 +113,8 @@ export default function StaffWorkspacePage() {
       <Metric label="الإنذارات" value={(overview?.warnings ?? "—")+" / 3"} icon={AlertTriangle}/>
     </section>
 
+    {role==="trainer"&&<section className={box+" flex flex-wrap items-center justify-between gap-3 border-primary/30 bg-primary/5"}><div><h2 className="font-bold">ابدأ ببناء المحتوى</h2><p className="mt-1 text-xs text-muted-foreground">إنشاء الدروس والمسارات وترتيب الوحدات من محرر خارطة التعلم.</p></div><Link href="/admin/learn" className={btn+" inline-flex"}>فتح محرر خارطة التعلم</Link></section>}
+
     {overview?.reviewRequired && <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-amber-200">وصل سجل الإنذارات إلى ثلاثة. الحالة تتطلب مراجعة الإدارة العليا قبل اتخاذ قرار إداري.</div>}
     {overview?.status && overview.status!=="active" && <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm">حالة الحساب الإداري: {statusName[overview.status] || overview.status}</div>}
 
@@ -126,7 +128,8 @@ export default function StaffWorkspacePage() {
       </article>)}</div>
     </section>
 
-    {isLead && <section className={box+" space-y-3"}>
+    {isLead && <details className={box+" space-y-3"}><summary className="cursor-pointer list-none font-bold">تكليف عضو بمهمة <span className="ms-2 text-xs font-normal text-muted-foreground">إنشاء وتوزيع مهمة جديدة</span></summary>
+      <section className="space-y-3">
       <div className="flex items-center gap-2"><Plus size={18} className="text-cyan-300"/><h2 className="font-bold">تكليف عضو بمهمة</h2></div>
       <div className="grid gap-3 md:grid-cols-2">
         <input className={inp} placeholder="عنوان المهمة" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)}/>
@@ -136,9 +139,10 @@ export default function StaffWorkspacePage() {
       </div>
       <textarea className={inp} rows={3} placeholder="وصف المهمة ومعيار قبول الإنجاز" value={taskDescription} onChange={e=>setTaskDescription(e.target.value)}/>
       <button className={btn} disabled={!taskTitle.trim()||!taskAssignee} onClick={()=>void createTask()}>إسناد المهمة</button>
-    </section>}
+      </section></details>}
 
-    {isLead && <section className={box+" space-y-3"}>
+    {isLead && <details className={box+" space-y-3"}><summary className="cursor-pointer list-none font-bold">الفريق وحالة الأداء <span className="ms-2 text-xs font-normal text-muted-foreground">الرتب والإنذارات والحالة الإدارية</span></summary>
+      <section className="space-y-3">
       <div className="flex items-center gap-2"><Users size={18} className="text-cyan-300"/><h2 className="font-bold">الفريق وحالة الأداء</h2></div>
       {team.length===0&&<p className="text-sm text-muted-foreground">لا توجد رتب إدارية مسجلة بعد.</p>}
       {team.map(m=><div key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3">
@@ -152,24 +156,24 @@ export default function StaffWorkspacePage() {
         </div>
       </div>)}
       {warningTarget&&<div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 space-y-2"><p className="text-sm font-semibold">إصدار إنذار موثّق</p><textarea className={inp} rows={2} placeholder="سبب واضح ومحدد (10 أحرف على الأقل)" value={warningReason} onChange={e=>setWarningReason(e.target.value)}/><div className="flex gap-2"><button className={btn} disabled={warningReason.trim().length<10} onClick={()=>void issueWarning()}>تأكيد الإنذار</button><button className={btn2} onClick={()=>{setWarningTarget("");setWarningReason("");}}>إلغاء</button></div></div>}
-    </section>}
+      </section></details>}
 
-    {isLead && <section className={box+" space-y-3"}>
+    {isLead && <details className={box+" space-y-3"}><summary className="cursor-pointer list-none font-bold">التقارير الشهرية</summary><section className="space-y-3">
       <h2 className="font-bold">التقارير الشهرية</h2>
       <div className="flex flex-wrap gap-2"><select className={inp+" max-w-xs"} value={reportTarget} onChange={e=>setReportTarget(e.target.value)}><option value="">تقريري أنا</option>{team.map(m=><option key={m.id} value={m.id}>{m.displayName||m.username} — {roleName[m.role]}</option>)}</select><button className={btn} onClick={()=>void generateReport()}>تجميع التقرير</button></div>
-    </section>}
+    </section></details>}
     {!isLead && <section className={box+" space-y-2"}><div className="flex items-center gap-2"><AlertTriangle size={18} className="text-cyan-300"/><h2 className="font-bold">سجل الإنذارات</h2></div>{warnings.length?warnings.map(w=><p key={w.id} className="text-sm">الإنذار {w.number}/3 — {w.reason} <span className="text-xs text-muted-foreground">{new Date(w.at).toLocaleDateString("ar-AE")}</span></p>):<p className="text-sm text-muted-foreground">لا توجد إنذارات مسجلة.</p>}</section>}
 
-    {report&&<section className={box+" space-y-3"}><div className="flex items-center gap-2"><FileBarChart2 size={18} className="text-cyan-300"/><h2 className="font-bold">تقرير {report.month}</h2></div><div className="grid grid-cols-2 gap-3"><Metric label="إجراءات موثقة" value={report.activityCount} icon={Activity}/><Metric label="مهام مكتملة" value={report.completedTasks} icon={CheckCircle2}/></div><h3 className="text-sm font-bold">المهام</h3>{report.tasks.map(t=><p key={t.id} className="text-sm">{t.title} — {statusName[t.status]||t.status}{t.completionNote ? " · "+t.completionNote : ""}</p>)}<h3 className="text-sm font-bold">سجل العمل</h3>{report.activity.slice(0,30).map((a,i)=><p key={i} className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString("ar-AE")} · {a.summary}</p>)}{report.warnings.length>0&&<p className="text-sm text-amber-300">عدد الإنذارات خلال الشهر: {report.warnings.length}</p>}</section>}
+    {report&&<details className={box+" space-y-3"}><summary className="cursor-pointer list-none font-bold">عرض التقرير التفصيلي لشهر {report.month}</summary><section className="space-y-3"><div className="flex items-center gap-2"><FileBarChart2 size={18} className="text-cyan-300"/><h2 className="font-bold">تقرير {report.month}</h2></div><div className="grid grid-cols-2 gap-3"><Metric label="إجراءات موثقة" value={report.activityCount} icon={Activity}/><Metric label="مهام مكتملة" value={report.completedTasks} icon={CheckCircle2}/></div><h3 className="text-sm font-bold">المهام</h3>{report.tasks.map(t=><p key={t.id} className="text-sm">{t.title} — {statusName[t.status]||t.status}{t.completionNote ? " · "+t.completionNote : ""}</p>)}<h3 className="text-sm font-bold">سجل العمل</h3>{report.activity.slice(0,30).map((a,i)=><p key={i} className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString("ar-AE")} · {a.summary}</p>)}{report.warnings.length>0&&<p className="text-sm text-amber-300">عدد الإنذارات خلال الشهر: {report.warnings.length}</p>}</section></details>}
 
-    <section className={box+" space-y-3"}>
+    <details className={box+" space-y-3"}><summary className="cursor-pointer list-none font-bold">مساعد الرتبة الذكي</summary><section className="space-y-3">
       <div className="flex items-center gap-2"><Bot size={20} className="text-cyan-300"/><div><h2 className="font-bold">{role==="moderator"?"مساعد المودريتر":role==="supervisor"?"مساعد المشرف":role==="trainer"?"مساعد المدرب":"مساعد مدير النظام"}</h2><p className="text-xs text-muted-foreground">مساعد خاص بالرتبة، يلتزم بحدود صلاحياتك.</p></div></div>
       <textarea className={inp} rows={3} placeholder="اكتب ما تحتاج مساعدة فيه: تخطيط مهمة، مراجعة محتوى، بلاغ، أو فكرة تطوير..." value={assistantQuestion} onChange={e=>setAssistantQuestion(e.target.value)}/>
       <button className={btn} disabled={assistantBusy||!assistantQuestion.trim()} onClick={()=>void askAssistant()}>{assistantBusy?"جارٍ التفكير...":"اسأل مساعد الرتبة"}</button>
       {assistantAnswer&&<div className="whitespace-pre-wrap rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm leading-7">{assistantAnswer}</div>}
-    </section>
+    </section></details>
 
-    {role==="trainer"&&<section className={box+" space-y-3"}><div className="flex items-center gap-2"><BookOpen size={18} className="text-cyan-300"/><h2 className="font-bold">أدوات بناء المحتوى</h2></div><p className="text-sm text-muted-foreground">أنشئ مساراتك ودروسك، رتّب الوحدات، احفظ المسودات واطلب مراجعتها قبل النشر.</p><Link href="/admin/learn" className={btn2+" inline-flex"}>فتح محرر خارطة التعلم</Link><div className="flex flex-wrap gap-3 text-sm"><a className="text-cyan-300 underline" href="https://portswigger.net/web-security" target="_blank" rel="noreferrer">Web Security Academy</a><a className="text-cyan-300 underline" href="https://skillsforall.com/" target="_blank" rel="noreferrer">Cisco Skills for All</a></div></section>}
+
     {role==="moderator"&&<section className={box+" space-y-2"}><h2 className="font-bold">أدوات المودريتر</h2><div className="flex flex-wrap gap-2"><Link className={btn2} href="/admin/chat">مراجعة البلاغات</Link><Link className={btn2} href="/admin/tickets">تذاكر الدعم</Link><Link className={btn2} href="/admin/users">حسابات الأعضاء</Link></div></section>}
     {role==="supervisor"&&<section className={box+" space-y-2"}><h2 className="font-bold">إدارة الجودة والمحتوى</h2><div className="flex flex-wrap gap-2"><Link className={btn2} href="/admin/learn">محرر خارطة التعلم</Link><Link className={btn2} href="/admin/learning">أداء التعلم</Link><Link className={btn2} href="/admin/submissions">مراجعة التسليمات</Link></div></section>}
   </AdminShell>;
