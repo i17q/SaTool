@@ -36,4 +36,6 @@ export const SCAN_REFUSAL: Record<string, string> = {
   scan_outdated: "تغيّر محتوى الملف منذ آخر فحص. الفحص القديم لا يكفي، أعد الفحص.",
   scan_blocked: "أوقف الفحص نشر هذه الأداة.",
   file_not_owned: "هذا الملف لا يخصك، لا يمكن نشره.",
+  multiple_content_sources: "اختر طريقة واحدة فقط: الصق الكود أو ارفع ملفاً، ولا تجمع بينهما.",
+  no_content: "أضف الكود أو ارفع ملفاً قبل النشر.",
 };
