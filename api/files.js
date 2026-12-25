@@ -31,7 +31,7 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
       id: Number(r.id), name: r.name, type: r.type,
       kind: r.type.startsWith('ai_image_') ? 'image' : r.type === 'ai_tool' ? 'tool' : 'file',
       mime: AI_MIME[r.type] || 'text/plain',
-      size: r.type.startsWith('ai_image_') ? Math.floor(Number(r.content_length) * 3 / 4) : Number(r.content_length),
+      size: r.type.startsWith('ai_image_') || r.type === 'ai_pdf' ? Math.floor(Number(r.content_length) * 3 / 4) : Number(r.content_length),
       updatedAt: r.updated_at,
     })), limit: await quota(req.user.id), maxImageBytes: MAX_AI_IMAGE, maxSourceBytes: MAX_AI_SOURCE });
   }));
@@ -86,7 +86,7 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
     res.json({ files: rows.map((r) => row(r, false)), used, limit: await quota(req.user.id), maxBytes: MAX_BYTES });
   }));
   app.get('/api/files/:id', auth, wrap(async (req, res) => {
-    const r = (await db.query('SELECT * FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7)', [Number(req.params.id), req.user.id, ...AI_TYPES])).rows[0];
+    const r = (await db.query('SELECT * FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7,$8)', [Number(req.params.id), req.user.id, ...AI_TYPES])).rows[0];
     if (!r) return res.status(404).json({ error: 'not_found' });
     res.json({ file: row(r, true) });
   }));
@@ -102,13 +102,13 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
   app.put('/api/files/:id', auth, wrap(async (req, res) => {
     const f = clean(req.body);
     if (!f) return res.status(400).json({ error: 'invalid_file' });
-    const own = (await db.query('SELECT id FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7)', [Number(req.params.id), req.user.id, ...AI_TYPES])).rows[0];
+    const own = (await db.query('SELECT id FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7,$8)', [Number(req.params.id), req.user.id, ...AI_TYPES])).rows[0];
     if (!own) return res.status(404).json({ error: 'not_found' });
     await db.query('UPDATE user_files SET name = $1, type = $2, content = $3, updated_at = $4 WHERE id = $5', [f.name, f.type, f.content, new Date().toISOString(), own.id]);
     res.json({ ok: true });
   }));
   app.delete('/api/files/:id', auth, wrap(async (req, res) => {
-    await db.query('DELETE FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7)', [Number(req.params.id), req.user.id, ...AI_TYPES]);
+    await db.query('DELETE FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7,$8)', [Number(req.params.id), req.user.id, ...AI_TYPES]);
     res.json({ ok: true });
   }));
 }
