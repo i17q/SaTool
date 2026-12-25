@@ -218,3 +218,27 @@ test('support tickets are private on the server; staff replies and status change
   assert.ok(notices.some((n) => n.link === `/support/${ticket.id}` && n.title.includes('رد')));
   close();
 });
+
+
+test('chat link filter blocks arbitrary TLDs, IP addresses and common obfuscation', async () => {
+  const { call, reg, close } = await mk();
+  try {
+    const user = await reg('link_guard');
+    for (const content of [
+      'visit example.xyz',
+      'open https://example.ai/path',
+      'try www.short.link',
+      'server 192.0.2.10:8080',
+      'ftp://files.example.dev/data',
+      'example [dot] xyz',
+      'example dot xyz',
+      'مثال.شبكة',
+    ]) {
+      const result = await call('POST', '/api/chat/general', { content }, user.token);
+      assert.equal(result.status, 400, content);
+      assert.equal(result.body.error, 'links_not_allowed', content);
+    }
+    const plain = await call('POST', '/api/chat/general', { content: 'نتعلم البرمجة خطوة بخطوة' }, user.token);
+    assert.equal(plain.status, 201);
+  } finally { close(); }
+});
