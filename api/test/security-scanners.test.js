@@ -39,7 +39,7 @@ test('JavaScript source receives code analysis instead of being treated as unsup
 test('generic and alternate source types cannot bypass cross-language code checks', () => {
   for (const [name, source, rule] of [
     ['tool.txt', 'const f = new Function(userInput);', 'js.function-constructor'],
-    ['tool.sh', 'eval "$UNTRUSTED_INPUT"', 'code.eval'],
+    ['tool.sh', 'eval "$UNTRUSTED_INPUT"', 'code.shell-eval'],
     ['tool.php', 'system($request);', 'code.process-execution'],
   ]) {
     const results = runAllEngines(name, Buffer.from(source));
