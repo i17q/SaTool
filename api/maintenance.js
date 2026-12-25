@@ -21,7 +21,7 @@ const AUTH_EXEMPT = new Set([
   'POST /api/auth/reset', 'POST /api/auth/verify-email', 'POST /api/auth/resend-code',
 ]);
 const authFlowExempt = (method, path) => AUTH_EXEMPT.has(`${method} ${path}`)
-  || (method === 'GET' && /^\\/api\\/auth\\/oauth\\/(google|github)\\/(start|callback)$/.test(path));
+  || (method === 'GET' && /^\/api\/auth\/oauth\/(google|github)\/(start|callback)$/.test(path));
 
 const DEFAULTS = {
   enabled: false, mode: 'full', sections: [], title: '', message: 'نعتذر عن الإزعاج، نعمل حالياً على تحسين وتطوير المنصة.',
