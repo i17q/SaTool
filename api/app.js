@@ -39,7 +39,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
 const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator', 'satool_ai'];
 // Keys the client may never write through the generic store: identity and balance live on the server.
-const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last|ent:)/;
+const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last|ai_staff_questions:|ent:)/;
 const MAX_VALUE = 256 * 1024;
 const MAX_KEYS = 500;
 
@@ -461,7 +461,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   app.delete('/api/data/:key', auth, wrap(async (req, res) => {
-    if (!KEY_RE.test(req.params.key)) return res.status(400).json({ error: 'invalid_key' });
+    if (!KEY_RE.test(req.params.key) || PROTECTED_KEY.test(req.params.key)) return res.status(400).json({ error: 'invalid_key' });
     await db.query('DELETE FROM user_kv WHERE user_id = $1 AND key = $2', [req.user.id, req.params.key]);
     res.json({ ok: true });
   }));
