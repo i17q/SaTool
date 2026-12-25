@@ -111,9 +111,10 @@ export function lessonProblems(l) {
   if (!l.intro || l.intro.length < 40) p.push('intro');
   if (l.goals.length < 2) p.push('goals(2+)');
   if (l.sections.length < 2) p.push('sections(2+)');
-  if (l.sections.reduce((n, s) => n + s.body.join(' ').length, 0) < 600) p.push('content(600+ chars)');
+  if (l.sections.reduce((n, s) => n + s.body.join(' ').length, 0) < 4000) p.push('content(4000+ chars)');
   if (l.summary.length < 2) p.push('summary(2+)');
-  if (l.quiz.length < 4) p.push('quiz(4+)');
+  if (l.quiz.length < 8) p.push('quiz(8+)');
+  if ((l.exercises || []).length < 3) p.push('exercises(3+)');
   return p;
 }
 
