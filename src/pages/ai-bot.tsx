@@ -62,6 +62,7 @@ export default function AiBotPage() {
   const [attachment, setAttachment] = useState<AiAttachment | null>(null);
   const [uploads, setUploads] = useState<SavedUpload[]>([]);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState<{ enabled: boolean; provider: string | null } | null>(null);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -87,6 +88,7 @@ export default function AiBotPage() {
     if (!image && !textFile) { alert("الأنواع المدعومة: PNG/JPG/WebP وملفات النصوص والكود مثل TXT وMD وJSON وCSV وJS وPY."); return; }
     const max = image ? 600_000 : sourceFile ? 500_000 : 250_000;
     if (file.size > max) { alert("الحجم الأقصى لهذا النوع " + Math.round(max / 1024) + " ك.ب."); return; }
+    setUploading(true);
     try {
       const data = await fileToBase64(file);
       const kind = image ? "image" : sourceFile ? "tool" : "file";
@@ -94,6 +96,7 @@ export default function AiBotPage() {
       setUploads((all) => [result.upload, ...all.filter((x) => x.id !== result.upload.id)]);
       setAttachment({ id: result.upload.id, name: result.upload.name, mime: result.upload.mime, image, kind });
     } catch (e) { alert(e instanceof ApiError && e.code === "file_limit" ? "وصلت إلى حد الملفات المحفوظة في باقتك. احذف ملفاً قديماً ثم حاول مجدداً." : "تعذر حفظ الملف في حسابك."); }
+    finally { setUploading(false); }
   };
 
   const deleteUpload = async (id: number) => {
@@ -106,7 +109,7 @@ export default function AiBotPage() {
 
   const send = async (text: string) => {
     const q = text.trim(); const file = attachment;
-    if ((!q && !file) || busy) return;
+    if ((!q && !file) || busy || uploading) return;
     const id = chat.id;
     const history = chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content }));
     const shownQuestion = q + (file ? (q ? "\n" : "") + "📎 " + file.name : "");
@@ -181,17 +184,18 @@ export default function AiBotPage() {
               </div>
             </div>
           ))}
+          {uploading && <div className="flex justify-end"><div className="flex items-center gap-2 rounded-2xl border border-border bg-background px-4 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" />يحفظ المرفق...</div></div>}
           {busy && <div className="flex justify-end"><div className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-background px-4 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" />يفكر ويكتب لك...</div></div>}
           <div ref={end} />
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-border bg-card/90 p-3 md:p-4">
           <input ref={fileInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.txt,.md,.markdown,.json,.csv,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml,.yaml,.yml,.log" onChange={(e) => { void pickAttachment(e.target.files?.[0]); e.target.value = ""; }} />
-          {attachment && <div className="mx-auto mb-2 flex max-w-4xl items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs"><span className="text-primary">{attachment.image ? <ImageIcon className="h-4 w-4"/> : <Paperclip className="h-4 w-4"/>}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><button type="button" aria-label="إزالة المرفق" onClick={() => void deleteUpload(attachment.id)} className="rounded-lg p-1 hover:bg-secondary"><X className="h-4 w-4"/></button></div>}
+          {attachment && <div className="mx-auto mb-2 flex max-w-4xl items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs"><span className="text-primary">{attachment.image ? <ImageIcon className="h-4 w-4"/> : <Paperclip className="h-4 w-4"/>}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><button type="button" aria-label="إزالة المرفق" onClick={() => setAttachment(null)} className="rounded-lg p-1 hover:bg-secondary"><X className="h-4 w-4"/></button></div>}
           <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
-            <button type="button" aria-label="إرفاق صورة أو ملف" title="إرفاق صورة أو ملف" disabled={busy} onClick={() => fileInput.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary disabled:opacity-40"><Paperclip className="h-4 w-4"/></button>
+            <button type="button" aria-label="إرفاق صورة أو ملف" title="إرفاق صورة أو ملف" disabled={busy || uploading} onClick={() => fileInput.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary disabled:opacity-40"><Paperclip className="h-4 w-4"/></button>
             <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={1} maxLength={2000} placeholder="اكتب رسالتك هنا..." className="max-h-36 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted-foreground" />
-            <button aria-label="إرسال الرسالة" disabled={busy || (!input.trim() && !attachment)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+            <button aria-label="إرسال الرسالة" disabled={busy || uploading || (!input.trim() && !attachment)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
           </div>
           <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">صور PNG/JPG/WebP حتى 600 ك.ب، وملفات نصية حتى 250 ك.ب، وملفات برمجية حتى 500 ك.ب. تحفظ الملفات في حسابك ويمكنك حذفها من القائمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
         </form>
