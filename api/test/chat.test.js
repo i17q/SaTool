@@ -84,7 +84,10 @@ test('chat: pin, search, links tab, stats, edit only text, react needs access', 
   const { call, boss, reg, close } = await mk();
   const a = await reg('alice_x'), b = await reg('bobby_y');
   const m1 = (await call('POST', '/api/chat/general', { content: 'Welcome to SaTool' }, boss)).body.message;
-  await call('POST', '/api/chat/general', { content: 'docs at https://example.com/x' }, a.token);
+  const link = await call('POST', '/api/chat/general', { content: 'docs at https://example.com/x' }, a.token);
+  assert.equal(link.status, 400); assert.equal(link.body.error, 'links_not_allowed');
+  assert.equal((await call('POST', '/api/chat/general', { content: 'open example.xyz' }, a.token)).status, 400);
+  assert.equal((await call('POST', '/api/chat/general', { content: 'open 192.168.1.10' }, a.token)).status, 400);
   await call('POST', '/api/chat/general', { content: '100% sure_thing' }, a.token);
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, a.token)).status, 403);
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, boss)).body.pinned, true);
@@ -93,12 +96,34 @@ test('chat: pin, search, links tab, stats, edit only text, react needs access', 
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, boss)).body.pinned, false);
   assert.equal((await call('GET', '/api/chat/general?q=welcome', null, b.token)).body.messages.length, 1);
   assert.equal((await call('GET', '/api/chat/general?q=%25', null, b.token)).body.messages.length, 1); // literal %, not wildcard
-  assert.equal((await call('GET', '/api/chat/general?type=link', null, b.token)).body.messages.length, 1);
+  assert.equal((await call('GET', '/api/chat/general?type=link', null, b.token)).body.messages.length, 0);
   const st = (await call('GET', '/api/chat/stats', null, b.token)).body;
-  assert.equal(st.messages, 3); assert.equal(st.members, 3); assert.ok(st.activeDays >= 1); assert.ok(st.online >= 1);
+  assert.equal(st.messages, 2); assert.equal(st.members, 3); assert.ok(st.activeDays >= 1); assert.ok(st.online >= 1);
   const img = (await call('POST', '/api/chat/general', { attachment: { name: 'p.png', mime: 'image/png', data: png.toString('base64') } }, a.token)).body.message;
   assert.equal((await call('PATCH', `/api/chat/messages/${img.id}`, { content: 'x' }, a.token)).status, 400);
   assert.equal((await call('POST', '/api/chat/messages/' + m1.id + '/react', { emoji: '👍' }, b.token)).status, 200);
+  close();
+});
+
+
+test('chat rejects links in edits and notifies mentioned members; the bot replies to its mention', async () => {
+  const { call, boss, reg, close } = await mk();
+  const author = await reg('mention_author');
+  const target = await reg('mention_target');
+  const safe = (await call('POST', '/api/chat/general', { content: 'safe text' }, author.token)).body.message;
+  const edited = await call('PATCH', `/api/chat/messages/${safe.id}`, { content: 'https://example.com' }, author.token);
+  assert.equal(edited.status, 400);
+  assert.equal(edited.body.error, 'links_not_allowed');
+
+  const mention = await call('POST', '/api/chat/general', { content: 'يا @mention_target شوف النقاش' }, author.token);
+  assert.equal(mention.status, 201);
+  const notices = (await call('GET', '/api/notifications', null, target.token)).body.items;
+  assert.ok(notices.some((n) => n.title === 'تم ذكرك في الدردشة'));
+
+  const botMention = await call('POST', '/api/chat/general', { content: '@SaTool AI ما هي منصة SaTool؟' }, author.token);
+  assert.equal(botMention.status, 201);
+  const messages = (await call('GET', '/api/chat/general', null, target.token)).body.messages;
+  assert.ok(messages.some((m) => m.userName === 'مساعد SaTool' && m.replyTo === botMention.body.message.id));
   close();
 });
 
