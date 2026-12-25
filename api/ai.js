@@ -498,7 +498,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     let question = rawQuestion.trim();
     let imagePart = null;
     if (attachment) {
-      const name = typeof attachment.name === 'string' ? attachment.name.trim().replace(/[\\\\/\\r\\n]/g, '_').slice(0, 100) : '';
+      const name = typeof attachment.name === 'string' ? attachment.name.trim().split('/').pop().split(String.fromCharCode(92)).pop().replaceAll(String.fromCharCode(13), '').replaceAll(String.fromCharCode(10), '').slice(0, 100) : '';
       const mime = typeof attachment.mime === 'string' ? attachment.mime.toLowerCase() : '';
       const data = typeof attachment.data === 'string' ? attachment.data : '';
       if (!name || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length > 820_000) return res.status(400).json({ error: 'invalid_attachment' });
