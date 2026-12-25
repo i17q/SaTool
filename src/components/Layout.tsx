@@ -308,7 +308,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   ];
 
   // Restore the original horizontal navigation; secondary destinations stay in More.
-  const MORE = ['/plans', '/recharge', '/community-tools', '/support', '/tasks'];
+  const MORE = ['/plans', '/recharge', '/community-tools', '/support', '/tasks', '/file-creator', '/roulette'];
   const primaryLinks = navLinks.filter((l) => !MORE.includes(l.href));
   const navGroups = [
     { title: language === 'ar' ? 'الأكاديمية' : 'Academy', links: ['/roadmap', '/courses', '/cert-paths', '/certificates'] },
