@@ -71,7 +71,7 @@ export function codeEngine(name, text) {
   // The client-selected language/extension must never turn off the code engine.
   const findings = [
     ...runRules(CODE_RULES, name, text, 'code'),
-    ...runRules(JS_RULES.filter(([rule]) => rule !== 'js.eval'), name, text, 'code'),
+    ...runRules(JS_RULES, name, text, 'code'),
     ...runRules([
       ['code.process-execution', 'high', /\b(shell_exec|passthru|system|popen|proc_open)\s*\(/i, 'استدعاء دالة تنفذ أوامر النظام'],
       ['code.shell-eval', 'high', /^\s*eval(?:\s|$)/i, 'تنفيذ نص ديناميكي في shell'],
