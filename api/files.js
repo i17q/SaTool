@@ -23,14 +23,14 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
   // without introducing a new production-table migration or exposing files to other users.
   app.get('/api/ai/uploads', auth, wrap(async (req, res) => {
     const { rows } = await db.query(
-      'SELECT id, name, type, content, updated_at FROM user_files WHERE user_id = $1 AND type IN ($2,$3,$4,$5,$6) ORDER BY updated_at DESC LIMIT 100',
+      'SELECT id, name, type, LENGTH(content) AS content_length, updated_at FROM user_files WHERE user_id = $1 AND type IN ($2,$3,$4,$5,$6) ORDER BY updated_at DESC LIMIT 100',
       [req.user.id, ...AI_TYPES]
     );
     res.json({ uploads: rows.map((r) => ({
       id: Number(r.id), name: r.name, type: r.type,
       kind: r.type.startsWith('ai_image_') ? 'image' : r.type === 'ai_tool' ? 'tool' : 'file',
       mime: AI_MIME[r.type] || 'text/plain',
-      size: r.type.startsWith('ai_image_') ? Math.floor(Buffer.byteLength(r.content) * 3 / 4) : Buffer.byteLength(r.content),
+      size: r.type.startsWith('ai_image_') ? Math.floor(Number(r.content_length) * 3 / 4) : Number(r.content_length),
       updatedAt: r.updated_at,
     })), limit: await quota(req.user.id), maxImageBytes: MAX_AI_IMAGE, maxSourceBytes: MAX_AI_SOURCE }));
   }));
@@ -53,9 +53,10 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
       type = AI_IMAGE_TYPES[mime];
     } else {
       const ext = name.split('.').pop()?.toLowerCase() || '';
-      if (!AI_SOURCE_EXT.has(ext) || bytes.length > MAX_AI_SOURCE || bytes.includes(0)) return res.status(415).json({ error: 'unsupported_attachment' });
       const codeExt = ['js','jsx','ts','tsx','py','html','css','sql','xml','yaml','yml'].includes(ext);
-      type = kind === 'tool' && codeExt ? 'ai_tool' : 'ai_file';
+      const isTool = kind === 'tool' && codeExt;
+      if (!AI_SOURCE_EXT.has(ext) || bytes.length > (isTool ? MAX_AI_SOURCE : 250_000) || bytes.includes(0)) return res.status(415).json({ error: 'unsupported_attachment' });
+      type = isTool ? 'ai_tool' : 'ai_file';
     }
     const n = Number((await db.query('SELECT COUNT(*) AS n FROM user_files WHERE user_id = $1', [req.user.id])).rows[0].n);
     if (n >= (await quota(req.user.id))) return res.status(403).json({ error: 'file_limit' });
@@ -80,7 +81,7 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
     res.json({ files: rows.map((r) => row(r, false)), used, limit: await quota(req.user.id), maxBytes: MAX_BYTES });
   }));
   app.get('/api/files/:id', auth, wrap(async (req, res) => {
-    const r = (await db.query('SELECT * FROM user_files WHERE id = $1 AND user_id = $2', [Number(req.params.id), req.user.id])).rows[0];
+    const r = (await db.query('SELECT * FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7)', [Number(req.params.id), req.user.id, ...AI_TYPES])).rows[0];
     if (!r) return res.status(404).json({ error: 'not_found' });
     res.json({ file: row(r, true) });
   }));
@@ -96,13 +97,13 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
   app.put('/api/files/:id', auth, wrap(async (req, res) => {
     const f = clean(req.body);
     if (!f) return res.status(400).json({ error: 'invalid_file' });
-    const own = (await db.query('SELECT id FROM user_files WHERE id = $1 AND user_id = $2', [Number(req.params.id), req.user.id])).rows[0];
+    const own = (await db.query('SELECT id FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7)', [Number(req.params.id), req.user.id, ...AI_TYPES])).rows[0];
     if (!own) return res.status(404).json({ error: 'not_found' });
     await db.query('UPDATE user_files SET name = $1, type = $2, content = $3, updated_at = $4 WHERE id = $5', [f.name, f.type, f.content, new Date().toISOString(), own.id]);
     res.json({ ok: true });
   }));
   app.delete('/api/files/:id', auth, wrap(async (req, res) => {
-    await db.query('DELETE FROM user_files WHERE id = $1 AND user_id = $2', [Number(req.params.id), req.user.id]);
+    await db.query('DELETE FROM user_files WHERE id = $1 AND user_id = $2 AND type NOT IN ($3,$4,$5,$6,$7)', [Number(req.params.id), req.user.id, ...AI_TYPES]);
     res.json({ ok: true });
   }));
 }
