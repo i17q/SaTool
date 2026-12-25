@@ -136,3 +136,14 @@ test('pasted-code community tools are scanned before they can be published', asy
   assert.equal(clean.status, 200);
   assert.equal((await toolRow('g-pasted-good')).securityVerdict, 'passed');
 });
+
+
+test('file-backed tools cannot carry a second unscanned pasted-code payload', async () => {
+  const u = await reg('gate_mixed');
+  const f = await up('checked.py', 'print("checked")\\n', u.token);
+  const s = await scan(f.body.id, u.token);
+  assert.equal(s.status, 201);
+  const r = await ops({ add: [{ id: 'g-mixed', userId: u.user.id, name: 'Mixed source', fileId: f.body.id, code: 'exec("unscanned")' }] }, u.token);
+  assert.equal(r.status, 409);
+  assert.equal(r.body.error, 'multiple_content_sources');
+});
