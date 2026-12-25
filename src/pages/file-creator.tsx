@@ -23,7 +23,7 @@ export default function FileCreatorPage() {
   const { user } = useAuth() as any;
   const search = useSearch();
   const [files, setFiles] = useState<FileRow[]>([]);
-  const [limit, setLimit] = useState(15);
+  const [limit, setLimit] = useState(15);\n  const [used, setUsed] = useState(0);
   const [maxBytes, setMaxBytes] = useState(200000);
   const [id, setId] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -38,7 +38,7 @@ export default function FileCreatorPage() {
   const bytes = useMemo(() => new Blob([content]).size, [content]);
   const lines = content ? content.split("\n").length : 0;
 
-  const list = useCallback(() => api<{ files: FileRow[]; limit: number; maxBytes: number }>("GET", "/api/files").then((r) => { setFiles(r.files); setLimit(r.limit); setMaxBytes(r.maxBytes); }).catch((e) => setMsg(errorMessage(e))), []);
+  const list = useCallback(() => api<{ files: FileRow[]; used: number; limit: number; maxBytes: number }>("GET", "/api/files").then((r) => { setFiles(r.files); setUsed(r.used); setLimit(r.limit); setMaxBytes(r.maxBytes); }).catch((e) => setMsg(errorMessage(e))), []);
   const open = useCallback(async (fid: number) => {
     try { const { file } = await api<{ file: any }>("GET", `/api/files/${fid}`); setId(file.id); setName(file.name); setType(file.type); setContent(file.content); setSaved({ name: file.name, type: file.type, content: file.content }); setMsg(""); }
     catch (e) { setMsg(errorMessage(e)); }
@@ -70,7 +70,7 @@ export default function FileCreatorPage() {
   return (
     <div dir="rtl" className="mx-auto grid max-w-6xl gap-4 p-3 md:grid-cols-[17rem_1fr] md:p-6">
       <aside className="space-y-3">
-        <div className="flex items-center justify-between"><h1 className="text-lg font-bold">منشئ الملفات</h1><span className="text-xs text-muted-foreground">{files.length} / {limit}</span></div>
+        <div className="flex items-center justify-between"><h1 className="text-lg font-bold">منشئ الملفات</h1><span className="text-xs text-muted-foreground">{used} / {limit}</span></div>
         <div className="flex gap-2">
           <button onClick={() => blank()} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"><FilePlus2 className="h-4 w-4" />ملف جديد</button>
           <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm"><Upload className="h-4 w-4" />رفع<input type="file" hidden accept=".txt,.json,.html,.htm,.css,.js,.mjs,.py,.md" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
