@@ -73,7 +73,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   let lastStatus = 0;
   for (const model of models) {
     const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { maxOutputTokens: 1000 } }) });
     if (!r.ok) {
       lastStatus = r.status;
       if ([400, 404, 429, 503].includes(r.status)) continue;
