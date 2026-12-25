@@ -285,3 +285,39 @@ test('Gemini uses a current model fallback and reads saved images and PDF files'
     srv.closeAllConnections?.(); srv.close();
   }
 });
+
+
+test('FreeModel receives uploaded images through its native vision input without switching providers', async () => {
+  const seen = [];
+  const { call, token, srv } = await mk({
+    authEnv: { AI_PROVIDER: 'freemodel', FREEMODEL_API_KEY: 'fm_test_key' },
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      seen.push({ url, body });
+      return { ok: true, json: async () => ({
+        choices: [{ message: { content: 'The image shows a software logo and name.' } }],
+        usage: { prompt_tokens: 20, completion_tokens: 12 },
+      }) };
+    },
+  });
+  try {
+    const imageData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const upload = await call('POST', '/api/ai/uploads', {
+      name: 'software-logo.png', mime: 'image/png', data: imageData, kind: 'image',
+    }, token);
+    assert.equal(upload.status, 201);
+    const answer = await call('POST', '/api/ai/ask', {
+      question: 'Describe this logo.', attachmentId: upload.body.upload.id,
+    }, token);
+    assert.equal(answer.status, 200);
+    assert.equal(answer.body.provider, 'freemodel');
+    assert.equal(answer.body.answer, 'The image shows a software logo and name.');
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].url, 'https://freemodel.in/v1/chat/completions');
+    const parts = seen[0].body.messages.at(-1).content;
+    assert.equal(parts[1].type, 'image_url');
+    assert.match(parts[1].image_url.url, /^data:image\/png;base64,/);
+  } finally {
+    srv.closeAllConnections?.(); srv.close();
+  }
+});
