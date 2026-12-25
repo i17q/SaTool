@@ -343,15 +343,19 @@ test('stats counters and new shared keys', async () => {
     const t2 = (await (await post('/api/auth/register', { username: 'shareB', email: `${'shareB'}@t.example`, password: 'password123' })).json()).token;
     const other = await (await fetch(b + '/api/shared/satool_user_tools', { headers: { Authorization: `Bearer ${t2}` } })).json();
     assert.equal(other.items.length, 1); // community tools are visible to everyone
-    const sub = await post('/api/shared/event_submissions/ops', { add: [{ id: 's1', userId: uid, status: 'pending', points: 0 }] }, t1);
+    const sub = await post('/api/shared/event_submissions/ops', { add: [{ id: 's1', userId: uid, title: 'Entry', status: 'approved', points: 9999, rating: 5 }] }, t1);
     assert.equal((await sub.json()).items.length, 1);
+    const initial = await (await fetch(b + '/api/shared/event_submissions', { headers: { Authorization: `Bearer ${t1}` } })).json();
+    assert.equal(initial.items[0].status, undefined);
+    assert.equal(initial.items[0].points, undefined);
+    assert.equal(initial.items[0].rating, undefined);
     const tamper = await post('/api/shared/event_submissions/ops', {
       add: [], update: [{ id: 's1', userId: uid, status: 'approved', points: 9999, rating: 5 }], remove: []
     }, t1);
     assert.equal(tamper.status, 200);
     const afterTamper = await (await fetch(b + '/api/shared/event_submissions', { headers: { Authorization: `Bearer ${t1}` } })).json();
-    assert.equal(afterTamper.items[0].status, 'pending');
-    assert.equal(afterTamper.items[0].points, 0);
+    assert.equal(afterTamper.items[0].status, undefined);
+    assert.equal(afterTamper.items[0].points, undefined);
     const hidden = await (await fetch(b + '/api/shared/event_submissions', { headers: { Authorization: `Bearer ${t2}` } })).json();
     assert.equal(hidden.items.length, 0); // submissions are private to owner + admin
   } finally { srv.close(); }
