@@ -72,7 +72,7 @@ test('maintenance is enforced by the server: visitors get 503, admins pass, sect
   await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['support'] }, boss);
   assert.equal((await call('GET', '/api/support', null, u.token)).status, 503);
   await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['dashboard'] }, boss);
-  for (const path of ['/api/auth/profile', '/api/auth/avatar', '/api/notifications']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
+  for (const path of ['/api/profile/summary', '/api/auth/profile', '/api/auth/avatar', '/api/auth/change-password', '/api/auth/sessions', '/api/notifications']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
   const pub = (await call('GET', '/api/maintenance', null, u.token)).body;
   assert.equal(pub.active, true); assert.equal(pub.bypass, false); assert.deepEqual(pub.affected, ['dashboard']);
   assert.equal((await call('GET', '/api/maintenance', null, boss)).body.bypass, true);
