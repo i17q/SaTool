@@ -156,10 +156,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
 
   // Plan limits for members; staff receive the agreed 500 AI questions per Dubai day.
-  const aiQuestionGate = wrap(async (req, res, next) => {
-    if (!['admin', 'supervisor', 'moderator', 'trainer'].includes(req.user.role)) {
-      return ent.gate('learning_room.ai_questions')(req, res, next);
-    }
+  const staffAiDailyGate = wrap(async (req, res, next) => {
     const day = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
     const key = 'ai_staff_questions:' + day;
     const now = new Date().toISOString();
@@ -173,8 +170,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     });
     return next();
   });
+  const aiQuestionGate = wrap(async (req, res, next) => {
+    if (['admin', 'supervisor', 'moderator', 'trainer'].includes(req.user.role)) return staffAiDailyGate(req, res, next);
+    return ent.gate('learning_room.ai_questions')(req, res, next);
+  });
   app.post('/api/ai/ask', auth, aiQuestionGate);
-  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify, meter: aiMeter, entitlements: ent });
+  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify, meter: aiMeter, entitlements: ent, staffAiDailyGate });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
