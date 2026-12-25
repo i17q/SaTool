@@ -3,6 +3,7 @@ export const CHANNELS = ['challenges', 'general', 'support', 'lessons', 'securit
 export const TEAM_CHANNELS = ['team-blue', 'team-red'];
 const EMOJIS = ['😀', '😂', '❤️', '👍', '😮', '😢', '🎉', '🔥', '⭐', '💯'];
 const MAX_LEN = 1000;
+const URL_LIKE = /(?:https?:\/\/|ftp:\/\/|www\.)\S+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|edu|gov|ae|io|dev|app|me|co|uk|us|info|biz)(?:\/[^\s]*)?/i;
 const KEEP = 500;
 const ONLINE_MS = 90_000;
 
@@ -247,6 +248,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       file = { name, mime: isImg ? mime : 'application/octet-stream', b64, size, kind: isImg ? 'image' : 'file' };
     }
     if ((!content && !file) || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
+    if (content && URL_LIKE.test(content)) return res.status(400).json({ error: 'links_not_allowed' });
     const blocked = await moderate(req.user, content || ' ');
     if (blocked) return res.status(blocked.status).json(blocked.body);
     const now = Date.now();
@@ -272,6 +274,38 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const ins = await db.query(
       'INSERT INTO chat_messages (channel, user_id, user_name, user_role, content, reply_to, attach_id, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',
       [channel, req.user.id, name, req.user.role, content, replyTo, attachId, file ? file.kind : 'text']);
+    // Mention notifications are resolved server-side; clients cannot spoof recipient IDs.
+    if (notify && content) {
+      const mentioned = [...new Set([...content.matchAll(/@([\\p{L}\\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()))].slice(0, 10);
+      if (mentioned.length) {
+        const { rows: targets } = await db.query(
+          'SELECT id, username, display_name FROM users WHERE LOWER(username) = ANY($1::text[]) AND id <> $2',
+          [mentioned, req.user.id]
+        );
+        for (const target of targets) {
+          await notify.toUser(target.id, {
+            kind: 'info', title: 'تمت الإشارة إليك في الدردشة',
+            body: `${name}: ${content.slice(0, 120)}`, link: '/chat', actorId: req.user.id
+          });
+        }
+      }
+    }
+    // Ask SaTool AI to answer only when explicitly mentioned in a public channel.
+    if (!dm && /@(?:satool(?:[-_ ]?ai)?|مساعد(?:\s+satool)?)/i.test(content) && typeof app.locals.generateChatMentionReply === 'function') {
+      const trigger = async () => {
+        try {
+          const answer = await app.locals.generateChatMentionReply({ channel, user: req.user, content });
+          if (!answer) return;
+          const bot = (await db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).rows[0];
+          if (!bot) return;
+          await db.query(
+            'INSERT INTO chat_messages (channel, user_id, user_name, user_role, content, reply_to, kind) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+            [channel, bot.id, 'SaTool AI', 'assistant', answer.slice(0, MAX_LEN), ins.rows[0].id, 'text']
+          );
+        } catch (e) { console.error('chat mention assistant failed', e.message); }
+      };
+      setTimeout(() => { trigger().catch(() => {}); }, 0);
+    }
     await db.query(
       'DELETE FROM chat_messages WHERE channel = $1 AND id <= COALESCE((SELECT id FROM chat_messages WHERE channel = $1 ORDER BY id DESC LIMIT 1 OFFSET $2), 0)',
       [channel, KEEP]);
