@@ -161,7 +161,7 @@ export default function StaffWorkspacePage() {
       </div>)}
       {warningTarget&&<div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 space-y-2"><p className="text-sm font-semibold">إصدار إنذار موثّق</p><textarea className={inp} rows={2} placeholder="سبب واضح ومحدد (10 أحرف على الأقل)" value={warningReason} onChange={e=>setWarningReason(e.target.value)}/><div className="flex gap-2"><button className={btn} disabled={warningReason.trim().length<10} onClick={()=>void issueWarning()}>تأكيد الإنذار</button><button className={btn2} onClick={()=>{setWarningTarget("");setWarningReason("");}}>إلغاء</button></div></div>}
       </div>
-    </details>
+    </details>}
 
     {isLead && <details className={box+" space-y-3"}>
       <summary className="cursor-pointer list-none font-bold">التقارير الشهرية <span className="float-left text-xs font-normal text-muted-foreground">عرض التفاصيل ⌄</span></summary>
