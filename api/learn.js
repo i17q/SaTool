@@ -34,7 +34,7 @@ export function cleanQuestion(q) {
   return { type, q: text, options, answer, why: str(q.why, 600) };
 }
 
-export function cleanLesson(l, trackId) {
+export function cleanLesson(l, trackId, keepIncompleteExercises = false) {
   const quiz = (Array.isArray(l.quiz) ? l.quiz : []).map(cleanQuestion).filter(Boolean).slice(0, 40);
   const sections = (Array.isArray(l.sections) ? l.sections : []).slice(0, 30).map((s) => ({
     title: str(s?.title, 160),
@@ -91,7 +91,7 @@ export function cleanLesson(l, trackId) {
       return o;
     }).filter(Boolean).slice(0, 10);
     return { ...base, starter: typeof x?.starter === 'string' ? x.starter.slice(0, 6000) : '', expected: '', checks };
-  }).filter((x) => x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected)).slice(0, 20);
+  }).filter((x) => keepIncompleteExercises || (x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected))).slice(0, 20);
   return {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['specialist', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(l.level) ? l.level : 'beginner',
@@ -735,8 +735,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (!body || typeof body !== 'object' || !body.lesson || typeof body.lesson !== 'object' || Array.isArray(body.lesson)) return res.status(400).json({ error: 'invalid_request' });
     const trackId = body.lesson.trackId;
     if (!ID_RE.test(id) || typeof trackId !== 'string' || !ID_RE.test(trackId)) return res.status(400).json({ error: 'invalid_id' });
-    const l = cleanLesson({ ...req.body.lesson, id }, trackId);
     const wantPublish = Boolean(req.body.lesson.published);
+    const l = cleanLesson({ ...req.body.lesson, id }, trackId, !wantPublish);
     const problems = lessonProblems(l);
     if (wantPublish && problems.length) return res.status(422).json({ error: 'incomplete_lesson', problems });
     const data = JSON.stringify(l);
