@@ -811,6 +811,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     const applyScanGate = async (item, fileOwner) => {
       delete item.securityVerdict; delete item.scanJobId; delete item.scanFileSha256;
       if (item.fileId != null) {
+        if (String(item.code || '').trim()) return { error: 'multiple_content_sources' };
         const gate = await scanClear(db, item.fileId, fileOwner);
         if (!gate.ok) return { error: gate.error, verdict: gate.verdict || null, scanJobId: gate.scanJobId || null };
         item.securityVerdict = gate.verdict; item.scanJobId = gate.scanJobId; item.scanFileSha256 = gate.fileSha256;
