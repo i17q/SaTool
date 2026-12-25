@@ -113,7 +113,7 @@ export default function StaffWorkspacePage() {
       <Metric label="الإنذارات" value={(overview?.warnings ?? "—")+" / 3"} icon={AlertTriangle}/>
     </section>
 
-    {role==="trainer"&&<section className={box+" flex flex-wrap items-center justify-between gap-3 border-primary/30 bg-primary/5"}><div><h2 className="font-bold">ابدأ ببناء المحتوى</h2><p className="mt-1 text-xs text-muted-foreground">إنشاء الدروس والمسارات وترتيب الوحدات من محرر خارطة التعلم.</p></div><Link href="/admin/learn" className={btn+" inline-flex"}>فتح محرر خارطة التعلم</Link></section>}
+    {role==="trainer"&&<section className={box+" flex flex-wrap items-center justify-between gap-3 border-primary/30 bg-primary/5"}><div><h2 className="flex items-center gap-2 font-bold"><BookOpen size={18} className="text-cyan-300"/>ابدأ ببناء المحتوى</h2><p className="mt-1 text-xs text-muted-foreground">إنشاء الدروس والمسارات وترتيب الوحدات من محرر خارطة التعلم.</p></div><Link href="/admin/learn" className={btn+" inline-flex"}>فتح محرر خارطة التعلم</Link></section>}
 
     {overview?.reviewRequired && <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-amber-200">وصل سجل الإنذارات إلى ثلاثة. الحالة تتطلب مراجعة الإدارة العليا قبل اتخاذ قرار إداري.</div>}
     {overview?.status && overview.status!=="active" && <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm">حالة الحساب الإداري: {statusName[overview.status] || overview.status}</div>}
