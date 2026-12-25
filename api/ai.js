@@ -74,7 +74,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 }
 
-export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements }) {
+export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements, staffAiDailyGate }) {
   // every provider call goes through the meter when one is mounted (cap, usage rows, failure rows)
   const metered = (purpose, p, system, turns) => {
     if (!meter) return callProvider(p, fetchImpl, system, turns);
@@ -87,7 +87,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   };
   const provider = () => pickProvider(env, geminiKey);
   const staffAssistantUse = new Map();
-  app.post('/api/staff/assistant', auth, staffGate, wrap(async (req, res) => {
+  app.post('/api/staff/assistant', auth, staffGate, staffAiDailyGate || ((_req, _res, next) => next()), wrap(async (req, res) => {
     const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 2000) : '';
     if (!question) return res.status(400).json({ error: 'invalid_question' });
     const now = Date.now();
