@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bot, Check, Copy, Loader2, Menu, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, UserRound, WandSparkles } from "lucide-react";
+import { Bot, Check, Copy, Image as ImageIcon, Loader2, Menu, MessageSquarePlus, Paperclip, Pencil, Send, Sparkles, Trash2, UserRound, WandSparkles, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { readJSON } from "@/lib/safe-storage";
+import { fileToBase64 } from "@/components/chat/parts";
 
 interface Msg { id: number; role: "user" | "assistant"; content: string; error?: boolean }
 interface Chat { id: string; name: string; updatedAt: number; messages: Msg[] }
+interface AiAttachment { name: string; mime: string; data: string; image: boolean }
 
 const STORE = "ai_chats_v2";
 const SUGGESTIONS = ["ما الفرق بين الخطط وكم سعر كل خطة؟", "كيف أحصل على شهادة وكيف يتحقق منها غيري؟", "كيف أنشر أداة وأبيعها في المجتمع؟", "كيف أبدأ تعلم الأمن السيبراني من الصفر؟", "اشرح لي هجوم التصيّد وكيف أحمي نفسي منه", "اكتب لي سكربت بايثون يفحص قوة كلمة المرور"];
@@ -56,12 +58,14 @@ export default function AiBotPage() {
   const [chats, setChats] = useState<Chat[]>(() => { const l = load(); return l.length ? l : [fresh()]; });
   const [cur, setCur] = useState(() => { try { return localStorage.getItem("ai_current") || ""; } catch { return ""; } });
   const [input, setInput] = useState("");
+  const [attachment, setAttachment] = useState<AiAttachment | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ enabled: boolean; provider: string | null } | null>(null);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const chat = chats.find((c) => c.id === cur) ?? chats[0];
 
   useEffect(() => { api<{ enabled: boolean; provider: string | null }>("GET", "/api/ai/status").then(setStatus).catch(() => {}); }, []);
@@ -72,18 +76,31 @@ export default function AiBotPage() {
   const newChat = () => { const c = fresh(); setChats((a) => [c, ...a]); setCur(c.id); setMenu(false); };
   const remove = (id: string) => setChats((a) => { const n = a.filter((c) => c.id !== id); return n.length ? n : [fresh()]; });
 
+  const pickAttachment = async (file?: File) => {
+    if (!file) return;
+    const image = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const textFile = ["txt","md","markdown","json","csv","js","jsx","ts","tsx","py","html","css","sql","xml","yaml","yml","log"].includes(ext);
+    if (!image && !textFile) { alert("الأنواع المدعومة: صور PNG/JPG/WebP وملفات النصوص والكود مثل TXT وPDF غير مدعوم حالياً وMD وJSON وCSV وJS وPY."); return; }
+    if (file.size > (image ? 600_000 : 250_000)) { alert("حجم الملف أكبر من الحد المسموح."); return; }
+    try { setAttachment({ name: file.name, mime: image ? file.type : (file.type || "text/plain"), data: await fileToBase64(file), image }); }
+    catch { alert("تعذرت قراءة الملف."); }
+  };
+
   const send = async (text: string) => {
-    const q = text.trim(); if (!q || busy) return;
+    const q = text.trim(); const file = attachment;
+    if ((!q && !file) || busy) return;
     const id = chat.id;
     const history = chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content }));
-    patch(id, (c) => ({ ...c, name: c.messages.length ? c.name : q.slice(0, 40), updatedAt: Date.now(), messages: [...c.messages, { id: Date.now(), role: "user", content: q }] }));
-    setInput(""); setBusy(true);
+    const shownQuestion = q + (file ? (q ? "\\n" : "") + "📎 " + file.name : "");
+    patch(id, (c) => ({ ...c, name: c.messages.length ? c.name : (q || file?.name || "محادثة جديدة").slice(0, 40), updatedAt: Date.now(), messages: [...c.messages, { id: Date.now(), role: "user", content: shownQuestion }] }));
+    setInput(""); setAttachment(null); setBusy(true);
     try {
-      const r = await api<{ answer: string }>("POST", "/api/ai/ask", { question: q, history });
+      const r = await api<{ answer: string }>("POST", "/api/ai/ask", { question: q, history, attachment: file ? { name: file.name, mime: file.mime, data: file.data } : undefined });
       patch(id, (c) => ({ ...c, messages: [...c.messages, { id: Date.now() + 1, role: "assistant", content: r.answer }] }));
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
-      const msg = code === "rate_limited" ? "وصلت للحد الأقصى من الأسئلة هذه الساعة. حاول لاحقاً." : "تعذر الوصول للمساعد الآن. حاول مرة أخرى بعد قليل.";
+      const msg = code === "rate_limited" ? "وصلت للحد الأقصى من الأسئلة هذه الساعة. حاول لاحقاً." : code === "image_provider_unavailable" ? "رفع الصور يحتاج مزوّداً يدعم تحليل الصور. لا يوجد مزوّد صور متاح حالياً." : code === "unsupported_attachment" ? "نوع الملف غير مدعوم. استخدم صورة أو ملفاً نصياً/برمجياً." : code === "attachment_too_large" ? "حجم الملف أكبر من الحد المسموح." : "تعذر الوصول للمساعد الآن. حاول مرة أخرى بعد قليل.";
       patch(id, (c) => ({ ...c, messages: [...c.messages, { id: Date.now() + 1, role: "assistant", content: msg, error: true }] }));
     }
     setBusy(false);
@@ -141,9 +158,12 @@ export default function AiBotPage() {
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-border bg-card/90 p-3 md:p-4">
+          <input ref={fileInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.txt,.md,.markdown,.json,.csv,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml,.yaml,.yml,.log" onChange={(e) => { void pickAttachment(e.target.files?.[0]); e.target.value = ""; }} />
+          {attachment && <div className="mx-auto mb-2 flex max-w-4xl items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs"><span className="text-primary">{attachment.image ? <ImageIcon className="h-4 w-4"/> : <Paperclip className="h-4 w-4"/>}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><button type="button" aria-label="إزالة المرفق" onClick={() => setAttachment(null)} className="rounded-lg p-1 hover:bg-secondary"><X className="h-4 w-4"/></button></div>}
           <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
+            <button type="button" aria-label="إرفاق صورة أو ملف" title="إرفاق صورة أو ملف" disabled={busy} onClick={() => fileInput.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary disabled:opacity-40"><Paperclip className="h-4 w-4"/></button>
             <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={1} maxLength={2000} placeholder="اكتب رسالتك هنا..." className="max-h-36 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted-foreground" />
-            <button aria-label="إرسال الرسالة" disabled={busy || !input.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+            <button aria-label="إرسال الرسالة" disabled={busy || (!input.trim() && !attachment)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
           </div>
           <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">قد يخطئ المساعد أحياناً؛ تحقق من المعلومات المهمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
         </form>
