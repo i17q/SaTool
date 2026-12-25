@@ -13,7 +13,7 @@ const lines = (a: string[]) => a.join("\n");
 const toLines = (s: string) => s.split("\n");
 const PROBLEM_TEXT: Record<string, string> = {
   title: "العنوان مطلوب", intro: "المقدمة قصيرة (40 حرفاً على الأقل)", "goals(2+)": "هدفان على الأقل", "sections(2+)": "قسمان على الأقل",
-  "content(600+ chars)": "نص الشرح أقل من 600 حرف", "summary(2+)": "ملخص من نقطتين على الأقل", "quiz(4+)": "الاختبار يحتاج 4 أسئلة صحيحة على الأقل",
+  "content(4000+ chars)": "نص الشرح أقل من 4,000 حرف", "summary(2+)": "ملخص من نقطتين على الأقل", "quiz(8+)": "الاختبار يحتاج 8 أسئلة صحيحة على الأقل", "exercises(3+)": "أضف 3 تدريبات عملية مكتملة على الأقل",
 };
 const blankQ = (): Q => ({ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" });
 const blankExercise = (i: number): Exercise => ({ kind: "py", title: "تدريب عملي " + (i + 1), task: "", hint: "", hints: ["", "", ""], starter: "# اكتب حلك هنا\n", expected: "", solution: "" });
