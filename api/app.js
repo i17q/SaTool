@@ -712,14 +712,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ reward, streak: t.prevStreak + 1, points });
   }));
 
-  app.post('/api/claims/quiz', auth, wrap(async (req, res) => {
-    const score = Number(req.body?.score);
-    if (!Number.isInteger(score) || score < 0) return res.status(400).json({ error: 'invalid_score' });
-    const t = await takeDaily(req.user.id, 'quiz');
-    if (!t.ok) return res.status(409).json({ error: 'already_claimed' });
-    const reward = Math.min(Math.floor(score / 4), 25);
-    const points = reward > 0 ? await credit(req.user.id, reward, 'quiz') : req.user.points;
-    res.json({ reward, points });
+  app.post('/api/claims/quiz', auth, wrap(async (_req, res) => {
+    // Never trust a client-supplied score for a points award. This legacy endpoint
+    // has no server-issued quiz attempt or answer record to verify against.
+    return res.status(403).json({ error: 'quiz_verification_required' });
   }));
 
   // ---- shared lists (chat, tickets, ticket replies): every item has an owner, the server enforces who sees/changes what ----
