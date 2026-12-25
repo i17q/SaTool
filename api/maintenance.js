@@ -2,19 +2,26 @@
 // while maintenance is active, API requests from anyone who is not a signed-in admin are refused here.
 
 export const SECTIONS = [
-  { id: 'tools', label: 'الأدوات', routes: ['tools', 'community-tools', 'my-tools'], api: ['/api/tools'] },
+  { id: 'tools', label: 'الأدوات', routes: ['tools', 'community-tools', 'my-tools', 'security-lab'], api: ['/api/tools', '/api/security', '/api/builtin'] },
   { id: 'chat', label: 'الدردشة', routes: ['chat'], api: ['/api/chat'] },
-  { id: 'courses', label: 'الدورات والمسارات', routes: ['courses', 'cert-paths', 'roadmap', 'labs', 'certificates'], api: ['/api/learn', '/api/certificates'] },
-  { id: 'challenges', label: 'التحديات والمسابقات', routes: ['challenges', 'contests', 'tasks', 'games', 'roulette'], api: ['/api/teams', '/api/events', '/api/games', '/api/missions'] },
-  { id: 'ai', label: 'المساعد الذكي', routes: ['ai-bot'], api: ['/api/ai'] },
+  { id: 'courses', label: 'الدورات والمسارات', routes: ['courses', 'cert-paths', 'roadmap', 'labs', 'certificates'], api: ['/api/learn', '/api/certificates', '/api/labs', '/api/practice-exams', '/api/courses'] },
+  { id: 'challenges', label: 'التحديات والمسابقات', routes: ['challenges', 'contests', 'tasks', 'games', 'roulette', 'cases-lab'], api: ['/api/teams', '/api/events', '/api/games', '/api/missions', '/api/bounty-lab/v2', '/api/cases-lab'] },
+  { id: 'ai', label: 'المساعد الذكي', routes: ['ai-bot'], api: ['/api/ai', '/api/staff/assistant'] },
   { id: 'files', label: 'منشئ الملفات', routes: ['file-creator'], api: ['/api/files'] },
-  { id: 'plans', label: 'الخطط والنقاط والشحن', routes: ['plans', 'recharge', 'points'], api: ['/api/plans', '/api/economy', '/api/recharge', '/api/gifts', '/api/points', '/api/claims'] },
+  { id: 'plans', label: 'الخطط والنقاط والشحن', routes: ['plans', 'recharge', 'points', 'my-invoices', 'invoice'], api: ['/api/plans', '/api/economy', '/api/recharge', '/api/gifts', '/api/points', '/api/claims', '/api/invoices'] },
   { id: 'support', label: 'الدعم', routes: ['support'], api: ['/api/support'] },
-  { id: 'dashboard', label: 'لوحة المستخدم والملف الشخصي', routes: ['dashboard', 'profile'], api: [] },
+  { id: 'dashboard', label: 'لوحة المستخدم والملف الشخصي', routes: ['dashboard', 'profile'], api: ['/api/auth/profile', '/api/auth/avatar', '/api/notifications'] },
 ];
 
 // these always answer, so that visitors can see the status and an admin can still sign in
-const EXEMPT = ['/api/maintenance', '/api/auth', '/api/config', '/api/health', '/api/admin'];
+const EXEMPT = ['/api/maintenance', '/api/admin'];
+const AUTH_EXEMPT = new Set([
+  'GET /api/auth/me', 'GET /api/auth/providers',
+  'POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/forgot',
+  'POST /api/auth/reset', 'POST /api/auth/verify-email', 'POST /api/auth/resend-code',
+]);
+const authFlowExempt = (method, path) => AUTH_EXEMPT.has(`${method} ${path}`)
+  || (method === 'GET' && /^\\/api\\/auth\\/oauth\\/(google|github)\\/(start|callback)$/.test(path));
 
 const DEFAULTS = {
   enabled: false, mode: 'full', sections: [], title: '', message: 'نعتذر عن الإزعاج، نعمل حالياً على تحسين وتطوير المنصة.',
@@ -97,8 +104,12 @@ export function mountMaintenance(app, { db, auth, adminOnly, wrap, identify, not
   app.use('/api', wrap(async (req, res, next) => {
     const v = view(await load());
     if (!v.active) return next();
-    const path = req.path.startsWith('/api') ? req.path : `/api${req.path}`;
+    const rawPath = req.path.startsWith('/api') ? req.path : `/api${req.path}`;
+    const path = rawPath.toLowerCase();
     if (EXEMPT.some((p) => path === p || path.startsWith(p + '/'))) return next();
+    if (path === '/api/config' && req.method === 'GET') return next();
+    if (path === '/api/healthz' && req.method === 'GET') return next();
+    if (authFlowExempt(req.method, path)) return next();
     if (!affectedBy(v, path)) return next();
     const u = await identify(req);
     if (u && ['admin', 'supervisor'].includes(u.role)) return next();
