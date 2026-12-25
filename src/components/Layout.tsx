@@ -484,7 +484,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <nav className="sat-nav flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label={language === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
+            <nav className="sat-nav hidden md:flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label={language === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
               {primaryLinks.map((link) => {
                 const active = link.href === "/" ? location === "/" : location === link.href || location.startsWith(link.href + "/");
                 const tone = (link as any).isSpecial ? "sat-pill-special" : (link as any).isChat ? "sat-pill-chat" : "";
