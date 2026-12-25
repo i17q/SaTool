@@ -28,6 +28,7 @@ import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
 import { mountToolFiles } from './toolfiles.js';
 import { mountSecurityLab, scanClear } from './security/routes.js';
+import { runScan, toolContent } from './security/engine.js';
 import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
@@ -809,10 +810,19 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     // Server-side publish gate. The client's securityVerdict/scanJobId are never trusted: they are rewritten from the scan check.
     const applyScanGate = async (item, fileOwner) => {
       delete item.securityVerdict; delete item.scanJobId; delete item.scanFileSha256;
-      if (item.fileId == null) return null;
-      const gate = await scanClear(db, item.fileId, fileOwner);
-      if (!gate.ok) return { error: gate.error, verdict: gate.verdict || null, scanJobId: gate.scanJobId || null };
-      item.securityVerdict = gate.verdict; item.scanJobId = gate.scanJobId; item.scanFileSha256 = gate.fileSha256;
+      if (item.fileId != null) {
+        const gate = await scanClear(db, item.fileId, fileOwner);
+        if (!gate.ok) return { error: gate.error, verdict: gate.verdict || null, scanJobId: gate.scanJobId || null };
+        item.securityVerdict = gate.verdict; item.scanJobId = gate.scanJobId; item.scanFileSha256 = gate.fileSha256;
+        return null;
+      }
+      // Pasted-code tools must receive the same server-side scan as uploaded files.
+      // The browser cannot supply a verdict or a scan ID to bypass this check.
+      const content = await toolContent(db, item, fileOwner);
+      if (content.error) return { error: content.error };
+      const scan = await runScan(db, { ownerId: fileOwner, name: content.name, buf: content.buf, fileId: null, toolId: item.id, source: 'upload' });
+      if (!['passed', 'warning'].includes(scan.verdict)) return { error: 'scan_blocked', verdict: scan.verdict, scanJobId: scan.id };
+      item.securityVerdict = scan.verdict; item.scanJobId = scan.id; item.scanFileSha256 = scan.fileSha256;
       return null;
     };
     for (const item of add) {
