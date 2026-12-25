@@ -2,7 +2,7 @@
 // while maintenance is active, API requests from anyone who is not a signed-in admin are refused here.
 
 export const SECTIONS = [
-  { id: 'tools', label: 'الأدوات', routes: ['tools', 'community-tools', 'my-tools', 'security-lab'], api: ['/api/tools', '/api/security', '/api/builtin'] },
+  { id: 'tools', label: 'الأدوات', routes: ['tools', 'community-tools', 'my-tools', 'security-lab'], api: ['/api/tools', '/api/security', '/api/security-lab', '/api/builtin'] },
   { id: 'chat', label: 'الدردشة', routes: ['chat'], api: ['/api/chat'] },
   { id: 'courses', label: 'الدورات والمسارات', routes: ['courses', 'cert-paths', 'roadmap', 'labs', 'certificates'], api: ['/api/learn', '/api/certificates', '/api/labs', '/api/practice-exams', '/api/courses'] },
   { id: 'challenges', label: 'التحديات والمسابقات', routes: ['challenges', 'contests', 'tasks', 'games', 'roulette', 'cases-lab'], api: ['/api/teams', '/api/events', '/api/games', '/api/missions', '/api/bounty-lab/v2', '/api/cases-lab'] },
