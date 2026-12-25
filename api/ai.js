@@ -43,7 +43,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   }
   if (p.name === 'anthropic') {
     const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': p.key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns.map((t) => ({ role: t.role, content: Array.isArray(t.content) ? t.content.map((part) => part.type === 'image_url' ? ({ type: 'image', source: { type: 'base64', media_type: part.image_url.url.match(/^data:(image\\/[a-zA-Z0-9.+-]+);base64,/)?.[1] || 'image/png', data: part.image_url.url.split(',')[1] || '' } }) : ({ type: 'text', text: part.text || '' })) : t.content })) }) });
+      body: JSON.stringify({ model: p.model, max_tokens: 1000, system, messages: turns.map((t) => ({ role: t.role, content: Array.isArray(t.content) ? t.content.map((part) => part.type === 'image_url' ? ({ type: 'image', source: { type: 'base64', media_type: part.image_url.url.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/)?.[1] || 'image/png', data: part.image_url.url.split(',')[1] || '' } }) : ({ type: 'text', text: part.text || '' })) : t.content })) }) });
     if (!r.ok) throw new Error(`anthropic ${r.status}`);
     const data = await r.json();
     onUsage?.(data.usage ? { prompt_tokens: data.usage.input_tokens, completion_tokens: data.usage.output_tokens } : null, p.model);
@@ -58,7 +58,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
     return data.choices?.[0]?.message?.content || '';
   }
   const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: Array.isArray(t.content) ? t.content.map((part) => part.type === 'image_url' ? ({ inline_data: { mime_type: part.image_url.url.match(/^data:(image\\/[a-zA-Z0-9.+-]+);base64,/)?.[1] || 'image/png', data: part.image_url.url.split(',')[1] || '' } }) : ({ text: part.text || '' })) : [{ text: t.content }] })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: Array.isArray(t.content) ? t.content.map((part) => part.type === 'image_url' ? ({ inline_data: { mime_type: part.image_url.url.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/)?.[1] || 'image/png', data: part.image_url.url.split(',')[1] || '' } }) : ({ text: part.text || '' })) : [{ text: t.content }] })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
   if (!r.ok) throw new Error(`gemini ${r.status}`);
   const data = await r.json();
   onUsage?.(data.usageMetadata ? { prompt_tokens: data.usageMetadata.promptTokenCount, completion_tokens: data.usageMetadata.candidatesTokenCount } : null, p.model);
