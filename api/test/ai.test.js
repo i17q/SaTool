@@ -190,3 +190,30 @@ test('AI site knowledge refreshes published lessons, public cases and public too
     srv.closeAllConnections?.(); srv.close();
   }
 });
+
+test('AI uploads are private, persistent in the account store, and owner-deletable', async () => {
+  const { call, token, srv } = await mk({ geminiKey: null, authEnv: {} });
+  try {
+    const other = (await call('POST', '/api/auth/register', { username: 'otheruser', email: 'otheruser@t.example', password: 'Passw0rd!long' })).body.token;
+    const imageData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const image = await call('POST', '/api/ai/uploads', { name: 'screen.png', mime: 'image/png', data: imageData, kind: 'image' }, token);
+    assert.equal(image.status, 201);
+    assert.equal(image.body.upload.kind, 'image');
+    const list = await call('GET', '/api/ai/uploads', null, token);
+    assert.equal(list.body.uploads.length, 1);
+    assert.equal(list.body.uploads[0].name, 'screen.png');
+    assert.equal((await call('GET', '/api/ai/uploads', null, other)).body.uploads.length, 0);
+    assert.equal((await call('POST', '/api/ai/ask', { question: 'اشرح الصورة', attachmentId: image.body.upload.id }, other)).status, 404);
+    const source = await call('POST', '/api/ai/uploads', { name: 'audit.py', mime: 'text/x-python', data: Buffer.from('print("hello")').toString('base64'), kind: 'tool' }, token);
+    assert.equal(source.status, 201);
+    assert.equal(source.body.upload.kind, 'tool');
+    assert.equal((await call('POST', '/api/ai/ask', { question: 'راجع الكود', attachmentId: source.body.upload.id }, token)).status, 503);
+    await call('DELETE', '/api/ai/uploads/' + image.body.upload.id, null, token);
+    assert.equal((await call('GET', '/api/ai/uploads', null, token)).body.uploads.length, 1);
+    await call('DELETE', '/api/ai/uploads/' + source.body.upload.id, null, token);
+    assert.equal((await call('GET', '/api/ai/uploads', null, token)).body.uploads.length, 0);
+    assert.equal((await call('POST', '/api/ai/uploads', { name: 'fake.png', mime: 'image/png', data: Buffer.from('not an image').toString('base64'), kind: 'image' }, token)).status, 415);
+  } finally {
+    srv.closeAllConnections?.(); srv.close();
+  }
+});
