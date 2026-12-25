@@ -10,7 +10,7 @@ const staffGate = requireRole('admin', 'supervisor', 'moderator', 'trainer');
 const leadGate = requireRole('admin', 'supervisor');
 const supportStaffGate = requireRole('admin', 'supervisor', 'moderator');
 
-const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.0-flash' };
+const DEFAULT_MODEL = { freemodel: 'deepseek-v4.1-flash-1017', anthropic: 'claude-haiku-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-3.8-flash' };
 const PLAN_NAME = { free: 'المجانية', basic: 'الأساسية', pro: 'الاحترافية', elite: 'النخبة' };
 const MAX_HISTORY = 8;
 let freeModelKeyCursor = 0;
@@ -29,7 +29,7 @@ const openAiContent = (content) => Array.isArray(content) ? content.map((part) =
 const anthropicContent = (content) => Array.isArray(content) ? content.map((part) => part.type === 'image'
   ? { type: 'image', source: { type: 'base64', media_type: part.mime, data: part.data } }
   : { type: 'text', text: String(part.text || '') }) : content;
-const geminiParts = (content) => Array.isArray(content) ? content.map((part) => part.type === 'image'
+const geminiParts = (content) => Array.isArray(content) ? content.map((part) => ['image', 'file'].includes(part.type)
   ? { inlineData: { mimeType: part.mime, data: part.data } } : { text: String(part.text || '') }) : [{ text: String(content || '') }];
 
 async function callProvider(p, fetchImpl, system, turns, onUsage) {
@@ -66,12 +66,22 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
     onUsage?.(data.usage, p.model);
     return data.choices?.[0]?.message?.content || '';
   }
-  const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
-  if (!r.ok) throw new Error(`gemini ${r.status}`);
-  const data = await r.json();
-  onUsage?.(data.usageMetadata ? { prompt_tokens: data.usageMetadata.promptTokenCount, completion_tokens: data.usageMetadata.candidatesTokenCount } : null, p.model);
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  // Gemini 2.0/2.5 IDs can return 404 for projects without legacy access. Try current supported models.
+  const models = [...new Set([p.model, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter(Boolean))];
+  let lastStatus = 0;
+  for (const model of models) {
+    const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': p.key },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: geminiParts(t.content) })), generationConfig: { temperature: 0.6, maxOutputTokens: 1000 } }) });
+    if (!r.ok) {
+      lastStatus = r.status;
+      if ([400, 404, 429, 503].includes(r.status)) continue;
+      throw new Error(`gemini ${r.status}`);
+    }
+    const data = await r.json();
+    onUsage?.(data.usageMetadata ? { prompt_tokens: data.usageMetadata.promptTokenCount, completion_tokens: data.usageMetadata.candidatesTokenCount } : null, model);
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  }
+  throw new Error(`gemini ${lastStatus || 'all_models_failed'}`);
 }
 
 export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements, staffAiDailyGate }) {
@@ -504,12 +514,13 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         [id, req.user.id]
       )).rows[0];
       if (!saved) return res.status(404).json({ error: 'attachment_not_found' });
-      const mime = ({ ai_image_png: 'image/png', ai_image_jpg: 'image/jpeg', ai_image_webp: 'image/webp' })[saved.type] || 'text/plain';
-      attachment = { name: saved.name, mime, data: saved.content, kind: saved.type === 'ai_tool' ? 'tool' : saved.type === 'ai_file' ? 'file' : 'image' };
+      const mime = ({ ai_image_png: 'image/png', ai_image_jpg: 'image/jpeg', ai_image_webp: 'image/webp', ai_pdf: 'application/pdf' })[saved.type] || 'text/plain';
+      attachment = { name: saved.name, mime, data: saved.content, kind: saved.type === 'ai_tool' ? 'tool' : saved.type === 'ai_pdf' ? 'pdf' : saved.type === 'ai_file' ? 'file' : 'image' };
     }
     if (typeof rawQuestion !== 'string' || rawQuestion.length > 2000 || (!rawQuestion.trim() && !attachment)) return res.status(400).json({ error: 'invalid_question' });
     let question = rawQuestion.trim();
     let imagePart = null;
+    let documentPart = null;
     if (attachment) {
       const name = typeof attachment.name === 'string' ? attachment.name.trim().split('/').pop().split(String.fromCharCode(92)).pop().replaceAll(String.fromCharCode(13), '').replaceAll(String.fromCharCode(10), '').slice(0, 100) : '';
       const mime = typeof attachment.mime === 'string' ? attachment.mime.toLowerCase() : '';
@@ -519,6 +530,9 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       if (['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
         if (bytes.length > 600_000) return res.status(413).json({ error: 'attachment_too_large' });
         imagePart = { type: 'image', mime, data };
+      } else if (mime === 'application/pdf' && attachment.kind === 'pdf') {
+        if (bytes.length > 600_000 || bytes.toString('ascii', 0, 5) !== '%PDF-') return res.status(415).json({ error: 'invalid_attachment' });
+        documentPart = { type: 'file', mime, data };
       } else {
         const ext = name.split('.').pop()?.toLowerCase() || '';
         const textExt = ['txt','md','markdown','json','csv','js','jsx','ts','tsx','py','html','css','sql','xml','yaml','yml','log'];
@@ -542,7 +556,11 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     if (recent.length >= 30) return res.status(429).json({ error: 'rate_limited' });
     recent.push(now); use.set(req.user.id, recent);
     let p = provider();
-    if (imagePart) {
+    if (documentPart) {
+      // Gemini accepts PDF bytes as inlineData; other chat-completions providers do not.
+      p = pickProvider({ ...env, AI_PROVIDER: 'gemini' }, geminiKey);
+      if (!p || p.name !== 'gemini') return res.status(503).json({ error: 'image_provider_unavailable' });
+    } else if (imagePart) {
       if (!p) return res.status(503).json({ error: 'image_provider_unavailable' });
       if (p.name === 'freemodel') p = pickProvider({ ...env, AI_PROVIDER: undefined, FREEMODEL_API_KEY: undefined, FREEMODEL_API_KEY_2: undefined, FREEMODEL_API_KEY_3: undefined, FREEMODEL_API_KEY2: undefined, FREEMODEL_API_KEY3: undefined }, geminiKey);
       if (!p || p.name === 'freemodel') return res.status(503).json({ error: 'image_provider_unavailable' });
@@ -554,12 +572,18 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const hist = Array.isArray(req.body?.history) ? req.body.history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
     while (hist.length && hist[0].role !== 'user') hist.shift();
     if (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
-    const userContent = imagePart ? [{ type: 'text', text: question || 'حلّل الصورة المرفقة واشرح ما يظهر فيها.' }, imagePart] : question;
+    const userContent = imagePart || documentPart ? [
+      { type: 'text', text: question || (imagePart ? 'حلّل الصورة المرفقة واشرح ما يظهر فيها.' : 'اقرأ ملف PDF المرفق ولخّص محتواه وأجب عن الأسئلة المتعلقة به.') },
+      ...(imagePart ? [imagePart] : []),
+      ...(documentPart ? [documentPart] : []),
+    ] : question;
     const merged = [...hist, { role: 'user', content: userContent }];
     const me = req.user;
     const plan = (await db.query('SELECT plan FROM user_plans WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > $2)', [me.id, new Date().toISOString()]).catch(() => ({ rows: [] }))).rows[0]?.plan || 'free';
     const system = [
-      'أنت مساعد SaTool الذكي، شخصيتك ودودة وطبيعية وواعية بسياق المحادثة، ولست روبوت خدمة عملاء يكرر عبارات جاهزة. تحدث مع المستخدم بشكل إنساني محترم وبأسلوب خليجي/عربي بسيط يناسب طريقته، واستخدم الفصحى عند الشرح التقني.',
+      'أنت مساعد SaTool الذكي، شخصيتك ودودة وطبيعية وواعية بسياق المحادثة، ولست روبوت خدمة عملاء يكرر عبارات جاهزة.',
+      'حدّد لغة آخر رسالة من المستخدم تلقائياً وأجب باللغة نفسها؛ استخدم العربية إذا كتب بالعربية، والإنجليزية إذا كتب بالإنجليزية، وحافظ على لغة أي لغة أخرى يكتب بها. إذا خلط لغتين فاستخدم اللغة الغالبة مع إبقاء المصطلحات التقنية بلغتها الأصلية. لا تفرض العربية على رسالة إنجليزية.',
+      'طابق مستوى التفصيل والنبرة مع المستخدم: أسلوب عربي بسيط عند العربية، وفصحى واضحة في الشرح التقني، ولغة طبيعية سليمة عند اللغات الأخرى. إذا كان السؤال عن صورة أو PDF فاقرأ المرفق فعلياً، واذكر بوضوح إن كان جزء منه غير مقروء بدلاً من التخمين.',
       'افهم الأحاديث اليومية والمجاملات: إذا قال المستخدم السلام أو كيف الحال أو شكراً، رد عليه برد طبيعي قصير ومناسب، ولا تحوّل كل مجاملة إلى عرض خدمات أو قائمة خيارات. لا تكرر الترحيب أو سؤال كيف أساعدك في كل رسالة، ولا تكرر اسمه دون حاجة.',
       'كن متفاعلاً: تذكّر موضوع المحادثة القريب، اسأل سؤال توضيح واحداً فقط إذا احتجت، وناقش رأي المستخدم باحترام. لا تبالغ في المدح ولا تدّعِ مشاعر أو تجارب بشرية. اجعل الرد قصيراً في الدردشة العادية، ومنظماً ومفصلاً عندما يطلب شرحاً أو خطوات.',
       'اكتب Markdown نظيفاً عند الحاجة: عناوين قصيرة، نقاط واضحة، وجداول فقط عندما تفيد. لا تضع رموز Markdown مهروبة أو تكرر النص نفسه.',
