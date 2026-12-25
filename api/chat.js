@@ -343,7 +343,6 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
     if (!content || content.length > MAX_LEN) return res.status(400).json({ error: 'invalid_message' });
     if (URL_RE.test(content)) return res.status(400).json({ error: 'links_not_allowed' });
-    if (URL_RE.test(content)) return res.status(400).json({ error: 'links_not_allowed' });
     const blocked = await moderate(req.user, content);
     if (blocked) return res.status(blocked.status).json(blocked.body);
     await db.query('UPDATE chat_messages SET content = $1, edited = 1 WHERE id = $2', [content, m.id]);
