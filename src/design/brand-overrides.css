@@ -287,3 +287,66 @@ main button:disabled, main [role="button"][aria-disabled="true"] {
   .sat-cta, .sat-pill, .sat-admin-nav-link { transition:none !important; }
   .sat-cta:hover, .sat-pill:hover { transform:none !important; }
 }
+
+
+/* SaTool refinement: clearer controls, quieter surfaces, and color-coded admin groups. */
+.sat-admin-button {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:44px;
+  border-radius:13px;
+  font-weight:750;
+  letter-spacing:-.01em;
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease,border-color .18s ease,filter .18s ease;
+}
+.sat-admin-button:not([class*="border-red"]) {
+  box-shadow:0 5px 16px rgba(2,8,23,.09);
+}
+.sat-admin-button:not(:disabled):hover {
+  transform:translateY(-1px);
+  box-shadow:0 10px 24px rgba(6,182,212,.16);
+}
+.sat-admin-button:not(:disabled):active { transform:translateY(0) scale(.985); }
+.sat-admin-button:focus-visible { outline:2px solid var(--sat-accent-strong); outline-offset:3px; }
+.sat-admin-button:disabled { opacity:.48; cursor:not-allowed; box-shadow:none; }
+.sat-admin-button.bg-primary {
+  color:#03242c;
+  background:linear-gradient(120deg,#67e8f9,#22d3ee 58%,#06b6d4);
+}
+.sat-admin-button.border-border { background:linear-gradient(145deg,hsl(var(--card)),hsl(var(--background))); }
+.sat-admin-sidebar { border-color:rgba(34,211,238,.24); }
+.sat-admin-nav-group { position:relative; margin:5px 0 11px; padding:5px; border:1px solid rgba(148,190,214,.09); background:rgba(255,255,255,.012); }
+.sat-admin-nav-group > summary { min-height:38px; padding-inline:10px; color:#b8cbdc; }
+.sat-admin-nav-group[data-group="الرئيسية"] > summary { color:#67e8f9; }
+.sat-admin-nav-group[data-group="إدارة المنصة"] > summary { color:#93c5fd; }
+.sat-admin-nav-group[data-group="التعلّم والمحتوى"] > summary { color:#a5b4fc; }
+.sat-admin-nav-group[data-group="المجتمع والدعم"] > summary { color:#f0abfc; }
+.sat-admin-nav-group[data-group="الأمان والنظام"] > summary { color:#fbbf24; }
+.sat-admin-nav-group[data-group="إدارة المنصة"] { border-inline-start:2px solid rgba(96,165,250,.5); }
+.sat-admin-nav-group[data-group="التعلّم والمحتوى"] { border-inline-start:2px solid rgba(129,140,248,.5); }
+.sat-admin-nav-group[data-group="المجتمع والدعم"] { border-inline-start:2px solid rgba(232,121,249,.45); }
+.sat-admin-nav-group[data-group="الأمان والنظام"] { border-inline-start:2px solid rgba(251,191,36,.45); }
+.sat-admin-nav-link { min-height:42px; padding-inline:11px; border-radius:11px; }
+.sat-admin-nav-link svg { opacity:.88; }
+.sat-admin-nav-link.is-active { box-shadow:0 7px 20px rgba(34,211,238,.15); }
+.sat-admin-kpi { position:relative; overflow:hidden; min-height:112px; border-inline-start:3px solid var(--kpi-accent); background:linear-gradient(145deg,hsl(var(--card)),color-mix(in srgb,var(--kpi-accent) 5%,hsl(var(--card)))); }
+.sat-admin-kpi::after { content:""; position:absolute; inset:auto -28px -48px auto; width:110px; height:110px; border-radius:50%; background:var(--kpi-glow); filter:blur(22px); pointer-events:none; }
+.sat-admin-kpi-cyan { --kpi-accent:#22d3ee; --kpi-glow:rgba(34,211,238,.14); }
+.sat-admin-kpi-amber { --kpi-accent:#fbbf24; --kpi-glow:rgba(251,191,36,.14); }
+.sat-admin-kpi-rose { --kpi-accent:#fb7185; --kpi-glow:rgba(251,113,133,.13); }
+html.light .sat-admin-nav-group { background:rgba(15,45,70,.018); border-color:#e4edf4; }
+html.light .sat-admin-nav-group > summary { color:#52677e; }
+html.light .sat-admin-kpi { background:linear-gradient(145deg,#fff,color-mix(in srgb,var(--kpi-accent) 4%,#fff)); }
+html.light .sat-admin-button.border-border { background:linear-gradient(145deg,#fff,#f3f8fc); }
+@media(max-width:1023px) {
+  .sat-admin-nav-group { min-width:0; }
+  .sat-admin-mobile-nav { flex-wrap:wrap; align-items:flex-start; }
+  .sat-admin-mobile-nav > details { flex:1 1 180px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .sat-admin-button { transition:none; }
+  .sat-admin-button:not(:disabled):hover { transform:none; }
+}
