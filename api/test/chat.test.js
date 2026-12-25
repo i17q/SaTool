@@ -18,7 +18,7 @@ const mk = async () => {
   const db = sqliteDb();
   for (const stmt of SCHEMA) await db.query(stmt);
   await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
-  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000 });
+  const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000, authEnv: {}, geminiKey: null });
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
@@ -56,6 +56,37 @@ test('private chats: only the two people, unread counter, read marker, staff can
   const adminView = (await call('GET', '/api/admin/chat/messages', null, boss)).body.messages;
   assert.ok(!adminView.some((m) => m.channelId.startsWith('dm:')));
   close();
+});
+
+test('chat mentions notify Unicode usernames and @SaTool replies in the channel', async () => {
+  const { call, reg, close } = await mk();
+  try {
+    const sender = await reg('mention_sender');
+    const arabic = (await call('POST', '/api/auth/register', {
+      username: 'طالب_عربي', email: 'arabic-mention@t.example', password: 'Passw0rd!long',
+    })).body;
+    const posted = await call('POST', '/api/chat/general', { content: '@طالب_عربي هل يمكنك المساعدة؟' }, sender.token);
+    assert.equal(posted.status, 201);
+    const notices = (await call('GET', '/api/notifications', null, arabic.token)).body.items;
+    assert.ok(notices.some((n) => n.title === 'تم ذكرك في الدردشة'));
+    const botPost = await call('POST', '/api/chat/general', { content: '@SaTool كيف أبدأ؟' }, sender.token);
+    assert.equal(botPost.status, 201);
+    const messages = (await call('GET', '/api/chat/general', null, sender.token)).body.messages;
+    assert.ok(messages.some((m) => m.userName === 'مساعد SaTool' && m.replyTo));
+  } finally { close(); }
+});
+
+test('mentions inside private DMs never notify or expose content to third parties', async () => {
+  const { call, reg, close } = await mk();
+  try {
+    const a = await reg('dm_sender'), b = await reg('dm_receiver'), c = await reg('dm_outsider');
+    const channel = 'dm:' + Math.min(a.user.id, b.user.id) + '-' + Math.max(a.user.id, b.user.id);
+    assert.equal((await call('POST', '/api/chat/' + channel, { content: '@dm_outsider this is private' }, a.token)).status, 201);
+    const outsiderNotices = (await call('GET', '/api/notifications', null, c.token)).body.items;
+    assert.ok(!outsiderNotices.some((n) => n.title === 'تم ذكرك في الدردشة'));
+    const recipientNotices = (await call('GET', '/api/notifications', null, b.token)).body.items;
+    assert.ok(recipientNotices.some((n) => n.title.includes('رسالة من dm_sender')));
+  } finally { close(); }
 });
 
 test('chat attachments: images and files, type limits, download only for people in the channel', async () => {

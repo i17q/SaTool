@@ -25,6 +25,7 @@ const ago = (iso: string) => {
 
 function Kpi({ label: text, value, hint, href, tone = "cyan" }: { label: string; value: number | string | undefined; hint?: string; href?: string; tone?: "cyan" | "amber" | "rose" }) {
   const color = tone === "amber" ? "text-amber-300" : tone === "rose" ? "text-rose-300" : "text-cyan-200";
+  const toneClass = tone === "amber" ? "sat-admin-kpi-amber" : tone === "rose" ? "sat-admin-kpi-rose" : "sat-admin-kpi-cyan";
   const body = (
     <>
       <div className="text-xs text-muted-foreground">{text}</div>
@@ -32,7 +33,7 @@ function Kpi({ label: text, value, hint, href, tone = "cyan" }: { label: string;
       {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
     </>
   );
-  return href ? <Link href={href} className={`${box} block transition hover:border-primary/40`}>{body}</Link> : <div className={box}>{body}</div>;
+  return href ? <Link href={href} className={`${box} sat-admin-kpi ${toneClass} block transition hover:border-primary/40`}>{body}</Link> : <div className={`${box} sat-admin-kpi ${toneClass}`}>{body}</div>;
 }
 
 function PasswordDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: string) => void }) {

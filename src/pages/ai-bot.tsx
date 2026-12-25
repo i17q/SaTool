@@ -6,7 +6,8 @@ import { fileToBase64 } from "@/components/chat/parts";
 
 interface Msg { id: number; role: "user" | "assistant"; content: string; error?: boolean }
 interface Chat { id: string; name: string; updatedAt: number; messages: Msg[] }
-interface AiAttachment { name: string; mime: string; data: string; image: boolean }
+interface AiAttachment { id: number; name: string; mime: string; image: boolean; kind: "image" | "file" | "tool" }
+interface SavedUpload { id: number; name: string; mime: string; kind: "image" | "file" | "tool"; size: number; updatedAt: string }
 
 const STORE = "ai_chats_v2";
 const SUGGESTIONS = ["ما الفرق بين الخطط وكم سعر كل خطة؟", "كيف أحصل على شهادة وكيف يتحقق منها غيري؟", "كيف أنشر أداة وأبيعها في المجتمع؟", "كيف أبدأ تعلم الأمن السيبراني من الصفر؟", "اشرح لي هجوم التصيّد وكيف أحمي نفسي منه", "اكتب لي سكربت بايثون يفحص قوة كلمة المرور"];
@@ -59,7 +60,9 @@ export default function AiBotPage() {
   const [cur, setCur] = useState(() => { try { return localStorage.getItem("ai_current") || ""; } catch { return ""; } });
   const [input, setInput] = useState("");
   const [attachment, setAttachment] = useState<AiAttachment | null>(null);
+  const [uploads, setUploads] = useState<SavedUpload[]>([]);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState<{ enabled: boolean; provider: string | null } | null>(null);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export default function AiBotPage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const chat = chats.find((c) => c.id === cur) ?? chats[0];
 
-  useEffect(() => { api<{ enabled: boolean; provider: string | null }>("GET", "/api/ai/status").then(setStatus).catch(() => {}); }, []);
+  useEffect(() => { api<{ enabled: boolean; provider: string | null }>("GET", "/api/ai/status").then(setStatus).catch(() => {}); api<{ uploads: SavedUpload[] }>("GET", "/api/ai/uploads").then((r) => setUploads(r.uploads)).catch(() => {}); }, []);
   useEffect(() => { save(chats); try { localStorage.setItem("ai_current", chat.id); } catch { /* ignore */ } }, [chats, chat.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [chat.messages.length, busy]);
 
@@ -77,26 +80,43 @@ export default function AiBotPage() {
   const remove = (id: string) => setChats((a) => { const n = a.filter((c) => c.id !== id); return n.length ? n : [fresh()]; });
 
   const pickAttachment = async (file?: File) => {
-    if (!file) return;
+    if (!file || busy) return;
     const image = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const sourceFile = ["js","jsx","ts","tsx","py","html","css","sql","xml","yaml","yml"].includes(ext);
     const textFile = ["txt","md","markdown","json","csv","js","jsx","ts","tsx","py","html","css","sql","xml","yaml","yml","log"].includes(ext);
-    if (!image && !textFile) { alert("الأنواع المدعومة: صور PNG/JPG/WebP وملفات النصوص والكود مثل TXT وPDF غير مدعوم حالياً، وMD وJSON وCSV وJS وPY."); return; }
-    if (file.size > (image ? 600_000 : 250_000)) { alert("حجم الملف أكبر من الحد المسموح."); return; }
-    try { setAttachment({ name: file.name, mime: image ? file.type : (file.type || "text/plain"), data: await fileToBase64(file), image }); }
-    catch { alert("تعذرت قراءة الملف."); }
+    if (!image && !textFile) { alert("الأنواع المدعومة: PNG/JPG/WebP وملفات النصوص والكود مثل TXT وMD وJSON وCSV وJS وPY."); return; }
+    const max = image ? 600_000 : sourceFile ? 500_000 : 250_000;
+    if (file.size > max) { alert("الحجم الأقصى لهذا النوع " + Math.round(max / 1024) + " ك.ب."); return; }
+    setUploading(true);
+    try {
+      const data = await fileToBase64(file);
+      const kind = image ? "image" : sourceFile ? "tool" : "file";
+      const result = await api<{ upload: SavedUpload }>("POST", "/api/ai/uploads", { name: file.name, mime: image ? file.type : (file.type || "text/plain"), data, kind });
+      setUploads((all) => [result.upload, ...all.filter((x) => x.id !== result.upload.id)]);
+      setAttachment({ id: result.upload.id, name: result.upload.name, mime: result.upload.mime, image, kind });
+    } catch (e) { alert(e instanceof ApiError && e.code === "file_limit" ? "وصلت إلى حد الملفات المحفوظة في باقتك. احذف ملفاً قديماً ثم حاول مجدداً." : "تعذر حفظ الملف في حسابك."); }
+    finally { setUploading(false); }
+  };
+
+  const deleteUpload = async (id: number) => {
+    try {
+      await api("DELETE", "/api/ai/uploads/" + id);
+      setUploads((all) => all.filter((x) => x.id !== id));
+      setAttachment((current) => current?.id === id ? null : current);
+    } catch { alert("تعذر حذف الملف. حاول مرة أخرى."); }
   };
 
   const send = async (text: string) => {
     const q = text.trim(); const file = attachment;
-    if ((!q && !file) || busy) return;
+    if ((!q && !file) || busy || uploading) return;
     const id = chat.id;
     const history = chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content }));
     const shownQuestion = q + (file ? (q ? "\n" : "") + "📎 " + file.name : "");
     patch(id, (c) => ({ ...c, name: c.messages.length ? c.name : (q || file?.name || "محادثة جديدة").slice(0, 40), updatedAt: Date.now(), messages: [...c.messages, { id: Date.now(), role: "user", content: shownQuestion }] }));
     setInput(""); setAttachment(null); setBusy(true);
     try {
-      const r = await api<{ answer: string }>("POST", "/api/ai/ask", { question: q, history, attachment: file ? { name: file.name, mime: file.mime, data: file.data } : undefined });
+      const r = await api<{ answer: string }>("POST", "/api/ai/ask", { question: q, history, attachmentId: file?.id });
       patch(id, (c) => ({ ...c, messages: [...c.messages, { id: Date.now() + 1, role: "assistant", content: r.answer }] }));
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
@@ -120,6 +140,17 @@ export default function AiBotPage() {
               <button aria-label="حذف" onClick={() => remove(c.id)} className="p-1 text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
             </div>
           ))}
+        </div>
+        <div className="mt-4 border-t border-border pt-3">
+          <div className="mb-2 flex items-center justify-between text-xs font-semibold"><span>ملفاتي المحفوظة</span><span className="text-muted-foreground">{uploads.length}</span></div>
+          <div className="max-h-36 space-y-1 overflow-y-auto">
+            {uploads.length === 0 && <p className="py-2 text-xs text-muted-foreground">لا توجد ملفات محفوظة.</p>}
+            {uploads.map((u) => <div key={u.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted">
+              {u.kind === "image" ? <ImageIcon className="h-3.5 w-3.5 text-primary" /> : <Paperclip className="h-3.5 w-3.5 text-primary" />}
+              <button type="button" onClick={() => setAttachment({ id: u.id, name: u.name, mime: u.mime, image: u.kind === "image", kind: u.kind })} className="min-w-0 flex-1 truncate text-right hover:text-primary">{u.name}</button>
+              <button type="button" aria-label={"حذف " + u.name} onClick={() => void deleteUpload(u.id)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+            </div>)}
+          </div>
         </div>
         <button onClick={() => setMenu(false)} className="mt-3 rounded-lg border border-border py-2 text-sm md:hidden">إغلاق</button>
       </aside>
@@ -153,6 +184,7 @@ export default function AiBotPage() {
               </div>
             </div>
           ))}
+          {uploading && <div className="flex justify-end"><div className="flex items-center gap-2 rounded-2xl border border-border bg-background px-4 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" />يحفظ المرفق...</div></div>}
           {busy && <div className="flex justify-end"><div className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-background px-4 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" />يفكر ويكتب لك...</div></div>}
           <div ref={end} />
         </div>
@@ -161,11 +193,11 @@ export default function AiBotPage() {
           <input ref={fileInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.txt,.md,.markdown,.json,.csv,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml,.yaml,.yml,.log" onChange={(e) => { void pickAttachment(e.target.files?.[0]); e.target.value = ""; }} />
           {attachment && <div className="mx-auto mb-2 flex max-w-4xl items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs"><span className="text-primary">{attachment.image ? <ImageIcon className="h-4 w-4"/> : <Paperclip className="h-4 w-4"/>}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><button type="button" aria-label="إزالة المرفق" onClick={() => setAttachment(null)} className="rounded-lg p-1 hover:bg-secondary"><X className="h-4 w-4"/></button></div>}
           <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
-            <button type="button" aria-label="إرفاق صورة أو ملف" title="إرفاق صورة أو ملف" disabled={busy} onClick={() => fileInput.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary disabled:opacity-40"><Paperclip className="h-4 w-4"/></button>
+            <button type="button" aria-label="إرفاق صورة أو ملف" title="إرفاق صورة أو ملف" disabled={busy || uploading} onClick={() => fileInput.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary disabled:opacity-40"><Paperclip className="h-4 w-4"/></button>
             <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={1} maxLength={2000} placeholder="اكتب رسالتك هنا..." className="max-h-36 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted-foreground" />
-            <button aria-label="إرسال الرسالة" disabled={busy || (!input.trim() && !attachment)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+            <button aria-label="إرسال الرسالة" disabled={busy || uploading || (!input.trim() && !attachment)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
           </div>
-          <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">صور PNG/JPG/WebP حتى 600 ك.ب، وملفات نصية وبرمجية حتى 250 ك.ب. PDF وDOCX غير مدعومين حالياً. Enter للإرسال · Shift+Enter لسطر جديد</p>
+          <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">صور PNG/JPG/WebP حتى 600 ك.ب، وملفات نصية حتى 250 ك.ب، وملفات برمجية حتى 500 ك.ب. تحفظ الملفات في حسابك ويمكنك حذفها من القائمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
         </form>
       </section>
     </div>

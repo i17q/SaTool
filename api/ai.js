@@ -74,7 +74,7 @@ async function callProvider(p, fetchImpl, system, turns, onUsage) {
   return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 }
 
-export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements }) {
+export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, geminiKey, notify, meter, entitlements, staffAiDailyGate }) {
   // every provider call goes through the meter when one is mounted (cap, usage rows, failure rows)
   const metered = (purpose, p, system, turns) => {
     if (!meter) return callProvider(p, fetchImpl, system, turns);
@@ -87,7 +87,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
   };
   const provider = () => pickProvider(env, geminiKey);
   const staffAssistantUse = new Map();
-  app.post('/api/staff/assistant', auth, staffGate, wrap(async (req, res) => {
+  app.post('/api/staff/assistant', auth, staffGate, staffAiDailyGate || ((_req, _res, next) => next()), wrap(async (req, res) => {
     const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 2000) : '';
     if (!question) return res.status(400).json({ error: 'invalid_question' });
     const now = Date.now();
@@ -493,7 +493,20 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
 
   app.post('/api/ai/ask', auth, wrap(async (req, res) => {
     const rawQuestion = req.body?.question;
-    const attachment = req.body?.attachment;
+    let attachment = req.body?.attachment;
+    const attachmentId = req.body?.attachmentId;
+    if (typeof rawQuestion !== 'string' || rawQuestion.length > 2000 || (!rawQuestion.trim() && !attachment && attachmentId === undefined)) return res.status(400).json({ error: 'invalid_question' });
+    if (attachmentId !== undefined) {
+      const id = Number(attachmentId);
+      if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'invalid_attachment' });
+      const saved = (await db.query(
+        "SELECT id, name, type, content FROM user_files WHERE id = $1 AND user_id = $2 AND type IN ('ai_image_png','ai_image_jpg','ai_image_webp','ai_file','ai_tool')",
+        [id, req.user.id]
+      )).rows[0];
+      if (!saved) return res.status(404).json({ error: 'attachment_not_found' });
+      const mime = ({ ai_image_png: 'image/png', ai_image_jpg: 'image/jpeg', ai_image_webp: 'image/webp' })[saved.type] || 'text/plain';
+      attachment = { name: saved.name, mime, data: saved.content, kind: saved.type === 'ai_tool' ? 'tool' : saved.type === 'ai_file' ? 'file' : 'image' };
+    }
     if (typeof rawQuestion !== 'string' || rawQuestion.length > 2000 || (!rawQuestion.trim() && !attachment)) return res.status(400).json({ error: 'invalid_question' });
     let question = rawQuestion.trim();
     let imagePart = null;
@@ -511,9 +524,17 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         const textExt = ['txt','md','markdown','json','csv','js','jsx','ts','tsx','py','html','css','sql','xml','yaml','yml','log'];
         const textMime = ['text/plain','text/markdown','application/json','text/csv','text/javascript','application/javascript','text/html','text/css','application/xml'];
         if (!textExt.includes(ext) && !textMime.includes(mime)) return res.status(415).json({ error: 'unsupported_attachment' });
-        if (bytes.length > 250_000 || bytes.includes(0)) return res.status(413).json({ error: 'attachment_too_large' });
+        const maxSourceBytes = attachment.kind === 'tool' ? 500_000 : 250_000;
+        if (bytes.length > maxSourceBytes || bytes.includes(0)) return res.status(413).json({ error: 'attachment_too_large' });
         const fileText = bytes.toString('utf8');
-        question = (question ? question + '\n\n' : 'حلّل الملف المرفق واشرح أهم ما يحتويه:') + '\n[محتوى الملف ' + name + ']\n' + fileText.slice(0, 120_000);
+        const instruction = attachment.kind === 'tool'
+          ? 'راجع الملف البرمجي المرفق مراجعة دفاعية: اشرح وظيفته، الأخطاء المحتملة، ومخاطر الأمان دون تشغيله أو افتراض أنه آمن.'
+          : 'حلّل الملف المرفق واشرح أهم ما يحتويه:';
+        const reviewedText = fileText.slice(0, 120_000);
+        const truncationNotice = fileText.length > reviewedText.length
+          ? '\n[تنبيه: لم تتم مراجعة الملف كاملاً؛ عُرضت أول 120,000 حرف فقط من أصل ' + fileText.length + ' حرف. أرسل الأجزاء المتبقية لمراجعتها.]'
+          : '';
+        question = (question ? question + '\n\n' : instruction) + '\n[محتوى الملف ' + name + ']\n' + reviewedText + truncationNotice;
       }
     }
     const now = Date.now();

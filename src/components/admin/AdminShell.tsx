@@ -77,7 +77,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
             const items = visibleNav.filter((item) => item.group === group);
             const containsCurrent = items.some((item) => item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/"));
             return (
-              <details key={group} className="sat-admin-nav-group rounded-xl" open={containsCurrent}>
+              <details key={group} data-group={group} className="sat-admin-nav-group rounded-xl" open={containsCurrent}>
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground">
                   <span>{group}</span><span aria-hidden="true" className="text-xs">⌄</span>
                 </summary>

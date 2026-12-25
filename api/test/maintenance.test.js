@@ -50,17 +50,37 @@ test('maintenance is enforced by the server: visitors get 503, admins pass, sect
   assert.equal(r.status, 200); assert.deepEqual(r.body.settings.sections, ['chat']);
   assert.equal((await call('GET', '/api/chat/general', null, u.token)).status, 503);
   assert.equal((await call('GET', '/api/chat/general', null, u.token)).body.error, 'maintenance');
+  // Express route matching is case-insensitive: the maintenance guard must be too.
+  assert.equal((await call('GET', '/API/CHAT/GENERAL', null, u.token)).status, 503);
   assert.equal((await call('GET', '/api/chat/general')).status, 503); // not even without a token
   assert.equal((await call('GET', '/api/chat/general', null, boss)).status, 200); // admin passes
   assert.equal((await call('GET', '/api/chat/general', null, 'forged.token.value')).status, 503);
   assert.equal((await call('GET', '/api/plans/me', null, u.token)).status, 200); // other sections keep working
+  // Every API family belonging to a selected section is covered, even before its route handler.
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['tools'] }, boss);
+  for (const path of ['/api/tools', '/api/security', '/api/security-lab', '/api/builtin']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['courses'] }, boss);
+  for (const path of ['/api/learn', '/api/certificates', '/api/labs', '/api/practice-exams', '/api/courses']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['challenges'] }, boss);
+  for (const path of ['/api/teams', '/api/events', '/api/games', '/api/missions', '/api/bounty-lab/v2', '/api/cases-lab']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['ai'] }, boss);
+  for (const [method, path] of [['POST', '/api/ai/ask'], ['POST', '/api/staff/assistant']]) assert.equal((await call(method, path, {}, u.token)).status, 503, path);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['files'] }, boss);
+  assert.equal((await call('GET', '/api/files', null, u.token)).status, 503);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['plans'] }, boss);
+  assert.equal((await call('GET', '/api/invoices', null, u.token)).status, 503);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['support'] }, boss);
+  assert.equal((await call('GET', '/api/support', null, u.token)).status, 503);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['dashboard'] }, boss);
+  for (const path of ['/api/profile/summary', '/api/auth/profile', '/api/auth/avatar', '/api/auth/change-password', '/api/auth/sessions', '/api/notifications']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
   const pub = (await call('GET', '/api/maintenance', null, u.token)).body;
-  assert.equal(pub.active, true); assert.equal(pub.bypass, false); assert.deepEqual(pub.affected, ['chat']);
+  assert.equal(pub.active, true); assert.equal(pub.bypass, false); assert.deepEqual(pub.affected, ['dashboard']);
   assert.equal((await call('GET', '/api/maintenance', null, boss)).body.bypass, true);
   // full maintenance: everything except status, sign-in and admin
   await call('PUT', '/api/admin/maintenance', { mode: 'full' }, boss);
   assert.equal((await call('GET', '/api/plans/me', null, u.token)).status, 503);
-  assert.equal((await call('GET', '/api/auth/me', null, u.token)).status, 200);
+  assert.equal((await call('GET', '/api/auth/me', null, u.token)).status, 200); // read-only session check remains available
+  assert.equal((await call('PATCH', '/api/auth/profile', { displayName: 'Changed' }, u.token)).status, 503); // account mutations are not exempt
   assert.equal((await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).status, 200);
   assert.equal((await call('GET', '/api/plans/me', null, boss)).status, 200);
   assert.equal((await call('GET', '/api/admin/stats', null, u.token)).status, 403);

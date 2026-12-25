@@ -9,7 +9,7 @@ const AREAS = [
 
 export function mountFeatures(app, { pconfig, identify, wrap }) {
   app.use('/api', wrap(async (req, res, next) => {
-    const path = `/api${req.path}`;
+    const path = `/api${req.path}`.toLowerCase();
     const area = AREAS.find((a) => a.prefixes.some((p) => path === p || path.startsWith(p + '/')));
     if (!area) return next();
     if ((await pconfig.site())[area.flag] !== false) return next();

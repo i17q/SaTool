@@ -39,7 +39,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
 const RESERVED = ['admin', 'administrator', 'root', 'superuser', 'moderator', 'satool_ai'];
 // Keys the client may never write through the generic store: identity and balance live on the server.
-const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last|ent:)/;
+const PROTECTED_KEY = /^(satool_user_plan_|user_plan_|user_points|app_user|app_users|satool_token|daily_reward_|satool_roulette_last|satool_guess_last|satool_quiz_last|ai_staff_questions:|ent:)/;
 const MAX_VALUE = 256 * 1024;
 const MAX_KEYS = 500;
 
@@ -155,9 +155,27 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   mountFeatures(app, { pconfig, identify, wrap });
   mountMaintenance(app, { db, auth, adminOnly, wrap, identify, notify: { broadcast: (...a) => notify.broadcast(...a) } });
 
-  // plan gates go in before the routes they guard are mounted, so each gate runs before its handler
-  app.post('/api/ai/ask', auth, ent.gate('learning_room.ai_questions'));
-  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify, meter: aiMeter, entitlements: ent });
+  // Plan limits for members; staff receive the agreed 500 AI questions per Dubai day.
+  const staffAiDailyGate = wrap(async (req, res, next) => {
+    const day = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
+    const key = 'ai_staff_questions:' + day;
+    const now = new Date().toISOString();
+    const reserved = await db.query(
+      "INSERT INTO user_kv (user_id, key, value, updated_at) VALUES ($1,$2,'1',$3) ON CONFLICT (user_id, key) DO UPDATE SET value = CAST(CAST(user_kv.value AS INTEGER) + 1 AS TEXT), updated_at = $3 WHERE CAST(user_kv.value AS INTEGER) < 500 RETURNING value",
+      [req.user.id, key, now]
+    );
+    if (!reserved.rows.length) return res.status(403).json({ error: 'limit_reached', feature: 'learning_room.ai_questions', limit: 500, used: 500, period: 'day' });
+    res.on('finish', () => {
+      if (res.statusCode >= 400) db.query('UPDATE user_kv SET value = CAST(GREATEST(0, CAST(value AS INTEGER) - 1) AS TEXT) WHERE user_id = $1 AND key = $2', [req.user.id, key]).catch(() => {});
+    });
+    return next();
+  });
+  const aiQuestionGate = wrap(async (req, res, next) => {
+    if (['admin', 'supervisor', 'moderator', 'trainer'].includes(req.user.role)) return staffAiDailyGate(req, res, next);
+    return ent.gate('learning_room.ai_questions')(req, res, next);
+  });
+  app.post('/api/ai/ask', auth, aiQuestionGate);
+  mountAi(app, { db, auth, wrap, fetchImpl, env: authEnv, geminiKey, notify, meter: aiMeter, entitlements: ent, staffAiDailyGate });
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
@@ -444,7 +462,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   }));
 
   app.delete('/api/data/:key', auth, wrap(async (req, res) => {
-    if (!KEY_RE.test(req.params.key)) return res.status(400).json({ error: 'invalid_key' });
+    if (!KEY_RE.test(req.params.key) || PROTECTED_KEY.test(req.params.key)) return res.status(400).json({ error: 'invalid_key' });
     await db.query('DELETE FROM user_kv WHERE user_id = $1 AND key = $2', [req.user.id, req.params.key]);
     res.json({ ok: true });
   }));
