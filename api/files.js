@@ -36,7 +36,7 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
   }));
 
   app.post('/api/ai/uploads', auth, wrap(async (req, res) => {
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/[\\\\/:*?"<>|\\u0000-\\u001f]/g, '_').slice(0, 100) : '';
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 100) : '';
     const mime = typeof req.body?.mime === 'string' ? req.body.mime.toLowerCase() : '';
     const data = typeof req.body?.data === 'string' ? req.body.data : '';
     const kind = req.body?.kind;
@@ -76,7 +76,8 @@ export function mountFiles(app, { db, auth, wrap, planOf, entitlements }) {
 
   app.get('/api/files', auth, wrap(async (req, res) => {
     const { rows } = await db.query('SELECT id, name, type, content, updated_at FROM user_files WHERE user_id = $1 AND type NOT IN ($2,$3,$4,$5,$6) ORDER BY updated_at DESC LIMIT 600', [req.user.id, ...AI_TYPES]);
-    res.json({ files: rows.map((r) => row(r, false)), limit: await quota(req.user.id), maxBytes: MAX_BYTES });
+    const used = Number((await db.query('SELECT COUNT(*) AS n FROM user_files WHERE user_id = $1', [req.user.id])).rows[0].n);
+    res.json({ files: rows.map((r) => row(r, false)), used, limit: await quota(req.user.id), maxBytes: MAX_BYTES });
   }));
   app.get('/api/files/:id', auth, wrap(async (req, res) => {
     const r = (await db.query('SELECT * FROM user_files WHERE id = $1 AND user_id = $2', [Number(req.params.id), req.user.id])).rows[0];
