@@ -198,6 +198,7 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       }).filter(Boolean).slice(0, 20);
     } catch { return []; }
   }
+
   // the facts the assistant may state about the site; built from the same constants the server enforces
   async function siteFacts() {
     const [t, lessons, cases, communityTools] = await Promise.all([tracks(), publishedLessons(), publishedCases(), publicCommunityTools()]);
@@ -396,7 +397,8 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
     const label = `${localStart.year}-${localStart.month}-${localStart.day}`;
     return { dateKey, label, start, end };
   };
-  async function runDailyAdminReport({ force = false } = {}) {    const { dateKey, label, start, end } = reportWindow();
+  async function runDailyAdminReport({ force = false } = {}) {
+    const { dateKey, label, start, end } = reportWindow();
     if (reportInFlight.has(dateKey)) return { skipped: true, reason: 'already_running', date: label };
     reportInFlight.add(dateKey);
     try {
@@ -560,11 +562,11 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
       // Gemini accepts PDF bytes as inlineData; other chat-completions providers do not.
       p = pickProvider({ ...env, AI_PROVIDER: 'gemini' }, geminiKey);
       if (!p || p.name !== 'gemini') return res.status(503).json({ error: 'image_provider_unavailable' });
-    } else if (imagePart && !p) {
-      return res.status(503).json({ error: 'image_provider_unavailable' });
+    } else if (imagePart) {
+      if (!p) return res.status(503).json({ error: 'image_provider_unavailable' });
+      if (p.name === 'freemodel') p = pickProvider({ ...env, AI_PROVIDER: undefined, FREEMODEL_API_KEY: undefined, FREEMODEL_API_KEY_2: undefined, FREEMODEL_API_KEY_3: undefined, FREEMODEL_API_KEY2: undefined, FREEMODEL_API_KEY3: undefined }, geminiKey);
+      if (!p || p.name === 'freemodel') return res.status(503).json({ error: 'image_provider_unavailable' });
     }
-    // FreeModel's OpenAI-compatible endpoint accepts base64 image_url parts.
-    // Keep the configured provider/model for image requests instead of silently switching providers.
     if (!p) {
       if (attachment) return res.status(503).json({ error: 'ai_provider_unavailable' });
       return res.json({ answer: await offline(question), provider: null });
