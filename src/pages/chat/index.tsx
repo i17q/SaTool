@@ -29,7 +29,7 @@ type Active = { kind: "channel"; id: string } | { kind: "dm"; channel: string; u
 type Tab = "all" | "image" | "link" | "file";
 
 const panel = "rounded-2xl border border-border bg-card/80 backdrop-blur";
-const LINK_RE = /(?:https?:\\/\\/|www\\.)\\S+|(?:^|\\s)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.(?:com|net|org|ae|io|dev|app|edu|gov|me|co|uk|us|info|site|tech)(?:\\/\\S*)?/i;
+const LINK_RE = /(?:https?:\/\/|www\.)\S+|(?:^|\s)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:com|net|org|ae|io|dev|app|edu|gov|me|co|uk|us|info|site|tech)(?:\/\S*)?/i;
 
 export default function ChatPage() {
   const { user } = useAuth();
