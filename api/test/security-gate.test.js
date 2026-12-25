@@ -125,3 +125,14 @@ test('uploaded tool scans enforce the daily scan entitlement', async () => {
   assert.equal(fourth.status, 403);
   assert.equal(fourth.body.error, 'limit_reached');
 });
+
+
+test('pasted-code community tools are scanned before they can be published', async () => {
+  const u = await reg('gate_pasted');
+  const blocked = await ops({ add: [{ id: 'g-pasted-bad', userId: u.user.id, name: 'Unsafe pasted tool', language: 'python', code: 'exec("print(1)")' }] }, u.token);
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.error, 'scan_blocked');
+  const clean = await ops({ add: [{ id: 'g-pasted-good', userId: u.user.id, name: 'Clean pasted tool', language: 'python', code: 'print("SaTool")' }] }, u.token);
+  assert.equal(clean.status, 200);
+  assert.equal((await toolRow('g-pasted-good')).securityVerdict, 'passed');
+});
