@@ -306,7 +306,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
       else await db.query('UPDATE notifications SET body = $1, created_at = $2 WHERE id = (SELECT MAX(id) FROM notifications WHERE user_id = $3 AND link = $4)', [`${unread} رسائل جديدة`, new Date().toISOString(), other, link]);
     }
     // Notify real users mentioned by username in the message (never notify the sender).
-    if (content && notify) {
+    if (content && notify && !dm) {
       const names = [...new Set([...content.matchAll(/@([\p{L}\p{N}_.-]{3,32})/gu)].map((m) => m[1].toLowerCase()).filter((n) => n !== 'satool_ai'))].slice(0, 10);
       if (names.length) {
         const mentioned = (await db.query('SELECT id, username FROM users WHERE username_lower = ANY($1) AND id <> $2', [names, req.user.id])).rows;
@@ -346,7 +346,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const blocked = await moderate(req.user, content);
     if (blocked) return res.status(blocked.status).json(blocked.body);
     await db.query('UPDATE chat_messages SET content = $1, edited = 1 WHERE id = $2', [content, m.id]);
-    if (notify) {
+    if (notify && !dmParts(m.channel)) {
       const previous = new Set([...String(m.content || '').matchAll(/@([\p{L}\p{N}_.-]{3,32})/gu)].map((hit) => hit[1].toLowerCase()));
       const names = [...new Set([...content.matchAll(/@([\p{L}\p{N}_.-]{3,32})/gu)].map((hit) => hit[1].toLowerCase()).filter((n) => n !== 'satool_ai' && !previous.has(n)))].slice(0, 10);
       if (names.length) {
