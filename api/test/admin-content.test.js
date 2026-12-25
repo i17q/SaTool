@@ -46,9 +46,10 @@ const reg = async (u) => (await call('POST', '/api/auth/register', { username: u
 
 const good = (title) => ({
   title, minutes: 10, intro: 'مقدمة طويلة بما يكفي لتجاوز حد الأربعين حرفاً في فحص النشر.', goals: ['هدف أول', 'هدف ثاني'],
-  sections: [{ title: 'القسم الأول', body: ['x'.repeat(320)] }, { title: 'القسم الثاني', body: ['y'.repeat(320)] }],
+  sections: [{ title: 'القسم الأول', body: ['x'.repeat(2100)] }, { title: 'القسم الثاني', body: ['y'.repeat(2100)] }],
   summary: ['ملخص 1', 'ملخص 2'],
-  quiz: [0, 1, 2, 3].map((i) => ({ type: 'mcq', q: `سؤال ${i}؟`, options: ['أ', 'ب', 'ج', 'د'], answer: 0, why: 'لأن' })),
+  quiz: Array.from({ length: 8 }, (_, i) => ({ type: 'mcq', q: 'سؤال ' + i + '؟', options: ['أ', 'ب', 'ج', 'د'], answer: 0, why: 'لأن' })),
+  exercises: Array.from({ length: 3 }, (_, i) => ({ kind: 'py', title: 'تدريب ' + (i + 1), task: 'اكتب برنامجاً بسيطاً يطبع النتيجة المطلوبة.', starter: '', expected: 'SaTool', solution: 'print("SaTool")' })),
 });
 const unitsOf = async (id) => (await call('GET', `/api/admin/learn/export/${id}`, null, boss)).body.track.units;
 
@@ -90,9 +91,9 @@ test('lesson on a missing track is refused with a clear message; incomplete less
 
 test('lesson-check reports problems and stats without saving', async () => {
   const r = await call('POST', '/api/admin/learn/lesson-check', { lesson: good('فحص') }, boss);
-  assert.deepEqual(r.body.problems, []); assert.equal(r.body.stats.quiz, 4);
+  assert.deepEqual(r.body.problems, []); assert.equal(r.body.stats.quiz, 8); assert.equal(r.body.stats.exercises, 3);
   const t = await call('POST', '/api/admin/learn/lesson-check', { lesson: { title: 'فقط' } }, boss);
-  assert.ok(t.body.problems.includes('quiz(4+)'));
+  assert.ok(t.body.problems.includes('quiz(8+)')); assert.ok(t.body.problems.includes('exercises(3+)'));
   assert.equal((await call('GET', '/api/admin/learn/lessons/check', null, boss)).status, 404);
 });
 
