@@ -121,7 +121,7 @@ export default function LessonForm({ value, onChange }: { value: LessonDoc; onCh
           </div>))}
       </div>
 
-      <div className={`rounded-xl border p-3 text-sm ${check && !check.problems.length ? "border-green-500/40 bg-green-500/10" : "bg-secondary/40"}`}>
+      <div className={`rounded-xl border p-3 text-sm ${check && !check.problems.length && check.stats.chars >= 4000 && check.stats.quiz >= 8 && check.stats.exercises >= 3 ? "border-green-500/40 bg-green-500/10" : "bg-secondary/40"}`}>
         {!check ? "جارٍ الفحص..." : <>
           <div className="text-xs text-muted-foreground mb-1">{check.stats.sections} أقسام، {check.stats.chars} حرفاً، {check.stats.quiz} أسئلة صالحة، {check.stats.terms} مصطلحات، {check.stats.exercises} تدريبات عملية</div>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -129,7 +129,7 @@ export default function LessonForm({ value, onChange }: { value: LessonDoc; onCh
             <div className="rounded-lg border bg-background p-2"><div className="flex justify-between gap-2 text-xs"><span>أسئلة الفهم</span><b>{Math.min(100, Math.round(check.stats.quiz / 8 * 100))}%</b></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width: Math.min(100, check.stats.quiz / 8 * 100) + "%"}}/></div><p className="mt-1 text-[11px] text-muted-foreground">{check.stats.quiz} / 8 أسئلة</p></div>
             <div className="rounded-lg border bg-background p-2"><div className="flex justify-between gap-2 text-xs"><span>التطبيق العملي</span><b>{Math.min(100, Math.round(check.stats.exercises / 3 * 100))}%</b></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width: Math.min(100, check.stats.exercises / 3 * 100) + "%"}}/></div><p className="mt-1 text-[11px] text-muted-foreground">{check.stats.exercises} / 3 تدريبات</p></div>
           </div>
-          {check.problems.length ? <ul className="list-disc ps-5 space-y-0.5">{check.problems.map((p) => <li key={p}>{PROBLEM_TEXT[p] || p}</li>)}</ul> : <div>الدرس مكتمل وجاهز للنشر.</div>}</>}
+          {check.problems.length ? <ul className="list-disc ps-5 space-y-0.5">{check.problems.map((p) => <li key={p}>{PROBLEM_TEXT[p] || p}</li>)}</ul> : check.stats.chars >= 4000 && check.stats.quiz >= 8 && check.stats.exercises >= 3 ? <div>اكتمل الفحص الأساسي ومعايير جودة المحتوى المستهدفة.</div> : <div className="text-amber-500">اجتاز الفحص الأساسي؛ أكمل مؤشرات الجودة أعلاه لدرس أعمق قبل النشر.</div>}</>}
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(value.published)} onChange={(e) => set({ published: e.target.checked })} />نشر الدرس للمتعلمين{check?.problems.length ? " (لن ينجح قبل إكمال النواقص)" : ""}</label>
     </div>
