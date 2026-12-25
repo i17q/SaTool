@@ -92,7 +92,7 @@ export default function AiBotPage() {
     if ((!q && !file) || busy) return;
     const id = chat.id;
     const history = chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content }));
-    const shownQuestion = q + (file ? (q ? "\\n" : "") + "📎 " + file.name : "");
+    const shownQuestion = q + (file ? (q ? "\n" : "") + "📎 " + file.name : "");
     patch(id, (c) => ({ ...c, name: c.messages.length ? c.name : (q || file?.name || "محادثة جديدة").slice(0, 40), updatedAt: Date.now(), messages: [...c.messages, { id: Date.now(), role: "user", content: shownQuestion }] }));
     setInput(""); setAttachment(null); setBusy(true);
     try {
