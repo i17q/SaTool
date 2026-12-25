@@ -7,7 +7,7 @@ export const SEVERITY = ['critical', 'high', 'medium', 'low', 'informational'];
 const RANK = { critical: 5, high: 4, medium: 3, low: 2, informational: 1 };
 
 const lines = (text) => String(text).split(/\r?\n/);
-const isText = (name) => /\.(py|txt|js|json|env|ya?ml|cfg|ini|toml)$/i.test(name);
+const isText = (name) => /\.(py|txt|js|mjs|jsx|ts|tsx|sh|php|ps1|go|html|css|json|env|ya?ml|cfg|ini|toml)$/i.test(name);
 
 // rules: [id, severity, regex, message]
 const CODE_RULES = [
@@ -16,6 +16,12 @@ const CODE_RULES = [
   ['code.pickle', 'high', /\bpickle\.loads?\s*\(/, 'تحميل pickle يسمح بتنفيذ كود عند فك الترميز'],
   ['code.bare-except', 'low', /^\s*except\s*:\s*$/, 'except عام يخفي الأخطاء'],
   ['code.todo-debug', 'informational', /\b(print\(|console\.log\()/, 'مخرجات تصحيح قد تكشف معلومات داخلية'],
+];
+const JS_RULES = [
+  ['js.eval', 'high', /\beval\s*\(/, 'تنفيذ نص ديناميكي عبر eval'],
+  ['js.function-constructor', 'high', /\bnew\s+Function\s*\(/, 'إنشاء دالة من نص ديناميكي'],
+  ['js.inner-html', 'medium', /\.innerHTML\s*=/, 'إسناد محتوى ديناميكي إلى innerHTML؛ تحقق من تنقية المدخلات'],
+  ['js.document-write', 'medium', /\bdocument\.write\s*\(/, 'استخدام document.write قد يسبب حقن محتوى'],
 ];
 const VULN_RULES = [
   ['vuln.sqli', 'high', /\b(SELECT|INSERT|UPDATE|DELETE)\b[^\n]{0,400}?(\+|%s|\.format\(|f["'])/i, 'استعلام SQL مبني بدمج نصوص (احتمال حقن SQL)'],
@@ -59,9 +65,11 @@ export function fileEngine(name, buf) {
 }
 
 export function codeEngine(name, text) {
-  if (!/\.py$/i.test(name)) return { engine: 'code', status: 'not_applicable', summary: 'لا يوجد محلل كود لهذا النوع', findings: [] };
-  const findings = runRules(CODE_RULES, name, text, 'code');
-  return { engine: 'code', status: statusOf(findings), summary: `${findings.length} ملاحظة`, findings };
+  const python = /\.py$/i.test(name);
+  const javascript = /\.(js|mjs|jsx|ts|tsx)$/i.test(name);
+  if (!python && !javascript) return { engine: 'code', status: 'not_applicable', summary: 'لا يوجد محلل كود لهذا النوع', findings: [] };
+  const findings = runRules(python ? CODE_RULES : JS_RULES, name, text, 'code');
+  return { engine: 'code', status: statusOf(findings), summary: String(findings.length) + ' ملاحظة', findings };
 }
 
 export function vulnerabilityEngine(name, text) {
