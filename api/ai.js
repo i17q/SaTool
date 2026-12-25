@@ -20,7 +20,9 @@ export function pickProvider(env, geminiKey) {
   const keys = { freemodel: freeModelKeys[0], anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY, gemini: geminiKey || env.GEMINI_API_KEY };
   const forced = env.AI_PROVIDER;
   const name = forced && keys[forced] ? forced : ['freemodel', 'anthropic', 'openai', 'gemini'].find((k) => keys[k]);
-  return name ? { name, key: keys[name], keys: name === 'freemodel' ? freeModelKeys : [keys[name]], model: env.AI_MODEL || DEFAULT_MODEL[name] } : null;
+  const requestedModel = env.AI_MODEL || DEFAULT_MODEL[name];
+  const model = name === 'gemini' && /^gemini-(?:1\\.|2\\.0|2\\.5)/.test(requestedModel) ? DEFAULT_MODEL.gemini : requestedModel;
+  return name ? { name, key: keys[name], keys: name === 'freemodel' ? freeModelKeys : [keys[name]], model } : null;
 }
 
 const openAiContent = (content) => Array.isArray(content) ? content.map((part) => part.type === 'image'
