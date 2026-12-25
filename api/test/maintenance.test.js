@@ -63,8 +63,18 @@ test('maintenance is enforced by the server: visitors get 503, admins pass, sect
   for (const path of ['/api/learn', '/api/certificates', '/api/labs', '/api/practice-exams', '/api/courses']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
   await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['challenges'] }, boss);
   for (const path of ['/api/teams', '/api/events', '/api/games', '/api/missions', '/api/bounty-lab/v2', '/api/cases-lab']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['ai'] }, boss);
+  for (const [method, path] of [['POST', '/api/ai/ask'], ['POST', '/api/staff/assistant']]) assert.equal((await call(method, path, {}, u.token)).status, 503, path);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['files'] }, boss);
+  assert.equal((await call('GET', '/api/files', null, u.token)).status, 503);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['plans'] }, boss);
+  assert.equal((await call('GET', '/api/invoices', null, u.token)).status, 503);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['support'] }, boss);
+  assert.equal((await call('GET', '/api/support', null, u.token)).status, 503);
+  await call('PUT', '/api/admin/maintenance', { mode: 'partial', sections: ['dashboard'] }, boss);
+  for (const path of ['/api/auth/profile', '/api/auth/avatar', '/api/notifications']) assert.equal((await call('GET', path, null, u.token)).status, 503, path);
   const pub = (await call('GET', '/api/maintenance', null, u.token)).body;
-  assert.equal(pub.active, true); assert.equal(pub.bypass, false); assert.deepEqual(pub.affected, ['challenges']);
+  assert.equal(pub.active, true); assert.equal(pub.bypass, false); assert.deepEqual(pub.affected, ['dashboard']);
   assert.equal((await call('GET', '/api/maintenance', null, boss)).body.bypass, true);
   // full maintenance: everything except status, sign-in and admin
   await call('PUT', '/api/admin/maintenance', { mode: 'full' }, boss);
