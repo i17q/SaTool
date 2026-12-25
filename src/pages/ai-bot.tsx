@@ -82,17 +82,18 @@ export default function AiBotPage() {
   const pickAttachment = async (file?: File) => {
     if (!file || busy) return;
     const image = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+    const pdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
     const sourceFile = ["js","jsx","ts","tsx","py","html","css","sql","xml","yaml","yml"].includes(ext);
     const textFile = ["txt","md","markdown","json","csv","js","jsx","ts","tsx","py","html","css","sql","xml","yaml","yml","log"].includes(ext);
-    if (!image && !textFile) { alert("الأنواع المدعومة: PNG/JPG/WebP وملفات النصوص والكود مثل TXT وMD وJSON وCSV وJS وPY."); return; }
-    const max = image ? 600_000 : sourceFile ? 500_000 : 250_000;
+    if (!image && !pdf && !textFile) { alert("الأنواع المدعومة: PNG/JPG/WebP وPDF وملفات النصوص والكود مثل TXT وMD وJSON وCSV وJS وPY."); return; }
+    const max = image || pdf ? 600_000 : sourceFile ? 500_000 : 250_000;
     if (file.size > max) { alert("الحجم الأقصى لهذا النوع " + Math.round(max / 1024) + " ك.ب."); return; }
     setUploading(true);
     try {
       const data = await fileToBase64(file);
       const kind = image ? "image" : sourceFile ? "tool" : "file";
-      const result = await api<{ upload: SavedUpload }>("POST", "/api/ai/uploads", { name: file.name, mime: image ? file.type : (file.type || "text/plain"), data, kind });
+      const result = await api<{ upload: SavedUpload }>("POST", "/api/ai/uploads", { name: file.name, mime: image ? file.type : pdf ? "application/pdf" : (file.type || "text/plain"), data, kind });
       setUploads((all) => [result.upload, ...all.filter((x) => x.id !== result.upload.id)]);
       setAttachment({ id: result.upload.id, name: result.upload.name, mime: result.upload.mime, image, kind });
     } catch (e) { alert(e instanceof ApiError && e.code === "file_limit" ? "وصلت إلى حد الملفات المحفوظة في باقتك. احذف ملفاً قديماً ثم حاول مجدداً." : "تعذر حفظ الملف في حسابك."); }
@@ -190,14 +191,14 @@ export default function AiBotPage() {
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-border bg-card/90 p-3 md:p-4">
-          <input ref={fileInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.txt,.md,.markdown,.json,.csv,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml,.yaml,.yml,.log" onChange={(e) => { void pickAttachment(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={fileInput} type="file" hidden accept="image/png,image/jpeg,image/webp,application/pdf,.pdf,.txt,.md,.markdown,.json,.csv,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml,.yaml,.yml,.log" onChange={(e) => { void pickAttachment(e.target.files?.[0]); e.target.value = ""; }} />
           {attachment && <div className="mx-auto mb-2 flex max-w-4xl items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs"><span className="text-primary">{attachment.image ? <ImageIcon className="h-4 w-4"/> : <Paperclip className="h-4 w-4"/>}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><button type="button" aria-label="إزالة المرفق" onClick={() => setAttachment(null)} className="rounded-lg p-1 hover:bg-secondary"><X className="h-4 w-4"/></button></div>}
           <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
             <button type="button" aria-label="إرفاق صورة أو ملف" title="إرفاق صورة أو ملف" disabled={busy || uploading} onClick={() => fileInput.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary disabled:opacity-40"><Paperclip className="h-4 w-4"/></button>
             <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} rows={1} maxLength={2000} placeholder="اكتب رسالتك هنا..." className="max-h-36 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted-foreground" />
             <button aria-label="إرسال الرسالة" disabled={busy || uploading || (!input.trim() && !attachment)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"><Send className="h-4 w-4" /></button>
           </div>
-          <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">صور PNG/JPG/WebP حتى 600 ك.ب، وملفات نصية حتى 250 ك.ب، وملفات برمجية حتى 500 ك.ب. تحفظ الملفات في حسابك ويمكنك حذفها من القائمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
+          <p className="mx-auto mt-2 max-w-4xl text-center text-[10px] text-muted-foreground">صور PNG/JPG/WebP وملفات PDF حتى 600 ك.ب، وملفات نصية حتى 250 ك.ب، وملفات برمجية حتى 500 ك.ب. تحفظ الملفات في حسابك ويمكنك حذفها من القائمة. Enter للإرسال · Shift+Enter لسطر جديد</p>
         </form>
       </section>
     </div>
