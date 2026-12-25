@@ -23,7 +23,8 @@ export default function FileCreatorPage() {
   const { user } = useAuth() as any;
   const search = useSearch();
   const [files, setFiles] = useState<FileRow[]>([]);
-  const [limit, setLimit] = useState(15);\n  const [used, setUsed] = useState(0);
+  const [limit, setLimit] = useState(15);
+  const [used, setUsed] = useState(0);
   const [maxBytes, setMaxBytes] = useState(200000);
   const [id, setId] = useState<number | null>(null);
   const [name, setName] = useState("");
