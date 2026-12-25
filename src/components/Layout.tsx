@@ -292,6 +292,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/dashboard", icon: LayoutDashboard, label: t.dashboard, isPrimary: true },
     { href: "/tools", icon: Wrench, label: t.tools },
     { href: "/chat", icon: MessageSquare, label: t.chat, isChat: true },
+    { href: "/roadmap", icon: Rocket, label: t.roadmap, isSpecial: true },
     { href: "/courses", icon: BookOpen, label: t.courses },
     { href: "/cert-paths", icon: Award, label: t.certifications },
     { href: "/challenges", icon: Target, label: t.challenges },
@@ -306,9 +307,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/tasks", icon: Target, label: t.tasks },
   ];
 
-  // Group related destinations in navigation without removing or changing their routes.
-  const PRIMARY = ['/', '/dashboard', '/chat'];
-  const primaryLinks = navLinks.filter((l) => PRIMARY.includes(l.href));
+  // Restore the original horizontal navigation; secondary destinations stay in More.
+  const MORE = ['/plans', '/recharge', '/community-tools', '/support', '/tasks'];
+  const primaryLinks = navLinks.filter((l) => !MORE.includes(l.href));
   const navGroups = [
     { title: language === 'ar' ? 'الأكاديمية' : 'Academy', links: ['/roadmap', '/courses', '/cert-paths', '/certificates'] },
     { title: language === 'ar' ? 'ساحة التدريب' : 'Training Arena', links: ['/labs', '/python-lab', '/investigations', '/challenges'] },
@@ -483,9 +484,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <nav className="sat-nav hidden md:flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label="main">
-              <Link href="/" className={`sat-pill ${location === '/' ? 'is-active' : ''}`}><Home className="w-4 h-4"/><span>{t.home}</span></Link>
-              {user && <Link href="/dashboard" className={`sat-pill ${location !== '/' ? 'is-active' : ''}`}><LayoutDashboard className="w-4 h-4"/><span>{t.dashboard}</span></Link>}
+            <nav className="sat-nav hidden md:flex gap-1.5 mt-3 overflow-x-auto pb-1" aria-label={language === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
+              {primaryLinks.map((link) => {
+                const active = link.href === "/" ? location === "/" : location === link.href || location.startsWith(link.href + "/");
+                const tone = (link as any).isSpecial ? "sat-pill-special" : (link as any).isChat ? "sat-pill-chat" : "";
+                return (
+                  <Link key={link.href} href={link.href} className={"sat-pill " + tone + (active ? " is-active" : "")}>
+                    <link.icon className="w-4 h-4" /><span>{link.label}</span>
+                  </Link>
+                );
+              })}
+              <button ref={moreBtn} type="button" onClick={() => setIsMoreOpen(v => !v)} aria-expanded={isMoreOpen} className="sat-pill">
+                <span>{language === "ar" ? "المزيد" : "More"}</span><ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {isStaffRole(user?.role) && (
+                <Link href="/admin" className={"sat-pill sat-pill-admin" + (location.startsWith("/admin") ? " is-active" : "")}>
+                  <Shield className="w-4 h-4" /><span>{t.admin}</span>
+                </Link>
+              )}
             </nav>
           </div>
         </header>
@@ -513,6 +529,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   </div>
                 </section>
               ))}
+              {isStaffRole(user?.role) && (
+                <section className="rounded-xl border border-cyan-400/20 p-2">
+                  <h3 className="px-2 py-1.5 text-xs font-bold text-primary">{t.admin}</h3>
+                  <div className="grid gap-1">
+                    {adminLinks.filter(([href]) => canOpenAdminPath(user?.role, href)).map(([href, label]) => (
+                      <Link key={href} href={href} onClick={() => setIsMoreOpen(false)} role="menuitem" className={"flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm transition hover:bg-primary/10 " + (location === href ? "bg-primary/10 text-primary" : "text-foreground")}>
+                        <Shield className="w-4 h-4 shrink-0 text-muted-foreground" /><span>{label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           </>,
           document.body,
@@ -534,39 +562,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <div className={`flex-1 w-full ${user && location !== '/' ? 'sat-dashboard-shell' : ''} ${isLessonRoom ? 'sat-learning-shell' : ''}`}>
-          {user && location !== '/' && (
-            <aside className="sat-dashboard-rail hidden lg:flex" aria-label={language === 'ar' ? 'التنقل داخل لوحة التحكم' : 'Dashboard navigation'}>
-              <Link href="/dashboard" className={`sat-rail-link ${location === '/dashboard' ? 'active' : ''}`}><LayoutDashboard/><span>{language === 'ar' ? 'نظرة عامة' : 'Overview'}</span></Link>
-              {navGroups.map(group => (
-                <section key={group.title} className="sat-rail-group">
-                  <h3>{group.title}</h3>
-                  {group.items.map((item: any) => (
-                    <Link key={item.href} href={item.href} className={`sat-rail-link ${location === item.href || location.startsWith(item.href + '/') ? 'active' : ''}`}>
-                      <item.icon/><span>{item.label}</span>
-                    </Link>
-                  ))}
-                </section>
-              ))}
-              {isStaffRole(user.role) && (
-                <section className="sat-rail-group sat-admin-group">
-                  <button type="button" className="sat-admin-toggle" aria-expanded={adminMenuOpen} onClick={() => setAdminMenuOpen(v => !v)}>
-                    <Shield/><span>{language === 'ar' ? 'الإدارة' : 'Administration'}</span><ChevronDown className={adminMenuOpen ? 'is-open' : ''}/>
-                  </button>
-                  {adminMenuOpen && adminLinks.filter(([href]) => canOpenAdminPath(user.role, href)).map(([href, label]) => (
-                    <Link key={href} href={href} className={`sat-rail-link sat-admin-link ${location === href ? 'active' : ''}`}>
-                      <Shield/><span>{label}</span>
-                    </Link>
-                  ))}
-                </section>
-              )}
-            </aside>
-          )}
           <main id="main" tabIndex={-1} className="sat-dashboard-content min-w-0 outline-none">{children}</main>
         </div>
         <style>{`
-          .sat-dashboard-shell { display:flex; align-items:stretch; gap:18px; max-width:1680px; margin:0 auto; padding:18px 20px; }
-          .sat-learning-shell { width:100%; max-width:none; gap:10px; padding:8px 10px; }
-          .sat-learning-shell .sat-dashboard-rail { width:210px; flex-basis:210px; padding:10px; }
+          .sat-dashboard-shell { display:block; width:100%; max-width:1680px; margin:0 auto; padding:18px 20px; }
+          .sat-learning-shell { width:100%; max-width:none; padding:8px 10px; }
           .sat-dashboard-rail { width:250px; flex:0 0 250px; flex-direction:column; gap:5px; align-self:flex-start; position:sticky; top:18px; max-height:calc(100dvh - 36px); overflow:auto; padding:14px; border:1px solid rgba(103,232,249,.14); border-radius:22px; background:linear-gradient(155deg,rgba(8,25,42,.96),rgba(7,15,29,.94)); box-shadow:0 18px 48px rgba(0,0,0,.18); }
           .sat-rail-group { display:grid; gap:3px; margin-top:12px; }
           .sat-rail-group h3 { padding:8px 10px 5px; color:#67e8f9; font-size:10px; font-weight:800; letter-spacing:.08em; }
@@ -575,8 +575,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
           .sat-rail-link:hover,.sat-rail-link.active { color:#d9fbff; background:rgba(34,211,238,.11); }
           .sat-dashboard-content { flex:1; min-width:0; }
           @media(max-width:1023px) { .sat-dashboard-shell { padding:10px 12px 84px; } }
-          @media(min-width:1024px) { .sat-learning-shell .sat-dashboard-content { width:calc(100% - 220px); } }
-          @media(prefers-reduced-motion:reduce) { .sat-rail-link { transition:none; } }
           .satool-dashboard .satool-sidebar { display:none !important; }
         `}</style>
 
@@ -584,7 +582,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <nav className="sat-tabbar md:hidden" aria-label="mobile">
           {[
             { href: "/", icon: Home, label: t.home },
-            ...(user ? [{ href: "/dashboard", icon: LayoutDashboard, label: t.dashboard }] : []),
+            { href: "/tools", icon: Wrench, label: t.tools },
+            { href: "/roadmap", icon: Rocket, label: t.roadmap },
+            { href: "/chat", icon: MessageSquare, label: t.chat },
           ].map((l) => {
             const active = l.href === "/" ? location === "/" : location === l.href || location.startsWith(l.href + "/");
             return (
