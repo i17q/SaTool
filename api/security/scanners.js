@@ -67,8 +67,13 @@ export function fileEngine(name, buf) {
 export function codeEngine(name, text) {
   const python = /\.py$/i.test(name);
   const javascript = /\.(js|mjs|jsx|ts|tsx)$/i.test(name);
-  if (!python && !javascript) return { engine: 'code', status: 'not_applicable', summary: 'لا يوجد محلل كود لهذا النوع', findings: [] };
-  const findings = runRules(python ? CODE_RULES : JS_RULES, name, text, 'code');
+  // The publisher's "other" language is stored as .txt. Treat it as generic source,
+  // not as an exemption from code checks; otherwise changing the language label bypasses scanning.
+  const genericSource = /\.txt$/i.test(name);
+  if (!python && !javascript && !genericSource) return { engine: 'code', status: 'not_applicable', summary: 'لا يوجد محلل كود لهذا النوع', findings: [] };
+  const genericRules = [...CODE_RULES, ...JS_RULES.filter(([rule]) => rule !== 'js.eval')];
+  const rules = genericSource ? genericRules : python ? CODE_RULES : JS_RULES;
+  const findings = runRules(rules, name, text, 'code');
   return { engine: 'code', status: statusOf(findings), summary: String(findings.length) + ' ملاحظة', findings };
 }
 
