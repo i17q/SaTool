@@ -253,7 +253,7 @@ test('Gemini uses a current model fallback and reads saved images and PDF files'
     },
   });
   try {
-    const pdfBytes = Buffer.from('%PDF-1.4\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n%%EOF');
+    const pdfBytes = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF');
     const pdfUpload = await call('POST', '/api/ai/uploads', {
       name: 'notes.pdf', mime: 'application/pdf', data: pdfBytes.toString('base64'), kind: 'file',
     }, token);
