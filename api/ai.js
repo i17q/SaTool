@@ -524,9 +524,13 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
         const textExt = ['txt','md','markdown','json','csv','js','jsx','ts','tsx','py','html','css','sql','xml','yaml','yml','log'];
         const textMime = ['text/plain','text/markdown','application/json','text/csv','text/javascript','application/javascript','text/html','text/css','application/xml'];
         if (!textExt.includes(ext) && !textMime.includes(mime)) return res.status(415).json({ error: 'unsupported_attachment' });
-        if (bytes.length > 250_000 || bytes.includes(0)) return res.status(413).json({ error: 'attachment_too_large' });
+        const maxSourceBytes = attachment.kind === 'tool' ? 500_000 : 250_000;
+        if (bytes.length > maxSourceBytes || bytes.includes(0)) return res.status(413).json({ error: 'attachment_too_large' });
         const fileText = bytes.toString('utf8');
-        question = (question ? question + '\n\n' : 'حلّل الملف المرفق واشرح أهم ما يحتويه:') + '\n[محتوى الملف ' + name + ']\n' + fileText.slice(0, 120_000);
+        const instruction = attachment.kind === 'tool'
+          ? 'راجع الملف البرمجي المرفق مراجعة دفاعية: اشرح وظيفته، الأخطاء المحتملة، ومخاطر الأمان دون تشغيله أو افتراض أنه آمن.'
+          : 'حلّل الملف المرفق واشرح أهم ما يحتويه:';
+        question = (question ? question + '\n\n' : instruction) + '\n[محتوى الملف ' + name + ']\n' + fileText.slice(0, 120_000);
       }
     }
     const now = Date.now();
