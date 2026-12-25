@@ -493,7 +493,20 @@ export function mountAi(app, { db, auth, wrap, fetchImpl, env = process.env, gem
 
   app.post('/api/ai/ask', auth, wrap(async (req, res) => {
     const rawQuestion = req.body?.question;
-    const attachment = req.body?.attachment;
+    let attachment = req.body?.attachment;
+    const attachmentId = req.body?.attachmentId;
+    if (typeof rawQuestion !== 'string' || rawQuestion.length > 2000 || (!rawQuestion.trim() && !attachment && attachmentId === undefined)) return res.status(400).json({ error: 'invalid_question' });
+    if (attachmentId !== undefined) {
+      const id = Number(attachmentId);
+      if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'invalid_attachment' });
+      const saved = (await db.query(
+        "SELECT id, name, type, content FROM user_files WHERE id = $1 AND user_id = $2 AND type IN ('ai_image_png','ai_image_jpg','ai_image_webp','ai_file','ai_tool')",
+        [id, req.user.id]
+      )).rows[0];
+      if (!saved) return res.status(404).json({ error: 'attachment_not_found' });
+      const mime = ({ ai_image_png: 'image/png', ai_image_jpg: 'image/jpeg', ai_image_webp: 'image/webp' })[saved.type] || 'text/plain';
+      attachment = { name: saved.name, mime, data: saved.content, kind: saved.type === 'ai_tool' ? 'tool' : saved.type === 'ai_file' ? 'file' : 'image' };
+    }
     if (typeof rawQuestion !== 'string' || rawQuestion.length > 2000 || (!rawQuestion.trim() && !attachment)) return res.status(400).json({ error: 'invalid_question' });
     let question = rawQuestion.trim();
     let imagePart = null;
