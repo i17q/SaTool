@@ -62,7 +62,7 @@ export function mountChat(app, { db, auth, adminOnly, wrap, notify, pconfig }) {
     const onlineIds = new Set(users.map((u) => u.id));
     const roles = { admin: [], supervisor: [], moderator: [], trainer: [] };
     for (const s of staff) roles[s.role]?.push({ id: s.id, name: s.display_name || s.username, online: onlineIds.has(s.id) });
-    const total = Number((await db.query('SELECT COUNT(*) AS n FROM users')).rows[0].n);
+    const total = Number((await db.query('SELECT COUNT(*) AS n FROM users WHERE username_lower <> 'satool_ai'')).rows[0].n);
     const staffCount = staff.length;
     const onlineStaff = staff.filter((s) => onlineIds.has(s.id)).length;
     res.json({
