@@ -394,6 +394,7 @@ export default function ChatPage() {
             </div>
             <button aria-label="إرسال" onClick={send} disabled={!user || sending || (!input.trim() && !pending)} className="rounded-xl bg-primary p-2.5 text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><Send className="h-5 w-5 -scale-x-100" /></button>
           </div>
+          <p className="px-3 pb-2 text-center text-[11px] text-muted-foreground">الروابط غير مسموحة. لمناداة المساعد اكتب @SaTool ثم سؤالك، ولتنبيه عضو اكتب @اسم_المستخدم.</p>
         </main>
 
         {/* channels and private chats (left side) */}
