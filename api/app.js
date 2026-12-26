@@ -728,6 +728,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     help_requests:         { ownerField: 'userId', read: 'owner',    add: 'self',   change: 'owner', max: 2000 },
   };
   const sharedAdds = new Map();
+  const toolScanWindows = new Map();
   const visibleItems = async (key, user) => {
     const cfg = SHARED[key];
     let sql = 'SELECT data FROM shared_items WHERE key = $1';
@@ -817,6 +818,12 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       // The browser cannot supply a verdict or a scan ID to bypass this check.
       const content = await toolContent(db, item, fileOwner);
       if (content.error) return { error: content.error };
+      // Automatic scans run on both tool creation and edits; cap the write-heavy path per owner.
+      const now = Date.now();
+      const recent = (toolScanWindows.get(fileOwner) || []).filter((at) => now - at < 60 * 60_000);
+      if (recent.length >= 15 && !isAdmin) return { error: 'scan_rate_limited' };
+      recent.push(now);
+      toolScanWindows.set(fileOwner, recent);
       const scan = await runScan(db, { ownerId: fileOwner, name: content.name, buf: content.buf, fileId: null, toolId: item.id, source: 'upload' });
       if (!['passed', 'warning'].includes(scan.verdict)) return { error: 'scan_blocked', verdict: scan.verdict, scanJobId: scan.id };
       item.securityVerdict = scan.verdict; item.scanJobId = scan.id; item.scanFileSha256 = scan.fileSha256;
