@@ -363,7 +363,7 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
       }
       await saveProgress(req.user.id, c.id, p);
       return res.json({
-        correct: solved, score: graded.score, feedback: graded.feedback, attempts: st.attempts,
+        correct: solved, score: graded.score, feedback: solved ? graded.feedback : 'استنتاجك يحتاج إلى ربط أوضح بين الوقائع والأدلة، ومراجعة التسلسل والمنطق الذي يدعم النتيجة.', attempts: st.attempts,
         remainingAttempts: MAX_ATTEMPTS - st.attempts,
         ...(solved ? { awarded, explanation: task.explanation } : {}),
       });
