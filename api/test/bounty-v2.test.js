@@ -240,6 +240,8 @@ test('grading: link, timeline and conclusion types', async () => {
     const wrong = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'لا أعرف ماذا حدث هنا تماماً' } }, free);
     assert.equal(wrong.body.correct, false);
     assert.equal(wrong.body.score, 20);
+    assert.equal(wrong.body.feedback.includes(SECRET_KEY), false, 'failed AI feedback never exposes the private answer key');
+    assert.match(wrong.body.feedback, /ربط أوضح بين الوقائع والأدلة/);
     const right = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'تمت سرقة الحساب من داخل المؤسسة' } }, free);
     assert.equal(right.body.correct, true, 'AI score above the pass mark');
     assert.equal(right.body.score, 85);
