@@ -563,9 +563,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // ---- helpers for server-owned point flows ----
   const dubaiDay = (offsetDays = 0) => new Date(Date.now() + 4 * 3600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
-  const credit = async (userId, delta, reason, actorId = null) => {
-    const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, userId]);
-    if (rows[0]) await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [userId, delta, String(reason).slice(0, 120), actorId ?? userId]);
+  const credit = async (userId, delta, reason, actorId = null, database = db) => {
+    const { rows } = await database.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, userId]);
+    if (rows[0]) await database.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [userId, delta, String(reason).slice(0, 120), actorId ?? userId]);
     return rows[0]?.points;
   };
   // One claim per kind per Dubai calendar day. Returns { ok, prevStreak }.
