@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | مساعد الموقع | POST /api/ai/ask | FREEMODEL_API_KEY (مع احتياط KEY2 وKEY3) | learning_room.ai_questions يومياً: 15 / 50 / 150 / 500 | assistant |
 | رد الدعم التلقائي | عند إنشاء التذكرة، و POST /api/support/tickets/:id/assistant | FREEMODEL_API_KEY3 | support.auto_replies شهرياً: 3 / 20 / 60 / 150 | support |
-| تصحيح خاتمة التحقيق | ضمن submit المهمة | FREEMODEL_API_KEY3 (مشترك مع الدعم) | bounty.attempts يومياً | bounty_grader |
+| تصحيح خاتمة التحقيق | ضمن submit المهمة | FREEMODEL_API_KEY4 (مشترك مع Security AI) | bounty.attempts يومياً | bounty_grader |
 | شرح نتيجة الفحص الأمني | POST /api/security/scans/:id/explain | FREEMODEL_API_KEY4 | ai_tools.explanations يومياً | explain |
 | التقرير اليومي للإدارة | مهمة يومية، و POST /api/admin/daily-reports/run-now | FREEMODEL_API_KEY | لا يحسبه مستخدم | daily_report |
 

@@ -223,10 +223,19 @@ test('grading: link, timeline and conclusion types', async () => {
   assert.equal((await call('POST', `${c}/tasks/t3/submit`, { answer: { order: ['e1', 'e2'] } }, free)).body.correct, true);
   // Conclusions are graded by AI; this fake grader stands in for the model.
   const realFetch = globalThis.fetch;
-  process.env.FREEMODEL_API_KEY_3 = 'test-grader-key';
+  process.env.FREEMODEL_API_KEY4 = 'test-security-ai-key';
   globalThis.fetch = async (url, opts) => {
     if (!String(url).includes('freemodel')) return realFetch(url, opts); // the test's own HTTP calls
-    const user = JSON.parse(opts.body).messages[1].content;
+    assert.equal(opts.headers.authorization, 'Bearer test-security-ai-key', 'final grading uses the same Security AI key as tool analysis');
+    const payload = JSON.parse(opts.body);
+    const user = payload.messages[1].content;
+    assert.ok(user.includes('CONTENT-E1') && user.includes('CONTENT-E2'), 'grader receives all case evidence');
+    assert.ok(user.includes('سجل دخول') && user.includes('رسالة'), 'grader receives all evidence titles');
+    assert.ok(user.includes('solutionCriteria'), 'grader receives all solution criteria, not only the first synonym');
+    assert.ok(user.includes('studentWork') && user.includes('hypotheses'), 'grader receives learner progress');
+    assert.ok(user.includes('"choice":"' + SECRET_KEY + '"'), 'grader receives the validated learner choice');
+    assert.ok(user.includes('"links":[{"from":"e2","to":"e1"}]'), 'grader receives the learner evidence links');
+    assert.ok(user.includes('"order":["e1","e2"]'), 'grader receives the learner timeline order');
     const score = user.includes('تمت سرقة') ? 85 : 20;
     return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ score, feedback: 'تعليق' }) } }] }) };
   };
@@ -234,10 +243,12 @@ test('grading: link, timeline and conclusion types', async () => {
     const wrong = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'لا أعرف ماذا حدث هنا تماماً' } }, free);
     assert.equal(wrong.body.correct, false);
     assert.equal(wrong.body.score, 20);
+    assert.equal(wrong.body.feedback.includes(SECRET_KEY), false, 'failed AI feedback never exposes the private answer key');
+    assert.match(wrong.body.feedback, /ربط أوضح بين الوقائع والأدلة/);
     const right = await call('POST', `${c}/tasks/t4/submit`, { answer: { text: 'تمت سرقة الحساب من داخل المؤسسة' } }, free);
     assert.equal(right.body.correct, true, 'AI score above the pass mark');
     assert.equal(right.body.score, 85);
-  } finally { globalThis.fetch = realFetch; delete process.env.FREEMODEL_API_KEY_3; }
+  } finally { globalThis.fetch = realFetch; delete process.env.FREEMODEL_API_KEY4; }
 });
 
 test('conclusion: gated by reading, rejects short text, and spends no attempt when the grader is down', async () => {

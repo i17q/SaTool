@@ -309,14 +309,44 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
       const text = req.body?.answer?.text;
       if (typeof text !== 'string' || text.trim().length < 20 || text.length > MAX_ANSWER_CHARS) return res.status(400).json({ error: 'invalid_answer' });
       const key = j(task.answer_key, {});
-      const graded = await gradeConclusion(process.env, {
-        caseTitle: c.title, background: c.background, explanation: task.explanation,
-        keyPoints: (key.groups || []).map((g) => g[0]), text,
-      }, undefined, meter);
+      // The shared Security AI receives the complete private case file and learner progress.
+      // This endpoint runs server-side only; answer keys and solution notes never reach the client.
+      const [allEvidence, allTasks, allCharacters] = await Promise.all([
+        evidenceOf(c.id), tasksOf(c.id), charsOf(c.id),
+      ]);
+      const caseContext = {
+        caseTitle: c.title, caseSummary: c.summary, caseKind: c.kind, caseLevel: c.level,
+        caseDifficulty: c.difficulty, background: c.background, goals: j(c.goals, []), scope: j(c.scope, []),
+        characters: allCharacters.map((x) => ({ id: x.id, name: x.name, role: x.role, bio: x.bio })),
+        evidence: allEvidence.map((e) => ({
+          id: e.id, title: e.title, kind: e.kind, characterId: e.character_id,
+          occurredAt: e.occurred_at, content: e.content, requires: j(e.requires, []),
+        })),
+        tasks: allTasks.map((t) => ({
+          id: t.id, kind: t.kind, title: t.title, brief: t.brief, explanation: t.explanation,
+          hints: j(t.hints, []), answerKey: j(t.answer_key, {}),
+          learnerResult: {
+            solved: Boolean(p.answers[t.id]?.solved), attempts: p.answers[t.id]?.attempts || 0,
+            submittedAnswer: p.answers[t.id]?.answer || null,
+          },
+        })),
+        keyPoints: key.groups || [],
+        explanation: task.explanation,
+        studentProgress: {
+          openedEvidence: p.opened, notes: p.notes, hypotheses: p.hypotheses,
+          links: p.links, timeline: p.timeline, hintsUsed: p.hintsUsed,
+          taskResults: Object.fromEntries(Object.entries(p.answers).map(([id, value]) => [id, {
+            solved: Boolean(value?.solved), attempts: value?.attempts || 0, score: value?.score ?? null,
+          }])),
+        },
+        text,
+      };
+      const graded = await gradeConclusion(process.env, caseContext, undefined, meter);
       // A failed grader call costs no attempt, so the player is never penalised for an outage.
       if (!graded.ok) return res.status(503).json({ error: 'grader_unavailable' });
       st.attempts += 1;
       st.score = graded.score;
+      st.answer = text.trim().slice(0, MAX_ANSWER_CHARS);
       p.answers[task.id] = st;
       const solved = graded.score >= PASS_SCORE;
       let awarded = 0;
@@ -334,7 +364,7 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
       }
       await saveProgress(req.user.id, c.id, p);
       return res.json({
-        correct: solved, score: graded.score, feedback: graded.feedback, attempts: st.attempts,
+        correct: solved, score: graded.score, feedback: solved ? graded.feedback : 'استنتاجك يحتاج إلى ربط أوضح بين الوقائع والأدلة، ومراجعة التسلسل والمنطق الذي يدعم النتيجة.', attempts: st.attempts,
         remainingAttempts: MAX_ATTEMPTS - st.attempts,
         ...(solved ? { awarded, explanation: task.explanation } : {}),
       });
@@ -342,6 +372,14 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
     const correct = gradeAnswer(task, j(task.answer_key, {}), req.body?.answer);
     if (correct === null) return res.status(400).json({ error: 'invalid_answer' });
     st.attempts += 1;
+    // Retain only the validated, bounded answer shape so Security AI can understand the learner's full work.
+    if (task.kind === 'analysis' || task.kind === 'hypothesis') {
+      st.answer = { choice: req.body.answer.choice.slice(0, 120) };
+    } else if (task.kind === 'link') {
+      st.answer = { links: req.body.answer.links.map((link) => ({ from: link.from.slice(0, 40), to: link.to.slice(0, 40) })) };
+    } else if (task.kind === 'timeline') {
+      st.answer = { order: req.body.answer.order.map((id) => id.slice(0, 40)) };
+    }
     p.answers[task.id] = st;
     if (correct) {
       st.solved = true;
