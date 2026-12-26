@@ -233,6 +233,9 @@ test('grading: link, timeline and conclusion types', async () => {
     assert.ok(user.includes('سجل دخول') && user.includes('رسالة'), 'grader receives all evidence titles');
     assert.ok(user.includes('solutionCriteria'), 'grader receives all solution criteria, not only the first synonym');
     assert.ok(user.includes('studentWork') && user.includes('hypotheses'), 'grader receives learner progress');
+    assert.ok(user.includes('"choice":"' + SECRET_KEY + '"'), 'grader receives the validated learner choice');
+    assert.ok(user.includes('"links":[{"from":"e2","to":"e1"}]'), 'grader receives the learner evidence links');
+    assert.ok(user.includes('"order":["e1","e2"]'), 'grader receives the learner timeline order');
     const score = user.includes('تمت سرقة') ? 85 : 20;
     return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ score, feedback: 'تعليق' }) } }] }) };
   };
