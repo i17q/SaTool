@@ -877,6 +877,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(item.id)])).rows[0];
       if (!row || !canChange(row)) continue;
       item[cfg.ownerField] = row.owner_id; // ownership can't be transferred
+      if (key === 'event_submissions' && !isLeadership) {
+        // Preserve all server-owned review and reward fields on edits, just as on creation.
+        const previous = safeJson(row.data, {});
+        for (const field of ['status', 'rating', 'score', 'points', 'approved', 'reviewed', 'reviewedBy', 'pointsAwarded']) {
+          if (Object.prototype.hasOwnProperty.call(previous, field)) item[field] = previous[field];
+          else delete item[field];
+        }
+      }
       if (key === 'satool_user_tools' && !isAdmin) { const was = safeJson(row.data, {}); if (was.featured) item.featured = true; else delete item.featured; }
       if (key === 'satool_user_tools') {
         const g = await applyScanGate(item, row.owner_id);
