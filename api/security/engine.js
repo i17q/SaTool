@@ -33,6 +33,7 @@ export async function runScan(db, { ownerId, name, buf, fileId = null, toolId = 
 
 // The bytes a tool is made of: its uploaded file (owned by the tool's owner) or its pasted code.
 export async function toolContent(db, tool, toolOwnerId) {
+  if (tool.fileId != null && String(tool.code || '').trim()) return { error: 'multiple_content_sources' };
   if (tool.fileId != null) {
     const fid = Number(tool.fileId);
     if (!Number.isInteger(fid) || fid <= 0) return { error: 'file_not_owned' };

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { canOpenAdminPath } from "@/lib/roles";
@@ -6,7 +6,7 @@ import {
   Activity, Award, BarChart3, BookOpen, Bot, Boxes, CalendarDays, ClipboardList,
   Coins, CreditCard, Database, FileCheck2, FileText, Gauge, GraduationCap,
   LifeBuoy, LockKeyhole, MessageSquare, Package, RefreshCw, Settings, Shield,
-  ShieldCheck, Tags, Ticket, Users, Wrench, Zap
+  ShieldCheck, Tags, Ticket, Users, Wrench, Zap, Search, X
 } from "lucide-react";
 
 export const box = "sat-admin-card rounded-2xl border border-border/70 bg-card p-4 shadow-sm";
@@ -51,17 +51,18 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
 }) {
   const { user, isLoading } = useAuth();
   const [location, setLocation] = useLocation();
+  const [navQuery, setNavQuery] = useState("");
   const allowed = !!user && canOpenAdminPath(user.role, location);
   useEffect(() => { if (!isLoading && !allowed) setLocation("/"); }, [allowed, isLoading, setLocation]);
   if (isLoading || !allowed || !user) return null;
 
-  const visibleNav = nav.filter((item) => canOpenAdminPath(user.role, item.href));
+  const visibleNav = nav.filter((item) => canOpenAdminPath(user.role, item.href) && (!navQuery.trim() || `${item.label} ${item.group}`.toLowerCase().includes(navQuery.trim().toLowerCase())));
   const groups = [...new Set(visibleNav.map((item) => item.group))];
   const roleLabel = user.role === "admin" ? "مدير النظام" : user.role === "supervisor" ? "مشرف" : user.role === "moderator" ? "مودريتر" : "مدرب";
   const initial = (user.displayName || user.username || "S").slice(0, 1).toUpperCase();
 
   return (
-    <div dir="rtl" className="sat-admin-layout">
+    <div dir="rtl" data-role={user.role} className="sat-admin-layout">
       <aside className="sat-admin-sidebar" aria-label="التنقل في لوحة الإدارة">
         <Link href="/admin" className="sat-admin-brand">
           <span className="sat-admin-brand-mark">S</span>
@@ -72,6 +73,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
           <span className="min-w-0"><b className="block truncate">{user.displayName || user.username}</b><small>{roleLabel}</small></span>
           <span className="sat-admin-online" title="متصل" />
         </div>
+        <label className="sat-admin-nav-search"><Search size={16}/><input value={navQuery} onChange={(e)=>setNavQuery(e.target.value)} placeholder="ابحث عن صفحة..." aria-label="ابحث في صفحات الإدارة"/>{navQuery&&<button type="button" onClick={()=>setNavQuery("")} aria-label="مسح البحث"><X size={14}/></button>}</label>
         <nav className="sat-admin-nav" aria-label="أقسام لوحة الإدارة">
           {groups.map((group) => {
             const items = visibleNav.filter((item) => item.group === group);
@@ -106,6 +108,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
           </div>
           <div className="sat-admin-topbar-actions">{actions}</div>
         </header>
+        <label className="sat-admin-mobile-search"><Search size={16}/><input value={navQuery} onChange={(e)=>setNavQuery(e.target.value)} placeholder="ابحث عن صفحة إدارية..." aria-label="ابحث في صفحات الإدارة"/>{navQuery&&<button type="button" onClick={()=>setNavQuery("")} aria-label="مسح البحث"><X size={14}/></button>}</label>
         <nav className="sat-admin-mobile-nav" aria-label="أقسام الإدارة">
           {groups.map((group) => {
             const items = visibleNav.filter((item) => item.group === group);
@@ -122,6 +125,7 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
             </details>;
           })}
         </nav>
+        {navQuery && visibleNav.length===0 && <p className="sat-admin-empty-search">لا توجد صفحة مطابقة للبحث.</p>}
         {msg && <div role="status" className="sat-admin-message">{msg}</div>}
         <main className="sat-admin-page"><div className="contents">{children}</div></main>
       </div>

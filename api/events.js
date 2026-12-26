@@ -106,11 +106,44 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
     const row = (await db.query('SELECT * FROM event_entries WHERE id = $1', [id])).rows[0];
     if (!row) return res.status(404).json({ error: 'not_found' });
     const sc = score === undefined || score === null || score === '' ? null : num(score, 0, 100, null);
-    const newBonus = status === 'approved' ? num(bonus, 0, 100000, row.bonus || 0) : (row.bonus || 0);
-    if (newBonus < (row.bonus || 0)) return res.status(400).json({ error: 'bonus_cannot_decrease' });
-    const delta = newBonus - (row.bonus || 0);
-    if (delta > 0) await credit(row.user_id, delta, `weekly event bonus ${row.event_id}`, req.user.id);
-    await db.query('UPDATE event_entries SET status = $1, score = $2, bonus = $3 WHERE id = $4', [status, sc, newBonus, id]);
+    const previousBonus = Number(row.bonus) || 0;
+    const newBonus = status === 'approved' ? num(bonus, 0, 100000, previousBonus) : previousBonus;
+    if (newBonus < previousBonus) return res.status(400).json({ error: 'bonus_cannot_decrease' });
+    const delta = newBonus - previousBonus;
+    // Compare-and-swap the bonus value before crediting: concurrent reviews cannot pay
+    // the same bonus twice from a stale read of the entry.
+    let updatedEntry;
+    if (typeof db.transaction === 'function') {
+      try {
+        updatedEntry = await db.transaction(async (tx) => {
+          const updated = await tx.query(
+            'UPDATE event_entries SET status = $1, score = $2, bonus = $3 WHERE id = $4 AND COALESCE(bonus, 0) = $5 RETURNING *',
+            [status, sc, newBonus, id, previousBonus]
+          );
+          if (!updated.rows[0]) return null;
+          if (delta > 0) {
+            const credited = await credit(row.user_id, delta, `weekly event bonus ${row.event_id}`, req.user.id, tx);
+            if (credited === undefined) throw Object.assign(new Error('review_credit_failed'), { code: 'review_credit_failed' });
+          }
+          return updated.rows[0];
+        });
+      } catch (error) {
+        if (error.code === 'review_credit_failed') return res.status(409).json({ error: 'review_credit_failed' });
+        throw error;
+      }
+    } else {
+      // Lightweight test adapters without transaction support retain the compare-and-swap guard.
+      const updated = await db.query(
+        'UPDATE event_entries SET status = $1, score = $2, bonus = $3 WHERE id = $4 AND COALESCE(bonus, 0) = $5 RETURNING *',
+        [status, sc, newBonus, id, previousBonus]
+      );
+      if (updated.rows[0] && delta > 0) {
+        const credited = await credit(row.user_id, delta, `weekly event bonus ${row.event_id}`, req.user.id);
+        if (credited === undefined) return res.status(409).json({ error: 'review_credit_failed' });
+      }
+      updatedEntry = updated.rows[0] || null;
+    }
+    if (!updatedEntry) return res.status(409).json({ error: 'review_conflict' });
     if (status !== row.status || delta > 0) {
       await notify.toUser(row.user_id, {
         kind: status === 'approved' ? 'success' : status === 'rejected' ? 'warning' : 'info',
@@ -119,8 +152,7 @@ export function mountEvents(app, { db, auth, adminOnly, wrap, credit, notify, sa
         link: '/contests', actorId: req.user.id,
       });
     }
-    const out = (await db.query('SELECT * FROM event_entries WHERE id = $1', [id])).rows[0];
-    res.json({ entry: entryOut(out) });
+    res.json({ entry: entryOut(updatedEntry) });
   }));
 
   // ---- reminders: bell + email for users who have not joined (start of event, and last 24h) ----

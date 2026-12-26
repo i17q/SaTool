@@ -28,6 +28,7 @@ import { makeMailer, DISPOSABLE } from './mail.js';
 import { mountFiles } from './files.js';
 import { mountToolFiles } from './toolfiles.js';
 import { mountSecurityLab, scanClear } from './security/routes.js';
+import { runScan, toolContent } from './security/engine.js';
 import { mountProfile } from './profile.js';
 import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
@@ -562,9 +563,9 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   // ---- helpers for server-owned point flows ----
   const dubaiDay = (offsetDays = 0) => new Date(Date.now() + 4 * 3600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
-  const credit = async (userId, delta, reason, actorId = null) => {
-    const { rows } = await db.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, userId]);
-    if (rows[0]) await db.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [userId, delta, String(reason).slice(0, 120), actorId ?? userId]);
+  const credit = async (userId, delta, reason, actorId = null, database = db) => {
+    const { rows } = await database.query('UPDATE users SET points = points + $1 WHERE id = $2 AND points + $1 >= 0 RETURNING points', [delta, userId]);
+    if (rows[0]) await database.query('INSERT INTO points_log (user_id, delta, reason, actor_id) VALUES ($1,$2,$3,$4)', [userId, delta, String(reason).slice(0, 120), actorId ?? userId]);
     return rows[0]?.points;
   };
   // One claim per kind per Dubai calendar day. Returns { ok, prevStreak }.
@@ -585,6 +586,8 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
 
   app.post('/api/tools/purchase', auth, ent.gate('marketplace.purchases'));
   app.post('/api/tools/purchase/scan', auth, ent.gate('ai_tools.scans'));
+  app.post('/api/security/scans', auth, ent.gate('ai_tools.scans'));
+  app.post('/api/builtin/purchase/scan', auth, ent.gate('ai_tools.scans'));
   app.post('/api/security/scans/:id/explain', auth, ent.gate('ai_tools.explanations'));
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements: ent });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
@@ -709,14 +712,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     res.json({ reward, streak: t.prevStreak + 1, points });
   }));
 
-  app.post('/api/claims/quiz', auth, wrap(async (req, res) => {
-    const score = Number(req.body?.score);
-    if (!Number.isInteger(score) || score < 0) return res.status(400).json({ error: 'invalid_score' });
-    const t = await takeDaily(req.user.id, 'quiz');
-    if (!t.ok) return res.status(409).json({ error: 'already_claimed' });
-    const reward = Math.min(Math.floor(score / 4), 25);
-    const points = reward > 0 ? await credit(req.user.id, reward, 'quiz') : req.user.points;
-    res.json({ reward, points });
+  app.post('/api/claims/quiz', auth, wrap(async (_req, res) => {
+    // Never trust a client-supplied score for a points award. This legacy endpoint
+    // has no server-issued quiz attempt or answer record to verify against.
+    return res.status(403).json({ error: 'quiz_verification_required' });
   }));
 
   // ---- shared lists (chat, tickets, ticket replies): every item has an owner, the server enforces who sees/changes what ----
@@ -729,6 +728,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     help_requests:         { ownerField: 'userId', read: 'owner',    add: 'self',   change: 'owner', max: 2000 },
   };
   const sharedAdds = new Map();
+  const toolScanWindows = new Map();
   const visibleItems = async (key, user) => {
     const cfg = SHARED[key];
     let sql = 'SELECT data FROM shared_items WHERE key = $1';
@@ -807,10 +807,26 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
     // Server-side publish gate. The client's securityVerdict/scanJobId are never trusted: they are rewritten from the scan check.
     const applyScanGate = async (item, fileOwner) => {
       delete item.securityVerdict; delete item.scanJobId; delete item.scanFileSha256;
-      if (item.fileId == null) return null;
-      const gate = await scanClear(db, item.fileId, fileOwner);
-      if (!gate.ok) return { error: gate.error, verdict: gate.verdict || null, scanJobId: gate.scanJobId || null };
-      item.securityVerdict = gate.verdict; item.scanJobId = gate.scanJobId; item.scanFileSha256 = gate.fileSha256;
+      if (item.fileId != null) {
+        if (String(item.code || '').trim()) return { error: 'multiple_content_sources' };
+        const gate = await scanClear(db, item.fileId, fileOwner);
+        if (!gate.ok) return { error: gate.error, verdict: gate.verdict || null, scanJobId: gate.scanJobId || null };
+        item.securityVerdict = gate.verdict; item.scanJobId = gate.scanJobId; item.scanFileSha256 = gate.fileSha256;
+        return null;
+      }
+      // Pasted-code tools must receive the same server-side scan as uploaded files.
+      // The browser cannot supply a verdict or a scan ID to bypass this check.
+      const content = await toolContent(db, item, fileOwner);
+      if (content.error) return { error: content.error };
+      // Automatic scans run on both tool creation and edits; cap the write-heavy path per owner.
+      const now = Date.now();
+      const recent = (toolScanWindows.get(fileOwner) || []).filter((at) => now - at < 60 * 60_000);
+      if (recent.length >= 15 && !isAdmin) return { error: 'scan_rate_limited' };
+      recent.push(now);
+      toolScanWindows.set(fileOwner, recent);
+      const scan = await runScan(db, { ownerId: fileOwner, name: content.name, buf: content.buf, fileId: null, toolId: item.id, source: 'upload' });
+      if (!['passed', 'warning'].includes(scan.verdict)) return { error: 'scan_blocked', verdict: scan.verdict, scanJobId: scan.id };
+      item.securityVerdict = scan.verdict; item.scanJobId = scan.id; item.scanFileSha256 = scan.fileSha256;
       return null;
     };
     for (const item of add) {
@@ -827,6 +843,10 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (key === 'satool_user_tools' && !isAdmin) {
         delete item.featured; // only admins can feature a tool
         if (!isLeadership && !(await app.locals.economy.publishAllowed(owner))) return res.status(429).json({ error: 'publish_limit', days: 3 });
+      }
+      if (key === 'event_submissions' && !isLeadership) {
+        // Submission authors may provide their entry, never its review or reward fields.
+        for (const field of ['status', 'rating', 'score', 'points', 'approved', 'reviewed', 'reviewedBy', 'pointsAwarded']) delete item[field];
       }
       if (key === 'satool_user_tools') {
         const g = await applyScanGate(item, owner);
@@ -849,7 +869,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       if (key === 'satool_user_tools') return isLeadership || row.owner_id === me.id;
       if (key === 'satool_tickets') return isLeadership;
       if (key === 'satool_ticket_replies' || key === 'chat_messages') return isStaff || row.owner_id === me.id;
-      if (cfg.change === 'admin') return isLeadership || row.owner_id === me.id;
+      if (cfg.change === 'admin') return isLeadership;
       return row.owner_id === me.id;
     };
     for (const item of update) {
@@ -857,6 +877,14 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
       const row = (await db.query('SELECT owner_id, data FROM shared_items WHERE key = $1 AND item_id = $2', [key, String(item.id)])).rows[0];
       if (!row || !canChange(row)) continue;
       item[cfg.ownerField] = row.owner_id; // ownership can't be transferred
+      if (key === 'event_submissions' && !isLeadership) {
+        // Preserve all server-owned review and reward fields on edits, just as on creation.
+        const previous = safeJson(row.data, {});
+        for (const field of ['status', 'rating', 'score', 'points', 'approved', 'reviewed', 'reviewedBy', 'pointsAwarded']) {
+          if (Object.prototype.hasOwnProperty.call(previous, field)) item[field] = previous[field];
+          else delete item[field];
+        }
+      }
       if (key === 'satool_user_tools' && !isAdmin) { const was = safeJson(row.data, {}); if (was.featured) item.featured = true; else delete item.featured; }
       if (key === 'satool_user_tools') {
         const g = await applyScanGate(item, row.owner_id);

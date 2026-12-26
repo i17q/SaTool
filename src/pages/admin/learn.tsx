@@ -4,19 +4,20 @@ import LessonForm, { type LessonDoc } from "@/components/admin/LessonForm";
 import { useAuth } from "@/lib/auth";
 
 interface TrackRow { id: string; ownerId?: number | null; visual?: {layout:string;theme:string;accent:string}; title: string; description: string; icon: string; level: string; category: string; goals: string[]; skills: string[]; requirements: string; points: number; sort: number; published: boolean; units: { id: string; title: string; lessons: string[] }[] }
-interface LessonRow { id: string; trackId: string; published: boolean; title?: string }
+interface LessonRow { id: string; trackId: string; published: boolean; title?: string; quality?: { sections:number; chars:number; quiz:number; exercises:number; terms:number; hasLab:boolean }; problems?: string[] }
 
 const LESSON_TEMPLATE = (trackId: string) => ({
   trackId, title: "", minutes: 15, level: "beginner", intro: "", goals: ["", ""], prereqs: [],
   sections: [{ title: "", body: [""], example: "", note: "", table: { head: ["", ""], rows: [["", ""]] } }, { title: "", body: [""] }],
   terms: [{ term: "", def: "" }], summary: ["", ""], cards: [{ front: "", back: "" }],
   activity: { type: "match", title: "", pairs: [{ left: "", right: "" }, { left: "", right: "" }, { left: "", right: "" }] },
-  quiz: [{ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" }, { type: "tf", q: "", options: ["صح", "خطأ"], answer: 0, why: "" }, { type: "order", q: "", options: ["الخطوة الأولى", "الثانية", "الثالثة"], why: "" }, { type: "mcq", q: "", options: ["", ""], answer: 0, why: "" }],
+  quiz: Array.from({ length: 8 }, () => ({ type: "mcq", q: "", options: ["", "", "", ""], answer: 0, why: "" })),
+  exercises: Array.from({ length: 3 }, (_, i) => ({ kind: "py", title: "تدريب عملي " + (i + 1), task: "", hint: "", hints: ["", "", ""], starter: "# اكتب حلك هنا\n", expected: "", solution: "" })),
   published: false,
 });
 interface Stats { learners: number; lessonsCompleted: number; attempts: number; passRate: number; certificates: number; perLesson: { lessonId: string; done: number }[] }
 interface Cert { no: string; user: string; username: string; title: string; score: number | null; at: string }
-const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [] });
+const normalize = (l: any): LessonDoc => ({ ...l, title: l.title || "", minutes: l.minutes || 15, level: l.level || "beginner", intro: l.intro || "", goals: l.goals || [], sections: l.sections || [], terms: l.terms || [], summary: l.summary || [], quiz: l.quiz || [], exercises: l.exercises || [] });
 const ID_OK = /^[a-z0-9][a-z0-9_-]{1,60}$/;
 
 function UnitBoard({ value, onChange, lessons }: { value: string; onChange: (next: string) => void; lessons: {id:string;title?:string;published:boolean}[] }) {
@@ -30,6 +31,16 @@ function UnitBoard({ value, onChange, lessons }: { value: string; onChange: (nex
   const attach = (unitIndex:number, lessonId:string) => {
     if(!lessonId)return;
     write(units.map((u,i)=>({...u,lessons:i===unitIndex?[...u.lessons.filter(x=>x!==lessonId),lessonId]:u.lessons.filter(x=>x!==lessonId)})));
+  };
+  const moveLesson = (unitIndex:number, lessonIndex:number, delta:number) => {
+    const target = lessonIndex + delta;
+    if (target < 0 || target >= units[unitIndex].lessons.length) return;
+    write(units.map((u,i) => {
+      if (i !== unitIndex) return u;
+      const next = [...u.lessons];
+      [next[lessonIndex], next[target]] = [next[target], next[lessonIndex]];
+      return { ...u, lessons: next };
+    }));
   };
   const used = new Set(units.flatMap(u=>u.lessons));
   const available = lessons.filter(l=>!used.has(l.id));
@@ -58,6 +69,8 @@ function UnitBoard({ value, onChange, lessons }: { value: string; onChange: (nex
           {u.lessons.length===0&&<p className="py-5 text-center text-xs text-muted-foreground">اسحب درساً إلى هنا أو اختره من القائمة.</p>}
           {u.lessons.map((id,n)=><div key={id} draggable onDragStart={e=>{e.stopPropagation();setDraggedLesson(id);}} onDragEnd={()=>setDraggedLesson(null)} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 cursor-grab">
             <span className="text-cyan-300">⠿</span><span className="min-w-0 flex-1 truncate text-sm">{n+1}. {label(id)}</span><code className="hidden sm:block text-[10px] text-muted-foreground">{id}</code>
+            <button type="button" disabled={n===0} onClick={()=>moveLesson(i,n,-1)} className="rounded border px-1.5 py-1 text-xs disabled:opacity-30" aria-label="رفع الدرس">↑</button>
+            <button type="button" disabled={n===u.lessons.length-1} onClick={()=>moveLesson(i,n,1)} className="rounded border px-1.5 py-1 text-xs disabled:opacity-30" aria-label="خفض الدرس">↓</button>
             <button type="button" onClick={()=>write(units.map((x,j)=>j===i?{...x,lessons:x.lessons.filter(v=>v!==id)}:x))} className="text-xs text-rose-400" aria-label="إزالة الدرس">إزالة</button>
           </div>)}
         </div>
@@ -200,7 +213,7 @@ export default function AdminLearnPage() {
             {tracks.some((x) => x.id === t.id) && (
               <section className={`${box} space-y-3`}>
                 <div className="flex items-center justify-between"><h2 className="font-bold">الدروس</h2><button onClick={() => setNewId("")} className="px-4 py-1.5 rounded-lg border text-sm">+ درس جديد</button></div>
-                <div className="flex flex-wrap gap-2">{mine.map((l) => <button key={l.id} onClick={() => openLesson(l.id)} className={`rounded-full border px-3 py-1 text-xs ${lid === l.id ? "border-primary bg-primary/15" : ""}`}>{l.id}{l.published ? "" : " (مسودة)"}</button>)}</div>
+                <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/[0.035] p-3"><div className="mb-3"><h3 className="text-sm font-bold">مراجعة جودة الدروس</h3><p className="mt-1 text-xs leading-6 text-muted-foreground">كل بطاقة تعرض عمق الشرح والأسئلة والتطبيق العملي. افتح الدرس الذي يحتاج تطويراً وأكمل المعايير قبل نشره.</p></div><div className="grid gap-2 sm:grid-cols-2">{mine.map((l) => { const q=l.quality || {chars:0,quiz:0,exercises:0}; const pct=Math.round((Math.min(1,q.chars/4000)+Math.min(1,q.quiz/8)+Math.min(1,q.exercises/3))/3*100); const ready=!(l.problems?.length); return <button key={l.id} type="button" onClick={() => openLesson(l.id)} className={`rounded-xl border p-3 text-start transition ${lid===l.id?"border-primary bg-primary/10":"border-border bg-card hover:border-primary/40"}`}><div className="flex items-center justify-between gap-2"><b className="min-w-0 truncate text-sm">{l.title || l.id}</b><span className="shrink-0 text-[10px] text-muted-foreground">{l.published?"منشور":"مسودة"}</span></div><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground"><span>شرح {q.chars.toLocaleString("ar")}/4000</span><span>أسئلة {q.quiz}/8</span><span>تطبيق {q.exercises}/3</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:pct+"%"}}/></div><div className={`mt-2 text-[11px] font-semibold ${ready?"text-emerald-500":"text-amber-500"}`}>{ready?"مستوفي شروط النشر":"يحتاج تطوير · "+(l.problems?.length || 0)+" نواقص"}</div></button>; })}</div></div>
                 {newId !== null && (<div className="flex gap-2"><input autoFocus dir="ltr" className={inp} placeholder="معرّف الدرس بالإنجليزية، مثل cb-firewalls" value={newId} onChange={(e) => setNewId(e.target.value.toLowerCase())} onKeyDown={(e) => e.key === "Enter" && startLesson()} /><button onClick={startLesson} className="px-4 rounded-lg bg-primary text-primary-foreground text-sm">ابدأ</button><button onClick={() => setNewId(null)} className="px-4 rounded-lg border text-sm">إلغاء</button></div>)}
                 {lid && (<>
                   <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">الدرس: <code>{lid}</code></span>

@@ -34,7 +34,7 @@ export function cleanQuestion(q) {
   return { type, q: text, options, answer, why: str(q.why, 600) };
 }
 
-export function cleanLesson(l, trackId) {
+export function cleanLesson(l, trackId, keepIncompleteExercises = false) {
   const quiz = (Array.isArray(l.quiz) ? l.quiz : []).map(cleanQuestion).filter(Boolean).slice(0, 40);
   const sections = (Array.isArray(l.sections) ? l.sections : []).slice(0, 30).map((s) => ({
     title: str(s?.title, 160),
@@ -91,7 +91,7 @@ export function cleanLesson(l, trackId) {
       return o;
     }).filter(Boolean).slice(0, 10);
     return { ...base, starter: typeof x?.starter === 'string' ? x.starter.slice(0, 6000) : '', expected: '', checks };
-  }).filter((x) => x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected)).slice(0, 20);
+  }).filter((x) => keepIncompleteExercises || (x.title && x.task && (x.kind === 'web' ? x.checks.length : x.expected))).slice(0, 20);
   return {
     id: l.id, trackId, title: str(l.title, 160), minutes: Math.min(Math.max(Number(l.minutes) || 10, 1), 240),
     level: ['specialist', 'beginner', 'intermediate', 'advanced', 'expert', 'master'].includes(l.level) ? l.level : 'beginner',
@@ -111,9 +111,10 @@ export function lessonProblems(l) {
   if (!l.intro || l.intro.length < 40) p.push('intro');
   if (l.goals.length < 2) p.push('goals(2+)');
   if (l.sections.length < 2) p.push('sections(2+)');
-  if (l.sections.reduce((n, s) => n + s.body.join(' ').length, 0) < 600) p.push('content(600+ chars)');
+  if (l.sections.reduce((n, s) => n + s.body.join(' ').length, 0) < 4000) p.push('content(4000+ chars)');
   if (l.summary.length < 2) p.push('summary(2+)');
-  if (l.quiz.length < 4) p.push('quiz(4+)');
+  if (l.quiz.length < 8) p.push('quiz(8+)');
+  if ((l.exercises || []).length < 3) p.push('exercises(3+)');
   return p;
 }
 
@@ -640,7 +641,14 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     const ids = new Set(tracks.map((t) => t.id));
     const lessons = (await db.query('SELECT id, track_id, published, data FROM learn_lessons ORDER BY id')).rows
       .filter((r) => isAdmin || ids.has(r.track_id))
-      .map((r) => ({ id: r.id, trackId: r.track_id, published: Boolean(r.published), title: safeJson(r.data, {})?.title || r.id }));
+      .map((r) => {
+        const raw = safeJson(r.data, {});
+        const lesson = cleanLesson({ ...raw, id: r.id }, r.track_id);
+        const chars = lesson.sections.reduce((n, section) => n + section.body.join(" ").length, 0);
+        return { id: r.id, trackId: r.track_id, published: Boolean(r.published), title: raw?.title || r.id,
+          quality: { sections: lesson.sections.length, chars, quiz: lesson.quiz.length, exercises: lesson.exercises.length, terms: lesson.terms.length, hasLab: Boolean(lesson.lab) },
+          problems: lessonProblems(lesson) };
+      });
     res.json({ tracks, lessons });
   }));
   // trainer's view of their own tracks: lesson progress counts only, never learner names
@@ -727,8 +735,8 @@ export function mountLearn(app, { db, auth, adminOnly, wrap, credit, safeJson, i
     if (!body || typeof body !== 'object' || !body.lesson || typeof body.lesson !== 'object' || Array.isArray(body.lesson)) return res.status(400).json({ error: 'invalid_request' });
     const trackId = body.lesson.trackId;
     if (!ID_RE.test(id) || typeof trackId !== 'string' || !ID_RE.test(trackId)) return res.status(400).json({ error: 'invalid_id' });
-    const l = cleanLesson({ ...req.body.lesson, id }, trackId);
     const wantPublish = Boolean(req.body.lesson.published);
+    const l = cleanLesson({ ...req.body.lesson, id }, trackId, !wantPublish);
     const problems = lessonProblems(l);
     if (wantPublish && problems.length) return res.status(422).json({ error: 'incomplete_lesson', problems });
     const data = JSON.stringify(l);

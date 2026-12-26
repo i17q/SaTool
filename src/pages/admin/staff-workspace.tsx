@@ -106,6 +106,8 @@ export default function StaffWorkspacePage() {
   const teamOptions = team.filter(x=>["supervisor","moderator","trainer"].includes(x.role) && x.status !== "suspended" && (isAdmin || ["moderator","trainer"].includes(x.role)));
 
   return <AdminShell title={title} subtitle={subtitle} msg={message}>
+    <div className="sat-admin-workspace">
+    <div className="sat-admin-section-heading"><h2>ملخص الشهر</h2><p>متابعة المهام والإنجازات والنشاط والإنذارات ضمن صلاحيات رتبتك.</p></div>
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Metric label="مهام هذا الشهر" value={overview?.tasks.total ?? "—"} icon={ClipboardList}/>
       <Metric label="مهام مكتملة" value={overview?.tasks.completed ?? "—"} icon={CheckCircle2}/>
@@ -179,5 +181,6 @@ export default function StaffWorkspacePage() {
     {role==="trainer"&&<details className={box+" space-y-2"}><summary className="cursor-pointer list-none font-bold">مصادر تعليمية مساعدة <span className="float-left text-xs font-normal text-muted-foreground">عرض المصادر ⌄</span></summary><div className="mt-3 flex flex-wrap gap-3 text-sm"><a className="text-cyan-300 underline" href="https://portswigger.net/web-security" target="_blank" rel="noreferrer">Web Security Academy</a><a className="text-cyan-300 underline" href="https://skillsforall.com/" target="_blank" rel="noreferrer">Cisco Skills for All</a></div></details>}
     {role==="moderator"&&<section className={box+" space-y-2"}><h2 className="font-bold">أدوات المودريتر</h2><div className="flex flex-wrap gap-2"><Link className={btn2} href="/admin/chat">مراجعة البلاغات</Link><Link className={btn2} href="/admin/tickets">تذاكر الدعم</Link><Link className={btn2} href="/admin/users">حسابات الأعضاء</Link></div></section>}
     {role==="supervisor"&&<section className={box+" space-y-2"}><h2 className="font-bold">إدارة الجودة والمحتوى</h2><div className="flex flex-wrap gap-2"><Link className={btn2} href="/admin/learn">محرر خارطة التعلم</Link><Link className={btn2} href="/admin/learning">أداء التعلم</Link><Link className={btn2} href="/admin/submissions">مراجعة التسليمات</Link></div></section>}
+    </div>
   </AdminShell>;
 }

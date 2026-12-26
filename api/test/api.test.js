@@ -343,8 +343,19 @@ test('stats counters and new shared keys', async () => {
     const t2 = (await (await post('/api/auth/register', { username: 'shareB', email: `${'shareB'}@t.example`, password: 'password123' })).json()).token;
     const other = await (await fetch(b + '/api/shared/satool_user_tools', { headers: { Authorization: `Bearer ${t2}` } })).json();
     assert.equal(other.items.length, 1); // community tools are visible to everyone
-    const sub = await post('/api/shared/event_submissions/ops', { add: [{ id: 's1', userId: uid }] }, t1);
+    const sub = await post('/api/shared/event_submissions/ops', { add: [{ id: 's1', userId: uid, title: 'Entry', status: 'approved', points: 9999, rating: 5 }] }, t1);
     assert.equal((await sub.json()).items.length, 1);
+    const initial = await (await fetch(b + '/api/shared/event_submissions', { headers: { Authorization: `Bearer ${t1}` } })).json();
+    assert.equal(initial.items[0].status, undefined);
+    assert.equal(initial.items[0].points, undefined);
+    assert.equal(initial.items[0].rating, undefined);
+    const tamper = await post('/api/shared/event_submissions/ops', {
+      add: [], update: [{ id: 's1', userId: uid, status: 'approved', points: 9999, rating: 5 }], remove: []
+    }, t1);
+    assert.equal(tamper.status, 200);
+    const afterTamper = await (await fetch(b + '/api/shared/event_submissions', { headers: { Authorization: `Bearer ${t1}` } })).json();
+    assert.equal(afterTamper.items[0].status, undefined);
+    assert.equal(afterTamper.items[0].points, undefined);
     const hidden = await (await fetch(b + '/api/shared/event_submissions', { headers: { Authorization: `Bearer ${t2}` } })).json();
     assert.equal(hidden.items.length, 0); // submissions are private to owner + admin
   } finally { srv.close(); }
@@ -423,7 +434,12 @@ test('weekly event: admin publishes, users submit once, server pays, admin revie
     assert.equal((await call('GET', '/api/admin/events/entries', null, u.data.token)).status, 403);
     const list = (await call('GET', '/api/admin/events/entries', null, admin)).data.entries;
     assert.equal(list.length, 1);
-    const rv = await call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 500 }, admin);
+    const reviews = await Promise.all([1, 2].map(() =>
+      call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 500 }, admin)
+    ));
+    assert.equal(reviews.filter((r) => r.status === 200).length, 1);
+    assert.equal(reviews.filter((r) => r.status === 409 && r.data.error === 'review_conflict').length, 1);
+    const rv = reviews.find((r) => r.status === 200);
     assert.equal(rv.data.entry.status, 'approved');
     assert.equal((await call('GET', '/api/auth/me', null, u.data.token)).data.user.points, 850);
     assert.equal((await call('POST', `/api/admin/events/entries/${list[0].id}/review`, { status: 'approved', score: 90, bonus: 100 }, admin)).status, 400);

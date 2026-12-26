@@ -21,3 +21,35 @@ test('plain Python source remains eligible for static scanning', () => {
   const results = runAllEngines('safe.py', Buffer.from('print("hello")\n'));
   assert.equal(verdictOf(results), 'passed');
 });
+
+
+test('JavaScript source receives code analysis instead of being treated as unsupported', () => {
+  const unsafe = runAllEngines('tool.js', Buffer.from('const result = eval(input);'));
+  const code = unsafe.find((r) => r.engine === 'code');
+  assert.equal(code.status, 'failed');
+  assert.ok(code.findings.some((finding) => finding.rule === 'js.eval'));
+  assert.equal(verdictOf(unsafe), 'review_required');
+
+  const safe = runAllEngines('tool.js', Buffer.from('const result = input.trim();'));
+  assert.equal(safe.find((r) => r.engine === 'file').status, 'passed');
+  assert.equal(safe.find((r) => r.engine === 'code').status, 'passed');
+  assert.equal(verdictOf(safe), 'passed');
+});
+
+test('generic and alternate source types cannot bypass cross-language code checks', () => {
+  for (const [name, source, rule] of [
+    ['tool.txt', 'const f = new Function(userInput);', 'js.function-constructor'],
+    ['tool.sh', 'eval "$UNTRUSTED_INPUT"', 'code.shell-eval'],
+    ['tool.php', 'system($request);', 'code.process-execution'],
+  ]) {
+    const results = runAllEngines(name, Buffer.from(source));
+    const code = results.find((r) => r.engine === 'code');
+    assert.equal(code.status, 'failed', name);
+    assert.ok(code.findings.some((finding) => finding.rule === rule), name);
+    assert.equal(verdictOf(results), 'review_required', name);
+  }
+
+  const safe = runAllEngines('tool.txt', Buffer.from('A harmless tool description.\n'));
+  assert.equal(safe.find((r) => r.engine === 'code').status, 'passed');
+  assert.equal(verdictOf(safe), 'passed');
+});

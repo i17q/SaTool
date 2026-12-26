@@ -16,7 +16,7 @@ interface Stats {
 interface AdminUser { id: number; username: string; displayName: string; email: string; role: string; points: number; banned: boolean; createdAt: string }
 interface Activity { id: number; who: string; method: string; path: string; at: string }
 
-const ROLE_LABEL: Record<string, string> = { admin: "أدمن", moderator: "مشرف", trainer: "مدرب", user: "عضو" };
+const ROLE_LABEL: Record<string, string> = { admin: "مدير النظام", supervisor: "مشرف", moderator: "مودريتر", trainer: "مدرب", user: "عضو" };
 
 const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -144,6 +144,8 @@ export default function AdminDashboardPage() {
         <button className={danger} onClick={() => { logout(); setLocation("/"); }}>تسجيل الخروج</button>
       </>}
     >
+      <div className="sat-admin-workspace">
+      <div className="sat-admin-section-heading"><h2>نظرة عامة</h2><p>ملخص سريع لحالة المنصة والأعضاء والنقاط.</p></div>
       <section aria-label="مؤشرات الأعضاء والنقاط" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="الأعضاء" value={stats?.users} hint={stats ? `+${stats.newLast7} خلال 7 أيام` : undefined} href="/admin/users" />
         <Kpi label="مشتركو PRO" value={stats?.proUsers} href="/admin/plans" />
@@ -151,6 +153,7 @@ export default function AdminDashboardPage() {
         <Kpi label="رصيد الخزنة" value={treasury} tone="amber" hint="من الهدايا والمسابقات" />
       </section>
 
+      <div className="sat-admin-section-heading"><h2>تحتاج متابعة</h2><p>المؤشرات التي قد تحتاج تدخلاً إدارياً أو مراجعة.</p></div>
       <section aria-label="ما يحتاج متابعة" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="تذاكر الدعم المفتوحة" value={stats?.openTickets} href="/admin/tickets" tone="rose" />
         <Kpi label="بلاغات الدردشة المفتوحة" value={reports} href="/admin/chat" tone="rose" />
@@ -246,6 +249,7 @@ export default function AdminDashboardPage() {
       </details>
 
       {showPw && <PasswordDialog onClose={() => setShowPw(false)} onDone={setMsg} />}
+      </div>
     </AdminShell>
   );
 }
