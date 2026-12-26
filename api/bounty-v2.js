@@ -346,6 +346,7 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
       if (!graded.ok) return res.status(503).json({ error: 'grader_unavailable' });
       st.attempts += 1;
       st.score = graded.score;
+      st.answer = text.trim().slice(0, MAX_ANSWER_CHARS);
       p.answers[task.id] = st;
       const solved = graded.score >= PASS_SCORE;
       let awarded = 0;
@@ -371,6 +372,14 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
     const correct = gradeAnswer(task, j(task.answer_key, {}), req.body?.answer);
     if (correct === null) return res.status(400).json({ error: 'invalid_answer' });
     st.attempts += 1;
+    // Retain only the validated, bounded answer shape so Security AI can understand the learner's full work.
+    if (task.kind === 'analysis' || task.kind === 'hypothesis') {
+      st.answer = { choice: req.body.answer.choice.slice(0, 120) };
+    } else if (task.kind === 'link') {
+      st.answer = { links: req.body.answer.links.map((link) => ({ from: link.from.slice(0, 40), to: link.to.slice(0, 40) })) };
+    } else if (task.kind === 'timeline') {
+      st.answer = { order: req.body.answer.order.map((id) => id.slice(0, 40)) };
+    }
     p.answers[task.id] = st;
     if (correct) {
       st.solved = true;
