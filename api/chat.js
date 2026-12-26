@@ -8,6 +8,7 @@ const MAX_LEN = 1000;
 const URL_RE = /(?:\b(?:https?|ftp|file):\/\/|\bmailto:|\bwww\.)[^\s<>{}]+|(?:^|[\s([{])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:[\p{L}]{2,63}|xn--[a-z0-9-]{2,59})(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/iu;
 const URL_GLOBAL_RE = /(?:\b(?:https?|ftp|file):\/\/|\bmailto:|\bwww\.)[^\s<>{}]+|(?:^|[\s([{])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:[\p{L}]{2,63}|xn--[a-z0-9-]{2,59})(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/giu;
 const IP_RE = /(?:^|[\s([{])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/u;
+const IP_GLOBAL_RE = /(?:^|[\s([{])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?:[/?#][^\s<>{}]*)?/gu;
 const normalizeLinkText = (value) => String(value || '').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g, '');
 const deobfuscateLinks = (value) => normalizeLinkText(value)
   .replace(/\bhxxps?:\/\//giu, 'http://')
@@ -17,7 +18,7 @@ const hasLink = (value) => {
   const text = normalizeLinkText(value), expanded = deobfuscateLinks(value);
   return URL_RE.test(text) || URL_RE.test(expanded) || IP_RE.test(text) || IP_RE.test(expanded);
 };
-const stripLinks = (value) => deobfuscateLinks(value).replace(URL_GLOBAL_RE, '').replace(IP_RE, '[رابط محذوف]');
+const stripLinks = (value) => deobfuscateLinks(value).replace(URL_GLOBAL_RE, '').replace(IP_GLOBAL_RE, '[رابط محذوف]');
 
 const KEEP = 500;
 const ONLINE_MS = 90_000;
