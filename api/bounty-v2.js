@@ -13,7 +13,7 @@ export const CASE_TIERS = ['free', 'paid'];
 export const CASE_STATUSES = ['draft', 'published', 'archived'];
 export const TASK_KINDS = ['analysis', 'hypothesis', 'link', 'timeline', 'conclusion'];
 export const EVIDENCE_KINDS = ['log', 'message', 'file', 'record', 'statement', 'network', 'device'];
-export const HINTS_PER_TASK = 3;
+export const HINTS_PER_TASK = 4;
 export const MAX_ATTEMPTS = 8;
 export const CERT_MIN_ACCURACY = 60;
 export const CASE_BONUS_POINTS = 50;
@@ -175,7 +175,7 @@ export function mountBountyV2(app, { db, auth, adminOnly, wrap, identify, credit
       }),
       tasks: tasks.map((t) => ({
         id: t.id, kind: t.kind, title: t.title, brief: t.brief, points: t.points,
-        hintsAvailable: HINTS_PER_TASK, solved: Boolean(progress?.answers?.[t.id]?.solved),
+        hintsAvailable: j(t.hints, []).length, solved: Boolean(progress?.answers?.[t.id]?.solved),
         attempts: progress?.answers?.[t.id]?.attempts || 0,
       })),
       progress: progress ? { status: progress.status, score: progress.score, accuracy: progress.accuracy, opened: progress.opened, notes: progress.notes, hypotheses: progress.hypotheses, links: progress.links, timeline: progress.timeline, hintsUsed: progress.hintsUsed, taskPoints: progress.taskPoints, completedAt: progress.completedAt } : null,

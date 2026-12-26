@@ -76,7 +76,12 @@ test('admin authoring: only admins can write, payload is validated', async () =>
   assert.equal((await put('bad id!', FREE_CASE)).status, 400);
   assert.equal((await put('free-case', { ...FREE_CASE, case: { ...FREE_CASE.case, kind: 'nope' } })).body.error, 'invalid_kind');
   assert.equal((await put('free-case', { ...FREE_CASE, evidence: [{ ...FREE_CASE.evidence[0], requires: ['ghost'] }] })).body.error, 'invalid_requires');
-  assert.equal((await put('free-case', { ...FREE_CASE, tasks: [{ ...FREE_CASE.tasks[0], hints: ['a', 'b', 'c', 'd'] }] })).body.error, 'invalid_hints');
+  assert.equal((await put('free-case', { ...FREE_CASE, tasks: [{ ...FREE_CASE.tasks[0], hints: ['a', 'b', 'c', 'd', 'e'] }] })).body.error, 'invalid_hints');
+  const fourHintsCase = { ...FREE_CASE, tasks: FREE_CASE.tasks.map((t) => t.id === 't1' ? { ...t, hints: ['أ', 'ب', 'ج', 'د'] } : t) };
+  assert.equal((await put('free-case', fourHintsCase)).status, 200, 'four existing hints remain editable');
+  const publicDetail = await call('GET', '/api/bounty-lab/v2/cases/free-case');
+  assert.equal(publicDetail.body.tasks.find((t) => t.id === 't1').hintsAvailable, 4, 'public count matches the actual hints');
+  assert.equal((await put('free-case', FREE_CASE)).status, 200, 'restore baseline test case');
   assert.equal((await put('free-case', { ...FREE_CASE, tasks: [{ ...FREE_CASE.tasks[0], answer_key: {} }] })).body.error, 'invalid_answer_key');
   assert.equal((await put('free-case', FREE_CASE)).status, 200);
   assert.equal((await put('paid-case', PAID_CASE)).status, 200);
