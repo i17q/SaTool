@@ -8,11 +8,11 @@ export function securityAiConfig(env) {
   return key ? { key, model: env.SECURITY_AI_MODEL || DEFAULT_MODEL, endpoint: ENDPOINT } : null;
 }
 
-async function call(cfg, messages, fetchImpl) {
+async function call(cfg, messages, fetchImpl, maxTokens = 800) {
   const t0 = Date.now();
   try {
     const r = await fetchImpl(cfg.endpoint, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.key}` },
-      body: JSON.stringify({ model: cfg.model, max_tokens: 800, messages }) });
+      body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, temperature: 0, messages }) });
     const latencyMs = Date.now() - t0;
     if (!r.ok) return { ok: false, status: r.status, latencyMs, error: `upstream_${r.status}` };
     const data = await r.json();
@@ -22,6 +22,14 @@ async function call(cfg, messages, fetchImpl) {
   } catch (err) {
     return { ok: false, status: 0, latencyMs: Date.now() - t0, error: 'network_error' };
   }
+}
+
+// Shared chat entry point for SaTool Security AI features, including case final grading.
+export async function securityAiChat(env, messages, fetchImpl = fetch, maxTokens = 900) {
+  const cfg = securityAiConfig(env);
+  if (!cfg) return { ok: false, error: 'not_configured' };
+  const result = await call(cfg, messages, fetchImpl, maxTokens);
+  return { ...result, model: cfg.model };
 }
 
 // Real connection test: a tiny request that must come back with content. Never returns the key.
