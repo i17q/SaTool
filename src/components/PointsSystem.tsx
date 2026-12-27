@@ -43,8 +43,6 @@ export default function PointsSystem() {
   }, [user?.id]);
 
   const balance = Math.max(0, Number(user?.points) || 0);
-  const level = Math.floor(balance / 100) + 1;
-  const progress = balance % 100;
 
   return (
     <div className="space-y-6">
@@ -67,9 +65,9 @@ export default function PointsSystem() {
           </div>
         </div>
         <div className="flex flex-col justify-center rounded-3xl border border-border bg-card p-6">
-          <p className="text-sm text-muted-foreground">مستواك الحالي</p>
-          <p className="mt-2 text-4xl font-black tabular-nums text-foreground">{level.toLocaleString("ar-AE")}</p>
-          <p className="mt-2 text-xs leading-6 text-muted-foreground">يُحتسب المستوى من رصيد النقاط الحالي، وكل 100 نقطة تمثل مستوى واحداً.</p>
+          <p className="text-sm font-semibold text-foreground">رصيدك المعتمد</p>
+          <p className="mt-2 text-sm leading-7 text-muted-foreground">يُعرض هنا الرصيد المسجل في حسابك مباشرة من الخادم، وتظهر تفاصيل الإضافة والخصم في سجل الحركات بالأسفل.</p>
+          <p className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-cyan-700 dark:text-cyan-300"><Coins className="h-4 w-4" /> رصيد موثوق ومحدّث من SaTool</p>
         </div>
       </section>
 
