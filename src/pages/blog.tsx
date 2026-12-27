@@ -59,7 +59,7 @@ export default function BlogPage() {
   if (selected) {
     const Icon = selected.icon;
     return (
-      <main dir="rtl" className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+      <div dir="rtl" className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
         <button type="button" onClick={() => setSelected(null)} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-cyan-500/10 hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:hover:text-cyan-300">
           <ArrowRight className="h-4 w-4" />
           العودة إلى المقالات
@@ -80,12 +80,12 @@ export default function BlogPage() {
             ))}
           </div>
         </article>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main dir="rtl" className="container mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6 sm:py-12">
+    <div dir="rtl" className="container mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6 sm:py-12">
       <header className="relative overflow-hidden rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-card to-card p-6 sm:p-9">
         <div aria-hidden="true" className="pointer-events-none absolute -left-12 -top-16 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
         <div className="relative">
@@ -122,6 +122,6 @@ export default function BlogPage() {
         })}
       </section>
       <p className="text-center text-xs leading-6 text-muted-foreground">المقالات الحالية إرشادية وثابتة ضمن الموقع؛ لا يوجد حالياً نظام نشر مقالات من لوحة الإدارة.</p>
-    </main>
+    </div>
   );
 }
