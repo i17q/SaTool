@@ -1,160 +1,128 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { ArrowDownLeft, ArrowUpLeft, Coins, History, RefreshCw } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { api, errorMessage } from "@/lib/api";
 
-import { readJSON, parseOr } from "@/lib/safe-storage";
-interface Achievement {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  points: number;
-  achieved: boolean;
+interface PointMovement {
+  delta: number;
+  reason: string;
+  at: string;
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("ar-AE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }
 
 export default function PointsSystem() {
-  const { user } = useAuth();
-  const [points, setPoints] = useState(0);
-  const [level, setLevel] = useState(1);
-  const [nextLevelPoints, setNextLevelPoints] = useState(100);
-  const [achievements, setAchievements] = useState<Achievement[]>([
-    { id: "first_login", name: "🎉 البداية", description: "تسجيل الدخول أول مرة", icon: "🎉", points: 10, achieved: false },
-    { id: "first_course", name: "📚 أول دورة", description: "إكمال أول دورة تدريبية", icon: "📚", points: 50, achieved: false },
-    { id: "first_command", name: "💻 أول أمر", description: "كتابة أول أمر في Terminal", icon: "💻", points: 20, achieved: false },
-    { id: "speed_30", name: "⚡ سرعة 30", description: "الوصول لسرعة 30 كلمة في الدقيقة", icon: "⚡", points: 100, achieved: false },
-    { id: "speed_50", name: "🚀 سرعة 50", description: "الوصول لسرعة 50 كلمة في الدقيقة", icon: "🚀", points: 200, achieved: false },
-    { id: "nmap_master", name: "🔍 ماسح محترف", description: "استخدام Nmap 10 مرات", icon: "🔍", points: 150, achieved: false },
-    { id: "challenge_7", name: "🏆 7 أيام", description: "إكمال 7 تحديات متتالية", icon: "🏆", points: 500, achieved: false },
-    { id: "level_5", name: "⭐ المستوى 5", description: "الوصول للمستوى 5", icon: "⭐", points: 300, achieved: false },
-    { id: "level_10", name: "👑 المستوى 10", description: "الوصول للمستوى 10", icon: "👑", points: 1000, achieved: false },
-    { id: "typing_perfect", name: "✍️ إتقان الكتابة", description: "إكمال 100 نص تدريبي", icon: "✍️", points: 500, achieved: false }
-  ]);
-  const [leaderboard, setLeaderboard] = useState<any[]>([]);
-  const [recentActivities, setRecentActivities] = useState<string[]>([]);
+  const { user, refreshUser } = useAuth();
+  const [items, setItems] = useState<PointMovement[] | null>(null);
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    setError("");
+    try {
+      const result = await api<{ items: PointMovement[] }>("GET", "/api/points/log");
+      setItems(Array.isArray(result.items) ? result.items : []);
+      await refreshUser();
+    } catch (e) {
+      setError(errorMessage(e));
+      setItems([]);
+    }
+  };
 
   useEffect(() => {
-    loadPoints();
-    loadAchievements();
-    loadLeaderboard();
-    loadRecentActivities();
-  }, [user]);
+    let alive = true;
+    api<{ items: PointMovement[] }>("GET", "/api/points/log")
+      .then((result) => { if (alive) setItems(Array.isArray(result.items) ? result.items : []); })
+      .catch((e) => { if (alive) { setError(errorMessage(e)); setItems([]); } });
+    return () => { alive = false; };
+  }, [user?.id]);
 
-  const loadPoints = () => {
-    if (user) {
-      const savedPoints = localStorage.getItem(`user_points_${user.id}`);
-      let currentPoints = 0;
-      if (savedPoints) {
-        currentPoints = parseInt(savedPoints);
-      } else {
-        currentPoints = user.points || 0;
-      }
-      setPoints(currentPoints);
-      const lvl = Math.floor(currentPoints / 100) + 1;
-      setLevel(lvl);
-      setNextLevelPoints((lvl + 1) * 100);
-    }
-  };
-
-  const loadAchievements = () => {
-    const saved = localStorage.getItem(`user_achievements_${user?.id}`);
-    if (saved) {
-      setAchievements(parseOr<any>(saved, []));
-    }
-  };
-
-  const loadLeaderboard = () => {
-    const users = readJSON<any>('app_users', []);
-    const leaderboardData = users.map((u: any) => ({
-      name: u.displayName || u.username,
-      points: u.points || 0,
-      level: Math.floor((u.points || 0) / 100) + 1,
-      avatar: u.role === 'admin' ? '👑' : '👤'
-    })).sort((a: any, b: any) => b.points - a.points).slice(0, 10);
-    setLeaderboard(leaderboardData);
-  };
-
-  const loadRecentActivities = () => {
-    const saved = localStorage.getItem(`recent_activities_${user?.id}`);
-    if (saved) {
-      setRecentActivities(parseOr<any>(saved, []));
-    } else {
-      setRecentActivities([]);
-    }
-  };
-
-  const addActivity = (activity: string) => {
-    const newActivities = [activity, ...recentActivities.slice(0, 9)];
-    setRecentActivities(newActivities);
-    localStorage.setItem(`recent_activities_${user?.id}`, JSON.stringify(newActivities));
-  };
+  const balance = Math.max(0, Number(user?.points) || 0);
+  const level = Math.floor(balance / 100) + 1;
+  const progress = balance % 100;
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-6 text-white">
-        <div className="flex justify-between items-start">
-          <div>
-            <p className="text-sm opacity-90">رصيدك الحالي</p>
-            <p className="text-4xl font-bold">{points}</p>
-            <p className="text-sm mt-2">نقطة</p>
+      <section className="grid gap-4 sm:grid-cols-[1.2fr_1fr]">
+        <div className="rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 to-card p-6">
+          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+            <Coins className="h-4 w-4 text-cyan-600 dark:text-cyan-300" />
+            رصيد النقاط الحالي
           </div>
-          <div className="text-center">
-            <p className="text-sm opacity-90">المستوى</p>
-            <p className="text-5xl font-bold">{level}</p>
+          <div className="mt-3 flex items-end gap-2">
+            <span className="text-4xl font-black tabular-nums tracking-tight text-foreground">{balance.toLocaleString("ar-AE")}</span>
+            <span className="pb-1 text-sm text-muted-foreground">نقطة</span>
           </div>
-          <div className="text-right">
-            <p className="text-sm opacity-90">المرتبة</p>
-            <p className="text-4xl font-bold">#{leaderboard.findIndex(u => u.name === (user?.displayName || user?.username)) + 1 || "—"}</p>
+          <div className="mt-5 flex items-center justify-between text-xs text-muted-foreground">
+            <span>التقدم للمستوى التالي</span>
+            <span className="tabular-nums">{progress}/100</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
+            <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${progress}%` }} />
           </div>
         </div>
-        <div className="mt-4">
-          <div className="bg-white/20 rounded-full h-2 overflow-hidden">
-            <div className="bg-yellow-400 h-full rounded-full transition-all" style={{ width: `${(points % 100)}%` }}></div>
-          </div>
-          <p className="text-xs mt-2 text-center">{points % 100}/100 نقطة للمستوى التالي</p>
+        <div className="flex flex-col justify-center rounded-3xl border border-border bg-card p-6">
+          <p className="text-sm text-muted-foreground">مستواك الحالي</p>
+          <p className="mt-2 text-4xl font-black tabular-nums text-foreground">{level.toLocaleString("ar-AE")}</p>
+          <p className="mt-2 text-xs leading-6 text-muted-foreground">يُحتسب المستوى من رصيد النقاط الحالي، وكل 100 نقطة تمثل مستوى واحداً.</p>
         </div>
-      </div>
+      </section>
 
-      <div className="bg-card border border-border rounded-xl p-6">
-        <h2 className="text-xl font-bold mb-4">🏅 الإنجازات</h2>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {achievements.map(ach => (
-            <div key={ach.id} className={`text-center p-3 rounded-lg transition-all ${ach.achieved ? "bg-primary/20 border border-primary/50" : "bg-secondary/20 sat-locked"}`}>
-              <div className="text-3xl mb-1">{ach.icon}</div>
-              <p className="text-sm font-medium">{ach.name}</p>
-              <p className="text-xs text-muted-foreground mt-1">+{ach.points} نقطة</p>
+      <section className="overflow-hidden rounded-3xl border border-border bg-card">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300">
+              <History className="h-5 w-5" />
             </div>
-          ))}
-        </div>
-      </div>
+            <div>
+              <h2 className="font-bold">سجل حركات النقاط</h2>
+              <p className="mt-1 text-xs text-muted-foreground">آخر 60 حركة مسجلة في الخادم</p>
+            </div>
+          </div>
+          <button type="button" onClick={load} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:border-cyan-500/40 hover:bg-cyan-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+            <RefreshCw className="h-4 w-4" />
+            تحديث
+          </button>
+        </header>
 
-      <div className="bg-card border border-border rounded-xl p-6">
-        <h2 className="text-xl font-bold mb-4">🏆 لوحة المتصدرين</h2>
-        <div className="space-y-2">
-          {leaderboard.map((u, idx) => (
-            <div key={idx} className="flex items-center justify-between p-3 bg-secondary/20 rounded-lg">
-              <div className="flex items-center gap-3">
-                <span className="text-xl font-bold text-primary w-8">#{idx + 1}</span>
-                <span className="text-2xl">{u.avatar || "👤"}</span>
-                <span className="font-medium">{u.name}</span>
-              </div>
-              <div className="flex gap-4">
-                <span className="text-sm text-muted-foreground">مستوى {u.level}</span>
-                <span className="font-bold text-primary">{u.points} نقطة</span>
-              </div>
+        <div className="p-4 sm:p-6">
+          {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+          {items === null ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">جارٍ تحميل سجل النقاط…</p>
+          ) : items.length === 0 ? (
+            <div className="py-10 text-center">
+              <History className="mx-auto h-8 w-8 text-muted-foreground/50" />
+              <p className="mt-3 font-semibold">لا توجد حركات نقاط حتى الآن</p>
+              <p className="mt-1 text-sm text-muted-foreground">ستظهر هنا النقاط التي تكسبها أو تستخدمها.</p>
             </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-card border border-border rounded-xl p-6">
-        <h2 className="text-xl font-bold mb-4">📋 النشاطات الأخيرة</h2>
-        <div className="space-y-2">
-          {recentActivities.map((activity, idx) => (
-            <div key={idx} className="text-sm text-muted-foreground p-2 border-b border-border last:border-0">
-              {activity}
+          ) : (
+            <div className="space-y-2">
+              {items.map((item, index) => {
+                const positive = Number(item.delta) > 0;
+                return (
+                  <article key={`${item.at}-${index}`} className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background/60 p-3 sm:p-4">
+                    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${positive ? "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" : "bg-orange-500/10 text-orange-700 dark:text-orange-300"}`}>
+                      {positive ? <ArrowDownLeft className="h-5 w-5" /> : <ArrowUpLeft className="h-5 w-5" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{item.reason || (positive ? "إضافة نقاط" : "استخدام نقاط")}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{formatDate(item.at)}</p>
+                    </div>
+                    <p className={`shrink-0 text-sm font-black tabular-nums ${positive ? "text-cyan-700 dark:text-cyan-300" : "text-orange-700 dark:text-orange-300"}`} dir="ltr">
+                      {positive ? "+" : ""}{Number(item.delta).toLocaleString("en-US")}
+                    </p>
+                  </article>
+                );
+              })}
             </div>
-          ))}
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
