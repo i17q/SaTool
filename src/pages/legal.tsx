@@ -42,7 +42,7 @@ export default function LegalPage({ kind }: { kind: "about" | "privacy" | "terms
   const PageIcon = PAGE_ICONS[kind];
 
   return (
-    <main className="container mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="container mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
         <header className="relative border-b border-border bg-gradient-to-br from-cyan-500/10 via-card to-card px-5 py-8 sm:px-9 sm:py-10">
           <div aria-hidden="true" className="pointer-events-none absolute -left-12 -top-16 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
@@ -82,6 +82,6 @@ export default function LegalPage({ kind }: { kind: "about" | "privacy" | "terms
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
