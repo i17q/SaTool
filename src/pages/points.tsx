@@ -6,7 +6,7 @@ export default function PointsPage() {
   const { user } = useAuth();
 
   return (
-    <main dir="rtl" className="container mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+    <div dir="rtl" className="container mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
       <header className="relative overflow-hidden rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-card to-card p-6 sm:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute -left-12 -top-16 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
         <div className="relative flex items-start gap-4">
@@ -32,6 +32,6 @@ export default function PointsPage() {
       ) : (
         <PointsSystem />
       )}
-    </main>
+    </div>
   );
 }
