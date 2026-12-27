@@ -46,7 +46,7 @@ export default function PointsSystem() {
 
   return (
     <div className="space-y-6">
-      <section className="grid gap-4 sm:grid-cols-[1.2fr_1fr]">
+      <section className="grid gap-4">
         <div className="rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 to-card p-6">
           <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
             <Coins className="h-4 w-4 text-cyan-600 dark:text-cyan-300" />
@@ -56,18 +56,6 @@ export default function PointsSystem() {
             <span className="text-4xl font-black tabular-nums tracking-tight text-foreground">{balance.toLocaleString("ar-AE")}</span>
             <span className="pb-1 text-sm text-muted-foreground">نقطة</span>
           </div>
-          <div className="mt-5 flex items-center justify-between text-xs text-muted-foreground">
-            <span>التقدم للمستوى التالي</span>
-            <span className="tabular-nums">{progress}/100</span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
-            <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${progress}%` }} />
-          </div>
-        </div>
-        <div className="flex flex-col justify-center rounded-3xl border border-border bg-card p-6">
-          <p className="text-sm font-semibold text-foreground">رصيدك المعتمد</p>
-          <p className="mt-2 text-sm leading-7 text-muted-foreground">يُعرض هنا الرصيد المسجل في حسابك مباشرة من الخادم، وتظهر تفاصيل الإضافة والخصم في سجل الحركات بالأسفل.</p>
-          <p className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-cyan-700 dark:text-cyan-300"><Coins className="h-4 w-4" /> رصيد موثوق ومحدّث من SaTool</p>
         </div>
       </section>
 
