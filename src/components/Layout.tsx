@@ -638,15 +638,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
           document.body,
         )}
 
-        <footer className="border-t border-border bg-card mt-auto pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8">
-          <div className="container mx-auto text-center text-muted-foreground text-sm">
-            {t.allRightsReserved} &copy; {new Date().getFullYear()} {t.siteName} | 🇦🇪 {t.madeIn}
-            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-3 text-xs px-4">
-              <Link href="/" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.home}</Link>
-              <Link href="/about" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.about}</Link>
-              <Link href="/privacy" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.privacy}</Link>
-              <Link href="/terms" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.terms}</Link>
-              <Link href="/support" className="inline-flex min-h-[44px] items-center rounded-md px-2 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.support}</Link>
+        <footer className="mt-auto border-t border-border bg-card/80 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-10 backdrop-blur-sm md:pb-8">
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="grid gap-8 md:grid-cols-[minmax(0,1.4fr)_minmax(260px,1fr)] md:items-start">
+              <div className={language === "ar" ? "text-right" : "text-left"}>
+                <Link href="/" aria-label="SaTool — الصفحة الرئيسية" className="inline-flex min-h-11 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                  <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-xl border border-cyan-400/30 bg-cyan-400/10 text-lg font-black text-cyan-500 shadow-sm">S</span>
+                  <span className="text-xl font-black tracking-tight text-foreground">SaTool</span>
+                </Link>
+                <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">
+                  {language === "ar"
+                    ? "منصة إماراتية مجانية للتعلّم والتطبيق في البرمجة والأمن السيبراني، بخطوات عملية تناسب المبتدئين."
+                    : "A free UAE-based platform for learning and practicing programming and cybersecurity through practical, beginner-friendly paths."}
+                </p>
+                <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/5 px-3 py-1.5 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                  <span aria-hidden="true">🇦🇪</span>
+                  <span>{t.madeIn}</span>
+                </div>
+              </div>
+
+              <nav aria-label={language === "ar" ? "روابط الموقع" : "Site links"} className="grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-3 md:justify-items-start">
+                <Link href="/" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-cyan-500/10 hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{t.home}</Link>
+                <Link href="/about" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-cyan-500/10 hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{t.about}</Link>
+                <Link href="/privacy" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-cyan-500/10 hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{t.privacy}</Link>
+                <Link href="/terms" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-cyan-500/10 hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{t.terms}</Link>
+                <Link href="/support" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-cyan-500/10 hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{t.support}</Link>
+              </nav>
+            </div>
+
+            <div className="mt-8 flex flex-col gap-2 border-t border-border/70 pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+              <p>{t.allRightsReserved} © {new Date().getFullYear()} SaTool</p>
+              <p>{language === "ar" ? "صُنع بفخر في الإمارات العربية المتحدة" : "Proudly made in the United Arab Emirates"} · 🇦🇪</p>
             </div>
           </div>
         </footer>
