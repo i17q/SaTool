@@ -185,7 +185,7 @@ html.light .sat-admin-assistant-form textarea { background:#f8fbfd; color:#17243
   .sat-admin-layout { grid-template-columns:minmax(0,1fr) 264px; }
   .sat-admin-sidebar { grid-column:2; }
   .sat-admin-content { grid-column:1; }
-  .sat-admin-assistant { display:none; }
+  .sat-admin-assistant { grid-column:1; grid-row:2; display:flex; position:relative; top:auto; height:460px; max-height:460px; margin-top:16px; }
 }
 .sat-admin-topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:78px; padding:15px 20px; border:1px solid rgba(45,212,236,.17); border-radius:17px; background:linear-gradient(110deg,rgba(12,29,49,.98),rgba(8,22,39,.96)); box-shadow:0 10px 30px rgba(0,8,24,.14); }
 .sat-admin-topbar-brand { min-width:0; }
