@@ -30,9 +30,6 @@ export default function StaffWorkspacePage() {
   const [warnings,setWarnings] = useState<Warning[]>([]);
   const [report,setReport] = useState<Monthly|null>(null);
   const [message,setMessage] = useState("");
-  const [assistantQuestion,setAssistantQuestion] = useState("");
-  const [assistantAnswer,setAssistantAnswer] = useState("");
-  const [assistantBusy,setAssistantBusy] = useState(false);
   const [taskTitle,setTaskTitle] = useState("");
   const [taskDescription,setTaskDescription] = useState("");
   const [taskAssignee,setTaskAssignee] = useState("");
@@ -94,13 +91,7 @@ export default function StaffWorkspacePage() {
     try { await api("POST","/api/staff/members/"+id+"/status",{status}); setMessage(status==="dismissed"?"تم إنهاء الصلاحية الإدارية وإرجاع الحساب إلى مستخدم.":"تم تحديث حالة الموظف."); await load(); }
     catch(e) { setMessage(errorMessage(e)); }
   };
-  const askAssistant = async () => {
-    if(!assistantQuestion.trim()) return;
-    setAssistantBusy(true);setAssistantAnswer("");
-    try { const r=await api<{answer:string;provider:string|null}>("POST","/api/staff/assistant",{question:assistantQuestion});setAssistantAnswer(r.answer); }
-    catch(e) { setAssistantAnswer(errorMessage(e)); }
-    finally { setAssistantBusy(false); }
-  };
+
   const title = role==="admin" ? "عمليات الفريق والإدارة" : role==="supervisor" ? "لوحة المشرف" : role==="moderator" ? "لوحة المودريتر" : "مساحة المدرب";
   const subtitle = role==="admin" ? "إدارة الرتب والمهام ومراجعة أداء الفريق." : role==="supervisor" ? "إدارة جودة المحتوى وتوزيع العمل ومتابعة الفريق." : role==="moderator" ? "مساحة عمل المجتمع والبلاغات والتذاكر." : "مساحة بناء المسارات والدروس والتطبيقات العملية.";
   const teamOptions = team.filter(x=>["supervisor","moderator","trainer"].includes(x.role) && x.status !== "suspended" && (isAdmin || ["moderator","trainer"].includes(x.role)));
@@ -169,12 +160,7 @@ export default function StaffWorkspacePage() {
 
     {report&&<section className={box+" space-y-3"}><div className="flex items-center gap-2"><FileBarChart2 size={18} className="text-cyan-300"/><h2 className="font-bold">تقرير {report.month}</h2></div><div className="grid grid-cols-2 gap-3"><Metric label="إجراءات موثقة" value={report.activityCount} icon={Activity}/><Metric label="مهام مكتملة" value={report.completedTasks} icon={CheckCircle2}/></div><h3 className="text-sm font-bold">المهام</h3>{report.tasks.map(t=><p key={t.id} className="text-sm">{t.title} — {statusName[t.status]||t.status}{t.completionNote ? " · "+t.completionNote : ""}</p>)}<h3 className="text-sm font-bold">سجل العمل</h3>{report.activity.slice(0,30).map((a,i)=><p key={i} className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString("ar-AE")} · {a.summary}</p>)}{report.warnings.length>0&&<p className="text-sm text-amber-300">عدد الإنذارات خلال الشهر: {report.warnings.length}</p>}</section>}
 
-    <section className={box+" space-y-3"}>
-      <div className="flex items-center gap-2"><Bot size={20} className="text-cyan-300"/><div><h2 className="font-bold">{role==="moderator"?"مساعد المودريتر":role==="supervisor"?"مساعد المشرف":role==="trainer"?"مساعد المدرب":"مساعد مدير النظام"}</h2><p className="text-xs text-muted-foreground">مساعد خاص بالرتبة، يلتزم بحدود صلاحياتك.</p></div></div>
-      <textarea className={inp} rows={3} placeholder="اكتب ما تحتاج مساعدة فيه: تخطيط مهمة، مراجعة محتوى، بلاغ، أو فكرة تطوير..." value={assistantQuestion} onChange={e=>setAssistantQuestion(e.target.value)}/>
-      <button className={btn} disabled={assistantBusy||!assistantQuestion.trim()} onClick={()=>void askAssistant()}>{assistantBusy?"جارٍ التفكير...":"اسأل مساعد الرتبة"}</button>
-      {assistantAnswer&&<div className="whitespace-pre-wrap rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm leading-7">{assistantAnswer}</div>}
-    </section>
+
 
     {role==="trainer"&&<details className={box+" space-y-2"}><summary className="cursor-pointer list-none font-bold">مصادر تعليمية مساعدة <span className="float-left text-xs font-normal text-muted-foreground">عرض المصادر ⌄</span></summary><div className="mt-3 flex flex-wrap gap-3 text-sm"><a className="text-cyan-300 underline" href="https://portswigger.net/web-security" target="_blank" rel="noreferrer">Web Security Academy</a><a className="text-cyan-300 underline" href="https://skillsforall.com/" target="_blank" rel="noreferrer">Cisco Skills for All</a></div></details>}
     {role==="moderator"&&<section className={box+" space-y-2"}><h2 className="font-bold">أدوات المودريتر</h2><div className="flex flex-wrap gap-2"><Link className={btn2} href="/admin/chat">مراجعة البلاغات</Link><Link className={btn2} href="/admin/tickets">تذاكر الدعم</Link><Link className={btn2} href="/admin/users">حسابات الأعضاء</Link></div></section>}
