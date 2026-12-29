@@ -1,12 +1,13 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { api, errorMessage } from "@/lib/api";
 import { canOpenAdminPath } from "@/lib/roles";
 import {
   Activity, Award, BarChart3, BookOpen, Bot, Boxes, CalendarDays, ClipboardList,
   Coins, CreditCard, Database, FileCheck2, FileText, Gauge, GraduationCap,
   LifeBuoy, LockKeyhole, MessageSquare, Package, RefreshCw, Settings, Shield,
-  ShieldCheck, Tags, Ticket, Users, Wrench, Zap
+  ShieldCheck, Tags, Ticket, Users, Wrench, Zap, Send
 } from "lucide-react";
 
 export const box = "sat-admin-card rounded-2xl border border-border/70 bg-card p-4 shadow-sm";
@@ -59,6 +60,26 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
   const groups = [...new Set(visibleNav.map((item) => item.group))];
   const roleLabel = user.role === "admin" ? "مدير النظام" : user.role === "supervisor" ? "مشرف" : user.role === "moderator" ? "مودريتر" : "مدرب";
   const initial = (user.displayName || user.username || "S").slice(0, 1).toUpperCase();
+  const [assistantInput, setAssistantInput] = useState("");
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantMessages, setAssistantMessages] = useState<{ role: "user" | "assistant"; text: string }[]>([]);
+  const assistantTitle = user.role === "admin" ? "مساعد مدير النظام" : user.role === "supervisor" ? "مساعد المشرف" : user.role === "moderator" ? "مساعد المودريتر" : "مساعد المدرب";
+  const sendAssistantMessage = async (event: FormEvent) => {
+    event.preventDefault();
+    const question = assistantInput.trim();
+    if (!question || assistantBusy) return;
+    setAssistantInput("");
+    setAssistantMessages((items) => [...items, { role: "user", text: question }]);
+    setAssistantBusy(true);
+    try {
+      const result = await api<{ answer: string }>("POST", "/api/staff/assistant", { question });
+      setAssistantMessages((items) => [...items, { role: "assistant", text: result.answer }]);
+    } catch (error) {
+      setAssistantMessages((items) => [...items, { role: "assistant", text: errorMessage(error) }]);
+    } finally {
+      setAssistantBusy(false);
+    }
+  };
 
   return (
     <div dir="rtl" className="sat-admin-layout">
@@ -125,6 +146,29 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
         {msg && <div role="status" className="sat-admin-message">{msg}</div>}
         <main className="sat-admin-page"><div className="contents">{children}</div></main>
       </div>
+
+      <aside className="sat-admin-assistant" aria-label={assistantTitle}>
+        <div className="sat-admin-assistant-head">
+          <span className="sat-admin-assistant-icon"><Bot size={19}/></span>
+          <div className="min-w-0"><strong>{assistantTitle}</strong><small>محادثة خاصة مرتبطة برتبتك</small></div>
+          <span className="sat-admin-online" title="متاح"/>
+        </div>
+        <div className="sat-admin-assistant-body" aria-live="polite">
+          {assistantMessages.length === 0 ? (
+            <div className="sat-admin-assistant-empty"><Bot size={42}/><b>مرحباً بك في {assistantTitle}</b><p>اكتب سؤالك أو المهمة التي تحتاج مساعدة فيها، وسيجيبك المساعد ضمن حدود صلاحيات رتبتك.</p></div>
+          ) : assistantMessages.map((message, index) => (
+            <div key={index} className={`sat-admin-chat-message ${message.role === "user" ? "is-user" : "is-assistant"}`}>
+              <span>{message.role === "user" ? "أنت" : "المساعد"}</span><p>{message.text}</p>
+            </div>
+          ))}
+          {assistantBusy && <div className="sat-admin-chat-message is-assistant"><span>المساعد</span><p>جارٍ إعداد الإجابة...</p></div>}
+        </div>
+        <form className="sat-admin-assistant-form" onSubmit={sendAssistantMessage}>
+          <textarea value={assistantInput} onChange={(event) => setAssistantInput(event.target.value)} rows={3} maxLength={4000} placeholder="اكتب رسالتك هنا..." aria-label="رسالتك إلى مساعد الرتبة" disabled={assistantBusy}/>
+          <button type="submit" disabled={!assistantInput.trim() || assistantBusy}><Send size={17}/><span>إرسال</span></button>
+        </form>
+        <p className="sat-admin-assistant-note">💡 يمكنك سؤاله عن أي شيء ضمن مهام رتبتك.</p>
+      </aside>
     </div>
   );
 }
