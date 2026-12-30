@@ -33,6 +33,7 @@ import { BOUNTY_TARGETS } from './content/bounty-lab.js';
 import { mountBountyV2 } from './bounty-v2.js';
 import { mountCasesLab } from './cases-lab.js';
 import { mountStaff } from './staff.js';
+import { mountBankTransfers } from './bank-transfers.js';
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,32}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -587,6 +588,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/tools/purchase/scan', auth, ent.gate('ai_tools.scans'));
   app.post('/api/security/scans/:id/explain', auth, ent.gate('ai_tools.explanations'));
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements: ent });
+  mountBankTransfers(app, { db, auth, adminOnly, wrap });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson, entitlements: ent });

@@ -164,23 +164,14 @@ export default function RechargePage() {
     setShowConfirm(true);
   };
 
-  // الباقات تُدفع عبر واتساب؛ النقاط تصل بكود شحن يرسله المتجر ويُفعَّل هنا
+  // الدفع عبر التحويل البنكي؛ لا تُضاف النقاط إلا بعد مراجعة التحويل واعتماده من الإدارة
   const confirmRecharge = () => {
     if (!selectedPackage || !user) return;
-
-    const totalPoints = selectedPackage.points + (selectedPackage.bonus || 0);
-    const message = language === "ar"
-      ? `مرحباً، أريد شراء باقة ${selectedPackage.name} بسعر ${selectedPackage.price} (${totalPoints} نقطة) - اسم المستخدم: ${user.username}`
-      : `Hello, I want the ${selectedPackage.name} package for ${selectedPackage.price} (${totalPoints} points) - username: ${user.username}`;
-    const paymentLink = whatsappLink(SUPPORT_WHATSAPP, message);
-
     setShowConfirm(false);
     setSelectedPackage(null);
-    window.open(paymentLink, "_blank", "noopener,noreferrer");
-
-    alert(language === 'ar'
-      ? '📱 أكمل الدفع عبر واتساب. بعد التأكيد ستستلم كود شحن، أدخله في خانة "كود الشحن" لإضافة النقاط.'
-      : '📱 Complete the payment on WhatsApp. You will receive a recharge code to enter in the "Recharge code" box.');
+    const packId = ({ 1000: "p1000", 5500: "p5500", 11500: "p11500", 25000: "p25000" } as Record<number,string>)[selectedPackage.points];
+    if (!packId) { alert(language === "ar" ? "تعذر تحديد الباقة." : "Could not identify this package."); return; }
+    window.location.assign(`/bank-transfer?kind=points&item=${packId}`);
   };
 
   // تفعيل كود الشحن (يتحقق منه الخادم)
@@ -393,21 +384,13 @@ export default function RechargePage() {
         <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-6 mb-8 text-center">
           <div className="flex flex-col items-center gap-3">
             <ShoppingBag className="w-12 h-12 text-green-400" />
-            <h3 className="text-xl font-bold text-green-400">{tRecharge.contactWhatsApp}</h3>
+            <h3 className="text-xl font-bold text-primary">{language === "ar" ? "التحويل البنكي" : "Bank transfer"}</h3>
             <p className="text-muted-foreground">
               {language === 'ar' 
-                ? 'تواصل معنا عبر واتساب لشراء الباقات والاستفسار عن العروض' 
-                : 'Contact us via WhatsApp to purchase packages and inquire about offers'}
+                ? 'قدّم طلب التحويل البنكي، ثم انتظر مراجعة الإدارة قبل إضافة النقاط' 
+                : 'Submit a bank transfer request and wait for admin verification before points are added'}
             </p>
-            <a
-              href={whatsappLink(SUPPORT_WHATSAPP, language === "ar" ? "مرحباً، أحتاج مساعدة بخصوص شحن نقاط SaTool." : "Hello, I need help with SaTool points recharge.")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-6 py-3 bg-green-500 text-white rounded-xl hover:bg-green-600 transition flex items-center gap-2 text-lg font-medium"
-            >
-              <MessageCircle className="w-5 h-5" />
-              +58 426-2704288
-            </a>
+            <Link href="/bank-transfer" className="px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:brightness-110 transition inline-flex items-center gap-2 text-lg font-medium"><CreditCard className="w-5 h-5" />{language === "ar" ? "متابعة للتحويل البنكي" : "Continue to bank transfer"}</Link>
           </div>
         </div>
 
@@ -493,8 +476,8 @@ export default function RechargePage() {
                 <p className="text-sm text-blue-400 flex items-center justify-center gap-2">
                   <MessageCircle className="w-4 h-4" />
                   {language === 'ar' 
-                    ? 'سيتم توجيهك إلى واتساب لإتمام الدفع' 
-                    : 'You will be redirected to WhatsApp to complete payment'}
+                    ? 'ستنتقل إلى صفحة التحويل البنكي لتسجيل طلب الدفع' 
+                    : 'Continue to the bank transfer page to submit your payment request'}
                 </p>
               </div>
 

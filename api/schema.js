@@ -544,6 +544,26 @@ export const SCHEMA = [
    )`,
   `CREATE INDEX IF NOT EXISTS tool_invoices_user ON tool_invoices (user_id, issued_at)`,
   `CREATE TABLE IF NOT EXISTS invoice_counters (year INTEGER PRIMARY KEY, n INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS bank_transfer_requests (
+     id SERIAL PRIMARY KEY,
+     reference TEXT NOT NULL UNIQUE,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     item_type TEXT NOT NULL CHECK (item_type IN ('points','plan')),
+     item_id TEXT NOT NULL,
+     amount NUMERIC(10,2) NOT NULL,
+     currency TEXT NOT NULL DEFAULT 'USD',
+     sender_name TEXT NOT NULL,
+     transfer_reference TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+     reviewed_by INTEGER REFERENCES users(id),
+     reviewed_at TIMESTAMPTZ,
+     review_note TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS bank_transfer_requests_user_idx ON bank_transfer_requests (user_id, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS bank_transfer_requests_status_idx ON bank_transfer_requests (status, created_at DESC)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS bank_transfer_one_pending_per_user ON bank_transfer_requests (user_id) WHERE status = 'pending'`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS bank_transfer_reference_unique ON bank_transfer_requests (LOWER(transfer_reference))`,
 
 
   `CREATE TABLE IF NOT EXISTS staff_profiles (

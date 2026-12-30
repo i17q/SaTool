@@ -29,6 +29,8 @@ const AdminInvoicesPage = lazy(() => import("@/pages/admin/invoices"));
 const CommunityToolsPage = lazy(() => import("@/pages/community-tools"));
 const ProfilePage = lazy(() => import("@/pages/profile"));
 const RechargePageMain = lazy(() => import("@/pages/recharge"));
+const BankTransferPage = lazy(() => import("@/pages/bank-transfer"));
+const AdminBankTransfersPage = lazy(() => import("@/pages/bank-transfer").then((m) => ({ default: m.AdminBankTransfersPage })));
 import NotFoundPage from "@/pages/not-found";
 const CoursesPage = lazy(() => import("@/pages/courses"));
 const PointsPage = lazy(() => import("@/pages/points"));
@@ -164,6 +166,7 @@ function App() {
               {/* الملف الشخصي والشحن */}
               <Route path="/profile" component={ProfilePage} />
               <Route path="/recharge" component={RechargePageMain} />
+              <Route path="/bank-transfer" component={BankTransferPage} />
               
               {/* الدورات والنقاط والشهادات */}
               <Route path="/courses" component={CoursesPage} />
@@ -209,6 +212,7 @@ function App() {
               <Route path="/admin/recharge-codes">{() => <AdminOnly><AdminRechargeCodesPage /></AdminOnly>}</Route>
               <Route path="/admin/tool-restores">{() => <AdminOnly><AdminToolRestoresPage /></AdminOnly>}</Route>
               <Route path="/admin/invoices">{() => <AdminOnly><AdminInvoicesPage /></AdminOnly>}</Route>
+              <Route path="/admin/bank-transfers">{() => <AdminOnly><AdminBankTransfersPage /></AdminOnly>}</Route>
               <Route path="/admin/bot">{() => <AdminOnly><AdminBotSettings /></AdminOnly>}</Route>
               <Route path="/admin/stats">{() => <AdminOnly><AdminStatsPage /></AdminOnly>}</Route>
               <Route path="/admin/2fa">{() => <AdminOnly><Admin2FAPage /></AdminOnly>}</Route>
