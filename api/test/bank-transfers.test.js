@@ -74,7 +74,7 @@ after(() => {
 const call = (...args) => globalThis.__bankTransferTestCall(...args);
 
 test('bank transfer checkout is configured from server values and ignores client prices', async () => {
-  const config = await call('GET', '/api/bank-transfer/config');
+  const config = await call('GET', '/api/bank-transfer/config', undefined, userToken);
   assert.equal(config.status, 200);
   assert.equal(config.body.enabled, true);
   assert.equal(config.body.bank.iban, 'AE000000000000000000000');
