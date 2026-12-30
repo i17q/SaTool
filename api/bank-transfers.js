@@ -20,10 +20,12 @@ export function mountBankTransfers(app, { db, auth, adminOnly, wrap, env = proce
     if(itemType==='points'){ const pack=PACKS.find(p=>p.id===itemId); if(!pack) return res.status(400).json({error:'invalid_item'}); amount=Math.round(pack.usd*c.priceRate*100)/100; }
     else if(itemType==='plan'){ if(!PLANS[itemId] || itemId==='free') return res.status(400).json({error:'invalid_item'}); amount=Math.round(PLANS[itemId].usd*c.priceRate*100)/100; }
     else return res.status(400).json({error:'invalid_item'});
-    const pending=(await db.query("SELECT id FROM bank_transfer_requests WHERE user_id=$1 AND status='pending' AND created_at > now() - interval '20 minutes' LIMIT 1",[req.user.id])).rows[0];
+    const pending=(await db.query("SELECT id FROM bank_transfer_requests WHERE user_id=$1 AND status='pending' LIMIT 1",[req.user.id])).rows[0];
     if(pending) return res.status(409).json({error:'pending_request_exists'});
     const reference='ST-'+randomBytes(6).toString('hex').toUpperCase(), createdAt=new Date().toISOString();
-    const result=await db.query('INSERT INTO bank_transfer_requests (reference,user_id,item_type,item_id,amount,currency,sender_name,transfer_reference,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,reference,status,created_at',[reference,req.user.id,itemType,itemId,amount,c.currency,senderName,transferReference,createdAt]);
+    let result;
+    try { result=await db.query('INSERT INTO bank_transfer_requests (reference,user_id,item_type,item_id,amount,currency,sender_name,transfer_reference,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,reference,status,created_at',[reference,req.user.id,itemType,itemId,amount,c.currency,senderName,transferReference,createdAt]); }
+    catch(error){ if(/unique|duplicate/i.test(String(error?.message))) return res.status(409).json({error:'pending_request_exists'}); throw error; }
     res.status(201).json({request:result.rows[0]});
   }));
   app.get('/api/bank-transfer/my-requests', auth, wrap(async (req,res) => {
