@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { PACKS, PLANS } from './economy.js';
 
 const publicBankConfig = (env) => {
-  const enabled = env.BANK_TRANSFER_ENABLED === '1' && Boolean(env.BANK_TRANSFER_BENEFICIARY && env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_IBAN && env.BANK_TRANSFER_CURRENCY);
-  return { enabled, bankName: enabled ? String(env.BANK_TRANSFER_BANK_NAME).slice(0,100) : '', beneficiary: enabled ? String(env.BANK_TRANSFER_BENEFICIARY).slice(0,100) : '', iban: enabled ? String(env.BANK_TRANSFER_IBAN).replace(/\\s/g,'').slice(0,64) : '', swift: enabled ? String(env.BANK_TRANSFER_SWIFT || '').slice(0,20) : '', currency: enabled ? String(env.BANK_TRANSFER_CURRENCY).toUpperCase().slice(0,3) : '', instructions: enabled ? String(env.BANK_TRANSFER_INSTRUCTIONS || '').slice(0,500) : '' };
+  const currency = String(env.BANK_TRANSFER_CURRENCY || 'USD').toUpperCase().slice(0,3);\n  const priceRate = currency === 'USD' ? 1 : Number(env.BANK_TRANSFER_USD_RATE);\n  const enabled = env.BANK_TRANSFER_ENABLED === '1' && Boolean(env.BANK_TRANSFER_BENEFICIARY && env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_IBAN && /^[A-Z]{3}$/.test(currency) && Number.isFinite(priceRate) && priceRate > 0);
+  return { enabled, bankName: enabled ? String(env.BANK_TRANSFER_BANK_NAME).slice(0,100) : '', beneficiary: enabled ? String(env.BANK_TRANSFER_BENEFICIARY).slice(0,100) : '', iban: enabled ? String(env.BANK_TRANSFER_IBAN).replace(/\\s/g,'').slice(0,64) : '', swift: enabled ? String(env.BANK_TRANSFER_SWIFT || '').slice(0,20) : '', currency: enabled ? currency : '', priceRate: enabled ? priceRate : null, instructions: enabled ? String(env.BANK_TRANSFER_INSTRUCTIONS || '').slice(0,500) : '' };
 };
 
 export function mountBankTransfers(app, { db, auth, adminOnly, wrap, env = process.env }) {
@@ -15,8 +15,8 @@ export function mountBankTransfers(app, { db, auth, adminOnly, wrap, env = proce
     const transferReference=typeof req.body?.transferReference==='string'?req.body.transferReference.trim().slice(0,100):'';
     if(senderName.length<2 || transferReference.length<4) return res.status(400).json({error:'invalid_request'});
     let amount=0;
-    if(itemType==='points'){ const pack=PACKS.find(p=>p.id===itemId); if(!pack) return res.status(400).json({error:'invalid_item'}); amount=pack.usd; }
-    else if(itemType==='plan'){ if(!PLANS[itemId] || itemId==='free') return res.status(400).json({error:'invalid_item'}); amount=PLANS[itemId].usd; }
+    if(itemType==='points'){ const pack=PACKS.find(p=>p.id===itemId); if(!pack) return res.status(400).json({error:'invalid_item'}); amount=Math.round(pack.usd*c.priceRate*100)/100; }
+    else if(itemType==='plan'){ if(!PLANS[itemId] || itemId==='free') return res.status(400).json({error:'invalid_item'}); amount=Math.round(PLANS[itemId].usd*c.priceRate*100)/100; }
     else return res.status(400).json({error:'invalid_item'});
     const pending=(await db.query("SELECT id FROM bank_transfer_requests WHERE user_id=$1 AND status='pending' AND created_at > now() - interval '20 minutes' LIMIT 1",[req.user.id])).rows[0];
     if(pending) return res.status(409).json({error:'pending_request_exists'});
@@ -44,11 +44,11 @@ export function mountBankTransfers(app, { db, auth, adminOnly, wrap, env = proce
       if(decision==='reject'){ await tx.query("UPDATE bank_transfer_requests SET status='rejected',reviewed_by=$1,reviewed_at=$2,review_note=$3 WHERE id=$4",[req.user.id,now,note,id]); return {status:'rejected'}; }
       const config=publicBankConfig(env); if(!config.enabled || row.currency!==config.currency) return {error:'payment_config_changed'};
       if(row.item_type==='points'){
-        const pack=PACKS.find(p=>p.id===row.item_id); if(!pack||Number(row.amount)!==pack.usd) return {error:'invalid_item'};
+        const pack=PACKS.find(p=>p.id===row.item_id); if(!pack||Number(row.amount)!==Math.round(pack.usd*config.priceRate*100)/100) return {error:'invalid_item'};
         const user=await tx.query('UPDATE users SET points=points+$1 WHERE id=$2 RETURNING id',[pack.points,row.user_id]); if(!user.rows[0]) return {error:'not_found'};
         await tx.query('INSERT INTO points_log (user_id,delta,reason,actor_id) VALUES ($1,$2,$3,$4)',[row.user_id,pack.points,'bank transfer '+row.reference,req.user.id]);
       } else {
-        const plan=PLANS[row.item_id]; if(!plan||row.item_id==='free'||Number(row.amount)!==plan.usd) return {error:'invalid_item'};
+        const plan=PLANS[row.item_id]; if(!plan||row.item_id==='free'||Number(row.amount)!==Math.round(plan.usd*config.priceRate*100)/100) return {error:'invalid_item'};
         const current=(await tx.query('SELECT plan,expires_at FROM user_plans WHERE user_id=$1',[row.user_id])).rows[0];
         const active=current&&PLANS[current.plan]&&(!current.expires_at||new Date(current.expires_at).getTime()>=Date.now());
         const base=active&&current.plan===row.item_id&&current.expires_at?Math.max(Date.now(),new Date(current.expires_at).getTime()):Date.now();
