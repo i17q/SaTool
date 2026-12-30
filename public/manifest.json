@@ -1,11 +1,11 @@
 {
   "name": "SaTool",
   "short_name": "SaTool",
-  "description": "منصة الأدوات العربية الأولى",
+  "description": "منصة عربية مجانية لتعلم الأمن السيبراني والبرمجة",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#00ff00",
-  "background_color": "#000000",
+  "theme_color": "#060b1a",
+  "background_color": "#060b1a",
   "icons": [
     {
       "src": "/icon-192.png",
