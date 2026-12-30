@@ -562,6 +562,7 @@ export const SCHEMA = [
    )`,
   `CREATE INDEX IF NOT EXISTS bank_transfer_requests_user_idx ON bank_transfer_requests (user_id, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS bank_transfer_requests_status_idx ON bank_transfer_requests (status, created_at DESC)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS bank_transfer_one_pending_per_user ON bank_transfer_requests (user_id) WHERE status = 'pending'`,
 
 
   `CREATE TABLE IF NOT EXISTS staff_profiles (
