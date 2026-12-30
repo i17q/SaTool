@@ -5,7 +5,7 @@ import { api, errorMessage } from "@/lib/api";
 import { canOpenAdminPath } from "@/lib/roles";
 import {
   Activity, Award, BarChart3, BookOpen, Bot, Boxes, CalendarDays, ClipboardList,
-  Coins, CreditCard, Database, FileCheck2, FileText, Gauge, GraduationCap,
+  Coins, CreditCard, Database, FileCheck2, FileText, Gauge, GraduationCap, Landmark,
   LifeBuoy, LockKeyhole, MessageSquare, Package, RefreshCw, Settings, Shield,
   ShieldCheck, Tags, Ticket, Users, Wrench, Zap, Send
 } from "lucide-react";
@@ -25,6 +25,7 @@ const nav = [
   { href: "/admin/recharge-codes", label: "أكواد الشحن", icon: Ticket, group: "إدارة المنصة" },
   { href: "/admin/tool-restores", label: "استعادة المشتريات", icon: RefreshCw, group: "إدارة المنصة" },
   { href: "/admin/invoices", label: "الفواتير", icon: FileText, group: "إدارة المنصة" },
+  { href: "/admin/bank-transfers", label: "طلبات التحويل البنكي", icon: Landmark, group: "إدارة المنصة" },
   { href: "/admin/learning", label: "أداء التعلّم", icon: GraduationCap, group: "التعلّم والمحتوى" },
   { href: "/admin/learn", label: "إدارة الدروس", icon: BookOpen, group: "التعلّم والمحتوى" },
   { href: "/admin/specializations", label: "المسارات والتخصصات", icon: Boxes, group: "التعلّم والمحتوى" },
