@@ -557,7 +557,7 @@ export default function PlansPage() {
                     </button>
                     
                     {plan.price > 0 && (
-                      <Link href="/bank-transfer"
+                      <Link href={`/bank-transfer?kind=plan&item=${plan.id}`}
                         className="mt-2 w-full min-h-[44px] py-2.5 rounded-xl text-sm font-medium border border-primary/50 text-primary hover:bg-primary/10 flex items-center justify-center gap-2">
                         {language === 'ar' ? `متابعة للتحويل البنكي (${plan.price})` : `Continue to bank transfer (${plan.price})`}
                       </Link>
