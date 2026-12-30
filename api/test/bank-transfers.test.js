@@ -74,6 +74,7 @@ after(() => {
 const call = (...args) => globalThis.__bankTransferTestCall(...args);
 
 test('bank transfer checkout is configured from server values and ignores client prices', async () => {
+  assert.equal((await call('GET', '/api/bank-transfer/config')).status, 401);
   const config = await call('GET', '/api/bank-transfer/config', undefined, userToken);
   assert.equal(config.status, 200);
   assert.equal(config.body.enabled, true);
@@ -130,4 +131,18 @@ test('a verified plan transfer activates the selected server-defined plan', asyn
   const plan = (await db.query('SELECT plan, expires_at FROM user_plans WHERE user_id=$1', [userId])).rows[0];
   assert.equal(plan.plan, 'pro');
   assert.ok((new Date(plan.expires_at).getTime() - Date.now()) > 29 * 86400000);
+});
+
+test('rejecting a request grants no points or plan', async () => {
+  const beforePoints = (await db.query('SELECT points FROM users WHERE id=$1', [userId])).rows[0].points;
+  const created = await call('POST', '/api/bank-transfer/requests', {
+    itemType: 'points', itemId: 'p5500', senderName: 'Buyer', transferReference: 'TX-0004',
+  }, userToken);
+  assert.equal(created.status, 201);
+  const pending = (await call('GET', '/api/admin/bank-transfer/requests', undefined, adminToken)).body.requests[0];
+  const rejected = await call('POST', `/api/admin/bank-transfer/requests/${pending.id}/review`, { decision: 'reject', note: 'Funds not received' }, adminToken);
+  assert.equal(rejected.status, 200);
+  assert.equal(rejected.body.status, 'rejected');
+  assert.equal((await db.query('SELECT points FROM users WHERE id=$1', [userId])).rows[0].points, beforePoints);
+  assert.equal((await db.query('SELECT status FROM bank_transfer_requests WHERE id=$1', [pending.id])).rows[0].status, 'rejected');
 });
