@@ -588,7 +588,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/tools/purchase/scan', auth, ent.gate('ai_tools.scans'));
   app.post('/api/security/scans/:id/explain', auth, ent.gate('ai_tools.explanations'));
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements: ent });
-  mountBankTransfers(app, { db, auth, adminOnly, wrap, credit, economy: app.locals.economy });
+  mountBankTransfers(app, { db, auth, adminOnly, wrap });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson, entitlements: ent });
