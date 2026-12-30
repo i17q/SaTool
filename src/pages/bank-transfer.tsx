@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { Link } from "wouter";
@@ -12,8 +12,12 @@ const plans = [{id:"basic",label:"أساسي · 30 يوماً",usd:4.99},{id:"pr
 export default function BankTransferPage(){
  const {user}=useAuth();
  const [config,setConfig]=useState<BankConfig|null>(null);
- const [kind,setKind]=useState<"points"|"plan">("points");
- const [item,setItem]=useState("p1000");
+ const initialParams = new URLSearchParams(window.location.search);
+ const initialKind: "points"|"plan" = initialParams.get("kind")==="plan" ? "plan" : "points";
+ const validItems = initialKind==="plan" ? plans.map(x=>x.id) : packages.map(x=>x.id);
+ const initialItem = validItems.includes(initialParams.get("item")||"") ? initialParams.get("item")! : (initialKind==="plan" ? plans[0].id : packages[0].id);
+ const [kind,setKind]=useState<"points"|"plan">(initialKind);
+ const [item,setItem]=useState(initialItem);
  const [sender,setSender]=useState("");
  const [transferRef,setTransferRef]=useState("");
  const [busy,setBusy]=useState(false);
@@ -23,7 +27,7 @@ export default function BankTransferPage(){
  const selected=options.find(x=>x.id===item)||options[0];
  const amount=config?.bank?Math.round(selected.usd*config.bank.priceRate*100)/100:selected.usd;
  useEffect(()=>{api<BankConfig>("GET","/api/bank-transfer/config").then(setConfig).catch(()=>setConfig({enabled:false})); if(user) api<{requests:any[]}>("GET","/api/bank-transfer/my-requests").then(r=>setRequests(r.requests)).catch(()=>{});},[user]);
- const submit=async()=>{if(!user){setMessage("سجّل الدخول أولاً.");return;} if(!sender.trim()||!transferRef.trim()){setMessage("أدخل اسم صاحب التحويل والرقم المرجعي للتحويل.");return;} setBusy(true);setMessage("");try{const r=await api<{request:{reference:string}}>("POST","/api/bank-transfer/requests",{itemType:kind,itemId:item,senderName:sender,transferReference:transferRef});setMessage("تم تسجيل الطلب "+r.request.reference+"، وهو قيد المراجعة. لا تُضاف النقاط أو الخطة قبل التحقق من وصول المبلغ.");setSender("");setTransferRef("");const mine=await api<{requests:any[]}>("GET","/api/bank-transfer/my-requests");setRequests(mine.requests);}catch(e:any){setMessage(e?.code==="bank_transfer_unavailable"?"التحويل البنكي غير مفعّل حالياً.":e?.code==="pending_request_exists"?"لديك طلب قيد المراجعة بالفعل.":"تعذر تسجيل الطلب. تحقق من البيانات وحاول مجدداً.");}finally{setBusy(false);}};
+ const submit=async()=>{if(!user){setMessage("سجّل الدخول أولاً.");return;} if(!sender.trim()||!transferRef.trim()){setMessage("أدخل اسم صاحب التحويل والرقم المرجعي للتحويل.");return;} setBusy(true);setMessage("");try{const r=await api<{request:{reference:string}}>("POST","/api/bank-transfer/requests",{itemType:kind,itemId:item,senderName:sender,transferReference:transferRef});setMessage("تم تسجيل الطلب "+r.request.reference+"، وهو قيد المراجعة. لا تُضاف النقاط أو الخطة قبل التحقق من وصول المبلغ.");setSender("");setTransferRef("");const mine=await api<{requests:any[]}>("GET","/api/bank-transfer/my-requests");setRequests(mine.requests);}catch(e:any){setMessage(e?.code==="bank_transfer_unavailable"?"التحويل البنكي غير مفعّل حالياً.":e?.code==="pending_request_exists"?"لديك طلب قيد المراجعة بالفعل.":e?.code==="transfer_reference_used"?"مرجع التحويل مستخدم في طلب سابق.":"تعذر تسجيل الطلب. تحقق من البيانات وحاول مجدداً.");}finally{setBusy(false);}};
  return <div className="mx-auto max-w-3xl px-4 py-8 space-y-6" dir="rtl">
   <div><Link href="/recharge" className="text-primary text-sm">← العودة للشحن</Link><h1 className="mt-3 text-2xl font-bold">التحويل البنكي</h1><p className="mt-2 text-sm text-muted-foreground">سجّل طلبك بعد تنفيذ التحويل. تتم مراجعة العملية يدوياً، ولا يتم تفعيل أي شراء تلقائياً عند إرسال الطلب.</p></div>
   {!config?.enabled||!config.bank?<section className={box}><p className="font-semibold">التحويل البنكي غير متاح حالياً</p><p className="mt-2 text-sm text-muted-foreground">سيظهر هذا الخيار بعد اعتماد ولي الأمر لبيانات حساب التحصيل وإعدادها بأمان في الخادم.</p></section>:<section className={box+" space-y-4"}>
