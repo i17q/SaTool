@@ -2,8 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { PACKS, PLANS } from './economy.js';
 
 const publicBankConfig = (env) => {
-  const currency = String(env.BANK_TRANSFER_CURRENCY || 'USD').toUpperCase().slice(0,3);\n  const priceRate = currency === 'USD' ? 1 : Number(env.BANK_TRANSFER_USD_RATE);\n  const enabled = env.BANK_TRANSFER_ENABLED === '1' && Boolean(env.BANK_TRANSFER_BENEFICIARY && env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_IBAN && /^[A-Z]{3}$/.test(currency) && Number.isFinite(priceRate) && priceRate > 0);
-  return { enabled, bankName: enabled ? String(env.BANK_TRANSFER_BANK_NAME).slice(0,100) : '', beneficiary: enabled ? String(env.BANK_TRANSFER_BENEFICIARY).slice(0,100) : '', iban: enabled ? String(env.BANK_TRANSFER_IBAN).replace(/\\s/g,'').slice(0,64) : '', swift: enabled ? String(env.BANK_TRANSFER_SWIFT || '').slice(0,20) : '', currency: enabled ? currency : '', priceRate: enabled ? priceRate : null, instructions: enabled ? String(env.BANK_TRANSFER_INSTRUCTIONS || '').slice(0,500) : '' };
+  const currency = String(env.BANK_TRANSFER_CURRENCY || 'USD').toUpperCase().slice(0, 3);
+  const priceRate = currency === 'USD' ? 1 : Number(env.BANK_TRANSFER_USD_RATE);
+  const enabled = env.BANK_TRANSFER_ENABLED === '1' && Boolean(env.BANK_TRANSFER_BENEFICIARY && env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_IBAN && /^[A-Z]{3}$/.test(currency) && Number.isFinite(priceRate) && priceRate > 0);
+  return { enabled, bankName: enabled ? String(env.BANK_TRANSFER_BANK_NAME).slice(0, 100) : '', beneficiary: enabled ? String(env.BANK_TRANSFER_BENEFICIARY).slice(0, 100) : '', iban: enabled ? String(env.BANK_TRANSFER_IBAN).replace(/\s/g, '').slice(0, 64) : '', swift: enabled ? String(env.BANK_TRANSFER_SWIFT || '').slice(0, 20) : '', currency: enabled ? currency : '', priceRate: enabled ? priceRate : null, instructions: enabled ? String(env.BANK_TRANSFER_INSTRUCTIONS || '').slice(0, 500) : '' };
 };
 
 export function mountBankTransfers(app, { db, auth, adminOnly, wrap, env = process.env }) {
