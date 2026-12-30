@@ -2,7 +2,7 @@
 const ADMIN_ONLY_PATHS = [
   "/admin/recharge-codes", "/admin/tool-restores", "/admin/invoices", "/admin/categories",
   "/admin/audit", "/admin/database", "/admin/settings", "/admin/maintenance", "/admin/2fa",
-  "/admin/bot", "/admin/security",
+  "/admin/bot", "/admin/security", "/admin/bank-transfers",
 ];
 const MODERATOR_PATHS = [
   "/admin", "/admin/chat", "/admin/tickets", "/admin/users",
