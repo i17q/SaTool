@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /my-tools
+Disallow: /my-invoices
+Disallow: /invoice/
+Disallow: /chat
+Disallow: /recharge
+Disallow: /points
+Disallow: /publish
+Disallow: /security-lab
+Disallow: /python-lab
+Disallow: /lab/
+Disallow: /investigations/
+Disallow: /cases-lab/
+
+Sitemap: https://satool.onrender.com/sitemap.xml
