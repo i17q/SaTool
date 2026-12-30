@@ -169,7 +169,9 @@ export default function RechargePage() {
     if (!selectedPackage || !user) return;
     setShowConfirm(false);
     setSelectedPackage(null);
-    window.location.assign("/bank-transfer");
+    const packId = ({ 1000: "p1000", 5500: "p5500", 11500: "p11500", 25000: "p25000" } as Record<number,string>)[selectedPackage.points];
+    if (!packId) { alert(language === "ar" ? "تعذر تحديد الباقة." : "Could not identify this package."); return; }
+    window.location.assign(`/bank-transfer?kind=points&item=${packId}`);
   };
 
   // تفعيل كود الشحن (يتحقق منه الخادم)
