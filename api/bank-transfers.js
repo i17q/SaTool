@@ -27,7 +27,7 @@ export function mountBankTransfers(app, { db, auth, adminOnly, wrap, env = proce
     const reference='ST-'+randomBytes(6).toString('hex').toUpperCase(), createdAt=new Date().toISOString();
     let result;
     try { result=await db.query('INSERT INTO bank_transfer_requests (reference,user_id,item_type,item_id,amount,currency,sender_name,transfer_reference,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,reference,status,created_at',[reference,req.user.id,itemType,itemId,amount,c.currency,senderName,transferReference,createdAt]); }
-    catch(error){ if(/unique|duplicate/i.test(String(error?.message))) return res.status(409).json({error:'transfer_reference_used'}); throw error; }
+    catch(error){ if(/unique|duplicate/i.test(String(error?.message))){ const duplicate=(await db.query('SELECT id FROM bank_transfer_requests WHERE LOWER(transfer_reference)=LOWER($1) LIMIT 1',[transferReference])).rows[0]; return res.status(409).json({error:duplicate?'transfer_reference_used':'pending_request_exists'}); } throw error; }
     res.status(201).json({request:result.rows[0]});
   }));
   app.get('/api/bank-transfer/my-requests', auth, wrap(async (req,res) => {
