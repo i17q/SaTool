@@ -9,7 +9,7 @@ const publicBankConfig = (env) => {
 };
 
 export function mountBankTransfers(app, { db, auth, adminOnly, wrap, env = process.env }) {
-  app.get('/api/bank-transfer/config', wrap(async (_req,res) => { const c=publicBankConfig(env); res.json({ enabled:c.enabled, ...(c.enabled ? { bank:c } : {}) }); }));
+  app.get('/api/bank-transfer/config', auth, wrap(async (_req,res) => { const c=publicBankConfig(env); res.json({ enabled:c.enabled, ...(c.enabled ? { bank:c } : {}) }); }));
   app.post('/api/bank-transfer/requests', auth, wrap(async (req,res) => {
     const c=publicBankConfig(env); if(!c.enabled) return res.status(503).json({error:'bank_transfer_unavailable'});
     const itemType=req.body?.itemType, itemId=typeof req.body?.itemId==='string'?req.body.itemId:'';
