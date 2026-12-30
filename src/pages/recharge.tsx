@@ -164,7 +164,7 @@ export default function RechargePage() {
     setShowConfirm(true);
   };
 
-  // الباقات تُدفع عبر واتساب؛ النقاط تصل بكود شحن يرسله المتجر ويُفعَّل هنا
+  // الدفع عبر التحويل البنكي؛ لا تُضاف النقاط إلا بعد مراجعة التحويل واعتماده من الإدارة
   const confirmRecharge = () => {
     if (!selectedPackage || !user) return;
     setShowConfirm(false);
