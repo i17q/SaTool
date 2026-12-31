@@ -8,7 +8,7 @@ interface Stats { byStatus: Partial<Record<Status, number>>; last30Days: { plan:
 interface Bank { bankName: string; accountName: string; accountNumber: string; iban: string; swift: string; note: string }
 
 const PLAN_NAME: Record<string, string> = { basic: "الأساسية", pro: "الاحترافية", elite: "النخبة", points: "نقاط" };
-const itemLabel = (r: Req) => (r.kind === "points" ? `${(r.points ?? 0).toLocaleString()} نقطة` : (PLAN_NAME[r.plan] || r.plan));
+const itemLabel = (r: Req) => (r.kind === "points" ? `${(r.points ?? 0).toLocaleString("en-US")} نقطة` : (PLAN_NAME[r.plan] || r.plan));
 const STATUS_TEXT: Record<Status, string> = { pending: "قيد المراجعة", approved: "مقبول", rejected: "مرفوض" };
 const EMPTY_BANK: Bank = { bankName: "", accountName: "", accountNumber: "", iban: "", swift: "", note: "" };
 
@@ -95,30 +95,31 @@ export default function AdminPaymentsPage() {
           ))}
         </div>
         {!rows ? <p className="text-muted-foreground">جارٍ التحميل</p> : !rows.length ? <p className="text-sm text-muted-foreground">لا توجد طلبات.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-right text-muted-foreground"><th>المرجع</th><th>المستخدم</th><th>الخطة / النقاط</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>الإيصال</th><th>إجراءات</th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-border align-top">
-                    <td className="py-2 font-mono" dir="ltr">{r.reference}</td>
-                    <td>{r.username}</td>
-                    <td>{itemLabel(r)}</td>
-                    <td dir="ltr">${r.amountUsd}</td>
-                    <td>{new Date(r.createdAt).toLocaleString("ar")}</td>
-                    <td>{STATUS_TEXT[r.status]}{r.rejectReason ? <div className="text-xs text-red-400">{r.rejectReason}</div> : null}</td>
-                    <td>{r.hasReceipt ? <button className="underline" onClick={() => openReceipt(r.id)}>عرض</button> : <span className="text-muted-foreground">لا يوجد</span>}</td>
-                    <td className="space-x-2 space-x-reverse whitespace-nowrap">
-                      {r.status === "pending" && <>
-                        <button className={btn} disabled={!r.hasReceipt} title={r.hasReceipt ? "" : "لا يمكن الموافقة قبل رفع الإيصال"} onClick={() => approve(r)}>موافقة</button>
-                        <button className={btn2} onClick={() => reject(r)}>رفض</button>
-                      </>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="space-y-3">
+            {rows.map((r) => (
+              <li key={r.id} className="rounded-xl border border-border p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-sm break-all" dir="ltr">{r.reference}</span>
+                  <span className={`text-xs font-semibold rounded-full px-2 py-1 ${r.status === "approved" ? "bg-green-500/15 text-green-400" : r.status === "rejected" ? "bg-red-500/15 text-red-400" : "bg-amber-500/15 text-amber-400"}`}>{STATUS_TEXT[r.status]}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                  <span className="text-muted-foreground">المستخدم</span><span className="break-all">{r.username}</span>
+                  <span className="text-muted-foreground">النوع</span><span>{r.kind === "points" ? "شحن نقاط" : "اشتراك"}: {itemLabel(r)}</span>
+                  <span className="text-muted-foreground">المبلغ</span><span dir="ltr">${r.amountUsd}</span>
+                  <span className="text-muted-foreground">التاريخ</span><span dir="ltr">{new Date(r.createdAt).toLocaleDateString("en-GB")}</span>
+                  <span className="text-muted-foreground">الإيصال</span>
+                  <span>{r.hasReceipt ? <button className="underline" onClick={() => openReceipt(r.id)}>عرض الإيصال</button> : <span className="text-muted-foreground">لم يُرفع</span>}</span>
+                </div>
+                {r.rejectReason && <p className="text-xs text-red-400">سبب الرفض: {r.rejectReason}</p>}
+                {r.status === "pending" && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button className={btn} disabled={!r.hasReceipt} title={r.hasReceipt ? "" : "لا يمكن الموافقة قبل رفع الإيصال"} onClick={() => approve(r)}>موافقة</button>
+                    <button className={btn2} onClick={() => reject(r)}>رفض</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

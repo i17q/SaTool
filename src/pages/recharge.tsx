@@ -113,7 +113,7 @@ const rechargePackages: RechargePackage[] = [
 ];
 
 export default function RechargePage() {
-  const { user, addPoints, removePoints } = useAuth();
+  const { user, addPoints, removePoints, refreshUser } = useAuth();
   const { language, t } = useLanguage();
   const [theme, setTheme] = useState<"light" | "dark" | "system">(() => {
     try { return (localStorage.getItem('site_theme') as "light" | "dark" | "system") || "dark"; } catch { return "dark"; }
@@ -139,10 +139,11 @@ export default function RechargePage() {
   // الثيم يملكه Layout (site_theme)، هذه الصفحة تختار فقط
 
   // تحميل نقاط المستخدم وسجل الشحن
+  // the balance comes from the server, not from a cached value
+  useEffect(() => { refreshUser().catch(() => {}); }, []);
   useEffect(() => {
     if (user) {
-      const points = parseInt(localStorage.getItem(`user_points_${user.id}`) || user.points?.toString() || "0");
-      setUserPoints(points);
+      setUserPoints(user.points ?? 0);
       
       try {
         const history = readJSON<any>(`recharge_history_${user.id}`, []);
@@ -471,7 +472,7 @@ export default function RechargePage() {
                 <p className="text-sm font-bold mt-2">${selectedPackage.price}</p>
               </div>
 
-              <BankTransferPanel kind="points" id={selectedPackage.id} title={selectedPackage.name} usd={selectedPackage.price} onClose={() => { setShowConfirm(false); setSelectedPackage(null); }} />
+              <BankTransferPanel kind="points" id={`p${selectedPackage.points}`} title={selectedPackage.name} usd={selectedPackage.price} onClose={() => { setShowConfirm(false); setSelectedPackage(null); }} onApproved={() => { refreshUser().catch(() => {}); }} />
             </div>
           </div>
         </div>

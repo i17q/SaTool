@@ -191,7 +191,7 @@ const plansData: Plan[] = [
 ];
 
 export default function PlansPage() {
-  const { user, addPoints, removePoints } = useAuth();
+  const { user, addPoints, removePoints, refreshUser } = useAuth();
   const { language, t } = useLanguage();
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [bankPlanId, setBankPlanId] = useState<string | null>(null);
@@ -226,8 +226,7 @@ export default function PlansPage() {
       if (saved) setCurrentPlan(saved);
       syncPlan(user.id).then((r) => { if (r) setCurrentPlan(r.plan); });
       loadEconomy().then(setEco).catch(() => {});
-      const points = parseInt(localStorage.getItem(`user_points_${user.id}`) || user.points?.toString() || "0");
-      setUserPoints(points);
+      setUserPoints(user.points ?? 0);
     }
   }, [user]);
 
@@ -568,7 +567,7 @@ export default function PlansPage() {
                     )}
                     {plan.price > 0 && bankPlanId === plan.id && (
                       <div className="mt-2">
-                        <BankTransferPanel kind="plan" id={plan.id} title={plan.name} usd={plan.price} onClose={() => setBankPlanId(null)} />
+                        <BankTransferPanel kind="plan" id={plan.id} title={plan.name} usd={plan.price} onClose={() => setBankPlanId(null)} onApproved={() => { if (user) syncPlan(user.id).then((r) => { if (r) setCurrentPlan(r.plan); }); refreshUser(); }} />
                       </div>
                     )}
 

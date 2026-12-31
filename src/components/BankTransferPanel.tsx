@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Landmark } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 
@@ -21,7 +21,8 @@ const toBase64 = (file: File) => new Promise<string>((resolve, reject) => {
   r.readAsDataURL(file);
 });
 
-export default function BankTransferPanel({ kind, id, title, usd, onClose }: { kind: Kind; id: string; title: string; usd: number; onClose: () => void }) {
+export default function BankTransferPanel({ kind, id, title, usd, onClose, onApproved }: { kind: Kind; id: string; title: string; usd: number; onClose: () => void; onApproved?: () => void }) {
+  const pendingId = useRef<number | null>(null);
   const [bank, setBank] = useState<Bank | null | undefined>(undefined);
   const [req, setReq] = useState<Req | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,10 +34,20 @@ export default function BankTransferPanel({ kind, id, title, usd, onClose }: { k
     try {
       const [b, r] = await Promise.all([api<{ bank: Bank | null }>("GET", "/api/payments/bank"), api<{ requests: Req[] }>("GET", "/api/payments/requests")]);
       setBank(b.bank);
-      setReq(r.requests.find((x) => matches(x) && (x.status === "pending" || x.status === "rejected")) || null);
+      // a request that was pending here and is now approved: the balance or plan has changed
+      if (pendingId.current !== null && r.requests.some((x) => x.id === pendingId.current && x.status === "approved")) onApproved?.();
+      const latest = r.requests.find((x) => matches(x) && (x.status === "pending" || x.status === "rejected")) || null;
+      pendingId.current = latest?.status === "pending" ? latest.id : null;
+      setReq(latest);
     } catch (e) { setMsg(errorMessage(e)); }
   };
   useEffect(() => { load(); }, [kind, id]);
+  // while a request is pending, check its status every 20 seconds
+  useEffect(() => {
+    if (req?.status !== "pending") return;
+    const t = setInterval(load, 20_000);
+    return () => clearInterval(t);
+  }, [req?.status, req?.id]);
 
   const create = async () => {
     setBusy(true); setMsg("");
