@@ -12,6 +12,7 @@ import { makeNotifier, mountNotifications } from './notifications.js';
 import { mountEvents } from './events.js';
 import { mountLearn } from './learn.js';
 import { mountEconomy, PLANS } from './economy.js';
+import { mountPayments } from './payments.js';
 import { mountMissions } from './missions.js';
 import { mountTeams } from './teams.js';
 import { mountAi } from './ai.js';
@@ -74,6 +75,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use('/api/events/weekly/submit', express.json({ limit: '3mb' }));
+  app.use('/api/payments/requests', express.json({ limit: '2mb' })); // receipt uploads: up to 1 MB of file, base64 encoded
   app.use(express.json({ limit: '1mb' }));
   app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); next(); });
   app.use(cors({
@@ -587,6 +589,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/tools/purchase/scan', auth, ent.gate('ai_tools.scans'));
   app.post('/api/security/scans/:id/explain', auth, ent.gate('ai_tools.explanations'));
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements: ent });
+  mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, grantPlan: app.locals.economy.grantPlan });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson, entitlements: ent });

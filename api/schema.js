@@ -240,6 +240,26 @@ export const SCHEMA = [
      used_at TEXT,
      created_at TEXT NOT NULL
    )`,
+  // bank-transfer plan payments: one open request per user, receipts kept beside the request
+  `CREATE TABLE IF NOT EXISTS payment_requests (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL,
+     plan TEXT NOT NULL,
+     amount_usd REAL NOT NULL,
+     method TEXT NOT NULL DEFAULT 'bank_transfer',
+     status TEXT NOT NULL DEFAULT 'pending',
+     reference TEXT NOT NULL UNIQUE,
+     receipt_mime TEXT,
+     receipt_data TEXT,
+     receipt_size INTEGER,
+     receipt_at TEXT,
+     reject_reason TEXT,
+     reviewed_by INTEGER,
+     reviewed_at TEXT,
+     created_at TEXT NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS payment_requests_status ON payment_requests (status, created_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS payment_one_open ON payment_requests (user_id) WHERE status = 'pending'`,
   `CREATE TABLE IF NOT EXISTS gifts (
      id SERIAL PRIMARY KEY,
      from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
