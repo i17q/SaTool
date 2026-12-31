@@ -1,0 +1,109 @@
+import { useEffect, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+
+// Bank transfer is the primary way to pay in dollars: the user sees the bank details and a unique
+// reference, sends the transfer, uploads the receipt, and the plan starts only after an admin approves.
+type Status = "pending" | "approved" | "rejected";
+interface Req { id: number; plan: string; amountUsd: number; reference: string; status: Status; hasReceipt: boolean; rejectReason: string | null; createdAt: string }
+interface Bank { bankName: string; accountName: string; accountNumber?: string; iban?: string; swift?: string; note?: string }
+
+const MAX_BYTES = 1_000_000;
+const TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+const STATUS_TEXT: Record<Status, string> = { pending: "قيد المراجعة", approved: "تمت الموافقة وتفعيل الاشتراك", rejected: "مرفوض" };
+
+const toBase64 = (file: File) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(",")[1] || "");
+  r.onerror = () => reject(new Error("read_failed"));
+  r.readAsDataURL(file);
+});
+
+export default function BankTransferPanel({ planId, planName, usd, onClose }: { planId: string; planName: string; usd: number; onClose: () => void }) {
+  const [bank, setBank] = useState<Bank | null | undefined>(undefined);
+  const [req, setReq] = useState<Req | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const load = async () => {
+    try {
+      const [b, r] = await Promise.all([api<{ bank: Bank | null }>("GET", "/api/payments/bank"), api<{ requests: Req[] }>("GET", "/api/payments/requests")]);
+      setBank(b.bank);
+      const latest = r.requests.find((x) => x.plan === planId && (x.status === "pending" || x.status === "rejected")) || null;
+      setReq(latest);
+    } catch (e) { setMsg(errorMessage(e)); }
+  };
+  useEffect(() => { load(); }, [planId]);
+
+  const create = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const r = await api<{ request: Req }>("POST", "/api/payments/requests", { plan: planId });
+      setReq(r.request);
+    } catch (e: any) {
+      if (e?.data?.request) setReq(e.data.request); else setMsg(errorMessage(e));
+    } finally { setBusy(false); }
+  };
+
+  const upload = async (file: File) => {
+    if (!req) return;
+    setMsg("");
+    if (!TYPES.includes(file.type)) return setMsg("الملف يجب أن يكون صورة PNG أو JPG أو WebP أو PDF.");
+    if (file.size > MAX_BYTES) return setMsg("حجم الإيصال يجب ألا يتجاوز 1 ميغابايت.");
+    setBusy(true);
+    try {
+      const data = await toBase64(file);
+      const r = await api<{ request: Req }>("POST", `/api/payments/requests/${req.id}/receipt`, { mime: file.type, data });
+      setReq(r.request);
+      setMsg("تم إرسال الإيصال. سيُفعَّل الاشتراك بعد مراجعته.");
+    } catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-border bg-card p-4" dir="rtl">
+      <div className="flex items-center justify-between">
+        <h3 className="font-bold">الدفع بتحويل بنكي — {planName} (${usd})</h3>
+        <button onClick={onClose} className="text-sm text-muted-foreground underline">إغلاق</button>
+      </div>
+
+      {bank === undefined ? <p className="text-sm text-muted-foreground">جارٍ التحميل</p> : !bank ? (
+        <p className="text-sm text-amber-400">التحويل البنكي غير متاح حالياً. استخدم الدفع عبر واتساب أو حاول لاحقاً.</p>
+      ) : (
+        <div className="space-y-1 text-sm">
+          <p>البنك: {bank.bankName}</p>
+          <p>اسم الحساب: {bank.accountName}</p>
+          {bank.iban && <p dir="ltr" className="break-all">IBAN: {bank.iban}</p>}
+          {bank.accountNumber && <p dir="ltr">رقم الحساب: {bank.accountNumber}</p>}
+          {bank.swift && <p dir="ltr">SWIFT: {bank.swift}</p>}
+          {bank.note && <p className="text-muted-foreground">{bank.note}</p>}
+        </div>
+      )}
+
+      {bank && !req && (
+        <button disabled={busy} onClick={create} className="w-full min-h-[44px] rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50">
+          {busy ? "جارٍ الإنشاء" : `إنشاء طلب تحويل بمبلغ $${usd}`}
+        </button>
+      )}
+
+      {req && (
+        <div className="space-y-3 text-sm">
+          <p>المرجع (اكتبه في خانة الوصف عند التحويل): <strong dir="ltr" className="font-mono">{req.reference}</strong></p>
+          <p>المبلغ: <strong dir="ltr">${req.amountUsd}</strong></p>
+          <p>الحالة: <strong>{STATUS_TEXT[req.status]}</strong></p>
+          {req.status === "rejected" && req.rejectReason && <p className="text-red-400">السبب: {req.rejectReason}</p>}
+          {req.status === "pending" && (
+            <label className="block">
+              <span className="block mb-1">{req.hasReceipt ? "تم رفع إيصال. يمكنك رفع إيصال آخر قبل المراجعة:" : "ارفع إيصال التحويل:"}</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" disabled={busy}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} className="block w-full text-sm" />
+            </label>
+          )}
+          {req.status === "rejected" && bank && (
+            <button disabled={busy} onClick={create} className="w-full min-h-[44px] rounded-xl border border-border">إنشاء طلب جديد</button>
+          )}
+        </div>
+      )}
+
+      {msg && <p className="text-sm text-amber-400">{msg}</p>}
+    </div>
+  );
+}

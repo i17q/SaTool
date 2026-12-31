@@ -22,6 +22,7 @@ const nav = [
   { href: "/admin/staff", label: "عمليات الفريق", icon: ClipboardList, group: "إدارة المنصة" },
   { href: "/admin/points", label: "النقاط والخزنة", icon: Coins, group: "إدارة المنصة" },
   { href: "/admin/plans", label: "الاشتراكات والباقات", icon: CreditCard, group: "إدارة المنصة" },
+  { href: "/admin/payments", label: "طلبات الدفع البنكي", icon: CreditCard, group: "إدارة المنصة" },
   { href: "/admin/recharge-codes", label: "أكواد الشحن", icon: Ticket, group: "إدارة المنصة" },
   { href: "/admin/tool-restores", label: "استعادة المشتريات", icon: RefreshCw, group: "إدارة المنصة" },
   { href: "/admin/invoices", label: "الفواتير", icon: FileText, group: "إدارة المنصة" },

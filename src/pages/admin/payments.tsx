@@ -1,0 +1,139 @@
+import { useEffect, useState } from "react";
+import { api, errorMessage, getToken, API_BASE } from "@/lib/api";
+import AdminShell, { box, inp, btn, btn2 } from "@/components/admin/AdminShell";
+
+type Status = "pending" | "approved" | "rejected";
+interface Req { id: number; username: string; plan: string; amountUsd: number; reference: string; status: Status; hasReceipt: boolean; rejectReason: string | null; createdAt: string; reviewedAt: string | null }
+interface Stats { byStatus: Partial<Record<Status, number>>; last30Days: { plan: string; approved: number; totalUsd: number }[] }
+interface Bank { bankName: string; accountName: string; accountNumber: string; iban: string; swift: string; note: string }
+
+const PLAN_NAME: Record<string, string> = { basic: "الأساسية", pro: "الاحترافية", elite: "النخبة" };
+const STATUS_TEXT: Record<Status, string> = { pending: "قيد المراجعة", approved: "مقبول", rejected: "مرفوض" };
+const EMPTY_BANK: Bank = { bankName: "", accountName: "", accountNumber: "", iban: "", swift: "", note: "" };
+
+export default function AdminPaymentsPage() {
+  const [filter, setFilter] = useState<Status | "all">("pending");
+  const [rows, setRows] = useState<Req[] | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [bank, setBank] = useState<Bank>(EMPTY_BANK);
+  const [msg, setMsg] = useState("");
+
+  const load = async () => {
+    try {
+      const [l, s] = await Promise.all([api<{ requests: Req[] }>("GET", `/api/admin/payments?status=${filter}`), api<Stats>("GET", "/api/admin/payments/stats")]);
+      setRows(l.requests); setStats(s);
+    } catch (e) { setMsg(errorMessage(e)); }
+  };
+  useEffect(() => { load(); }, [filter]);
+  useEffect(() => {
+    api<{ settings: Bank | null }>("GET", "/api/admin/payment-settings")
+      .then((r) => setBank({ ...EMPTY_BANK, ...(r.settings || {}) }))
+      .catch((e) => setMsg(errorMessage(e)));
+  }, []);
+
+  const saveBank = async () => {
+    try { await api("PUT", "/api/admin/payment-settings", bank); setMsg("تم حفظ بيانات الحساب البنكي."); }
+    catch (e) { setMsg(errorMessage(e)); }
+  };
+
+  // The receipt needs the admin token, so it is fetched and opened as a blob instead of a plain link.
+  const openReceipt = async (id: number) => {
+    try {
+      const r = await fetch(`${API_BASE}/api/admin/payments/${id}/receipt`, { headers: { Authorization: `Bearer ${getToken() || ""}` } });
+      if (!r.ok) throw new Error(`receipt_${r.status}`);
+      const url = URL.createObjectURL(await r.blob());
+      window.open(url, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) { setMsg(errorMessage(e)); }
+  };
+
+  const approve = async (r: Req) => {
+    if (!confirm(`الموافقة على طلب ${r.reference} بمبلغ $${r.amountUsd}؟ سيتم تفعيل الاشتراك للمستخدم ${r.username}.`)) return;
+    try { await api("POST", `/api/admin/payments/${r.id}/approve`, {}); setMsg("تمت الموافقة وتفعيل الاشتراك."); load(); }
+    catch (e) { setMsg(errorMessage(e)); load(); }
+  };
+
+  const reject = async (r: Req) => {
+    const reason = prompt("سبب الرفض (يظهر للمستخدم):", "لم نستلم التحويل أو الإيصال غير واضح");
+    if (!reason || reason.trim().length < 2) return;
+    try { await api("POST", `/api/admin/payments/${r.id}/reject`, { reason: reason.trim() }); setMsg("تم الرفض."); load(); }
+    catch (e) { setMsg(errorMessage(e)); load(); }
+  };
+
+  const field = (k: keyof Bank, label: string, ltr = false) => (
+    <label className="block text-sm">{label}
+      <input dir={ltr ? "ltr" : undefined} className={inp} value={bank[k]} onChange={(e) => setBank({ ...bank, [k]: e.target.value })} />
+    </label>
+  );
+
+  return (
+    <AdminShell title="طلبات الدفع البنكي" subtitle="راجع الإيصال قبل الموافقة. الموافقة تفعّل الاشتراك مرة واحدة فقط." msg={msg}>
+      <div className="grid gap-4 md:grid-cols-3">
+        <section className={`${box} space-y-2`}>
+          <h2 className="font-bold">الحالات</h2>
+          <p className="text-sm">قيد المراجعة: <strong>{stats?.byStatus.pending ?? 0}</strong></p>
+          <p className="text-sm">مقبولة: <strong>{stats?.byStatus.approved ?? 0}</strong></p>
+          <p className="text-sm">مرفوضة: <strong>{stats?.byStatus.rejected ?? 0}</strong></p>
+        </section>
+        <section className={`${box} space-y-2 md:col-span-2`}>
+          <h2 className="font-bold">مبيعات آخر 30 يوماً (المقبولة)</h2>
+          {!stats?.last30Days.length ? <p className="text-sm text-muted-foreground">لا توجد مبيعات بعد.</p> : (
+            <ul className="text-sm space-y-1">
+              {stats.last30Days.map((x) => <li key={x.plan}>{PLAN_NAME[x.plan] || x.plan}: {x.approved} طلب — ${x.totalUsd.toFixed(2)}</li>)}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <section className={`${box} space-y-3`}>
+        <div className="flex flex-wrap gap-2">
+          {(["pending", "approved", "rejected", "all"] as const).map((f) => (
+            <button key={f} onClick={() => setFilter(f)} className={filter === f ? btn : btn2}>
+              {f === "all" ? "الكل" : STATUS_TEXT[f]}
+            </button>
+          ))}
+        </div>
+        {!rows ? <p className="text-muted-foreground">جارٍ التحميل</p> : !rows.length ? <p className="text-sm text-muted-foreground">لا توجد طلبات.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-right text-muted-foreground"><th>المرجع</th><th>المستخدم</th><th>الخطة</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>الإيصال</th><th>إجراءات</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-t border-border align-top">
+                    <td className="py-2 font-mono" dir="ltr">{r.reference}</td>
+                    <td>{r.username}</td>
+                    <td>{PLAN_NAME[r.plan] || r.plan}</td>
+                    <td dir="ltr">${r.amountUsd}</td>
+                    <td>{new Date(r.createdAt).toLocaleString("ar")}</td>
+                    <td>{STATUS_TEXT[r.status]}{r.rejectReason ? <div className="text-xs text-red-400">{r.rejectReason}</div> : null}</td>
+                    <td>{r.hasReceipt ? <button className="underline" onClick={() => openReceipt(r.id)}>عرض</button> : <span className="text-muted-foreground">لا يوجد</span>}</td>
+                    <td className="space-x-2 space-x-reverse whitespace-nowrap">
+                      {r.status === "pending" && <>
+                        <button className={btn} disabled={!r.hasReceipt} title={r.hasReceipt ? "" : "لا يمكن الموافقة قبل رفع الإيصال"} onClick={() => approve(r)}>موافقة</button>
+                        <button className={btn2} onClick={() => reject(r)}>رفض</button>
+                      </>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className={`${box} space-y-3`}>
+        <h2 className="font-bold">بيانات الحساب البنكي</h2>
+        <p className="text-sm text-muted-foreground">تظهر للمستخدمين عند اختيار التحويل البنكي فقط. لا تُعرض في أي واجهة عامة.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {field("bankName", "اسم البنك")}
+          {field("accountName", "اسم صاحب الحساب")}
+          {field("accountNumber", "رقم الحساب", true)}
+          {field("iban", "IBAN", true)}
+          {field("swift", "SWIFT", true)}
+          {field("note", "ملاحظة للمستخدم")}
+        </div>
+        <button className={btn} onClick={saveBank}>حفظ بيانات الحساب</button>
+      </section>
+    </AdminShell>
+  );
+}

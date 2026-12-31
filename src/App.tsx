@@ -74,6 +74,7 @@ const AdminCategoriesPage = lazy(() => import("@/pages/admin/categories"));
 const AdminTicketsPage = lazy(() => import("@/pages/admin/tickets"));
 const AdminChatPage = lazy(() => import("@/pages/admin/chat"));
 const AdminPlansPage = lazy(() => import("@/pages/admin/plans"));
+const AdminPaymentsPage = lazy(() => import("@/pages/admin/payments"));
 const AdminPointsPage = lazy(() => import("@/pages/admin/points"));
 const AdminUploadToolPage = lazy(() => import("@/pages/admin/upload-tool"));
 const AdminRouletteControlPage = lazy(() => import("@/pages/admin/roulette-control"));
@@ -202,6 +203,7 @@ function App() {
               <Route path="/admin/tickets">{() => <AdminOnly><AdminTicketsPage /></AdminOnly>}</Route>
               <Route path="/admin/chat">{() => <AdminOnly><AdminChatPage /></AdminOnly>}</Route>
               <Route path="/admin/plans">{() => <AdminOnly><AdminPlansPage /></AdminOnly>}</Route>
+              <Route path="/admin/payments">{() => <AdminOnly><AdminPaymentsPage /></AdminOnly>}</Route>
               <Route path="/admin/points">{() => <AdminOnly><AdminPointsPage /></AdminOnly>}</Route>
               <Route path="/admin/upload-tool">{() => <AdminOnly><AdminUploadToolPage /></AdminOnly>}</Route>
               <Route path="/admin/roulette">{() => <AdminOnly><AdminRouletteControlPage /></AdminOnly>}</Route>
