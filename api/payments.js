@@ -28,12 +28,13 @@ export function cleanBankSettings(input) {
 }
 
 const summary = (r) => ({
-  id: Number(r.id), plan: r.plan, amountUsd: Number(r.amount_usd), status: r.status, reference: r.reference,
+  id: Number(r.id), kind: r.kind || 'plan', plan: r.plan, packId: r.pack_id || null, points: r.points == null ? null : Number(r.points),
+  amountUsd: Number(r.amount_usd), status: r.status, reference: r.reference,
   hasReceipt: !!r.receipt_size, rejectReason: r.reject_reason || null, createdAt: r.created_at, reviewedAt: r.reviewed_at || null,
   ...(r.username !== undefined ? { userId: Number(r.user_id), username: r.username, receiptMime: r.receipt_mime || null, receiptSize: r.receipt_size || 0 } : {}),
 });
 
-export function mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, grantPlan }) {
+export function mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, PACKS, credit, grantPlan }) {
   const bank = async () => {
     const s = await pconfig.get(PAYMENT_SETTINGS_KEY, null);
     return s && cleanBankSettings(s) ? cleanBankSettings(s) : null;
@@ -47,17 +48,26 @@ export function mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, 
   }));
 
   app.post('/api/payments/requests', auth, wrap(async (req, res) => {
-    const plan = req.body?.plan;
-    if (!paidPlan(plan)) return res.status(400).json({ error: 'invalid_plan' });
+    // exactly one item: a plan ({plan}) or a points pack ({pack}); prices and points come from the server
+    const hasPlan = req.body?.plan !== undefined, hasPack = req.body?.pack !== undefined;
+    if (hasPlan === hasPack) return res.status(400).json({ error: 'invalid_request' });
+    let item;
+    if (hasPlan) {
+      if (!paidPlan(req.body.plan)) return res.status(400).json({ error: 'invalid_plan' });
+      item = { kind: 'plan', plan: req.body.plan, usd: PLANS[req.body.plan].usd, points: null, packId: null };
+    } else {
+      const pack = PACKS.find((p) => p.id === req.body.pack);
+      if (!pack) return res.status(400).json({ error: 'invalid_pack' });
+      item = { kind: 'points', plan: 'points', usd: pack.usd, points: pack.points, packId: pack.id };
+    }
     if (!(await bank())) return res.status(503).json({ error: 'bank_unavailable' });
     const open = (await db.query("SELECT * FROM payment_requests WHERE user_id = $1 AND status = 'pending' ORDER BY id DESC LIMIT 1", [req.user.id])).rows[0];
     if (open) return res.status(409).json({ error: 'open_request_exists', request: summary(open) });
     const reference = `SAT-${randomBytes(4).toString('hex').toUpperCase()}`;
-    // the price is the server's, never the browser's
     try {
       await db.query(
-        'INSERT INTO payment_requests (user_id, plan, amount_usd, method, status, reference, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-        [req.user.id, plan, PLANS[plan].usd, 'bank_transfer', 'pending', reference, new Date().toISOString()]);
+        'INSERT INTO payment_requests (user_id, kind, plan, pack_id, points, amount_usd, method, status, reference, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [req.user.id, item.kind, item.plan, item.packId, item.points, item.usd, 'bank_transfer', 'pending', reference, new Date().toISOString()]);
     } catch (e) {
       if (/unique|duplicate/i.test(String(e.message))) return res.status(409).json({ error: 'open_request_exists' });
       throw e;
@@ -140,18 +150,22 @@ export function mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, 
     if (!current) return res.status(404).json({ error: 'not_found' });
     if (current.status === 'pending' && !current.receipt_size) return res.status(409).json({ error: 'no_receipt' });
     const claimed = (await db.query(
-      "UPDATE payment_requests SET status = 'approved', reviewed_by = $1, reviewed_at = $2 WHERE id = $3 AND status = 'pending' AND receipt_size IS NOT NULL RETURNING user_id, plan",
+      "UPDATE payment_requests SET status = 'approved', reviewed_by = $1, reviewed_at = $2 WHERE id = $3 AND status = 'pending' AND receipt_size IS NOT NULL RETURNING user_id, kind, plan, points, reference",
       [req.user.id, new Date().toISOString(), id])).rows[0];
     if (!claimed) return res.status(409).json({ error: 'not_pending' });
-    let expiresAt;
+    const release = () => db.query("UPDATE payment_requests SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL WHERE id = $1", [id]);
     try {
-      expiresAt = await grantPlan(claimed.user_id, claimed.plan);
+      if (claimed.kind === 'points') {
+        const balance = await credit(claimed.user_id, Number(claimed.points), `bank transfer ${claimed.reference}`, req.user.id);
+        return res.json({ ok: true, kind: 'points', points: Number(claimed.points), balance });
+      }
+      const expiresAt = await grantPlan(claimed.user_id, claimed.plan);
+      res.json({ ok: true, kind: 'plan', plan: claimed.plan, expiresAt });
     } catch (e) {
-      // the plan was not granted: release the request so it can be approved again
-      await db.query("UPDATE payment_requests SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL WHERE id = $1", [id]);
+      // nothing was granted: release the request so it can be approved again
+      await release();
       throw e;
     }
-    res.json({ ok: true, plan: claimed.plan, expiresAt });
   }));
 
   app.post('/api/admin/payments/:id/reject', auth, adminOnly, wrap(async (req, res) => {

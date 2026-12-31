@@ -245,6 +245,9 @@ export const SCHEMA = [
      id SERIAL PRIMARY KEY,
      user_id INTEGER NOT NULL,
      plan TEXT NOT NULL,
+     kind TEXT NOT NULL DEFAULT 'plan',
+     pack_id TEXT,
+     points INTEGER,
      amount_usd REAL NOT NULL,
      method TEXT NOT NULL DEFAULT 'bank_transfer',
      status TEXT NOT NULL DEFAULT 'pending',
@@ -619,6 +622,9 @@ export const SCHEMA = [
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
 export const MIGRATIONS = [
+  `ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'plan'`,
+  `ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS pack_id TEXT`,
+  `ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS points INTEGER`,
   `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS input_tokens INTEGER`,
   `ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS output_tokens INTEGER`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,

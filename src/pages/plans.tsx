@@ -82,6 +82,7 @@ import {
 
 import { readJSON } from "@/lib/safe-storage";
 import BankTransferPanel from "@/components/BankTransferPanel";
+import { Landmark } from "lucide-react";
 // بيانات الخطط
 interface Plan {
   id: string;
@@ -561,19 +562,20 @@ export default function PlansPage() {
                     {plan.price > 0 && (
                       <button onClick={() => setBankPlanId(bankPlanId === plan.id ? null : plan.id)}
                         className="mt-2 w-full min-h-[44px] py-2.5 rounded-xl text-sm font-bold bg-primary text-primary-foreground flex items-center justify-center gap-2">
+                        <Landmark className="w-4 h-4" aria-hidden="true" />
                         {language === 'ar' ? `الدفع بتحويل بنكي ($${plan.price})` : `Pay by bank transfer ($${plan.price})`}
                       </button>
                     )}
                     {plan.price > 0 && bankPlanId === plan.id && (
                       <div className="mt-2">
-                        <BankTransferPanel planId={plan.id} planName={plan.name} usd={plan.price} onClose={() => setBankPlanId(null)} />
+                        <BankTransferPanel kind="plan" id={plan.id} title={plan.name} usd={plan.price} onClose={() => setBankPlanId(null)} />
                       </div>
                     )}
 
                     {plan.price > 0 && (
                       <a href={whatsappLink(eco?.whatsapp || SUPPORT_WHATSAPP, language === "ar" ? `مرحباً، أريد الاشتراك في خطة ${plan.name} بسعر ${plan.price}. اسم المستخدم: ${user?.username ?? "غير مسجل"}` : `Hello, I want the ${plan.name} plan for ${plan.price}. Username: ${user?.username ?? "guest"}`)} target="_blank" rel="noreferrer"
                         className="mt-2 w-full min-h-[44px] py-2.5 rounded-xl text-sm font-medium border border-green-500/50 text-green-400 hover:bg-green-500/10 flex items-center justify-center gap-2">
-                        {language === 'ar' ? `أو عبر واتساب (للمساعدة)` : `Or via WhatsApp (help)`}
+                        {language === 'ar' ? `للضرورة فقط: تواصل عبر واتساب` : `Only if needed: contact us on WhatsApp`}
                       </a>
                     )}
 

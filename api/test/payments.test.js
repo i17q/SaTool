@@ -186,3 +186,57 @@ test('rejection: needs a reason, grants nothing, frees the user for a new reques
     assert.equal(stats.body.byStatus.pending, 1);
   } finally { w.close(); }
 });
+
+const pointsOf = async (w, username) => (await w.db.query('SELECT points FROM users WHERE username_lower = $1', [username])).rows[0].points;
+
+test('points packs: server sets price and points, approval credits once, rejection credits nothing', async () => {
+  const w = await world();
+  try {
+    await w.call('PUT', '/api/admin/payment-settings', BANK, w.adminToken);
+    const u = await w.user('buyer1');
+    // the browser cannot choose the price or the points
+    const tampered = await w.call('POST', '/api/payments/requests', { pack: 'p1000', points: 999999, usd: 0.01 }, u.token);
+    assert.equal(tampered.status, 201);
+    assert.equal(tampered.body.request.kind, 'points');
+    assert.equal(tampered.body.request.points, 1000);
+    assert.equal(tampered.body.request.amountUsd, 1.99);
+    assert.equal(tampered.body.request.packId, 'p1000');
+    assert.equal((await w.call('POST', '/api/payments/requests', { pack: 'p5500' }, u.token)).status, 409, 'one open request per user, plans or points alike');
+    const reqId = tampered.body.request.id;
+    await w.call('POST', `/api/payments/requests/${reqId}/receipt`, { mime: 'image/png', data: PNG }, u.token);
+
+    const before = await pointsOf(w, 'buyer1');
+    const ok = await w.call('POST', `/api/admin/payments/${reqId}/approve`, {}, w.adminToken);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.kind, 'points');
+    assert.equal(ok.body.points, 1000);
+    assert.equal(await pointsOf(w, 'buyer1'), before + 1000);
+    // a second approval cannot credit again
+    assert.equal((await w.call('POST', `/api/admin/payments/${reqId}/approve`, {}, w.adminToken)).status, 409);
+    assert.equal(await pointsOf(w, 'buyer1'), before + 1000);
+    // the user's list shows the item, not the bank details
+    const mine = (await w.call('GET', '/api/payments/requests', null, u.token)).body.requests[0];
+    assert.equal(mine.status, 'approved');
+    assert.equal(mine.points, 1000);
+    assert.equal(JSON.stringify(mine).includes('IBAN'), false);
+
+    // rejected points request: nothing credited, and a new request is allowed
+    const u2 = await w.user('buyer2');
+    const r2 = (await w.call('POST', '/api/payments/requests', { pack: 'p5500' }, u2.token)).body.request;
+    const before2 = await pointsOf(w, 'buyer2');
+    assert.equal((await w.call('POST', `/api/admin/payments/${r2.id}/reject`, { reason: 'no transfer found' }, w.adminToken)).status, 200);
+    assert.equal(await pointsOf(w, 'buyer2'), before2);
+    assert.equal((await w.call('POST', '/api/payments/requests', { pack: 'p11500' }, u2.token)).status, 201);
+  } finally { w.close(); }
+});
+
+test('points packs: invalid input is refused and a request takes exactly one item', async () => {
+  const w = await world();
+  try {
+    await w.call('PUT', '/api/admin/payment-settings', BANK, w.adminToken);
+    const u = await w.user('buyer3');
+    assert.equal((await w.call('POST', '/api/payments/requests', { pack: 'p999' }, u.token)).body.error, 'invalid_pack');
+    assert.equal((await w.call('POST', '/api/payments/requests', { plan: 'pro', pack: 'p1000' }, u.token)).body.error, 'invalid_request');
+    assert.equal((await w.call('POST', '/api/payments/requests', {}, u.token)).body.error, 'invalid_request');
+  } finally { w.close(); }
+});

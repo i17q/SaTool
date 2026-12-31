@@ -21,5 +21,5 @@ export async function syncPlan(userId: number) {
   } catch { return null; }
 }
 
-// USD payments are arranged by WhatsApp: the user sends what they want, the admin issues a recharge code or activates the plan.
+// USD payments are made by bank transfer (BankTransferPanel) and approved in /admin/payments. WhatsApp is for support only, never a payment method.
 export const whatsappLink = (number: string, text: string) => `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;

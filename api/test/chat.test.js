@@ -8,9 +8,11 @@ import { SCHEMA } from '../schema.js';
 function sqliteDb() {
   const s = new DatabaseSync(':memory:');
   s.exec('PRAGMA foreign_keys = ON');
-  const tr = (sql) => sql.replace(/\$(\d+)/g, '?$1').replace(/SERIAL PRIMARY KEY/g, 'INTEGER PRIMARY KEY AUTOINCREMENT').replace(/GREATEST\(/g, 'MAX(')
+  // Postgres `= ANY($n)` with an array becomes `IN (SELECT value FROM json_each(?n))`; SQLite gets the array as JSON.
+  const tr = (sql) => sql.replace(/= ANY\(\$(\d+)\)/g, 'IN (SELECT value FROM json_each(?$1))').replace(/\$(\d+)/g, '?$1').replace(/SERIAL PRIMARY KEY/g, 'INTEGER PRIMARY KEY AUTOINCREMENT').replace(/GREATEST\(/g, 'MAX(')
     .replace(/TIMESTAMPTZ NOT NULL DEFAULT now\(\)/g, 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
-  return { async query(sql, params = []) { const q = tr(sql); const st = s.prepare(q); if (/^\s*select/i.test(q) || /returning/i.test(q)) return { rows: st.all(...params) }; st.run(...params); return { rows: [] }; } };
+  const bind = (params) => params.map((v) => (Array.isArray(v) ? JSON.stringify(v) : v));
+  return { async query(sql, params = []) { const q = tr(sql); const st = s.prepare(q); const p = bind(params); if (/^\s*select/i.test(q) || /returning/i.test(q)) return { rows: st.all(...p) }; st.run(...p); return { rows: [] }; } };
 }
 
 
@@ -20,6 +22,7 @@ const mk = async () => {
   await ensureAdmin(db, { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' }, 4);
   const app = createApp({ db, jwtSecret: 'test-secret-test-secret', bcryptRounds: 4, registerLimitPerHour: 1000, authEnv: {}, geminiKey: null });
   const srv = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
+  srv.unref(); // a failing assertion must not keep the test run alive
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (method, path, body, token) => { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
   const boss = (await call('POST', '/api/auth/login', { username: 'boss', email: `${'boss'}@t.example`, password: 'Sup3rSecret!pw' })).body.token;
@@ -115,7 +118,8 @@ test('chat: pin, search, links tab, stats, edit only text, react needs access', 
   const { call, boss, reg, close } = await mk();
   const a = await reg('alice_x'), b = await reg('bobby_y');
   const m1 = (await call('POST', '/api/chat/general', { content: 'Welcome to SaTool' }, boss)).body.message;
-  await call('POST', '/api/chat/general', { content: 'docs at https://example.com/x' }, a.token);
+  // links are not allowed in chat (commit 147cd946): the message is refused
+  assert.equal((await call('POST', '/api/chat/general', { content: 'docs at https://example.com/x' }, a.token)).status, 400);
   await call('POST', '/api/chat/general', { content: '100% sure_thing' }, a.token);
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, a.token)).status, 403);
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, boss)).body.pinned, true);
@@ -124,9 +128,9 @@ test('chat: pin, search, links tab, stats, edit only text, react needs access', 
   assert.equal((await call('POST', `/api/chat/messages/${m1.id}/pin`, {}, boss)).body.pinned, false);
   assert.equal((await call('GET', '/api/chat/general?q=welcome', null, b.token)).body.messages.length, 1);
   assert.equal((await call('GET', '/api/chat/general?q=%25', null, b.token)).body.messages.length, 1); // literal %, not wildcard
-  assert.equal((await call('GET', '/api/chat/general?type=link', null, b.token)).body.messages.length, 1);
+  assert.equal((await call('GET', '/api/chat/general?type=link', null, b.token)).body.messages.length, 0);
   const st = (await call('GET', '/api/chat/stats', null, b.token)).body;
-  assert.equal(st.messages, 3); assert.equal(st.members, 3); assert.ok(st.activeDays >= 1); assert.ok(st.online >= 1);
+  assert.equal(st.messages, 2); assert.equal(st.members, 3); assert.ok(st.activeDays >= 1); assert.ok(st.online >= 1);
   const img = (await call('POST', '/api/chat/general', { attachment: { name: 'p.png', mime: 'image/png', data: png.toString('base64') } }, a.token)).body.message;
   assert.equal((await call('PATCH', `/api/chat/messages/${img.id}`, { content: 'x' }, a.token)).status, 400);
   assert.equal((await call('POST', '/api/chat/messages/' + m1.id + '/react', { emoji: '👍' }, b.token)).status, 200);

@@ -3,6 +3,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { setBalance } from "@/lib/server-sync";
 import { whatsappLink, SUPPORT_WHATSAPP } from "@/lib/economy";
+import BankTransferPanel from "@/components/BankTransferPanel";
 import { useLanguage } from "@/components/Layout";
 import { Link } from "wouter";
 import { 
@@ -162,25 +163,6 @@ export default function RechargePage() {
 
     setSelectedPackage(pkg);
     setShowConfirm(true);
-  };
-
-  // الباقات تُدفع عبر واتساب؛ النقاط تصل بكود شحن يرسله المتجر ويُفعَّل هنا
-  const confirmRecharge = () => {
-    if (!selectedPackage || !user) return;
-
-    const totalPoints = selectedPackage.points + (selectedPackage.bonus || 0);
-    const message = language === "ar"
-      ? `مرحباً، أريد شراء باقة ${selectedPackage.name} بسعر ${selectedPackage.price} (${totalPoints} نقطة) - اسم المستخدم: ${user.username}`
-      : `Hello, I want the ${selectedPackage.name} package for ${selectedPackage.price} (${totalPoints} points) - username: ${user.username}`;
-    const paymentLink = whatsappLink(SUPPORT_WHATSAPP, message);
-
-    setShowConfirm(false);
-    setSelectedPackage(null);
-    window.open(paymentLink, "_blank", "noopener,noreferrer");
-
-    alert(language === 'ar'
-      ? '📱 أكمل الدفع عبر واتساب. بعد التأكيد ستستلم كود شحن، أدخله في خانة "كود الشحن" لإضافة النقاط.'
-      : '📱 Complete the payment on WhatsApp. You will receive a recharge code to enter in the "Recharge code" box.');
   };
 
   // تفعيل كود الشحن (يتحقق منه الخادم)
@@ -393,11 +375,11 @@ export default function RechargePage() {
         <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-6 mb-8 text-center">
           <div className="flex flex-col items-center gap-3">
             <ShoppingBag className="w-12 h-12 text-green-400" />
-            <h3 className="text-xl font-bold text-green-400">{tRecharge.contactWhatsApp}</h3>
+            <h3 className="text-xl font-bold text-green-400">{language === 'ar' ? 'للدعم والضرورة فقط' : 'For support only'}</h3>
             <p className="text-muted-foreground">
               {language === 'ar' 
-                ? 'تواصل معنا عبر واتساب لشراء الباقات والاستفسار عن العروض' 
-                : 'Contact us via WhatsApp to purchase packages and inquire about offers'}
+                ? 'للاستفسار أو المساعدة فقط. الدفع يتم بتحويل بنكي من هذه الصفحة وليس عبر واتساب.' 
+                : 'For questions or help only. Payment is made by bank transfer on this page, not via WhatsApp.'}
             </p>
             <a
               href={whatsappLink(SUPPORT_WHATSAPP, language === "ar" ? "مرحباً، أحتاج مساعدة بخصوص شحن نقاط SaTool." : "Hello, I need help with SaTool points recharge.")}
@@ -489,37 +471,7 @@ export default function RechargePage() {
                 <p className="text-sm font-bold mt-2">${selectedPackage.price}</p>
               </div>
 
-              <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-3 text-center">
-                <p className="text-sm text-blue-400 flex items-center justify-center gap-2">
-                  <MessageCircle className="w-4 h-4" />
-                  {language === 'ar' 
-                    ? 'سيتم توجيهك إلى واتساب لإتمام الدفع' 
-                    : 'You will be redirected to WhatsApp to complete payment'}
-                </p>
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => { setShowConfirm(false); setSelectedPackage(null); }}
-                  className="flex-1 py-2 bg-secondary/20 text-muted-foreground rounded-xl hover:bg-secondary/30 transition"
-                >
-                  {tRecharge.cancel}
-                </button>
-                <button
-                  onClick={confirmRecharge}
-                  disabled={loading}
-                  className="flex-1 py-2 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <Coins className="w-4 h-4" />
-                      {tRecharge.recharge}
-                    </>
-                  )}
-                </button>
-              </div>
+              <BankTransferPanel kind="points" id={selectedPackage.id} title={selectedPackage.name} usd={selectedPackage.price} onClose={() => { setShowConfirm(false); setSelectedPackage(null); }} />
             </div>
           </div>
         </div>

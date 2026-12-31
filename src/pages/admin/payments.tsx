@@ -3,11 +3,12 @@ import { api, errorMessage, getToken, API_BASE } from "@/lib/api";
 import AdminShell, { box, inp, btn, btn2 } from "@/components/admin/AdminShell";
 
 type Status = "pending" | "approved" | "rejected";
-interface Req { id: number; username: string; plan: string; amountUsd: number; reference: string; status: Status; hasReceipt: boolean; rejectReason: string | null; createdAt: string; reviewedAt: string | null }
+interface Req { id: number; username: string; kind: "plan" | "points"; plan: string; points: number | null; amountUsd: number; reference: string; status: Status; hasReceipt: boolean; rejectReason: string | null; createdAt: string; reviewedAt: string | null }
 interface Stats { byStatus: Partial<Record<Status, number>>; last30Days: { plan: string; approved: number; totalUsd: number }[] }
 interface Bank { bankName: string; accountName: string; accountNumber: string; iban: string; swift: string; note: string }
 
-const PLAN_NAME: Record<string, string> = { basic: "الأساسية", pro: "الاحترافية", elite: "النخبة" };
+const PLAN_NAME: Record<string, string> = { basic: "الأساسية", pro: "الاحترافية", elite: "النخبة", points: "نقاط" };
+const itemLabel = (r: Req) => (r.kind === "points" ? `${(r.points ?? 0).toLocaleString()} نقطة` : (PLAN_NAME[r.plan] || r.plan));
 const STATUS_TEXT: Record<Status, string> = { pending: "قيد المراجعة", approved: "مقبول", rejected: "مرفوض" };
 const EMPTY_BANK: Bank = { bankName: "", accountName: "", accountNumber: "", iban: "", swift: "", note: "" };
 
@@ -48,7 +49,7 @@ export default function AdminPaymentsPage() {
   };
 
   const approve = async (r: Req) => {
-    if (!confirm(`الموافقة على طلب ${r.reference} بمبلغ $${r.amountUsd}؟ سيتم تفعيل الاشتراك للمستخدم ${r.username}.`)) return;
+    if (!confirm(`الموافقة على طلب ${r.reference} بمبلغ $${r.amountUsd}؟ ${r.kind === "points" ? `سيُضاف ${r.points} نقطة` : "سيتم تفعيل الاشتراك"} للمستخدم ${r.username}.`)) return;
     try { await api("POST", `/api/admin/payments/${r.id}/approve`, {}); setMsg("تمت الموافقة وتفعيل الاشتراك."); load(); }
     catch (e) { setMsg(errorMessage(e)); load(); }
   };
@@ -96,13 +97,13 @@ export default function AdminPaymentsPage() {
         {!rows ? <p className="text-muted-foreground">جارٍ التحميل</p> : !rows.length ? <p className="text-sm text-muted-foreground">لا توجد طلبات.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-right text-muted-foreground"><th>المرجع</th><th>المستخدم</th><th>الخطة</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>الإيصال</th><th>إجراءات</th></tr></thead>
+              <thead><tr className="text-right text-muted-foreground"><th>المرجع</th><th>المستخدم</th><th>الخطة / النقاط</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>الإيصال</th><th>إجراءات</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-t border-border align-top">
                     <td className="py-2 font-mono" dir="ltr">{r.reference}</td>
                     <td>{r.username}</td>
-                    <td>{PLAN_NAME[r.plan] || r.plan}</td>
+                    <td>{itemLabel(r)}</td>
                     <td dir="ltr">${r.amountUsd}</td>
                     <td>{new Date(r.createdAt).toLocaleString("ar")}</td>
                     <td>{STATUS_TEXT[r.status]}{r.rejectReason ? <div className="text-xs text-red-400">{r.rejectReason}</div> : null}</td>
