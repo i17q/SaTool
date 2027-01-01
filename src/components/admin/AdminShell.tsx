@@ -132,7 +132,8 @@ export default function AdminShell({ title, subtitle, msg, actions, children }: 
           {groups.map((group) => {
             const items = visibleNav.filter((item) => item.group === group);
             const containsCurrent = items.some((item) => item.href === "/admin" ? location === "/admin" : location === item.href || location.startsWith(item.href + "/"));
-            return <details key={group} className="min-w-0 rounded-xl border border-border/70 bg-card/90" open={containsCurrent}>
+            // mobile: groups start collapsed so the page content is visible first; the current group is marked
+            return <details key={group} data-current={containsCurrent ? "true" : undefined} className="min-w-0 rounded-xl border border-border/70 bg-card/90">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-bold"><span>{group}</span><span aria-hidden="true">⌄</span></summary>
               <div className="grid gap-1 border-t border-border/70 p-2">
                 {items.map((item) => {
