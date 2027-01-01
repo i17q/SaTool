@@ -6,8 +6,8 @@ import { api, errorMessage } from "@/lib/api";
 // reference, sends the transfer, uploads the receipt, and the plan or points are granted only after an admin approves.
 // The bank details come from /api/payments/bank, which reads the admin settings: they are never in the code.
 type Status = "pending" | "approved" | "rejected";
-type Kind = "plan" | "points";
-interface Req { id: number; kind: Kind; plan: string; packId: string | null; points: number | null; amountUsd: number; reference: string; status: Status; hasReceipt: boolean; rejectReason: string | null; createdAt: string }
+type Kind = "plan" | "points" | "tool";
+interface Req { id: number; kind: Kind; plan: string; packId: string | null; toolKey?: string | null; points: number | null; amountUsd: number; reference: string; status: Status; hasReceipt: boolean; rejectReason: string | null; createdAt: string }
 interface Bank { bankName: string; accountName: string; accountNumber?: string; iban?: string; swift?: string; note?: string }
 
 const MAX_BYTES = 1_000_000;
@@ -28,7 +28,7 @@ export default function BankTransferPanel({ kind, id, title, usd, onClose, onApp
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
-  const matches = (x: Req) => x.kind === kind && (kind === "plan" ? x.plan === id : x.packId === id);
+  const matches = (x: Req) => x.kind === kind && (kind === "plan" ? x.plan === id : kind === "tool" ? x.toolKey === id : x.packId === id);
 
   const load = async () => {
     try {
@@ -52,7 +52,13 @@ export default function BankTransferPanel({ kind, id, title, usd, onClose, onApp
   const create = async () => {
     setBusy(true); setMsg("");
     try {
-      const body = kind === "plan" ? { plan: id } : { pack: id };
+      let body: Record<string, unknown> = kind === "plan" ? { plan: id } : kind === "points" ? { pack: id } : { tool: id };
+      if (kind === "tool") {
+        // a priced tool needs a fresh scan of its code first; the scan result decides whether the request is allowed
+        const s = await api<{ scanJobId: number; allowed: boolean; verdict: string }>("POST", "/api/builtin/purchase/scan", { key: id });
+        if (!s.allowed) { setMsg("لم يجتز الفحص الأمني لهذه الأداة، لذلك لا يمكن طلب شرائها حالياً."); return; }
+        body = { tool: id, scanJobId: s.scanJobId };
+      }
       const r = await api<{ request: Req }>("POST", "/api/payments/requests", body);
       setReq(r.request);
     } catch (e: any) {
@@ -74,7 +80,7 @@ export default function BankTransferPanel({ kind, id, title, usd, onClose, onApp
     } catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
 
-  const grantText = kind === "plan" ? "سيتم تفعيل الاشتراك بعد الموافقة" : "ستُضاف النقاط إلى رصيدك بعد الموافقة";
+  const grantText = kind === "plan" ? "سيتم تفعيل الاشتراك بعد الموافقة" : kind === "points" ? "ستُضاف النقاط إلى رصيدك بعد الموافقة" : "ستُفتح الأداة في مكتبتك بعد الموافقة";
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-card p-4" dir="rtl">

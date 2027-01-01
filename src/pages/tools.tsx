@@ -14,6 +14,7 @@ import {
 import { parseOr } from "@/lib/safe-storage";
 import { api, errorMessage } from "@/lib/api";
 import PurchaseScanDialog from "@/components/tools/PurchaseScanDialog";
+import BankTransferPanel from "@/components/BankTransferPanel";
 import { toolCategories, catalogTools, LEGACY_CATEGORY } from "@/data/tools-catalog";
 import { defaultTools } from "@/data/legacy-tools";
 const getIcon = (name: string) => {
@@ -33,12 +34,19 @@ const getIcon = (name: string) => {
 const OLD_CAT: Record<string, string> = { networks: "network", security: "defense", development: "dev", encryption: "crypto", database: "dev" };
 const normCat = (c: string) => OLD_CAT[c] || c;
 
+// Admin-edited details from /api/tools/catalog, keyed by server key (builtin:<slug>).
+let catalogMeta: Record<string, any> = {};
+
 const getAllTools = () => {
   const stored = localStorage.getItem("satool_uploaded_tools");
   const uploadedTools = (stored ? parseOr<any>(stored, []) : []).map((t: any) =>
     Number(t.price) > 0 ? { ...t, pointsCost: Number(t.price), serverKey: `upload:${t.id}` } : t);
   // serverKey marks tools whose purchase is enforced on the server (built-in: api/content/builtin-tools.json; priced uploads: upload:<id>)
-  const withKey = (t: any) => ({ ...t, serverKey: t.slug ? `builtin:${t.slug}` : undefined });
+  const withKey = (t: any) => {
+    const serverKey = t.slug ? `builtin:${t.slug}` : undefined;
+    const m = serverKey ? catalogMeta[serverKey] : undefined;
+    return { ...t, serverKey, ...(m ? { name: m.name || t.name, description: m.description || t.description, section: m.section, usdCents: Number(m.priceCents) || 0 } : {}) };
+  };
   const legacy = defaultTools.map((t: any) => {
     const cat = LEGACY_CATEGORY[t.id];
     const meta = toolCategories.find((c) => c.id === cat);
@@ -59,6 +67,8 @@ export default function ToolsPage() {
   // Built-in tools are owned on the server (tool_purchases); the browser only mirrors that list.
   const [ownedKeys, setOwnedKeys] = useState<Set<string>>(new Set());
   const [gateTool, setGateTool] = useState<any>(null);
+  const [bankTool, setBankTool] = useState<any>(null);
+  const [section, setSection] = useState<"all" | "admin" | "ai">("all");
   const [restoreStatus, setRestoreStatus] = useState<Record<string, string>>({});
   const [restoreBusy, setRestoreBusy] = useState<string | null>(null);
   const isOwned = (t: any) => (t.serverKey ? ownedKeys.has(t.serverKey) : purchasedTools.includes(t.id));
@@ -72,7 +82,11 @@ export default function ToolsPage() {
     loadPurchasedTools();
   }, [user]);
 
-  const loadTools = () => {
+  const loadTools = async () => {
+    try {
+      const r = await api<{ tools: any[] }>("GET", "/api/tools/catalog");
+      catalogMeta = Object.fromEntries(r.tools.map((t) => [t.key, t]));
+    } catch { catalogMeta = {}; }
     setTools(getAllTools());
   };
 
@@ -123,6 +137,8 @@ export default function ToolsPage() {
       setSelectedTool(tool);
       return;
     }
+    // Priced built-in tools in USD: bank transfer, granted after admin approval (see BankTransferPanel).
+    if (tool.serverKey && Number(tool.usdCents) > 0) { setBankTool(tool); return; }
     // Built-in tools: scan first, then the server charges and records ownership (see PurchaseScanDialog).
     if (tool.serverKey) {
       if (restoreStatus[tool.serverKey] === 'pending') {
@@ -195,7 +211,8 @@ export default function ToolsPage() {
     const matchesSearch = nameMatch || descMatch;
     const matchesCategory = selectedCategory === "all" || (selectedCategory === "premium" ? tool.isPremium : normCat(tool.category) === selectedCategory);
     const matchesPremium = selectedCategory === "premium" ? tool.isPremium : true;
-    return matchesSearch && matchesCategory && matchesPremium;
+    const matchesSection = section === "all" || (tool.section || "admin") === section;
+    return matchesSearch && matchesCategory && matchesPremium && matchesSection;
   });
 
   // ترجمات
@@ -327,6 +344,11 @@ export default function ToolsPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2 mt-4">
+            {([["all", language === "ar" ? "كل الأدوات" : "All tools"], ["admin", language === "ar" ? "أدوات الأدمن" : "Admin tools"], ["ai", language === "ar" ? "أدوات بالذكاء الاصطناعي" : "AI tools"]] as const).map(([id, label]) => (
+              <button key={id} onClick={() => setSection(id)} className={`px-3 py-1.5 rounded-full text-sm border transition ${section === id ? "bg-primary/20 border-primary text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}>{label}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2 mt-4">
             {toolCategories.map((category) => {
               const count = category.id === "all" ? tools.length
                 : category.id === "premium" ? tools.filter((x: any) => x.isPremium).length
@@ -345,6 +367,13 @@ export default function ToolsPage() {
             })}
           </div>
         </div>
+
+        {bankTool && (
+          <div className="mb-6">
+            <BankTransferPanel kind="tool" id={bankTool.serverKey} title={bankTool.name} usd={Number(bankTool.usdCents) / 100}
+              onClose={() => setBankTool(null)} onApproved={() => { loadPurchasedTools(); }} />
+          </div>
+        )}
 
         {/* شبكة الأدوات */}
         {gateTool && (
@@ -445,7 +474,7 @@ export default function ToolsPage() {
                     <ShoppingCart className="w-4 h-4" />
                     {isPurchased 
                       ? tTools.viewCode
-                      : (tool.pointsCost > 0 ? `${tTools.purchaseWith} (${tool.pointsCost})` : tTools.getFree)
+                      : (Number(tool.usdCents) > 0 ? `${language === 'ar' ? 'تحويل بنكي' : 'Bank transfer'} ($${(Number(tool.usdCents) / 100).toFixed(2)})` : tool.pointsCost > 0 ? `${tTools.purchaseWith} (${tool.pointsCost})` : tTools.getFree)
                     }
                   </button>
                 </div>
