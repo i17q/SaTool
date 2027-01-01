@@ -8,6 +8,11 @@ const MAX_PRICE_CENTS = 100000; // $1,000.00
 const BUILTIN = JSON.parse(readFileSync(new URL('./content/builtin-tools.json', import.meta.url), 'utf8')).tools;
 const builtinByKey = new Map(BUILTIN.map((t) => [t.key, t]));
 
+// Server-side only: includes the code, never send this to the browser.
+export function builtinTool(key) {
+  return builtinByKey.get(key) || null;
+}
+
 export function cleanOverride(input) {
   const out = {};
   if (input.name !== undefined) {
