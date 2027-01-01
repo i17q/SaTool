@@ -13,6 +13,7 @@ import { mountEvents } from './events.js';
 import { mountLearn } from './learn.js';
 import { mountEconomy, PLANS, PACKS } from './economy.js';
 import { mountPayments } from './payments.js';
+import { mountToolCatalog } from './tool-catalog.js';
 import { mountMissions } from './missions.js';
 import { mountTeams } from './teams.js';
 import { mountAi } from './ai.js';
@@ -590,6 +591,7 @@ export function createApp({ db, jwtSecret, allowedOrigins = [], bcryptRounds = 1
   app.post('/api/security/scans/:id/explain', auth, ent.gate('ai_tools.explanations'));
   app.locals.economy = mountEconomy(app, { db, auth, adminOnly, wrap, credit, safeJson, entitlements: ent });
   mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, PACKS, credit, grantPlan: app.locals.economy.grantPlan });
+  mountToolCatalog(app, { db, auth, adminOnly, wrap });
   mountMissions(app, { db, auth, wrap, credit, dubaiDay });
   mountTeams(app, { db, auth, wrap, credit, transaction: db.transaction?.bind(db) });
   mountToolFiles(app, { db, auth, wrap, safeJson, entitlements: ent });

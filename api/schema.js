@@ -618,6 +618,16 @@ export const SCHEMA = [
      generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      UNIQUE (staff_id, month_key)
    )`,
+  // Admin-edited tool details on top of the built-in catalog (name, description, USD price, section).
+  `CREATE TABLE IF NOT EXISTS tool_overrides (
+     tool_key TEXT PRIMARY KEY,
+     name TEXT,
+     description TEXT,
+     price_cents INTEGER NOT NULL DEFAULT 0,
+     section TEXT NOT NULL DEFAULT 'admin',
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+   )`,
 ];
 
 // Run on Postgres only (SQLite test shim has no ADD COLUMN IF NOT EXISTS).
