@@ -108,3 +108,34 @@ test('priced tool: rejected requests grant nothing; free tools cannot be bought 
     assert.equal((await w.call('GET', '/api/tools/purchases', undefined, buyer.token)).body.purchases.length, 0);
   } finally { w.close(); }
 });
+
+test('uploaded tool: listed with admin details, priced in USD, bank purchase needs its scan and grants once', async () => {
+  const w = await world();
+  try {
+    await w.db.query("INSERT INTO shared_items (key, item_id, owner_id, audience_id, data, updated_at) VALUES ('config', 'satool_uploaded_tools', 1, 0, $1, CURRENT_TIMESTAMP)",
+      [JSON.stringify([{ id: 'u1', name: 'Uploaded Scanner', description: 'Uploaded by admin', code: 'print("hello")\n', price: 0 }])]);
+    const pub = (await w.call('GET', '/api/tools/catalog')).body.tools.find((t) => t.key === 'upload:u1');
+    assert.ok(pub, 'uploaded tool is in the public catalog');
+    assert.equal(pub.name, 'Uploaded Scanner');
+    assert.ok(!('code' in pub));
+
+    assert.equal((await w.call('PUT', '/api/admin/tool-overrides/upload%3Au1', { priceCents: 250, section: 'ai' }, w.adminToken)).status, 200);
+    assert.equal((await w.call('PUT', '/api/admin/tool-overrides/upload%3Anope', { priceCents: 1 }, w.adminToken)).status, 404);
+    await w.call('PUT', '/api/admin/payment-settings', BANK, w.adminToken);
+
+    const buyer = await w.user('upload_buyer');
+    assert.equal((await w.call('POST', '/api/payments/requests', { tool: 'upload:u1' }, buyer.token)).body.error, 'scan_required');
+    const scan = await w.call('POST', '/api/builtin/purchase/scan', { key: 'upload:u1' }, buyer.token);
+    assert.equal(scan.status, 201);
+    assert.equal(scan.body.allowed, true, 'the uploaded tool is expected to pass or warn');
+    const created = await w.call('POST', '/api/payments/requests', { tool: 'upload:u1', scanJobId: scan.body.scanJobId }, buyer.token);
+    assert.equal(created.status, 201);
+    assert.equal(created.body.request.amountUsd, 2.5);
+    const id = created.body.request.id;
+    await w.call('POST', `/api/payments/requests/${id}/receipt`, PNG_RECEIPT, buyer.token);
+    assert.equal((await w.call('POST', `/api/admin/payments/${id}/approve`, {}, w.adminToken)).body.kind, 'tool');
+    const owned = (await w.call('GET', '/api/tools/purchases', undefined, buyer.token)).body.purchases;
+    assert.equal(owned.filter((p) => p.tool_id === 'upload:u1').length, 1);
+    assert.equal((await w.call('POST', `/api/admin/payments/${id}/approve`, {}, w.adminToken)).status, 409);
+  } finally { w.close(); }
+});

@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { verdictGate, SCAN_FRESH_MS, sha256 } from './security/engine.js';
-import { builtinTool, loadCatalog } from './tool-catalog.js';
+import { resolveTool, loadCatalog } from './tool-catalog.js';
 
 export const PAYMENT_SETTINGS_KEY = 'payment';
 export const RECEIPT_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'application/pdf': 'pdf' };
@@ -44,7 +44,7 @@ export function mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, 
   };
   // Scan gate for a bank-priced tool: this buyer's purchase scan of this tool's current code, finished recently and passed or warned.
   const toolScanGate = async (userId, key, rawJobId) => {
-    const tool = builtinTool(key);
+    const tool = await resolveTool(db, key);
     if (!tool) return { status: 404, body: { error: 'not_found' } };
     const scanJobId = Number(rawJobId);
     if (!Number.isInteger(scanJobId) || scanJobId <= 0) return { status: 409, body: { error: 'scan_required' } };
@@ -192,7 +192,7 @@ export function mountPayments(app, { db, auth, adminOnly, wrap, pconfig, PLANS, 
       }
       if (claimed.kind === 'tool') {
         // one ownership row per user and tool; a repeated approval cannot add a second
-        const tool = builtinTool(claimed.tool_key);
+        const tool = await resolveTool(db, claimed.tool_key);
         if (!tool) throw new Error('tool_missing');
         await db.query("INSERT INTO tool_purchases (user_id, tool_id, tool_name, price, source, created_at) VALUES ($1,$2,$3,0,'bank',$4) ON CONFLICT (user_id, tool_id) DO NOTHING",
           [claimed.user_id, claimed.tool_key, String(tool.name).slice(0, 120), new Date().toISOString()]);

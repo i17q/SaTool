@@ -39,8 +39,15 @@ let catalogMeta: Record<string, any> = {};
 
 const getAllTools = () => {
   const stored = localStorage.getItem("satool_uploaded_tools");
-  const uploadedTools = (stored ? parseOr<any>(stored, []) : []).map((t: any) =>
-    Number(t.price) > 0 ? { ...t, pointsCost: Number(t.price), serverKey: `upload:${t.id}` } : t);
+  const uploadedTools = (stored ? parseOr<any>(stored, []) : []).map((t: any) => {
+    const key = `upload:${t.id}`;
+    const m = catalogMeta[key];
+    const base = Number(t.price) > 0 ? { ...t, pointsCost: Number(t.price) } : t;
+    const usdCents = Number(m?.priceCents) || 0;
+    // priced in points or in USD: the server key is what purchases and ownership use
+    const priced = Number(t.price) > 0 || usdCents > 0;
+    return { ...base, serverKey: priced ? key : undefined, ...(m ? { name: m.name || base.name, description: m.description || base.description, section: m.section, usdCents } : {}) };
+  });
   // serverKey marks tools whose purchase is enforced on the server (built-in: api/content/builtin-tools.json; priced uploads: upload:<id>)
   const withKey = (t: any) => {
     const serverKey = t.slug ? `builtin:${t.slug}` : undefined;
